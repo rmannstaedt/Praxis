@@ -1,0 +1,5 @@
+Please start Praxis in this folder. Read AGENTS.md, Praxis-Handover.md and the active plan at .agents/implementation-plans/active/001-praxis-pilot.md. Treat the starter prompts quoted in the earlier design documents as background.
+
+Execute P1–P3 of the isolated pilot, including implementation and tests. Use the source comparison and all 30 cases in docs/Engineering-Framework-Pilot.json. Prove a safe, repeatable skill upgrade and independent selection of review scope and test scope. Keep the existing application repositories read-only and use temporary Git repositories for installation tests.
+
+Continue through the authorised stages as their checks pass. Record the evidence and exact resume point in the plan. Report what worked, what remains unverified and how I can reproduce the pilot. Do not commit, publish, install into real projects or alter existing hooks or global configuration.

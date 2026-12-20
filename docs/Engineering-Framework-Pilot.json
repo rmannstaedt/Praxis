@@ -1,0 +1,882 @@
+{
+  "schemaVersion": 1,
+  "asOf": "2026-12-20",
+  "purpose": "Read-only migration baseline and example tests for the proposed framework. No path in this file grants permission to replace a file.",
+  "rules": {
+    "reconcileWorkflow": "Compare and extract shared workflow. Save any local differences in a companion before adoption.",
+    "extractRules": "Classify reusable rules and leave product-specific obligations local.",
+    "keepLocalCompanion": "Project-owned guidance. Check links after migration.",
+    "splitGateFromPolicy": "Extract common mechanics. Retain all current enforcement until parity is proven.",
+    "keepLocal": "Preserve in the project. Integrate changes only through an explicit migration."
+  },
+  "gitIdentity": "Git object IDs from the indicated revisions. Verify the current checkout and uncommitted changes separately. This list is selective and is not an installation lock.",
+  "proposedSharedWorkflowPaths": [
+    ".agents/skills/architecture-review/SKILL.md",
+    ".agents/skills/code-review/SKILL.md",
+    ".agents/skills/code-review/references/code-review-checks.md",
+    ".agents/skills/documentation-refresh/SKILL.md",
+    ".agents/skills/handoff-generation/SKILL.md",
+    ".agents/skills/implementation-plan/SKILL.md",
+    ".agents/skills/plan-runner/SKILL.md",
+    ".agents/skills/refactor-planning/SKILL.md",
+    ".agents/skills/ui-review/SKILL.md"
+  ],
+  "projects": [
+    {
+      "repo": "rmannstaedt/AegisSync",
+      "branch": "dev",
+      "revision": "15c813a6463b5fc0da6a38980951db05da7e012a",
+      "proposedModules": [
+        "dotnet",
+        "ui",
+        "wpf",
+        "services",
+        "durable-files"
+      ],
+      "retainLocally": [
+        "Orchestrator and endpoint responsibilities",
+        "Transfer evidence and recovery",
+        "Production dependency rules and test selection",
+        "Existing local acceptance and Git hook"
+      ],
+      "files": [
+        {
+          "path": ".agents/implementation-plans/template.md",
+          "gitBlob": "876f5b7a004d0addb95cf189c17fe4038414a65b",
+          "disposition": "keepLocal"
+        },
+        {
+          "path": ".agents/prompts/onboarding.md",
+          "gitBlob": "7b7a2d175ef832809a8c23171f2f542a6e69725e",
+          "disposition": "keepLocal"
+        },
+        {
+          "path": ".agents/skills/architecture-review/SKILL.md",
+          "gitBlob": "7c74ced673e75ff249b11401429b0db5c3627682",
+          "disposition": "reconcileWorkflow"
+        },
+        {
+          "path": ".agents/skills/architecture-review/references/project-guidance.md",
+          "gitBlob": "f90dc1068f42b8e5d482248de6f9610e6ff9ded6",
+          "disposition": "keepLocalCompanion"
+        },
+        {
+          "path": ".agents/skills/code-review/SKILL.md",
+          "gitBlob": "6ca758267d9f466620cf9a6a6f2032b369b1c41b",
+          "disposition": "reconcileWorkflow"
+        },
+        {
+          "path": ".agents/skills/code-review/references/code-review-checks.md",
+          "gitBlob": "099e9d28ccd6a8d6a97c56024bd854c16450766c",
+          "disposition": "reconcileWorkflow"
+        },
+        {
+          "path": ".agents/skills/code-review/references/project-guidance.md",
+          "gitBlob": "baba515e75daa5acb63d2b3fd7e09a25a2fef6f2",
+          "disposition": "keepLocalCompanion"
+        },
+        {
+          "path": ".agents/skills/documentation-refresh/SKILL.md",
+          "gitBlob": "27576f5cc1ee8ddc1a891f99ae9063d8755f9492",
+          "disposition": "reconcileWorkflow"
+        },
+        {
+          "path": ".agents/skills/documentation-refresh/references/project-guidance.md",
+          "gitBlob": "2fb0ab81c225ab855abb4693dd7ce544a0ed3964",
+          "disposition": "keepLocalCompanion"
+        },
+        {
+          "path": ".agents/skills/handoff-generation/SKILL.md",
+          "gitBlob": "23068a53d6c1a67de963d628936480d963ab5a4e",
+          "disposition": "reconcileWorkflow"
+        },
+        {
+          "path": ".agents/skills/handoff-generation/references/project-guidance.md",
+          "gitBlob": "62609ba4c212930c98add7a623fcf3cc3d85d7fc",
+          "disposition": "keepLocalCompanion"
+        },
+        {
+          "path": ".agents/skills/implementation-plan/SKILL.md",
+          "gitBlob": "e9e9cff5ede030d3c99fd1d26222e82c6747a833",
+          "disposition": "reconcileWorkflow"
+        },
+        {
+          "path": ".agents/skills/implementation-plan/references/project-guidance.md",
+          "gitBlob": "7a940c7057996df9f2ce8805233c44ccccdfa13b",
+          "disposition": "keepLocalCompanion"
+        },
+        {
+          "path": ".agents/skills/plan-runner/SKILL.md",
+          "gitBlob": "5c253c0d82ca3d94b8f0968168fa2e8efe7e8ab8",
+          "disposition": "reconcileWorkflow"
+        },
+        {
+          "path": ".agents/skills/plan-runner/references/project-guidance.md",
+          "gitBlob": "fae4888bf90588b4a1f33cbb5df20061ba3faaa4",
+          "disposition": "keepLocalCompanion"
+        },
+        {
+          "path": ".agents/skills/refactor-planning/SKILL.md",
+          "gitBlob": "83dd01b3e70987984711071f74083b8ccd42a43b",
+          "disposition": "reconcileWorkflow"
+        },
+        {
+          "path": ".agents/skills/refactor-planning/references/project-guidance.md",
+          "gitBlob": "5a2041cf263a53188f24ff5a2b03a77f6ed0767a",
+          "disposition": "keepLocalCompanion"
+        },
+        {
+          "path": ".agents/skills/ui-review/SKILL.md",
+          "gitBlob": "6468a1ac6c690e211d85c532ba67325e393f5bc5",
+          "disposition": "reconcileWorkflow"
+        },
+        {
+          "path": ".agents/skills/ui-review/references/project-guidance.md",
+          "gitBlob": "958d8aba0c93072def7c5e73db0e3c4722450960",
+          "disposition": "keepLocalCompanion"
+        },
+        {
+          "path": ".agents/standards/architecture-principles.md",
+          "gitBlob": "a690cb412b876dcfffe34d2fc08052e1b6d2da81",
+          "disposition": "extractRules"
+        },
+        {
+          "path": ".agents/standards/automated-review.md",
+          "gitBlob": "a0730beba298b14b2ca871a7efce69f06f455d7b",
+          "disposition": "extractRules"
+        },
+        {
+          "path": ".agents/standards/coding-standards.md",
+          "gitBlob": "1702d4fdec0afe33179fbe51d0a9607a4f3bddbb",
+          "disposition": "extractRules"
+        },
+        {
+          "path": ".agents/standards/persistence-and-artifacts.md",
+          "gitBlob": "3181c89c731cc5294d59b065386c1dbeb7c47d9f",
+          "disposition": "extractRules"
+        },
+        {
+          "path": ".agents/standards/service-and-job-design.md",
+          "gitBlob": "9b24fe9862842cc272e0f4edb82b337aebff941a",
+          "disposition": "extractRules"
+        },
+        {
+          "path": ".agents/standards/ui-design-standards.md",
+          "gitBlob": "c7c9212710f6004309952332cc619de322a59770",
+          "disposition": "extractRules"
+        },
+        {
+          "path": ".agents/standards/ui-mechanics.md",
+          "gitBlob": "8c59d117781eb43a66986c86bced589444c36a68",
+          "disposition": "extractRules"
+        },
+        {
+          "path": ".githooks/pre-commit",
+          "gitBlob": "3d3ebc117ae5e0f5eb9c91df3d197cc87b7b097d",
+          "disposition": "keepLocal"
+        },
+        {
+          "path": ".github/workflows/architecture.yml",
+          "gitBlob": "f507b87f1a4aac2084416c8a6fb50c4efb414c81",
+          "disposition": "keepLocal"
+        },
+        {
+          "path": "AGENTS.md",
+          "gitBlob": "f65cd21b3683ecd6758bf7b6fb73c66aaed046bc",
+          "disposition": "keepLocal"
+        },
+        {
+          "path": "tools/architecture/Invoke-Gate.ps1",
+          "gitBlob": "833349307f872a8bd3079535d7a8301061849a08",
+          "disposition": "splitGateFromPolicy"
+        },
+        {
+          "path": "tools/architecture/Review.ps1",
+          "gitBlob": "e50aa43396fb2c0de2365b7366ab3111cba9c1a1",
+          "disposition": "splitGateFromPolicy"
+        },
+        {
+          "path": "tools/architecture/Snapshot.ps1",
+          "gitBlob": "1d3b28a90874aa564e3d394a01d7341d8a2ab442",
+          "disposition": "splitGateFromPolicy"
+        },
+        {
+          "path": "tools/architecture/Test-Gate.ps1",
+          "gitBlob": "9b086bf5d1dec7d7cbd730b5316a61ea4cf5278d",
+          "disposition": "splitGateFromPolicy"
+        },
+        {
+          "path": "tools/architecture/Test-Hook.ps1",
+          "gitBlob": "5bd94abc3c14b6e3ad6c6ff39c293d8ef583dfc3",
+          "disposition": "splitGateFromPolicy"
+        },
+        {
+          "path": "tools/architecture/Verification.ps1",
+          "gitBlob": "80dcd99d82c58b9c1af45f56659c9f74637026a0",
+          "disposition": "splitGateFromPolicy"
+        },
+        {
+          "path": "tools/architecture/review.schema.json",
+          "gitBlob": "e4fbe15a2ce9dabfcba10c9db574d6dd44e572dd",
+          "disposition": "splitGateFromPolicy"
+        }
+      ]
+    },
+    {
+      "repo": "rmannstaedt/elenas-business-ledger",
+      "branch": "master",
+      "revision": "e49c5f486cd8a3a6b089f06a9405bbc097c16be4",
+      "proposedModules": [
+        "dotnet",
+        "ui",
+        "wpf",
+        "database",
+        "sqlite",
+        "durable-files"
+      ],
+      "retainLocally": [
+        "Invoice identities, publication checkpoints, lesson locks and tax rules",
+        "Calendar integration and printer semantics",
+        "SQLite migrations and .sln plan entries"
+      ],
+      "files": [
+        {
+          "path": ".agents/project-profile.md",
+          "gitBlob": "75f4878a3869dcc2728b3df4afe7bf35897404b5",
+          "disposition": "keepLocal"
+        },
+        {
+          "path": ".agents/prompts/onboarding.md",
+          "gitBlob": "2e0d1a649cc4409977fd4ab1811da1e962d7ec50",
+          "disposition": "keepLocal"
+        },
+        {
+          "path": ".agents/skills/architecture-review/SKILL.md",
+          "gitBlob": "b230d79f42827f7fd9bad996be5a5779e5085a81",
+          "disposition": "reconcileWorkflow"
+        },
+        {
+          "path": ".agents/skills/code-review/SKILL.md",
+          "gitBlob": "ecef0741332161e20a0db5fa5295698df04a9547",
+          "disposition": "reconcileWorkflow"
+        },
+        {
+          "path": ".agents/skills/code-review/references/code-review-checks.md",
+          "gitBlob": "88ae68090be214096b70e3d43c3c098c249127e8",
+          "disposition": "reconcileWorkflow"
+        },
+        {
+          "path": ".agents/skills/documentation-refresh/SKILL.md",
+          "gitBlob": "f593f36840ae17e3e43880516705b340ce77ad14",
+          "disposition": "reconcileWorkflow"
+        },
+        {
+          "path": ".agents/skills/handoff-generation/SKILL.md",
+          "gitBlob": "9dc0bc72ad8175a30e84cf947ab0a4ab81990ac1",
+          "disposition": "reconcileWorkflow"
+        },
+        {
+          "path": ".agents/skills/implementation-plan/SKILL.md",
+          "gitBlob": "64c1d221a9d14ffe1afdcbd6f298906a0591597d",
+          "disposition": "reconcileWorkflow"
+        },
+        {
+          "path": ".agents/skills/plan-runner/SKILL.md",
+          "gitBlob": "451e002089daaf128cb4aa79d94c843b2f1de1ea",
+          "disposition": "reconcileWorkflow"
+        },
+        {
+          "path": ".agents/skills/plan-runner/references/project-guidance.md",
+          "gitBlob": "62b1b1fd1ccae235ad8f06c78ce1a7e77aad0645",
+          "disposition": "keepLocalCompanion"
+        },
+        {
+          "path": ".agents/skills/refactor-planning/SKILL.md",
+          "gitBlob": "6fee953ce746182445d654ef23e1360b43f0720b",
+          "disposition": "reconcileWorkflow"
+        },
+        {
+          "path": ".agents/skills/ui-review/SKILL.md",
+          "gitBlob": "ff9fc69700317b56903d93a4464da3448a762a96",
+          "disposition": "reconcileWorkflow"
+        },
+        {
+          "path": ".agents/standards/architecture-principles.md",
+          "gitBlob": "346011a55136a1427ebab2769f47772dd0bd2a0d",
+          "disposition": "extractRules"
+        },
+        {
+          "path": ".agents/standards/coding-standards.md",
+          "gitBlob": "ff5bafb79fb0805f90eece1be18052d14b04dae4",
+          "disposition": "extractRules"
+        },
+        {
+          "path": ".agents/standards/database-standards.md",
+          "gitBlob": "938f68c308a3c216a6e2bb6d54c4a938efe1a3aa",
+          "disposition": "extractRules"
+        },
+        {
+          "path": ".agents/standards/domain-data-integrity.md",
+          "gitBlob": "dc68919569583d6ffc4170c7df9edf1535a709f2",
+          "disposition": "extractRules"
+        },
+        {
+          "path": ".agents/standards/persistence-and-artifacts.md",
+          "gitBlob": "11e2d1122689b5433ea96e0f7141696a95ddb048",
+          "disposition": "extractRules"
+        },
+        {
+          "path": ".agents/standards/review-checklists.md",
+          "gitBlob": "bb49ff7ec0c59c1435a3f981ac1db849e073b32e",
+          "disposition": "extractRules"
+        },
+        {
+          "path": ".agents/standards/security-and-boundaries.md",
+          "gitBlob": "86b6a3f7ac9d1e83eeb9a17a82b538a08799e9a0",
+          "disposition": "extractRules"
+        },
+        {
+          "path": ".agents/standards/service-worker-and-job-design.md",
+          "gitBlob": "a4bce5ef10840cbd44e0067f730855a99f8fceaf",
+          "disposition": "extractRules"
+        },
+        {
+          "path": ".agents/standards/testing-and-verification.md",
+          "gitBlob": "10a1540aa0eef64f9e1e9442581a82bc5695952d",
+          "disposition": "extractRules"
+        },
+        {
+          "path": ".agents/standards/tooling-and-dependencies.md",
+          "gitBlob": "becae09076ef8687592e2a44c1142d61e12b464b",
+          "disposition": "extractRules"
+        },
+        {
+          "path": ".agents/standards/ui-design-standards.md",
+          "gitBlob": "5f3a9916e9d1de7de69d39419797202bb6ecff19",
+          "disposition": "extractRules"
+        },
+        {
+          "path": ".agents/standards/wpf-mvvm-standards.md",
+          "gitBlob": "e8b7c33dea578a412209e908d70a989485473adc",
+          "disposition": "extractRules"
+        },
+        {
+          "path": ".agents/templates/implementation-plan.template.md",
+          "gitBlob": "e47af374445cd166c9ba487fa881b0e3c186ddea",
+          "disposition": "keepLocal"
+        },
+        {
+          "path": "AGENTS.md",
+          "gitBlob": "e2d9f48be32571899f31f499ff98021beb1cd7d4",
+          "disposition": "keepLocal"
+        }
+      ]
+    },
+    {
+      "repo": "rmannstaedt/Cadenza-Music-Library",
+      "branch": "main",
+      "revision": "891b47605e1efce44c359031b964330d92e47984",
+      "proposedModules": [
+        "dotnet",
+        "ui",
+        "wpf",
+        "database",
+        "sqlserver",
+        "durable-files"
+      ],
+      "retainLocally": [
+        "Disc.Id and DiscIndex distinction",
+        "Complete-result publication, typed jump and grid geometry",
+        "Separate consent for desktop input and performance tests",
+        "Compiled architecture boundary tests"
+      ],
+      "files": [
+        {
+          "path": ".agents/prompts/onboarding.md",
+          "gitBlob": "4eba6535dd18ee4aa52b0ac062946e9cbbbd9268",
+          "disposition": "keepLocal"
+        },
+        {
+          "path": ".agents/skills/architecture-review/SKILL.md",
+          "gitBlob": "81b4df9ed6635c197177a972c88beb327e455d60",
+          "disposition": "reconcileWorkflow",
+          "legacyAiPathOccurrences": 13
+        },
+        {
+          "path": ".agents/skills/code-review/SKILL.md",
+          "gitBlob": "dcfe8a1e718775cdf0f90e33a92b5cd7d7c7486e",
+          "disposition": "reconcileWorkflow",
+          "legacyAiPathOccurrences": 10
+        },
+        {
+          "path": ".agents/skills/code-review/references/code-review-checks.md",
+          "gitBlob": "54992f62c7276561f4e4124ead003edbdf7f98dd",
+          "disposition": "reconcileWorkflow"
+        },
+        {
+          "path": ".agents/skills/documentation-refresh/SKILL.md",
+          "gitBlob": "a05abcc0ae7b0eb2f6ead94c6dcbe9e70dfbd546",
+          "disposition": "reconcileWorkflow",
+          "legacyAiPathOccurrences": 19
+        },
+        {
+          "path": ".agents/skills/handoff-generation/SKILL.md",
+          "gitBlob": "7eb444dc2479052bb32ef8758d4b11b4d52b5896",
+          "disposition": "reconcileWorkflow",
+          "legacyAiPathOccurrences": 8
+        },
+        {
+          "path": ".agents/skills/implementation-plan/SKILL.md",
+          "gitBlob": "327f831476747498220f0d4bf73a6d7ffd578369",
+          "disposition": "reconcileWorkflow",
+          "legacyAiPathOccurrences": 7
+        },
+        {
+          "path": ".agents/skills/plan-runner/SKILL.md",
+          "gitBlob": "4d73badd788b4d466090df92be42f157e0f4141a",
+          "disposition": "reconcileWorkflow",
+          "legacyAiPathOccurrences": 22
+        },
+        {
+          "path": ".agents/skills/refactor-planning/SKILL.md",
+          "gitBlob": "edf414df541bfb91f1b28c61ea72940f2086abb4",
+          "disposition": "reconcileWorkflow",
+          "legacyAiPathOccurrences": 23
+        },
+        {
+          "path": ".agents/skills/ui-review/SKILL.md",
+          "gitBlob": "4e4523d3e147467b723193a1f110310201a306ad",
+          "disposition": "reconcileWorkflow",
+          "legacyAiPathOccurrences": 7
+        },
+        {
+          "path": ".agents/standards/architecture-principles.md",
+          "gitBlob": "ced40ef9bb4c5280bf462aefbbbf55ed18515fad",
+          "disposition": "extractRules"
+        },
+        {
+          "path": ".agents/standards/coding-standards.md",
+          "gitBlob": "dc3ce2f97395d1e1380c55b93a3663670ac318ab",
+          "disposition": "extractRules"
+        },
+        {
+          "path": ".agents/standards/ui-mechanics.md",
+          "gitBlob": "9c958924d712efdc9226dc5fab6c4d101dd38ef9",
+          "disposition": "extractRules"
+        },
+        {
+          "path": "AGENTS.md",
+          "gitBlob": "067e5ce3ff3e9233851a6f6eb6c82f8677b92eeb",
+          "disposition": "keepLocal"
+        },
+        {
+          "path": "tests/Cadenza.Tests/ArchitectureBoundaryTests.cs",
+          "gitBlob": "04d780bcee3ea144bcb63117f7932a8f214688d8",
+          "disposition": "keepLocal"
+        }
+      ]
+    },
+    {
+      "repo": "rmannstaedt/chatgpt-project-archiver",
+      "branch": "main",
+      "revision": "e1a4bc10d486b730d726c9f033a0c284761233c4",
+      "proposedModules": [
+        "typescript",
+        "browser",
+        "ui",
+        "durable-files"
+      ],
+      "retainLocally": [
+        "Partial archive semantics and media identity",
+        "npm commands and Firefox checks"
+      ],
+      "files": [
+        {
+          "path": "package.json",
+          "gitBlob": "6ed8de9eb2919416afc57c363a30c199f90906d2",
+          "disposition": "keepLocal"
+        }
+      ]
+    }
+  ],
+  "fileCaseContract": {
+    "definition": "A single path in a prospective release change. Base is the pinned release, current is the local file and target is the chosen release. Letters represent distinct normalised contents. Null means missing. Reserved local paths are never release-owned. The whole update blocks before any write on Conflict or InvalidPackage. Retire presupposes a declared retirement in a complete validated release. A missing package file is an invalid package.",
+    "actions": [
+      "Add",
+      "Update",
+      "Retire",
+      "Unchanged",
+      "Preserve",
+      "Conflict",
+      "InvalidPackage"
+    ]
+  },
+  "fileCases": [
+    {
+      "id": "fresh-path",
+      "reservedLocal": false,
+      "base": null,
+      "current": null,
+      "target": "A",
+      "expected": "Add"
+    },
+    {
+      "id": "legacy-path",
+      "reservedLocal": false,
+      "base": null,
+      "current": "L",
+      "target": "A",
+      "expected": "Conflict"
+    },
+    {
+      "id": "legacy-even-if-identical",
+      "reservedLocal": false,
+      "base": null,
+      "current": "A",
+      "target": "A",
+      "expected": "Conflict"
+    },
+    {
+      "id": "repeat-apply",
+      "reservedLocal": false,
+      "base": "A",
+      "current": "A",
+      "target": "A",
+      "expected": "Unchanged"
+    },
+    {
+      "id": "upgrade-clean",
+      "reservedLocal": false,
+      "base": "A",
+      "current": "A",
+      "target": "B",
+      "expected": "Update"
+    },
+    {
+      "id": "local-edit",
+      "reservedLocal": false,
+      "base": "A",
+      "current": "L",
+      "target": "B",
+      "expected": "Conflict"
+    },
+    {
+      "id": "local-edit-without-new-version",
+      "reservedLocal": false,
+      "base": "A",
+      "current": "L",
+      "target": "A",
+      "expected": "Conflict"
+    },
+    {
+      "id": "manual-deletion",
+      "reservedLocal": false,
+      "base": "A",
+      "current": null,
+      "target": "B",
+      "expected": "Conflict"
+    },
+    {
+      "id": "retire-clean",
+      "reservedLocal": false,
+      "base": "A",
+      "current": "A",
+      "target": null,
+      "expected": "Retire"
+    },
+    {
+      "id": "retire-edited",
+      "reservedLocal": false,
+      "base": "A",
+      "current": "L",
+      "target": null,
+      "expected": "Conflict"
+    },
+    {
+      "id": "local-profile",
+      "reservedLocal": true,
+      "base": null,
+      "current": "P",
+      "target": null,
+      "expected": "Preserve"
+    },
+    {
+      "id": "companion-owned-by-project",
+      "reservedLocal": true,
+      "base": null,
+      "current": "C",
+      "target": null,
+      "expected": "Preserve"
+    },
+    {
+      "id": "package-targets-companion",
+      "reservedLocal": true,
+      "base": null,
+      "current": "C",
+      "target": "N",
+      "expected": "InvalidPackage"
+    },
+    {
+      "id": "unknown-user-file",
+      "reservedLocal": false,
+      "base": null,
+      "current": "U",
+      "target": null,
+      "expected": "Preserve"
+    }
+  ],
+  "scopeCaseContract": {
+    "definition": "Select requested review and automated test breadth independently, given a reviewable proposal. These cases test routing, never a pass verdict. Policies requiring Full on the final revision apply at final acceptance. An explicit Focused request with a binding Full requirement may be completed diagnostically, leaving acceptance pending. The request value Focused is an explicit upper limit in these examples. An outstanding requirement blocks acceptance. Only run a reviewer if this respects the requested scope.",
+    "defaults": "No mandatory rule, no unbounded impact, focused tests and no previous rejection. Omitted booleans are false. A general diagnostic request covers the whole solution. An automatic Full decision records its reason before the review starts."
+  },
+  "scopeCases": [
+    {
+      "id": "general-audit",
+      "purpose": "Diagnostic",
+      "conditions": {
+        "generalRequest": true
+      },
+      "expected": {
+        "reviewScope": "Full",
+        "testScope": "Focused",
+        "fullRequirementOutstanding": false
+      }
+    },
+    {
+      "id": "named-change",
+      "purpose": "Diagnostic",
+      "conditions": {
+        "request": "Focused"
+      },
+      "expected": {
+        "reviewScope": "Focused",
+        "testScope": "Focused",
+        "fullRequirementOutstanding": false
+      }
+    },
+    {
+      "id": "new-feature",
+      "purpose": "Implementation",
+      "conditions": {},
+      "expected": {
+        "reviewScope": "Focused",
+        "testScope": "Focused",
+        "fullRequirementOutstanding": false
+      }
+    },
+    {
+      "id": "shared-helper",
+      "purpose": "Implementation",
+      "conditions": {
+        "allTestsNeeded": true
+      },
+      "expected": {
+        "reviewScope": "Focused",
+        "testScope": "Full",
+        "fullRequirementOutstanding": false
+      }
+    },
+    {
+      "id": "test-selection-uncertain",
+      "purpose": "Implementation",
+      "conditions": {
+        "uncertainTestSelection": true
+      },
+      "expected": {
+        "reviewScope": "Focused",
+        "testScope": "Full",
+        "fullRequirementOutstanding": false
+      }
+    },
+    {
+      "id": "user-full",
+      "purpose": "Implementation",
+      "conditions": {
+        "request": "Full"
+      },
+      "expected": {
+        "reviewScope": "Full",
+        "testScope": "Focused",
+        "fullRequirementOutstanding": false
+      }
+    },
+    {
+      "id": "stage-policy",
+      "purpose": "Implementation",
+      "conditions": {
+        "stageRequiresFull": true
+      },
+      "expected": {
+        "reviewScope": "Full",
+        "testScope": "Focused",
+        "fullRequirementOutstanding": false
+      }
+    },
+    {
+      "id": "cross-project-but-bounded",
+      "purpose": "Implementation",
+      "conditions": {
+        "touchesMultipleProjects": true
+      },
+      "expected": {
+        "reviewScope": "Focused",
+        "testScope": "Focused",
+        "fullRequirementOutstanding": false
+      }
+    },
+    {
+      "id": "fundamental-change",
+      "purpose": "Implementation",
+      "conditions": {
+        "unboundedImpact": true,
+        "allTestsNeeded": true
+      },
+      "expected": {
+        "reviewScope": "Full",
+        "testScope": "Full",
+        "fullRequirementOutstanding": false
+      }
+    },
+    {
+      "id": "correction-after-rejection",
+      "purpose": "Correction",
+      "conditions": {
+        "previousFullRejected": true
+      },
+      "expected": {
+        "reviewScope": "Focused",
+        "testScope": "Focused",
+        "fullRequirementOutstanding": false
+      }
+    },
+    {
+      "id": "correction-with-release-rule",
+      "purpose": "Correction",
+      "conditions": {
+        "previousFullRejected": true,
+        "finalRequiresFull": true
+      },
+      "expected": {
+        "reviewScope": "Focused",
+        "testScope": "Focused",
+        "fullRequirementOutstanding": false
+      }
+    },
+    {
+      "id": "routine-closure",
+      "purpose": "Final",
+      "conditions": {},
+      "expected": {
+        "reviewScope": "Focused",
+        "testScope": "Focused",
+        "fullRequirementOutstanding": false
+      }
+    },
+    {
+      "id": "valid-retained-coverage",
+      "purpose": "Final",
+      "conditions": {
+        "previousFullRejected": true,
+        "retainedEvidenceValidated": true,
+        "allTestsNeeded": true
+      },
+      "expected": {
+        "reviewScope": "Focused",
+        "testScope": "Full",
+        "fullRequirementOutstanding": false
+      }
+    },
+    {
+      "id": "full-required-on-final-revision",
+      "purpose": "Final",
+      "conditions": {
+        "finalRequiresFull": true,
+        "allTestsNeeded": true
+      },
+      "expected": {
+        "reviewScope": "Full",
+        "testScope": "Full",
+        "fullRequirementOutstanding": false
+      }
+    },
+    {
+      "id": "explicit-bound",
+      "purpose": "Final",
+      "conditions": {
+        "request": "Focused",
+        "finalRequiresFull": true
+      },
+      "expected": {
+        "reviewScope": "Focused",
+        "testScope": "Focused",
+        "fullRequirementOutstanding": true
+      }
+    },
+    {
+      "id": "systemic-defect-at-closure",
+      "purpose": "Final",
+      "conditions": {
+        "unboundedImpact": true
+      },
+      "expected": {
+        "reviewScope": "Full",
+        "testScope": "Focused",
+        "fullRequirementOutstanding": false
+      }
+    }
+  ],
+  "modelCheck": {
+    "testType": "In-memory decision model using Git blob IDs and symbolic file versions. No filesystem installer, application tests or reviewer process exercised.",
+    "pathCasesPassed": 14,
+    "scopeCasesPassed": 16,
+    "observedAgainstSourceInventory": [
+      {
+        "repo": "rmannstaedt/AegisSync",
+        "existingPathsNeedingAdoption": 9,
+        "differentFromAegis": 0,
+        "localCompanionsPreserved": 8
+      },
+      {
+        "repo": "rmannstaedt/elenas-business-ledger",
+        "existingPathsNeedingAdoption": 9,
+        "differentFromAegis": 9,
+        "localCompanionsPreserved": 1
+      },
+      {
+        "repo": "rmannstaedt/Cadenza-Music-Library",
+        "existingPathsNeedingAdoption": 9,
+        "differentFromAegis": 9,
+        "localCompanionsPreserved": 0
+      },
+      {
+        "repo": "rmannstaedt/chatgpt-project-archiver",
+        "existingPathsNeedingAdoption": 0,
+        "differentFromAegis": 0,
+        "localCompanionsPreserved": 0
+      }
+    ],
+    "hypotheticalUpgrade": {
+      "assumptions": "Nine reconciled shared paths already under management in each .NET project. Upgrade plan-runner and add one new skill only to projects with the database module. Count only those skill paths.",
+      "results": [
+        {
+          "repo": "rmannstaedt/AegisSync",
+          "update": 1,
+          "unchanged": 8,
+          "addOptionalSkill": 0
+        },
+        {
+          "repo": "rmannstaedt/elenas-business-ledger",
+          "update": 1,
+          "unchanged": 8,
+          "addOptionalSkill": 1
+        },
+        {
+          "repo": "rmannstaedt/Cadenza-Music-Library",
+          "update": 1,
+          "unchanged": 8,
+          "addOptionalSkill": 1
+        }
+      ]
+    }
+  }
+}

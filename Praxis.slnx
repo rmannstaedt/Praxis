@@ -1,0 +1,49 @@
+<Solution>
+  <Folder Name="/Start here/">
+    <File Path="README.md" />
+    <File Path="Praxis-Handover.md" />
+    <File Path="Praxis-Start.txt" />
+    <File Path="AGENTS.md" />
+  </Folder>
+  <Folder Name="/Implementation plans/">
+    <File Path=".agents/implementation-plans/active/001-praxis-pilot.md" />
+  </Folder>
+  <Folder Name="/Design and sources/">
+    <File Path="docs/Engineering-Framework-Implementation.md" />
+    <File Path="docs/AegisSync-Review-Transfer.md" />
+    <File Path="docs/Source-Comparison.md" />
+    <File Path="docs/Pilot-Reconciliation.md" />
+  </Folder>
+  <Folder Name="/Pilot data/">
+    <File Path="docs/Engineering-Framework-Pilot.json" />
+  </Folder>
+  <Folder Name="/Pilot data/1.0.0/">
+    <File Path="fixtures/1.0.0/manifest.json" />
+    <File Path="fixtures/1.0.0/plan-runner.md" />
+    <File Path="fixtures/1.0.0/checks.md" />
+  </Folder>
+  <Folder Name="/Pilot data/1.1.0/">
+    <File Path="fixtures/1.1.0/manifest.json" />
+    <File Path="fixtures/1.1.0/plan-runner.md" />
+    <File Path="fixtures/1.1.0/verification.md" />
+    <File Path="fixtures/1.1.0/database-migration-review.md" />
+  </Folder>
+  <Folder Name="/PowerShell/">
+    <File Path="Framework.ps1" />
+    <File Path="New-PilotTarget.ps1" />
+    <File Path="Remove-PilotTarget.ps1" />
+    <File Path="src/Decisions.ps1" />
+    <File Path="src/Files.ps1" />
+    <File Path="src/Transaction.ps1" />
+    <File Path="src/Review.ps1" />
+  </Folder>
+  <Folder Name="/Tests/">
+    <File Path="tests/Run.ps1" />
+    <File Path="tests/Compare-Sources.ps1" />
+    <File Path="tests/P1.ps1" />
+    <File Path="tests/P2.ps1" />
+    <File Path="tests/Interrupt.ps1" />
+    <File Path="tests/P3.ps1" />
+    <File Path="tests/ReviewerFixture.ps1" />
+  </Folder>
+</Solution>

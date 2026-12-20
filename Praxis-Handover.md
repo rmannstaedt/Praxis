@@ -1,0 +1,66 @@
+# Praxis · Project handover
+
+**20 December 2026 · Ruben Mannstaedt · D:\Visual Studio\Praxis**
+
+## Start here
+
+Praxis is the agreed name for a reusable, versioned engineering framework for Codex. Ruben has created the project folder and a new Codex project. This handover carries the decisions from the original discussion into a fresh thread. No access to that thread is required.
+
+**The first deliverable is a working, isolated pilot.** Show that one shared skill can be installed and upgraded without changing a project’s private guidance. Then demonstrate that correcting a defect after a Full rejection can lead to Focused acceptance when the evidence and applicable rules permit it.
+
+The seed includes a documents-only Visual Studio solution. There is no production installer, registered skill, deployed gate or published framework release yet. The earlier assessment and proposal remain as written. Their embedded starter requests are historical. Use `Praxis-Start.txt` for this project.
+
+## What prompted the work
+
+AegisSync’s independent reviewer caught an interaction between two implementation stages after 1,919 automated tests passed. A submission could be refused without giving the caller enough information to choose a safe retry. That is why the reviewer must trace a change through its next consequential reader.
+
+Repeated whole-solution scans during corrections also cost time and consumed Codex allowance. Ruben wants the benefit of independent review at a cost proportionate to the affected behaviour. A reviewer may inspect the entire proposed tree even when its assignment is Focused.
+
+## Decisions to carry forward
+
+| Area | Agreement |
+| --- | --- |
+| Distribution | One shared source, versioned releases and a pinned local copy in every adopting project. A branch should retain its matching guidance. No background upgrades. |
+| Ownership | Manage individual paths through a manifest and lock. Preserve local rules, profiles, commands, plans, history, hooks and extra skills. Reserve each skill’s `references/project-guidance.md` for its project. |
+| Modularity | Keep core workflows common. Select technology modules from the project profile. Prefer one definition of each rule, with product examples in local guidance. |
+| Authority | Distinguish hard requirements, explicit project decisions, strong defaults and advice. An advisory preference alone cannot block acceptance. |
+| Upgrades | Compare pinned, current and incoming content before writing. Preview by default, apply explicitly, detect conflicts and interrupted writes, and support rollback. Repeating an unchanged installation must produce zero changes. |
+| Review | A separate read-only reviewer examines the actual proposal. The implementing agent owns fixes and verification. Ruben decides material product and architectural questions. |
+| Evidence | Tie each new acceptance decision to the exact proposal, policy and observed tests. Preserve unresolved findings. A previous receipt never certifies a new change. |
+| Integration | Reuse existing application controls until replacement parity is demonstrated. A prototype must not overwrite live project guidance. |
+
+## Full and Focused
+
+**Focused** is normal for features, fixes, plan stages, rework and named reviews. Follow consequences into unchanged callers, contracts, adapters, tests, failure paths and later readers. Bound the work by behaviour, even when it crosses several projects.
+
+**Full** covers the solution in the requested discipline. Use it for an explicit or general whole-solution request, a binding plan or release requirement, or a fundamental change whose impact cannot reliably be bounded. Record why every automatic escalation is needed. A rejection, a new reviewer session, many files, plan closure or a full test run is insufficient by itself.
+
+Keep purpose internal. Diagnostic analysis, implementation acceptance, correction verification and final acceptance can each have an appropriate scope. Select test breadth independently. If a user explicitly limits a review to Focused while release policy requires Full, honour that limit and leave the unmet requirement visible.
+
+After a Full rejection, check each blocker, inspect the correction and its downstream effects, and identify earlier evidence that still applies. Fresh Focused acceptance may close the work when all obligations are met. Require Full again if the exact final revision needs that verdict or new evidence warrants escalation. Never label a Focused check as Full.
+
+**Migration trap.** AegisSync already uses the field `scope` for a Git parent and proposed tree. Preserve this identity as `proposalId` when introducing `reviewScope`. Its historical closure trigger names one dated remediation plan. Its plan runner and several review descriptions also assume broad coverage. Reconcile all of these rules together.
+
+## What has already been established
+
+- AegisSync, the ledger and Cadenza share eight skill names. The eight entry points and the bundled code review checklist each have three different Git blobs. Reconcile nine paths across three projects, not nine separate skills.
+- The initial comparison identified 109 old `.ai/` references in Cadenza’s eight skill entry points. Check each link’s destination, since some standards differ between projects.
+- The supplied JSON identifies 78 selected files in four repositories. A prior in-memory model matched the 14 file cases and 16 review-routing cases. The new implementation must run them independently. No Windows installer, production gate or live reviewer has been tested by that model.
+- The proposed ninth workflow is project onboarding. Its purpose would be to inspect a checkout and propose a local profile. Keep it on the backlog until the basic installation and upgrade path works. The database migration skill is a separate example for testing optional modules.
+
+## Files and next action
+
+| File relative to the project root | Use |
+| --- | --- |
+| `AGENTS.md` | Working conventions for developing Praxis itself. |
+| `.agents/implementation-plans/active/001-praxis-pilot.md` | Current stages, completion criteria, test scenarios and progress log. |
+| `docs/Source-Comparison.md` | Proposed ownership decisions, links to the exact 27 workflow inputs and an index of supporting material. |
+| `docs/Engineering-Framework-Implementation.md` | Architecture, proposed PowerShell interface, release process and rollout. |
+| `docs/Engineering-Framework-Pilot.json` | Pinned file identities, proposed modules and test vectors. It is not an installation manifest. |
+| `docs/AegisSync-Review-Transfer.md` | Earlier assessment, review policy and motivating product cases. |
+| `Praxis.slnx` | Visual Studio solution containing the seed documents. |
+| `Praxis-Start.txt` | First message for a new Codex conversation. |
+
+Start with the comparison and the two independent decision functions. Use disposable Git repositories for the first installer run. Record failures, corrections and evidence in the plan so a fresh session can continue from the last verified step.
+
+Once the pilot works, test a real independent reviewer separately. Establish the shared release source, then adopt incrementally. The ledger is the first existing application candidate. Follow with Cadenza and use CodeWeave as the clean installation when available. Move AegisSync after its existing enforcement has been matched. Use the TypeScript Project Archiver to test portability. No application rollout is part of the opening task.

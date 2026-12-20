@@ -1,0 +1,62 @@
+# Praxis isolated pilot
+
+Run from the Praxis root on Windows with PowerShell 7 (tested with 7.6 and 7.7) and Git for Windows. Use a temporary volume that permits NTFS junctions. No test framework, account, global skill or hook setup is needed.
+
+```powershell
+Set-Location -LiteralPath 'D:\Visual Studio\Praxis'
+pwsh -NoProfile -File .\tests\Run.ps1
+```
+
+Expect 86 passes across 30 supplied cases, 29 installer tests and 27 simulated review tests. The test runner creates and cleans up its own repositories. Add `-Stage P1`, `-Stage P2` or `-Stage P3` for one stage. Run the separate read-only source audit with `pwsh -NoProfile -File .\tests\Compare-Sources.ps1` when all four sibling repositories are present. See the [reconciliation](docs/Pilot-Reconciliation.md) and [evidence and resume point](.agents/implementation-plans/active/001-praxis-pilot.md#verification-record).
+
+## Inspect one upgrade by hand
+
+Use the same PowerShell 7 session for the following commands. The helper creates a new Git repository in a uniquely named temporary workspace. The installer refuses other locations. The companion below belongs to the project.
+
+```powershell
+$project = .\New-PilotTarget.ps1
+$refs = Join-Path $project '.agents/skills/plan-runner/references'
+$null = New-Item -ItemType Directory -Path $refs -Force
+$local = Join-Path $refs 'project-guidance.md'
+Set-Content -LiteralPath $local -Value 'Keep the desktop free for the owner.'
+$original = (Get-FileHash -LiteralPath $local).Hash
+$lock = Join-Path $project '.agents/framework.lock.json'
+
+$first = .\Framework.ps1 Install -Project $project -Version 1.0.0 -Modules database
+$first.Steps | Format-Table action,path
+Test-Path -LiteralPath $lock
+.\Framework.ps1 Install -Project $project -Version 1.0.0 -Modules database -Apply -PreviewId $first.PreviewId
+$oldLock = (Get-FileHash -LiteralPath $lock).Hash
+```
+
+Expect three additions in preview and `False` for the lock before apply. The selected database module is pinned. Its skill arrives in the second release. Omit `-Modules database` on both initial commands to inspect the core-only path.
+
+```powershell
+$next = .\Framework.ps1 Install -Project $project -Version 1.1.0
+$next.Steps | Format-Table action,path
+.\Framework.ps1 Install -Project $project -Version 1.1.0 -Apply -PreviewId $next.PreviewId
+Get-Content -LiteralPath $lock
+git --no-optional-locks -c core.fsmonitor=false -C $project status --short --untracked-files=all
+(Get-FileHash -LiteralPath $local).Hash -eq $original
+$repeat = .\Framework.ps1 Install -Project $project -Version 1.1.0
+(.\Framework.ps1 Install -Project $project -Version 1.1.0 -Apply -PreviewId $repeat.PreviewId).ChangeCount
+```
+
+Expect five changes with database or four with core alone. The runner and lock update, `checks.md` retires, and `verification.md` arrives. Git lists untracked files because the pilot never stages or commits. The companion comparison returns `True` and the repeat returns `0`.
+
+```powershell
+$undo = .\Framework.ps1 Rollback -Project $project
+$undo.Steps | Format-Table action,path
+.\Framework.ps1 Rollback -Project $project -Apply -PreviewId $undo.PreviewId
+(Get-FileHash -LiteralPath $lock).Hash -eq $oldLock
+(Get-FileHash -LiteralPath $local).Hash -eq $original
+.\Remove-PilotTarget.ps1 -Project $project
+```
+
+Both comparisons should return `True`. The last command removes the entire disposable workspace including its recovery data. Run it only when finished inspecting the target.
+
+## Operating limits
+
+- `Install` handles initial installation and upgrades between the two supplied fixtures. The module selection is fixed on the first install. The manifests list the only managed payloads. Keep both versions available. Managed text is UTF-8 with CRLF normalized to LF for comparisons. Preview IDs also cover the original bytes. A conflict or stale ID requires another inspection.
+- `Rollback` reverses the most recent nonempty transaction. `Recover` handles an interrupted transaction. Preview it with `$repair = .\Framework.ps1 Recover -Project $project`, inspect `$repair.Steps` and `$repair.Conflicts`, then use `.\Framework.ps1 Recover -Project $project -Apply -PreviewId $repair.PreviewId`. A divergent edit stays in place. Save it separately and reconcile against the recorded transaction before retrying. Empty directories can remain. Recovery assumes intact private workspace files and a cooperative local filesystem.
+- Review output is simulated. The fixture runs small PowerShell checks against a model of ownership, retry and prior receipts. Proposal identities use a fixed synthetic parent and a content hash. Each attempt gets a fresh run ID. The session keeps findings and evidence in memory. No product build, live reviewer, hook, independent acceptance or release action occurs.
