@@ -1,6 +1,6 @@
 # Praxis
 
-**Windows project manager.** Open `artifacts/Installer/Praxis.Installer.exe` to see the project checklist, installed versions and available updates. The local package can archive and replace existing engineering skills, roll back upgrades and restore the original skills and guidance when rolling back a first adoption. [Installer guide](installer/README.md) · [AegisSync trial](.agents/implementation-plans/active/003-praxis-shared-framework.md#full-adoption-rollback)
+**Praxis v1.0 RC1** uses the framework version `1.0.0-rc.1`. Open `artifacts/Installer/Praxis.Installer.exe` to see the project checklist, installed versions and available updates. The local package can archive and replace existing engineering skills, roll back upgrades and restore the original skills and guidance when rolling back a first adoption. [Installer guide](installer/README.md) · [RC1 verification](.agents/implementation-plans/active/003-praxis-shared-framework.md#praxis-v10-rc1)
 
 ## Shared framework candidate
 

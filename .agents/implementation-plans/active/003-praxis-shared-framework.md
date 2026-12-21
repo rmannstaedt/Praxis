@@ -249,6 +249,14 @@ The final correction validates both earlier declaration formats when reading an 
 
 **Independent Focused review passed with zero blockers.** Decision `dc9c1bd5bdab48eea1ec095e344452bb` applies to tree `00889cefcf282a3356cb3ddc0bfe149320e862e5` and executable SHA-256 `6E458BAE8890494B0BF6CE6FCC07C8D83323FE338A80CE633A426B3F5A385FFC`. It closed the remaining compatibility finding and retained the five earlier resolutions. The reviewer used the automated, packaged-engine and preceding desktop evidence. The final executable's supplemental desktop run is in `Praxis-Lab/AegisSync-Adoption/Focused-Journal-Desktop`. [Final Focused decision](../../../artifacts/full-adoption-journal/Review/decision.json)
 
+## Praxis v1.0 RC1
+
+The local release candidate uses `1.0.0-rc.1` for the framework catalogue, generated manifest and Windows installer version. Its manifest SHA-256 is `03F6B10CA7A01D1316F2ED10AC38E26C5B3AE6C23993DD49E850B89C40250961`. The Windows x64 executable SHA-256 is `F951D1355E777F5E9AAA65CBCE1897CA2C2209A04ACCD55E2C1AE1986379811A`. [Candidate manifest](../../../artifacts/candidate-0d754c49534141aea241fb8e8096af76/manifest.json)
+
+The installer allows the original `0.1.0-alpha.1` pin to upgrade to the bundled RC1 after verifying the prior manifest, lock and file hashes. The packaged engines performed the earlier adoption, the RC1 upgrade and both rollbacks in a disposable Git project. The upgrade changed only the catalogue and lock. Rollback restored the alpha installation byte-for-byte, then restored the project's original skills and guidance. A fresh RC1 adoption also rolled back cleanly. [Packaged upgrade verification](../../../artifacts/rc1-verification/Packaged-upgrade.json)
+
+**54 installer tests, 104 pilot tests and 76 framework compatibility checks passed.** Repeated bundle builds also produced the same manifest and passed the 14 candidate refusal checks. The independent Focused result above remains attached to the preceding exact alpha package. [RC1 installer tests](../../../artifacts/rc1-verification/RC1.trx)
+
 ## Next step
 
-The Ledger development copy is ready for use in a fresh Codex session. The AegisSync rollback trial ended in its pre-Praxis state. The corrected local package passed Focused review. Further project adoption and release acceptance remain separate decisions.
+The Ledger development copy remains on its original alpha pin. The AegisSync rollback trial ended in its pre-Praxis state. RC1 is built and locally verified. Project adoption and release acceptance remain separate decisions.

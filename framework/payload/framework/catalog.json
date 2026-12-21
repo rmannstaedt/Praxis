@@ -1,5 +1,5 @@
 {
-  "frameworkVersion": "0.1.0-alpha.1",
+  "frameworkVersion": "1.0.0-rc.1",
   "schemaVersion": 1,
   "contracts": {
     "manifest": 1,
