@@ -1,0 +1,2115 @@
+diff --git a/src/AegisSync.Application/Services/DestinationVolumeStagingPaths.cs b/src/AegisSync.Application/Services/DestinationVolumeStagingPaths.cs
+index 75b5801..2a522d7 100644
+--- a/src/AegisSync.Application/Services/DestinationVolumeStagingPaths.cs
++++ b/src/AegisSync.Application/Services/DestinationVolumeStagingPaths.cs
+@@ -6,14 +6,20 @@ public static class DestinationVolumeStagingPaths
+     public const string StagingRootFolderName = ".AegisSyncStaging";
+ 
+     public static string ResolveStagingRoot(
+-        string finalDestinationPath, string? configuredStagingRoot = null, IFileSystem? fileSystem = null)
++        string finalDestinationPath, string? configuredStagingRoot = null, IFileSystem? fileSystem = null) =>
++        ResolveStagingRoot(finalDestinationPath, configuredStagingRoot, fileSystem, null);
++
++    internal static string ResolveStagingRoot(
++        string finalDestinationPath, string? configuredStagingRoot, IFileSystem? fileSystem, Action? requireAccess)
+     {
+         var target = Path.GetFullPath(finalDestinationPath);
+         var directory = Path.GetDirectoryName(target) ?? target;
++        requireAccess?.Invoke();
+         var destination = fileSystem?.ResolveStorageLocation(directory) ?? FileSystemStorageLocation.FromPath(directory);
+         if (!string.IsNullOrWhiteSpace(configuredStagingRoot))
+         {
+             var configured = Path.GetFullPath(configuredStagingRoot);
++            requireAccess?.Invoke();
+             var staging = fileSystem?.ResolveStorageLocation(configured) ?? FileSystemStorageLocation.FromPath(configured);
+             if (!string.Equals(destination.VolumeKey, staging.VolumeKey, StringComparison.OrdinalIgnoreCase))
+             {
+diff --git a/src/AegisSync.Application/Services/EndpointFinalization.cs b/src/AegisSync.Application/Services/EndpointFinalization.cs
+index 67ab5b2..62a5a69 100644
+--- a/src/AegisSync.Application/Services/EndpointFinalization.cs
++++ b/src/AegisSync.Application/Services/EndpointFinalization.cs
+@@ -6,6 +6,29 @@ internal sealed class EndpointFinalization(
+ {
+     private const int IntentVersion = 2;
+ 
++    // Any synchronous probe can outlast the remaining lock or recovery window.
++    // Check access at the start of each operation, even within a compound condition.
++    private readonly struct RecoveryProbes(IFileSystem files, Action? requireAccess)
++    {
++        public bool Exists(string path)
++        {
++            requireAccess?.Invoke();
++            return files.FileExists(path);
++        }
++
++        public FileObjectIdentity? Identity(string path)
++        {
++            requireAccess?.Invoke();
++            return files.TryGetFileIdentity(path);
++        }
++
++        public FileMetadataSnapshot? Metadata(string path)
++        {
++            requireAccess?.Invoke();
++            return files.TryGetMetadata(path);
++        }
++    }
++
+     internal static string BackupPath(string stagedPath) => stagedPath + ".aegissync-replaced";
+ 
+     public Task<EndpointFinalizationIntent?> ReadAsync(
+@@ -15,7 +38,7 @@ internal sealed class EndpointFinalization(
+     // Null means that the staged file still owns the verified identity and may be reverified.
+     public async Task<RecoveryResult?> RecoverAsync(
+         EndpointFinalizationIntent? intent, EndpointWorkRequest request, string? actionId, int attempt,
+-        CancellationToken cancellationToken)
++        CancellationToken cancellationToken, Action? requireAccess = null)
+     {
+         if (intent is null)
+             return null;
+@@ -30,19 +53,21 @@ internal sealed class EndpointFinalization(
+             return new("The finalization intent does not match the authorized work. Both paths were preserved.");
+         }
+ 
+-        if (fileSystem.FileExists(intent.StagedPath))
++        var probes = new RecoveryProbes(fileSystem, requireAccess);
++        if (probes.Exists(intent.StagedPath))
+         {
+-            if (fileSystem.TryGetFileIdentity(intent.StagedPath) != intent.StagedIdentity ||
+-                fileSystem.TryGetMetadata(intent.StagedPath) != new FileMetadataSnapshot(intent.Size, intent.StagedLastModifiedUtc))
++            if (probes.Identity(intent.StagedPath) != intent.StagedIdentity ||
++                probes.Metadata(intent.StagedPath) != new FileMetadataSnapshot(intent.Size, intent.StagedLastModifiedUtc))
+                 return new("The staged file changed after verification. Both paths were preserved.");
+ 
+             var backup = BackupPath(intent.StagedPath);
+-            if (intent.Mode == FinalizationMode.Overwrite && fileSystem.FileExists(backup))
++            if (intent.Mode == FinalizationMode.Overwrite && probes.Exists(backup))
+             {
+-                if (fileSystem.FileExists(intent.DestinationPath) || !await DisplacedDestinationMatchesAsync(intent, cancellationToken))
++                if (probes.Exists(intent.DestinationPath) || !await DisplacedDestinationMatchesAsync(intent, cancellationToken, requireAccess))
+                     return new($"An interrupted replacement needs inspection. The backup was preserved at '{backup}'.");
+ 
+                 // Finish rolling back a replacement that moved only the prior destination before interruption.
++                requireAccess?.Invoke();
+                 try
+                 {
+                     fileSystem.MoveOnSameVolume(backup, intent.DestinationPath, overwrite: false, intent.PriorDestinationIdentity);
+@@ -53,23 +78,25 @@ internal sealed class EndpointFinalization(
+                 }
+             }
+ 
+-            if (CurrentDestinationMatches(request, intent.PriorDestinationIdentity))
++            if (CurrentDestinationMatches(request, intent.PriorDestinationIdentity, requireAccess))
+                 return null;
+ 
+             return new("The staged file or prior destination changed after verification. Both paths were preserved.");
+         }
+ 
+-        if (fileSystem.TryGetFileIdentity(intent.DestinationPath) != intent.StagedIdentity ||
+-            fileSystem.TryGetMetadata(intent.DestinationPath)?.SizeBytes != intent.Size)
++        if (probes.Identity(intent.DestinationPath) != intent.StagedIdentity ||
++            probes.Metadata(intent.DestinationPath)?.SizeBytes != intent.Size)
+         {
+             return new("The staged file is gone and the final file cannot be attributed to this rename. The destination was preserved.");
+         }
+ 
+-        if (!await DisplacedDestinationMatchesAsync(intent, cancellationToken))
++        if (!await DisplacedDestinationMatchesAsync(intent, cancellationToken, requireAccess))
+             return new($"The displaced destination could not be verified. Inspect '{BackupPath(intent.StagedPath)}'.");
+ 
++        requireAccess?.Invoke();
+         var hash = await hashes.ComputeAsync(intent.DestinationPath, cancellationToken);
+         cancellationToken.ThrowIfCancellationRequested();
++        requireAccess?.Invoke();
+         if (hash.Status != FileStatus.Ok ||
+             !string.Equals(hash.Hash, intent.Checksum, StringComparison.OrdinalIgnoreCase) ||
+             !fileSystem.TrySetLastModifiedUtc(intent.DestinationPath, intent.StagedIdentity, intent.LastModifiedUtc))
+@@ -148,7 +175,8 @@ internal sealed class EndpointFinalization(
+     }
+ 
+     // Called only after success is durable, so restarting an unsettled rename still has both identities.
+-    public async Task TryReleaseDisplacedFileAsync(string jobsRoot, EndpointWorkRequest request, string? actionId)
++    public async Task TryReleaseDisplacedFileAsync(string jobsRoot, EndpointWorkRequest request, string? actionId,
++        Action? requireAccess = null)
+     {
+         if (request.FinalizationMode != FinalizationMode.Overwrite)
+             return;
+@@ -157,10 +185,14 @@ internal sealed class EndpointFinalization(
+         try
+         {
+             var intent = await ReadAsync(jobsRoot, request, actionId, CancellationToken.None);
++            requireAccess?.Invoke();
+             if (intent is { Version: IntentVersion, PriorDestinationIdentity: { } identity } &&
+                 string.Equals(intent.StagedPath, request.StagedPayloadPath, StringComparison.OrdinalIgnoreCase) &&
+-                intent.Authorization == request.Authorization && await DisplacedDestinationMatchesAsync(intent, CancellationToken.None))
++                intent.Authorization == request.Authorization && await DisplacedDestinationMatchesAsync(intent, CancellationToken.None, requireAccess))
++            {
++                requireAccess?.Invoke();
+                 fileSystem.TryDeleteVerifiedFile(path, identity);
++            }
+         }
+         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
+         {
+@@ -168,18 +200,24 @@ internal sealed class EndpointFinalization(
+         }
+     }
+ 
+-    private async Task<bool> DisplacedDestinationMatchesAsync(EndpointFinalizationIntent intent, CancellationToken ct)
++    private async Task<bool> DisplacedDestinationMatchesAsync(EndpointFinalizationIntent intent, CancellationToken ct,
++        Action? requireAccess = null)
+     {
+         if (intent.Mode != FinalizationMode.Overwrite)
+             return true;
+ 
++        var probes = new RecoveryProbes(fileSystem, requireAccess);
+         var backup = BackupPath(intent.StagedPath);
+-        return intent.PriorDestinationIdentity is not null &&
+-            fileSystem.TryGetFileIdentity(backup) == intent.PriorDestinationIdentity &&
+-            fileSystem.TryGetMetadata(backup) is { } metadata &&
+-            metadata.SizeBytes == intent.ExpectedDestinationSize &&
+-            metadata.LastModifiedUtc == intent.ExpectedDestinationLastModifiedUtc &&
+-            (intent.ExpectedDestinationChecksum is not { } hash || await HasChecksumAsync(backup, hash, ct));
++        if (intent.PriorDestinationIdentity is null ||
++            probes.Identity(backup) != intent.PriorDestinationIdentity ||
++            probes.Metadata(backup) is not { } metadata ||
++            metadata.SizeBytes != intent.ExpectedDestinationSize ||
++            metadata.LastModifiedUtc != intent.ExpectedDestinationLastModifiedUtc)
++            return false;
++        if (intent.ExpectedDestinationChecksum is not { } hash)
++            return true;
++        requireAccess?.Invoke();
++        return await HasChecksumAsync(backup, hash, ct);
+     }
+ 
+     private async Task<bool> HasChecksumAsync(string path, string expected, CancellationToken ct, bool precommit = false)
+@@ -189,15 +227,17 @@ internal sealed class EndpointFinalization(
+         return outcome.Status == FileStatus.Ok && string.Equals(outcome.Hash, expected, StringComparison.OrdinalIgnoreCase);
+     }
+ 
+-    private bool CurrentDestinationMatches(EndpointWorkRequest request, FileObjectIdentity? previous)
++    private bool CurrentDestinationMatches(EndpointWorkRequest request, FileObjectIdentity? previous,
++        Action? requireAccess = null)
+     {
++        var probes = new RecoveryProbes(fileSystem, requireAccess);
+         if (request.FinalizationMode == FinalizationMode.CreateNew)
+-            return previous is null && !fileSystem.FileExists(request.DestinationPath!);
++            return previous is null && !probes.Exists(request.DestinationPath!);
+ 
+         var path = request.DestinationPath!;
+         return request.FinalizationMode == FinalizationMode.Overwrite &&
+-            previous is not null && fileSystem.TryGetFileIdentity(path) == previous &&
+-            fileSystem.TryGetMetadata(path) is { } metadata &&
++            previous is not null && probes.Identity(path) == previous &&
++            probes.Metadata(path) is { } metadata &&
+             request.ExpectedDestinationSizeBytes == metadata.SizeBytes &&
+             request.ExpectedDestinationLastModifiedUtc == metadata.LastModifiedUtc;
+     }
+diff --git a/src/AegisSync.Application/Services/EndpointItemEvidence.cs b/src/AegisSync.Application/Services/EndpointItemEvidence.cs
+index 25dc0bc..e134573 100644
+--- a/src/AegisSync.Application/Services/EndpointItemEvidence.cs
++++ b/src/AegisSync.Application/Services/EndpointItemEvidence.cs
+@@ -27,10 +27,12 @@ internal sealed class EndpointItemEvidence(IEndpointItemEvidenceStore artifacts,
+             : null;
+ 
+     public async Task<EndpointWorkItemState?> ReadAsync(string root, EndpointWorkRequest request,
+-        EndpointWorkItem item, CancellationToken ct, IPathAllowlist? recoveryPolicy = null, bool duringWork = false)
++        EndpointWorkItem item, CancellationToken ct, IPathAllowlist? recoveryPolicy = null, bool duringWork = false,
++        Action? requireAccess = null)
+     {
+         var path = EndpointJobLayout.EndpointWorkItemStatePath(root, request.OperationId.Value, item.ActionId);
+         var state = await artifacts.TryReadItemStateAsync(path, ct);
++        requireAccess?.Invoke();
+         if (state is null)
+             return null;
+ 
+@@ -75,8 +77,8 @@ internal sealed class EndpointItemEvidence(IEndpointItemEvidenceStore artifacts,
+             {
+                 // Recheck local policy after restart. Expired requests have no authority to probe payload paths.
+                 var location = recoveryPolicy is not null && state.LockedSinceUtc is null &&
+-                    paths.DestinationProblem(request, item, recoveryPolicy) is null
+-                        ? RetainedLocation(files, item.StagedPayloadPath!, failed) : null;
++                    paths.DestinationProblem(request, item, recoveryPolicy, requireAccess) is null
++                        ? RetainedLocation(files, item.StagedPayloadPath!, failed, requireAccess) : null;
+                 state = state with
+                 {
+                     FailedPayloadSettled = true,
+@@ -135,9 +137,11 @@ internal sealed class EndpointItemEvidence(IEndpointItemEvidenceStore artifacts,
+     internal static string FailedPath(string root, EndpointOperationId operation, string actionId) =>
+         Path.Combine(root, EndpointJobLayout.FailedDir, operation.Value, actionId + ".payload.aegissync-failed");
+ 
+-    internal static string? RetainedLocation(IFileSystem files, string stage, string archive)
++    internal static string? RetainedLocation(IFileSystem files, string stage, string archive, Action? requireAccess = null)
+     {
++        requireAccess?.Invoke();
+         var staged = files.FileExists(stage);
++        requireAccess?.Invoke();
+         var archived = files.FileExists(archive);
+         return staged == archived ? null : staged ? stage : archive;
+     }
+diff --git a/src/AegisSync.Application/Services/EndpointLockDeadline.cs b/src/AegisSync.Application/Services/EndpointLockDeadline.cs
+index 02bc292..34df888 100644
+--- a/src/AegisSync.Application/Services/EndpointLockDeadline.cs
++++ b/src/AegisSync.Application/Services/EndpointLockDeadline.cs
+@@ -10,6 +10,13 @@ internal static class EndpointLockDeadline
+     internal static bool Expired(EndpointWorkItemState state, DateTimeOffset now, WaitLimits waits) =>
+         state.LockedSinceUtc is { } since && now >= For(since, state.RecordWait, waits);
+ 
++    internal static DateTimeOffset ClampRetry(EndpointWorkItemState? state, DateTimeOffset next, WaitLimits waits)
++    {
++        if (state?.LockedSinceUtc is not { } since) return next;
++        var deadline = For(since, state.RecordWait, waits);
++        return deadline < next ? deadline : next;
++    }
++
+     private static DateTimeOffset For(DateTimeOffset since, TransferRecordWait? record, WaitLimits waits)
+     {
+         if (record is null)
+diff --git a/src/AegisSync.Application/Services/EndpointMirrorWork.cs b/src/AegisSync.Application/Services/EndpointMirrorWork.cs
+index 31fca57..710c122 100644
+--- a/src/AegisSync.Application/Services/EndpointMirrorWork.cs
++++ b/src/AegisSync.Application/Services/EndpointMirrorWork.cs
+@@ -8,15 +8,19 @@ internal sealed class EndpointMirrorWork(
+     private IMirrorFileSystem MirrorFileSystem => fileSystem as IMirrorFileSystem
+         ?? throw new NotSupportedException("This endpoint does not support verified mirror filesystem operations.");
+ 
+-    public IDisposable? PinSourceRoot(EndpointWorkRequest request, IPathAllowlist policy)
++    public IDisposable? PinSourceRoot(EndpointWorkRequest request, IPathAllowlist policy, Action requireAccess)
+     {
++        requireAccess();
+         CheckAllowed(request.RootPath!, policy);
+         if (request.ExpectedSyncRoot is not null)
+         {
+-            EndpointSyncRoot.Require(fileSystem, request, policy, mustBePresent: false);
++            requireAccess();
++            EndpointSyncRoot.Require(fileSystem, request, policy, mustBePresent: false, requireAccess: requireAccess);
++            requireAccess();
+             if (MirrorFileSystem.InspectMirrorPath(request.RootPath!) == MirrorPathKind.Missing)
+                 return null;
+         }
++        requireAccess();
+         return MirrorFileSystem.PinMirrorDirectory(request.RootPath!);
+     }
+ 
+@@ -88,17 +92,25 @@ internal sealed class EndpointMirrorWork(
+ 
+     // Cancellation settles a recorded disposal without starting another mutation.
+     public async Task<MirrorResult?> ObserveInterruptedAsync(string jobsRoot, EndpointWorkRequest request, EndpointWorkItem item,
+-        IPathAllowlist policy, CancellationToken cancellationToken)
++        IPathAllowlist policy, CancellationToken cancellationToken, Action requireAccess)
+     {
++        requireAccess();
+         var path = ResolveTarget(request, item, policy);
+         var intent = await ReadIntentAsync(jobsRoot, request, item, path, cancellationToken);
++        requireAccess();
+         EndpointSyncRoot.Require(fileSystem, request, policy, mustBePresent: false,
+-            settledRemoval: intent is not null && item.RelativePath == "." && item.MirrorAction == SyncActionType.RemoveEmptyDirectory);
++            settledRemoval: intent is not null && item.RelativePath == "." && item.MirrorAction == SyncActionType.RemoveEmptyDirectory,
++            requireAccess: requireAccess);
++        requireAccess();
+         if (item.MirrorAction == SyncActionType.CreateDirectory)
+-            return intent is not null && request.ExpectedSyncRoot is not null &&
+-                MirrorFileSystem.InspectMirrorPath(path) == MirrorPathKind.Directory &&
+-                MirrorFileSystem.ReadMirrorDirectoryIdentity(path) == intent.Identity
++        {
++            if (intent is null || request.ExpectedSyncRoot is null ||
++                MirrorFileSystem.InspectMirrorPath(path) != MirrorPathKind.Directory)
++                return null;
++            requireAccess();
++            return MirrorFileSystem.ReadMirrorDirectoryIdentity(path) == intent.Identity
+                 ? new(path, null, "Created the reviewed destination directory.") : null;
++        }
+         if (intent is null || MirrorFileSystem.InspectMirrorPath(path) != MirrorPathKind.Missing)
+             return null;
+         if (item.MirrorAction == SyncActionType.RemoveEmptyDirectory)
+@@ -222,6 +234,11 @@ internal sealed class EndpointMirrorWork(
+             throw new IOException($"Destination file '{path}' no longer matches the reviewed checksum.");
+     }
+ 
++    // Expired claims may consult only the journal. Never resolve a target to decide if an intent exists.
++    internal async Task<bool> HasIntentAsync(string jobsRoot, EndpointWorkRequest request,
++        EndpointWorkItem item, CancellationToken ct) =>
++        await artifacts.TryReadMirrorIntentAsync(IntentPath(jobsRoot, request, item), ct) is not null;
++
+     private async Task<EndpointMirrorIntent?> ReadIntentAsync(string jobsRoot, EndpointWorkRequest request,
+         EndpointWorkItem item, string target, CancellationToken cancellationToken)
+     {
+diff --git a/src/AegisSync.Application/Services/EndpointPayloadAccess.cs b/src/AegisSync.Application/Services/EndpointPayloadAccess.cs
+index f3504b0..21ee07f 100644
+--- a/src/AegisSync.Application/Services/EndpointPayloadAccess.cs
++++ b/src/AegisSync.Application/Services/EndpointPayloadAccess.cs
+@@ -7,6 +7,28 @@ internal sealed class EndpointPayloadAccess(IFileSystem files, IHashCalculator h
+     internal FileMetadataSnapshot? Metadata(string path) => Inspect(path, () => files.TryGetMetadata(path));
+     internal FileObjectIdentity? Identity(string path) => Inspect(path, () => files.TryGetFileIdentity(path));
+ 
++    // A prior destination intent may already represent a rename. Keep its accesses in recovery.
++    internal IDisposable PinDirectory(string path, bool recovering)
++    {
++        IDisposable Pin() => EndpointSyncRoot.FileSystem(files).PinMirrorDirectory(path);
++        return recovering ? Pin() : Inspect(path, Pin);
++    }
++
++    internal IDisposable PinSource(string path) =>
++        Inspect(path, () => EndpointSyncRoot.FileSystem(files).PinSyncFile(path));
++
++    internal void RequireCopyRoot(EndpointWorkRequest request, IPathAllowlist policy, bool recovering)
++    {
++        if (request.ExpectedSyncRoot is null) return;
++        bool Check()
++        {
++            EndpointSyncRoot.Require(files, request, policy, mustBePresent: true);
++            return true;
++        }
++        if (recovering) Check();
++        else Inspect(request.RootPath!, Check);
++    }
++
+     internal void EnsureDirectory(string path) =>
+         Inspect(path, () => { files.EnsureEndpointPayloadDirectory(path); return true; });
+ 
+diff --git a/src/AegisSync.Application/Services/EndpointPayloadPaths.cs b/src/AegisSync.Application/Services/EndpointPayloadPaths.cs
+index 6b84feb..c675b00 100644
+--- a/src/AegisSync.Application/Services/EndpointPayloadPaths.cs
++++ b/src/AegisSync.Application/Services/EndpointPayloadPaths.cs
+@@ -3,16 +3,19 @@ namespace AegisSync.Application;
+ // Live transfers and interrupted preservation use the same local authorization and volume checks.
+ internal sealed class EndpointPayloadPaths(DestinationStagingRoots roots, IFileSystem files)
+ {
+-    public string? DestinationProblem(EndpointWorkRequest request, EndpointWorkItem item, IPathAllowlist policy) =>
++    public string? DestinationProblem(EndpointWorkRequest request, EndpointWorkItem item, IPathAllowlist policy,
++        Action? requireAccess = null) =>
+         !policy.IsAllowed(item.DestinationPath!) ? "Destination path is outside endpoint path policy."
+-            : StagingProblem(request, item.DestinationPath!, item.StagedPayloadPath!, policy);
++            : StagingProblem(request, item.DestinationPath!, item.StagedPayloadPath!, policy, requireAccess);
+ 
+-    public string? StagingProblem(EndpointWorkRequest request, string destination, string stage, IPathAllowlist policy)
++    public string? StagingProblem(EndpointWorkRequest request, string destination, string stage, IPathAllowlist policy,
++        Action? requireAccess = null)
+     {
++        requireAccess?.Invoke();
+         if (policy.RestrictedModeEnabled && !policy.IsAllowed(stage))
+             return "Staged payload is outside endpoint path policy.";
+         var root = DestinationVolumeStagingPaths.ResolveStagingRoot(destination,
+-            roots.GetConfiguredRoot(request.DestinationEndpointId?.Value), files);
++            roots.GetConfiguredRoot(request.DestinationEndpointId?.Value), files, requireAccess);
+         return new PathAllowlist([root]).IsAllowed(stage) ? null
+             : $"Staged payload is outside expected staging root '{root}'.";
+     }
+diff --git a/src/AegisSync.Application/Services/EndpointPreparationWork.cs b/src/AegisSync.Application/Services/EndpointPreparationWork.cs
+index 89f0188..1c62b43 100644
+--- a/src/AegisSync.Application/Services/EndpointPreparationWork.cs
++++ b/src/AegisSync.Application/Services/EndpointPreparationWork.cs
+@@ -11,13 +11,16 @@ internal sealed class EndpointPreparationWork(
+             : EndpointVolumeWorkLaneKind.MetadataEnumeration;
+ 
+     public async Task<PreparationResult?> ExecuteAsync(string jobsRoot, EndpointWorkRequest request, CancellationToken ct,
+-        Func<TimeSpan, Task> yieldLane, Action requireRecoveryWindow)
++        Func<TimeSpan, Task> yieldLane, Action requireRecoveryWindow, Action checkRootDeadline, Func<Task> acquired)
+     {
+         var mirror = request.TrackSyncRoot
+             ? fs as IMirrorFileSystem ?? throw new NotSupportedException("Verified root tracking is unavailable.")
+             : null;
++        if (mirror is not null) checkRootDeadline();
+         var observedRoot = mirror?.ObserveSyncRoot(request.RootPath!);
++        if (observedRoot?.Present == true) checkRootDeadline();
+         using var rootLease = observedRoot?.Present == true ? mirror!.PinMirrorDirectory(request.RootPath!) : null;
++        if (mirror is not null) await acquired();
+         var rootExists = observedRoot?.Present ?? fs.DirectoryExists(request.RootPath!);
+         if (!rootExists && !request.AllowMissingAsEmpty)
+             return null;
+diff --git a/src/AegisSync.Application/Services/EndpointSourceFailureReader.cs b/src/AegisSync.Application/Services/EndpointSourceFailureReader.cs
+index 412b07a..869e3bf 100644
+--- a/src/AegisSync.Application/Services/EndpointSourceFailureReader.cs
++++ b/src/AegisSync.Application/Services/EndpointSourceFailureReader.cs
+@@ -33,7 +33,7 @@ internal sealed class EndpointSourceFailureReader(IEndpointWorkArtifactStore art
+             string.Equals(state.FinalDestinationPath, item.SourcePathView?.DestinationPath ?? item.DestinationPath,
+                 StringComparison.OrdinalIgnoreCase))
+         {
+-            SourceDeferred = state.LockedSinceUtc is not null;
++            SourceDeferred = state.LockedSinceUtc is not null || state.Status == EndpointWorkItemStatus.WaitingForStorage;
+             if (state.Status == EndpointWorkItemStatus.Cancelled)
+                 return Negative(item, EndpointOperationStatus.Cancelled, EndpointFailureKind.Cancelled,
+                     state.LastFailureMessage, state.AttemptCount);
+diff --git a/src/AegisSync.Application/Services/EndpointSyncRoot.cs b/src/AegisSync.Application/Services/EndpointSyncRoot.cs
+index 392a853..d1ae27b 100644
+--- a/src/AegisSync.Application/Services/EndpointSyncRoot.cs
++++ b/src/AegisSync.Application/Services/EndpointSyncRoot.cs
+@@ -7,13 +7,14 @@ internal static class EndpointSyncRoot
+         ?? throw new NotSupportedException("The endpoint cannot prove two-way filesystem identities.");
+ 
+     public static void Require(IFileSystem fileSystem, EndpointWorkRequest request, IPathAllowlist policy,
+-        bool mustBePresent, bool settledRemoval = false)
++        bool mustBePresent, bool settledRemoval = false, Action? requireAccess = null)
+     {
+         if (request.ExpectedSyncRoot is not { } expected)
+             return;
+         var path = request.RootPath!;
+         if (!policy.IsAllowed(path))
+             throw new UnauthorizedAccessException($"The two-way root '{path}' is outside endpoint policy.");
++        requireAccess?.Invoke();
+         var actual = FileSystem(fileSystem).ObserveSyncRoot(path);
+         if (!SameStorage(expected, actual) || (mustBePresent && (!expected.Present || !actual.Present)) ||
+             (expected.Present && expected.DirectoryIdentity != actual.DirectoryIdentity &&
+diff --git a/src/AegisSync.Application/Services/EndpointWorkService.Locks.cs b/src/AegisSync.Application/Services/EndpointWorkService.Locks.cs
+index 3c499f8..c20341f 100644
+--- a/src/AegisSync.Application/Services/EndpointWorkService.Locks.cs
++++ b/src/AegisSync.Application/Services/EndpointWorkService.Locks.cs
+@@ -5,6 +5,105 @@ public sealed partial class EndpointWorkService
+ {
+     private readonly System.Collections.Concurrent.ConcurrentDictionary<EndpointOperationId, string> _lockNotices = new();
+ 
++    private static string RootWaitPath(string root, EndpointWorkRequest request) =>
++        Path.Combine(EndpointJobLayout.Working(root), request.OperationId.Value + ".root-wait.json");
++
++    private async Task<EndpointFileLock?> ReadRootWaitAsync(string root, EndpointWorkRequest request, CancellationToken ct)
++    {
++        var saved = (await _artifacts.ReadLocksAsync(RootWaitPath(root, request), ct)).SingleOrDefault();
++        if (saved is not null && saved.RelativePath is not ("." or "storage"))
++            throw new InvalidDataException("Invalid root wait.");
++        return saved;
++    }
++
++    private bool RootExpired(EndpointFileLock? wait, EndpointWorkRequest request) =>
++        wait?.RelativePath == "." && _clock.UtcNow >= EndpointLockDeadline.For(wait, request.Waits);
++
++    // Keep expiry outside the ordinary I/O handlers. The only allowed fallback is journal evidence.
++    private sealed class RootExpiredException : Exception;
++
++    private void RequireRootAccess(EndpointWorkRequest request, EndpointFileLock? wait, CancellationToken token)
++    {
++        token.ThrowIfCancellationRequested();
++        _launch.RequireRecoveryWindow(request);
++        if (RootExpired(wait, request)) throw new RootExpiredException();
++    }
++
++    private Task<ProcessOutcome> ExpireRootAsync(string root, string workingPath, EndpointWorkRequest request,
++        EndpointFileLock wait, CancellationToken ct) => request.Items is { Count: > 0 }
++            ? SettleFromJournalAsync(root, request, workingPath, ct, wait)
++            : ExpireSingleAsync(root, workingPath, request, wait, ct);
++
++    private async Task<ProcessOutcome?> CheckRootAsync(string root, string workingPath,
++        EndpointWorkRequest request, IPathAllowlist policy, CancellationToken ct)
++    {
++        var tracked = request.TrackSyncRoot || request.ExpectedSyncRoot is not null ||
++            request.OperationKind is EndpointOperationKind.MirrorSourceCheck or EndpointOperationKind.MirrorDestinationApply;
++        if (!tracked && request.OperationKind is not (EndpointOperationKind.EnumerateAndHash or EndpointOperationKind.FileStats))
++            return null;
++
++        var id = request.OperationId;
++        var path = request.RootPath!;
++        var saved = await ReadRootWaitAsync(root, request, ct);
++        if (RootExpired(saved, request))
++            return await ExpireRootAsync(root, workingPath, request, saved!, ct);
++        if (saved?.RelativePath == "storage" && saved.Since.AddSeconds(5) > _clock.UtcNow)
++        {
++            _storageRetryAt[id] = saved.Since.AddSeconds(5);
++            ReleaseRequestToIncoming(root, workingPath, id);
++            return new ProcessOutcome(EndpointOperationStatus.Running, request.RunId, id.Value, saved.Detail);
++        }
++        bool allowed;
++        try
++        {
++            allowed = policy.IsAllowed(path);
++            if (allowed && tracked && !RootExpired(saved, request))
++                allowed = !OverlapsWorkSpool(path, root);
++        }
++        catch (Exception ex) when (Locked(ex) || ex is FileStorageUnavailableException)
++        {
++            return await ParkRootAsync(root, workingPath, request, saved, ex, ct);
++        }
++        if (RootExpired(saved, request))
++            return await ExpireRootAsync(root, workingPath, request, saved!, ct);
++        if (!allowed)
++            return await RejectAsync(root, request, workingPath,
++                tracked ? "The reviewed root is outside endpoint policy or overlaps endpoint work artifacts."
++                    : "Root path is outside endpoint path policy.",
++                EndpointFailureKind.PathPolicyRejected, ct);
++        // Keep the original deadline through the operation's own source-root acquisition.
++        if (saved is not null && !request.TrackSyncRoot && request.OperationKind != EndpointOperationKind.MirrorSourceCheck)
++            await _artifacts.SaveLocksAsync(RootWaitPath(root, request), [], ct);
++        return null;
++    }
++
++    private async Task<ProcessOutcome> ParkRootAsync(string root, string workingPath, EndpointWorkRequest request,
++        EndpointFileLock? saved, Exception ex, CancellationToken ct)
++    {
++        var id = request.OperationId;
++        var path = request.RootPath!;
++        var priorLock = saved?.RelativePath == "." ? saved : null;
++        ct.ThrowIfCancellationRequested();
++        var now = _clock.UtcNow;
++        // A device outage has no file-lock deadline of its own. Never extend an earlier lock.
++        var wait = ex is FileStorageUnavailableException
++            ? priorLock ?? new EndpointFileLock("storage", now, $"Waiting for storage. {ex.Message}")
++            : DescribeWait(request, ".", path, ex, now, priorLock);
++        await _artifacts.SaveLocksAsync(RootWaitPath(root, request), [wait], ct);
++        var next = now.AddSeconds(5);
++        if (wait.RelativePath == ".")
++        {
++            var deadline = EndpointLockDeadline.For(wait, request.Waits);
++            if (now >= deadline) return await ExpireRootAsync(root, workingPath, request, wait, ct);
++            if (next > deadline) next = deadline;
++        }
++        _storageRetryAt[id] = next;
++        await WriteProgressAsync(root, request, EndpointOperationStatus.Running, 1, ct,
++            currentPath: path, message: wait.Detail);
++        ReleaseRequestToIncoming(root, workingPath, id);
++        return new ProcessOutcome(EndpointOperationStatus.Running, request.RunId, id.Value, wait.Detail);
++    }
++
+     // An expired run may still have more specific per-file evidence. Read journals only, even for diagnostics.
+     private async Task<ProcessOutcome> SettleExpiredRunAsync(string root, EndpointWorkRequest request,
+         string workingPath, CancellationToken ct, EndpointWorkRequest? control = null)
+@@ -17,7 +116,7 @@ public sealed partial class EndpointWorkService
+     }
+ 
+     private async Task<ProcessOutcome> SettleFromJournalAsync(string root, EndpointWorkRequest request,
+-        string workingPath, CancellationToken ct)
++        string workingPath, CancellationToken ct, EndpointFileLock? expiredRoot = null)
+     {
+         var message = request.RecoveryHours == 0 ? "Automatic recovery is disabled for this run."
+             : $"Automatic recovery is unavailable after {request.RecoveryHours} hours or without a reliable checkpoint.";
+@@ -43,19 +142,30 @@ public sealed partial class EndpointWorkService
+                         rows.Add(staged);
+                         continue;
+                     }
++                    if (EndpointItemEvidence.Terminal(item, state) is { } settled)
++                    {
++                        rows.Add(settled);
++                        continue;
++                    }
++                    if (expiredRoot is not null &&
++                        (request.OperationKind == EndpointOperationKind.MirrorDestinationApply &&
++                            await _mirror.HasIntentAsync(root, request, item, ct) ||
++                         request.OperationKind == EndpointOperationKind.DestinationVerifyFinalizeBatch &&
++                            await _finalization.ReadAsync(root, ItemRequest(request, item), item.ActionId, ct) is not null))
++                    {
++                        rows.Add(RejectedItem(item, "Root lock expired. The destination outcome could not be confirmed.",
++                            EndpointFailureKind.FinalizationAmbiguous));
++                        continue;
++                    }
+                 }
+-                catch (Exception ex) when (ex is InvalidDataException or EndpointItemEvidence.ProofUnavailable or FileBusyException)
++                catch (Exception ex) when (ex is InvalidDataException or EndpointItemEvidence.ProofUnavailable or FileBusyException ||
++                    expiredRoot is not null && ex is IOException or UnauthorizedAccessException)
+                 {
+                     // This operation has expired. Preserve the journal and never probe its payload.
+                     rows.Add(RejectedItem(item, $"Expired with unverified evidence. {ex.Message}",
+                         EndpointFailureKind.InvalidOrUntrustedResponse));
+                     continue;
+                 }
+-                if (EndpointItemEvidence.Terminal(item, state) is { } settled)
+-                {
+-                    rows.Add(settled);
+-                    continue;
+-                }
+                 if (state?.LockedSinceUtc is not null && EndpointLockDeadline.Expired(state, _clock.UtcNow, request.Waits))
+                 {
+                     var failure = FailedItem(item, $"Expired file lock. {state.LastFailureMessage}",
+@@ -64,6 +174,9 @@ public sealed partial class EndpointWorkService
+                         state.AttemptCount, ct, state.SourceProofPath, failure, lockedSinceUtc: state.LockedSinceUtc);
+                     rows.Add(failure);
+                 }
++                else if (expiredRoot is not null)
++                    rows.Add(FailedItem(item, $"Root lock timed out. {expiredRoot.Detail}",
++                        EndpointFailureKind.FileLocked, null, null) with { AttemptCount = state?.AttemptCount ?? 0 });
+                 else
+                     rows.Add(RejectedItem(item, message, EndpointFailureKind.ClaimedRequestRecovered));
+             }
+@@ -221,7 +334,9 @@ public sealed partial class EndpointWorkService
+ 
+         public bool IsExpired(EndpointWorkItemState state) => EndpointLockDeadline.Expired(state, clock.UtcNow, waits);
+         public DateTimeOffset Next => Pending.Min(row => row.State.RetryAfterUtc ?? clock.UtcNow);
+-        public string Message => $"{Pending.Count} temporarily locked. Waiting for access. " +
++        public string Message => (Pending.Any(row => row.State.LastFailureKind == EndpointFailureKind.EndpointUnavailable)
++            ? $"{Pending.Count} waiting for storage or file access. "
++            : $"{Pending.Count} temporarily locked. Waiting for access. ") +
+             string.Join(Environment.NewLine, Pending.Take(8).Select(row => row.State.LastFailureMessage));
+     }
+ 
+@@ -236,6 +351,12 @@ public sealed partial class EndpointWorkService
+ 
+     private bool Parked(LockPass pass, EndpointWorkItem item, EndpointWorkItemState? state)
+     {
++        if (state is { Status: EndpointWorkItemStatus.WaitingForStorage, LastFailureKind: EndpointFailureKind.EndpointUnavailable }
++            && state.RetryAfterUtc > _clock.UtcNow)
++        {
++            pass.Defer(item, state);
++            return true;
++        }
+         if (state?.LockedSinceUtc is null ||
+             ((pass.RetryingDuringWork || !pass.IsExpired(state)) && !(state.RetryAfterUtc > _clock.UtcNow)))
+             return false;
+@@ -269,6 +390,20 @@ public sealed partial class EndpointWorkService
+         }
+     }
+ 
++    private async Task ParkStorageAsync(string root, EndpointWorkRequest request, EndpointWorkItem item,
++        EndpointWorkItemState? state, int attempt, string? proof, LockPass pass, FileStorageUnavailableException error,
++        CancellationToken ct)
++    {
++        ct.ThrowIfCancellationRequested();
++        var count = Math.Min(MaxStorageRetryExponent, state?.StorageRetryCount ?? 0);
++        var next = EndpointLockDeadline.ClampRetry(state, _clock.UtcNow.AddSeconds(1 << count), request.Waits);
++        var saved = await WriteItemStateAsync(root, request, item, EndpointWorkItemStatus.WaitingForStorage,
++            attempt, ct, proof, FailedItem(item, error.Message, EndpointFailureKind.EndpointUnavailable, null, null),
++            count + 1, next, previousWait: state);
++        pass.Defer(item, saved);
++        _lockNotices[request.OperationId] = pass.Message;
++    }
++
+     private async Task ParkAsync(string root, EndpointWorkRequest request, EndpointWorkItem item,
+         EndpointWorkItemState? state, int attempt, string? proof, LockPass pass, Exception error, CancellationToken ct)
+     {
+diff --git a/src/AegisSync.Application/Services/EndpointWorkService.Mirror.cs b/src/AegisSync.Application/Services/EndpointWorkService.Mirror.cs
+index 6f679eb..4180637 100644
+--- a/src/AegisSync.Application/Services/EndpointWorkService.Mirror.cs
++++ b/src/AegisSync.Application/Services/EndpointWorkService.Mirror.cs
+@@ -18,7 +18,26 @@ public sealed partial class EndpointWorkService
+         if (operation != request.OperationId)
+             throw new InvalidDataException("Mirror operation identity does not match the authorized run.");
+         _launch.RequireRecoveryWindow(request);
+-        using var sourceRoot = sourceCheck ? _mirror.PinSourceRoot(request, policy) : null;
++        var saved = sourceCheck ? await ReadRootWaitAsync(jobsRoot, request, cancellationToken) : null;
++        IDisposable? lease;
++        try
++        {
++            lease = sourceCheck ? _mirror.PinSourceRoot(request, policy,
++                () => RequireRootAccess(request, saved, cancellationToken)) : null;
++        }
++        catch (RootExpiredException)
++        {
++            return await ExpireRootAsync(jobsRoot, workingPath, request, saved!, cancellationToken);
++        }
++        catch (Exception ex) when (Locked(ex) || ex is FileStorageUnavailableException)
++        {
++            return await ParkRootAsync(jobsRoot, workingPath, request, saved, ex, cancellationToken);
++        }
++        using var sourceRoot = lease;
++        if (RootExpired(saved, request))
++            return await ExpireRootAsync(jobsRoot, workingPath, request, saved!, cancellationToken);
++        if (saved is not null)
++            await _artifacts.SaveLocksAsync(RootWaitPath(jobsRoot, request), [], cancellationToken);
+         var locks = new LockPass(_clock, request.Waits);
+         var rows = new List<EndpointWorkResultItem>(request.Items!.Count);
+         // Empty directories are pruned from the leaves upwards after file removals.
+diff --git a/src/AegisSync.Application/Services/EndpointWorkService.cs b/src/AegisSync.Application/Services/EndpointWorkService.cs
+index 7e00d17..4d9b740 100644
+--- a/src/AegisSync.Application/Services/EndpointWorkService.cs
++++ b/src/AegisSync.Application/Services/EndpointWorkService.cs
+@@ -284,13 +284,6 @@ public sealed partial class EndpointWorkService : IEndpointWorkProcessor
+         try
+         {
+             _launch.RequireRecoveryWindow(request);
+-            if ((request.TrackSyncRoot || request.ExpectedSyncRoot is not null ||
+-                 request.OperationKind is EndpointOperationKind.MirrorSourceCheck or EndpointOperationKind.MirrorDestinationApply) &&
+-                (!pathPolicy.IsAllowed(request.RootPath!) || OverlapsWorkSpool(request.RootPath!, endpointJobsFolder)))
+-                return await RejectAsync(endpointJobsFolder, request, workingPath,
+-                    "The reviewed root is outside endpoint policy or overlaps endpoint work artifacts.",
+-                    EndpointFailureKind.PathPolicyRejected, cancellationToken);
+-
+             if (request.OperationKind is EndpointOperationKind.SourceTransferBatch or
+                 EndpointOperationKind.DestinationVerifyFinalizeBatch or EndpointOperationKind.EnumerateAndHash or
+                 EndpointOperationKind.MirrorSourceCheck or EndpointOperationKind.MirrorDestinationApply)
+@@ -306,10 +299,14 @@ public sealed partial class EndpointWorkService : IEndpointWorkProcessor
+                 }, watchStop.Token);
+             }
+             var workToken = workStop.Token;
++            // Only inspect physical storage after honoring a signed stop. A blocked root must
++            // release the worker so the next control can be handled without a successful probe.
++            if (await CheckRootAsync(endpointJobsFolder, workingPath, request, pathPolicy, workToken) is { } stopped)
++                return stopped;
+             return request.OperationKind switch
+             {
+                 EndpointOperationKind.FileStats or EndpointOperationKind.EnumerateAndHash =>
+-                    await ProcessPreparationAsync(endpointJobsFolder, request, workingPath, pathPolicy, workToken),
++                    await ProcessPreparationAsync(endpointJobsFolder, request, workingPath, workToken),
+                 EndpointOperationKind.SourceTransfer =>
+                     await ProcessSourceTransferAsync(endpointJobsFolder, request, workingPath, pathPolicy, cancellationToken),
+                 EndpointOperationKind.SourceTransferBatch =>
+@@ -419,6 +416,10 @@ public sealed partial class EndpointWorkService : IEndpointWorkProcessor
+     private async Task<ProcessOutcome> SettleCancelledBatchAsync(string root, EndpointWorkRequest request,
+         string workingPath, IPathAllowlist policy, CancellationToken ct, List<EndpointWorkResultItem>? completed = null)
+     {
++        // A stop can arrive on the first claim after restart. Never re-open an expired
++        // root to reconcile a rename or mirror change, even for an authorized cancellation.
++        var saved = await ReadRootWaitAsync(root, request, ct);
++        void RequireAccess() => RequireRootAccess(request, saved, ct);
+         var rows = completed ?? new List<EndpointWorkResultItem>(request.Items!.Count);
+         var known = completed?.Select(row => row.ActionId).ToHashSet(StringComparer.Ordinal);
+         foreach (var item in request.Items!)
+@@ -429,16 +430,26 @@ public sealed partial class EndpointWorkService : IEndpointWorkProcessor
+             try
+             {
+                 // Cancellation can interrupt a volume wait before the scheduled callback runs.
+-                _launch.RequireRecoveryWindow(request);
+-                var state = await _evidence.ReadAsync(root, request, item, ct, policy);
+-                rows.Add(await SettleCancelledRowAsync(root, request, item, state, policy, ct));
++                RequireAccess();
++                var state = await _evidence.ReadAsync(root, request, item, ct, policy, requireAccess: RequireAccess);
++                void RequireRowAccess()
++                {
++                    RequireAccess();
++                    ThrowIfLockExpired(state, item, request.Waits);
++                }
++                RequireAccess();
++                rows.Add(await SettleCancelledRowAsync(root, request, item, state, policy, ct, RequireRowAccess));
++            }
++            catch (RootExpiredException)
++            {
++                return await ExpireRootAsync(root, workingPath, request, saved!, ct);
+             }
+             catch (EndpointLaunchCoordinator.RecoveryExpiredException)
+             {
+                 // Return through the caller so an operator ticket is still acknowledged.
+                 return await SettleExpiredRunAsync(root, request, workingPath, ct);
+             }
+-            catch (Exception ex) when (ex is FileBusyException or EndpointItemEvidence.ProofUnavailable)
++            catch (Exception ex) when (ex is FileBusyException or FileStorageUnavailableException or EndpointItemEvidence.ProofUnavailable)
+             {
+                 rows.Add(RejectedItem(item, $"Cancellation stopped further work. Outcome unconfirmed. {ex.Message}",
+                     EndpointFailureKind.FinalizationAmbiguous));
+@@ -454,7 +465,7 @@ public sealed partial class EndpointWorkService : IEndpointWorkProcessor
+     // Cancel prevents new writes. A previously issued rename must still be reconciled before the row can settle.
+     private async Task<EndpointWorkResultItem> SettleCancelledRowAsync(
+         string jobsRoot, EndpointWorkRequest request, EndpointWorkItem item, EndpointWorkItemState? state,
+-        IPathAllowlist pathPolicy, CancellationToken cancellationToken)
++        IPathAllowlist pathPolicy, CancellationToken cancellationToken, Action requireAccess)
+     {
+         if (EndpointItemEvidence.Terminal(item, state) is { } terminal)
+             return terminal;
+@@ -471,7 +482,7 @@ public sealed partial class EndpointWorkService : IEndpointWorkProcessor
+             _launch.RequireRecoveryWindow(request);
+             try
+             {
+-                if (await _mirror.ObserveInterruptedAsync(jobsRoot, request, item, pathPolicy, cancellationToken) is { } mirrorResult)
++                if (await _mirror.ObserveInterruptedAsync(jobsRoot, request, item, pathPolicy, cancellationToken, requireAccess) is { } mirrorResult)
+                     return MirrorResultRow(item, mirrorResult);
+             }
+             catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or NotSupportedException)
+@@ -484,10 +495,10 @@ public sealed partial class EndpointWorkService : IEndpointWorkProcessor
+         {
+             var work = ItemRequest(request, item);
+             var intent = await _finalization.ReadAsync(jobsRoot, work, item.ActionId, cancellationToken);
++            requireAccess();
+             if (intent is not null)
+             {
+-                _launch.RequireRecoveryWindow(request);
+-                if (_payloadPaths.DestinationProblem(request, item, pathPolicy) is { } problem)
++                if (_payloadPaths.DestinationProblem(request, item, pathPolicy, requireAccess) is { } problem)
+                     return RejectedItem(item, problem, EndpointFailureKind.PathPolicyRejected);
+ 
+                 if (request.ExpectedSyncRoot is not null)
+@@ -495,7 +506,8 @@ public sealed partial class EndpointWorkService : IEndpointWorkProcessor
+                     try
+                     {
+                         EndpointSyncRoot.CheckLocalItemPath(request, item, item.DestinationPath!);
+-                        EndpointSyncRoot.Require(_fs, request, pathPolicy, mustBePresent: true);
++                        requireAccess();
++                        EndpointSyncRoot.Require(_fs, request, pathPolicy, mustBePresent: true, requireAccess: requireAccess);
+                     }
+                     catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException)
+                     {
+@@ -506,6 +518,7 @@ public sealed partial class EndpointWorkService : IEndpointWorkProcessor
+                 if (item.SourceProofPath is not null)
+                 {
+                     var proof = await _artifacts.TryReadSourceProofAsync(item.SourceProofPath, cancellationToken);
++                    requireAccess();
+                     if (proof is null || !EndpointCompletionEvidence.SourceProofMatches(request, item, proof))
+                         return RejectedItem(item, "A pending rename could not be reconciled without its source proof.",
+                             EndpointFailureKind.FinalizationAmbiguous);
+@@ -514,8 +527,7 @@ public sealed partial class EndpointWorkService : IEndpointWorkProcessor
+                 }
+ 
+                 var attempt = state?.AttemptCount ?? 0;
+-                _launch.RequireRecoveryWindow(request);
+-                var recovered = await _finalization.RecoverAsync(intent, work, item.ActionId, attempt, cancellationToken);
++                var recovered = await _finalization.RecoverAsync(intent, work, item.ActionId, attempt, cancellationToken, requireAccess);
+                 if (recovered is not null)
+                 {
+                     if (recovered.Error is { } error)
+@@ -526,7 +538,7 @@ public sealed partial class EndpointWorkService : IEndpointWorkProcessor
+                         with { VerifiedCopyRoots = intent.VerifiedCopyRoots };
+                     await WriteItemStateAsync(jobsRoot, request, item, EndpointWorkItemStatus.Succeeded, attempt,
+                         CancellationToken.None, sourceProofPath: item.SourceProofPath, result: result);
+-                    await _finalization.TryReleaseDisplacedFileAsync(jobsRoot, work, item.ActionId);
++                    await _finalization.TryReleaseDisplacedFileAsync(jobsRoot, work, item.ActionId, requireAccess);
+                     return result with { AttemptCount = attempt };
+                 }
+             }
+@@ -547,14 +559,8 @@ public sealed partial class EndpointWorkService : IEndpointWorkProcessor
+     }
+ 
+     private async Task<ProcessOutcome> ProcessPreparationAsync(
+-        string jobsRoot, EndpointWorkRequest request, string workingPath, IPathAllowlist pathPolicy, CancellationToken ct)
++        string jobsRoot, EndpointWorkRequest request, string workingPath, CancellationToken ct)
+     {
+-        if (!pathPolicy.IsAllowed(request.RootPath!))
+-        {
+-            return await RejectAsync(jobsRoot, request, workingPath, "Root path is outside endpoint path policy.",
+-                EndpointFailureKind.PathPolicyRejected, ct);
+-        }
+-
+         var work = new EndpointVolumeWorkItem(request.OperationId, request.OperationKind, request.RootPath!,
+             EndpointPreparationWork.LaneFor(request))
+         {
+@@ -563,11 +569,29 @@ public sealed partial class EndpointWorkService : IEndpointWorkProcessor
+         return await _volumeScheduler.RunYieldingAsync(work, async (scheduledToken, yieldLane) =>
+         {
+             _launch.RequireRecoveryWindow(request);
++            var saved = request.TrackSyncRoot ? await ReadRootWaitAsync(jobsRoot, request, scheduledToken) : null;
++            var acquiring = request.TrackSyncRoot;
++            void CheckDeadline() => RequireRootAccess(request, saved, scheduledToken);
++            async Task AcquiredAsync()
++            {
++                CheckDeadline();
++                acquiring = false;
++                if (saved is not null)
++                    await _artifacts.SaveLocksAsync(RootWaitPath(jobsRoot, request), [], scheduledToken);
++            }
+             EndpointPreparationWork.PreparationResult? result;
+             try
+             {
+                 result = await _preparation.ExecuteAsync(jobsRoot, request, scheduledToken, yieldLane,
+-                    () => _launch.RequireRecoveryWindow(request));
++                    () => _launch.RequireRecoveryWindow(request), CheckDeadline, AcquiredAsync);
++            }
++            catch (RootExpiredException)
++            {
++                return await ExpireRootAsync(jobsRoot, workingPath, request, saved!, scheduledToken);
++            }
++            catch (Exception ex) when (acquiring && (Locked(ex) || ex is FileStorageUnavailableException))
++            {
++                return await ParkRootAsync(jobsRoot, workingPath, request, saved, ex, scheduledToken);
+             }
+             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+             {
+@@ -1098,12 +1122,6 @@ public sealed partial class EndpointWorkService : IEndpointWorkProcessor
+         if (Parked(locks, item, state))
+             return null;
+ 
+-        if (state?.RetryAfterUtc is { } retryAt && retryAt > _clock.UtcNow)
+-        {
+-            _storageRetryAt[request.OperationId] = retryAt;
+-            return null;
+-        }
+-
+         var attemptCount = state?.AttemptCount ?? 0;
+         var storageRetryCount = state?.StorageRetryCount ?? 0;
+         while (true)
+@@ -1137,15 +1155,8 @@ public sealed partial class EndpointWorkService : IEndpointWorkProcessor
+             }
+             catch (FileStorageUnavailableException ex)
+             {
+-                cancellationToken.ThrowIfCancellationRequested();
+-                var exponent = Math.Min(storageRetryCount, MaxStorageRetryExponent);
+-                var nextRetry = _clock.UtcNow.AddSeconds(1 << exponent);
+-                await WriteItemStateAsync(
+-                    endpointJobsFolder, request, item, EndpointWorkItemStatus.WaitingForStorage,
+-                    attemptCount, cancellationToken, sourceProofPath: proofPath,
+-                    result: FailedItem(item, ex.Message, EndpointFailureKind.EndpointUnavailable, null, null),
+-                    storageRetryCount: exponent + 1, retryAfterUtc: nextRetry, previousWait: state);
+-                _storageRetryAt[request.OperationId] = nextRetry;
++                await ParkStorageAsync(endpointJobsFolder, request, item, state, attemptCount, proofPath,
++                    locks, ex, cancellationToken);
+                 return null;
+             }
+ 
+@@ -1257,8 +1268,8 @@ public sealed partial class EndpointWorkService : IEndpointWorkProcessor
+             {
+                 // Acquisition of the volume lane can outlast the remaining lock window.
+                 ThrowIfLockExpired(previous, item, request.Waits);
+-                EndpointSyncRoot.Require(_fs, request, pathPolicy, mustBePresent: true);
+-                using var sourcePin = twoWay ? EndpointSyncRoot.FileSystem(_fs).PinSyncFile(item.SourcePath!) : null;
++                _payload.RequireCopyRoot(request, pathPolicy, recovering: false);
++                using var sourcePin = twoWay ? _payload.PinSource(item.SourcePath!) : null;
+                 using var observedPin = TryObserveOneWayCopyRoot(request, item, pathPolicy, onSource: true, out var observedRoot);
+                 var timing = StartTiming(request, item);
+                 var meta = _payload.Metadata(item.SourcePath!);
+@@ -1415,7 +1426,7 @@ public sealed partial class EndpointWorkService : IEndpointWorkProcessor
+                 EndpointWorkItemStatus.DestinationVerifying,
+                 attemptCount,
+                 cancellationToken,
+-                sourceProofPath: item.SourceProofPath, previousWait: state);
++                sourceProofPath: item.SourceProofPath, storageRetryCount: state?.StorageRetryCount ?? 0, previousWait: state);
+ 
+             EndpointWorkResultItem result;
+             try
+@@ -1435,6 +1446,13 @@ public sealed partial class EndpointWorkService : IEndpointWorkProcessor
+                     locks, ex, cancellationToken);
+                 return null;
+             }
++            catch (FileStorageUnavailableException ex)
++            {
++                // Preserve any durable intent. Re-entry must still reconcile it before a write.
++                await ParkStorageAsync(endpointJobsFolder, request, item, state, attemptCount, item.SourceProofPath,
++                    locks, ex, cancellationToken);
++                return null;
++            }
+ 
+             if (result.Status == EndpointOperationStatus.Succeeded)
+             {
+@@ -1542,10 +1560,10 @@ public sealed partial class EndpointWorkService : IEndpointWorkProcessor
+             {
+                 // Acquisition of the volume lane can outlast the remaining lock window.
+                 ThrowIfLockExpired(previous, item, request.Waits);
+-                using var rootPin = twoWay ? EndpointSyncRoot.FileSystem(_fs).PinMirrorDirectory(request.RootPath!) : null;
+-                EndpointSyncRoot.Require(_fs, request, pathPolicy, mustBePresent: true);
+-                using var parentPin = twoWay ? EndpointSyncRoot.FileSystem(_fs)
+-                    .PinMirrorDirectory(Path.GetDirectoryName(item.DestinationPath!)!) : null;
++                var recovering = intent is not null;
++                using var rootPin = twoWay ? _payload.PinDirectory(request.RootPath!, recovering) : null;
++                _payload.RequireCopyRoot(request, pathPolicy, recovering);
++                using var parentPin = twoWay ? _payload.PinDirectory(Path.GetDirectoryName(item.DestinationPath!)!, recovering) : null;
+                 var timing = StartTiming(request, item);
+                 var recovered = await _finalization.RecoverAsync(intent, work, item.ActionId, attemptCount, scheduledToken);
+                 if (recovered is not null)
+diff --git a/src/AegisSync.Application/Services/JobAdmissionService.cs b/src/AegisSync.Application/Services/JobAdmissionService.cs
+index 633f866..0ca5c2c 100644
+--- a/src/AegisSync.Application/Services/JobAdmissionService.cs
++++ b/src/AegisSync.Application/Services/JobAdmissionService.cs
+@@ -12,6 +12,7 @@ public sealed class JobAdmissionException(
+     public string? PlanPath { get; } = planPath;
+     public object? Findings { get; } = findings;
+     public bool IsConflict { get; } = isConflict;
++    public WizardTaskStartBlockedException? ReviewConflict { get; init; }
+     public string? RejectedAdmission { get; internal set; }
+ }
+ 
+@@ -136,8 +137,21 @@ public sealed class JobAdmissionService(
+             throw new JobAdmissionException("job-active",
+                 $"The Orchestrator already has an active job ({incumbent}). Wait for it to finish.", isConflict: true);
+         await RequireCompleteTwoWayReviewAsync(plans, items, preflight: false, ct);
+-        IReadOnlyList<WizardTaskDto> reviewed = reviews is null ? [] :
+-            await reviews.RequireOwnerAsync(desktop, items.Select(item => item.PlanPath), ct, includeEarlierRevisions: true);
++        IReadOnlyList<WizardTaskDto> reviewed = [];
++        if (reviews is not null)
++        {
++            try
++            {
++                reviewed = await reviews.RequireOwnerAsync(desktop, items.Select(item => item.PlanPath), ct,
++                    includeEarlierRevisions: true);
++            }
++            catch (WizardTaskStartBlockedException refusal)
++            {
++                // This check precedes staging. AdmitOnceAsync must still rule out a committed receipt.
++                throw new JobAdmissionException(refusal.ErrorCode, refusal.Message, isConflict: true)
++                    { ReviewConflict = refusal };
++            }
++        }
+         // All pairs share the setting captured at approval. Retrying an existing receipt
+         // must not change its policy when Settings has since been edited.
+         var saved = previous?.Group.Children[0];
+diff --git a/src/AegisSync.Infrastructure/FileSystem/SystemFileSystem.Mirror.cs b/src/AegisSync.Infrastructure/FileSystem/SystemFileSystem.Mirror.cs
+index 378f1a0..259dee8 100644
+--- a/src/AegisSync.Infrastructure/FileSystem/SystemFileSystem.Mirror.cs
++++ b/src/AegisSync.Infrastructure/FileSystem/SystemFileSystem.Mirror.cs
+@@ -4,7 +4,21 @@ namespace AegisSync.Infrastructure;
+ 
+ public sealed partial class SystemFileSystem
+ {
+-    public ObservedSyncRoot ObserveSyncRoot(string path)
++    // A pin or volume probe can lose the device before any payload stream is opened.
++    internal static T InspectSyncPath<T>(string path, Func<T> inspect)
++    {
++        try { return inspect(); }
++        catch (IOException error) when (error is not (FileBusyException or FileStorageUnavailableException) &&
++            !FileContention.IsLock(error) && IsStorageUnavailable(error, path))
++        {
++            throw new FileStorageUnavailableException(error);
++        }
++    }
++
++    public ObservedSyncRoot ObserveSyncRoot(string path) =>
++        InspectSyncPath(path, () => ObserveSyncRootCore(path));
++
++    private ObservedSyncRoot ObserveSyncRootCore(string path)
+     {
+         var full = Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
+         if (string.Equals(full, Path.GetPathRoot(full), StringComparison.OrdinalIgnoreCase))
+@@ -21,7 +35,7 @@ public sealed partial class SystemFileSystem
+                 ?? throw new IOException($"Storage for '{full}' is unavailable.");
+ 
+         var identity = ReadMirrorDirectoryIdentity(directory);
+-        var location = ResolveStorageLocation(full);
++        var location = WindowsVolumes.ResolveSyncLocation(full, directory);
+         if (!location.VolumeKey.StartsWith("volume:", StringComparison.OrdinalIgnoreCase) &&
+             !location.VolumeKey.StartsWith("unc:", StringComparison.OrdinalIgnoreCase))
+             throw new IOException($"A stable volume or share identity could not be established for '{full}'.");
+@@ -33,8 +47,9 @@ public sealed partial class SystemFileSystem
+     }
+ 
+     public IDisposable PinSyncFile(string path) =>
+-        (PayloadWritePolicy(path) ?? throw new PlatformNotSupportedException("Verified file pinning requires Windows."))
+-        .Pin(path, holdLeaf: true);
++        InspectSyncPath(path, () =>
++            (PayloadWritePolicy(path) ?? throw new PlatformNotSupportedException("Verified file pinning requires Windows."))
++            .Pin(path, holdLeaf: true));
+ 
+     public void CreateNewSyncDirectory(string path)
+     {
+@@ -48,12 +63,20 @@ public sealed partial class SystemFileSystem
+     [return: MarshalAs(UnmanagedType.Bool)]
+     private static extern bool CreateDirectoryNative(string path, IntPtr securityAttributes);
+ 
+-    public MirrorPathKind InspectMirrorPath(string path)
++    public MirrorPathKind InspectMirrorPath(string path) =>
++        InspectMirrorPath(path, PinPayloadWritePath, File.GetAttributes);
++
++    internal static MirrorPathKind InspectMirrorPath(string path, Func<string, IDisposable?> pin,
++        Func<string, FileAttributes> attributesFor) =>
++        InspectSyncPath(path, () => InspectMirrorPathCore(path, pin, attributesFor));
++
++    private static MirrorPathKind InspectMirrorPathCore(string path, Func<string, IDisposable?> pin,
++        Func<string, FileAttributes> attributesFor)
+     {
+-        using var pins = PinPayloadWritePath(path);
++        using var pins = pin(path);
+         try
+         {
+-            var attributes = File.GetAttributes(path);
++            var attributes = attributesFor(path);
+             if ((attributes & FileAttributes.ReparsePoint) != 0)
+                 throw new UnauthorizedAccessException($"Mirror path '{path}' is a reparse point.");
+             return (attributes & FileAttributes.Directory) != 0 ? MirrorPathKind.Directory : MirrorPathKind.File;
+@@ -62,7 +85,10 @@ public sealed partial class SystemFileSystem
+         catch (DirectoryNotFoundException) { return MirrorPathKind.Missing; }
+     }
+ 
+-    public IDisposable PinMirrorDirectory(string path)
++    public IDisposable PinMirrorDirectory(string path) =>
++        InspectSyncPath(path, () => PinMirrorDirectoryCore(path));
++
++    private IDisposable PinMirrorDirectoryCore(string path)
+     {
+         var policy = PayloadWritePolicy(path) ?? throw new PlatformNotSupportedException("Mirror requires Windows path verification.");
+         var pins = policy.Pin(path, holdLeaf: true);
+@@ -90,7 +116,7 @@ public sealed partial class SystemFileSystem
+     {
+         using var parents = PinPayloadWritePath(path);
+         using var handle = OpenMirrorDirectory(path, access: 0x80);
+-        return ReadIdentity(handle) ?? throw new IOException($"Mirror directory '{path}' has no stable identity.");
++        return ReadIdentity(handle, path) ?? throw new IOException($"Mirror directory '{path}' has no stable identity.");
+     }
+ 
+     public void RemoveEmptyMirrorDirectory(string path, FileObjectIdentity identity)
+diff --git a/src/AegisSync.Infrastructure/FileSystem/SystemFileSystem.cs b/src/AegisSync.Infrastructure/FileSystem/SystemFileSystem.cs
+index 79278fc..131ee12 100644
+--- a/src/AegisSync.Infrastructure/FileSystem/SystemFileSystem.cs
++++ b/src/AegisSync.Infrastructure/FileSystem/SystemFileSystem.cs
+@@ -43,7 +43,7 @@ public sealed partial class SystemFileSystem(WindowsEndpointPathPolicy? restrict
+         {
+             using var handle = File.OpenHandle(absolutePath, FileMode.Open, FileAccess.Read,
+                 FileShare.ReadWrite | FileShare.Delete);
+-            return ReadIdentity(handle);
++            return ReadIdentity(handle, absolutePath);
+         }
+         catch (FileNotFoundException) { return null; }
+         catch (IOException ex) when (FileContention.IsLock(ex)) { throw new FileBusyException(absolutePath, ex); }
+@@ -224,14 +224,35 @@ public sealed partial class SystemFileSystem(WindowsEndpointPathPolicy? restrict
+         // A restricted endpoint retains the rejected file at its recorded stage path.
+     }
+ 
+-    private static FileObjectIdentity? ReadIdentity(SafeFileHandle handle)
++    private static FileObjectIdentity? ReadIdentity(SafeFileHandle handle, string? observedPath = null)
+     {
+-        return GetFileInformationByHandleEx(handle, FileIdInfo, out var identity, Marshal.SizeOf<WindowsFileId>())
+-            && (identity.IdLow != 0 || identity.IdHigh != 0)
+-            ? new FileObjectIdentity(identity.VolumeSerialNumber, identity.IdLow, identity.IdHigh)
++        var read = GetFileInformationByHandleEx(handle, FileIdInfo, out var identity, Marshal.SizeOf<WindowsFileId>());
++        var error = read ? 0 : Marshal.GetLastWin32Error();
++        if (!read && error == 0) return null;
++        return DecodeIdentity(observedPath, error,
++            identity.VolumeSerialNumber, identity.IdLow, identity.IdHigh);
++    }
++
++    internal static FileObjectIdentity? DecodeIdentity(string? path, int error, ulong volume, ulong low, ulong high)
++    {
++        if (error != 0)
++        {
++            if (path is not null) CheckProbeError(path, error);
++            return null;
++        }
++        return low != 0 || high != 0
++            ? new FileObjectIdentity(volume, low, high)
+             : null;
+     }
+ 
++    // Keep unavailable storage and sharing violations distinct from unsupported identity APIs.
++    internal static void CheckProbeError(string path, int code)
++    {
++        var error = WindowsIoError($"Windows identity probe failed for '{path}'.", code);
++        if (FileContention.IsLock(error)) throw new FileBusyException(path, error);
++        if (IsStorageUnavailable(error, path)) throw new FileStorageUnavailableException(error);
++    }
++
+     private static IOException WindowsIoError(string message, int error) =>
+         new(message, new Win32Exception(error));
+ 
+diff --git a/src/AegisSync.Infrastructure/FileSystem/WindowsEndpointPathPolicy.cs b/src/AegisSync.Infrastructure/FileSystem/WindowsEndpointPathPolicy.cs
+index f5f8768..b8071d8 100644
+--- a/src/AegisSync.Infrastructure/FileSystem/WindowsEndpointPathPolicy.cs
++++ b/src/AegisSync.Infrastructure/FileSystem/WindowsEndpointPathPolicy.cs
+@@ -22,6 +22,11 @@ public sealed class WindowsEndpointPathPolicy(IEnumerable<string> roots) : IPath
+         }
+         catch (FileBusyException) { throw; }
+         catch (IOException ex) when (FileContention.IsLock(ex)) { throw new FileBusyException(absolutePath, ex); }
++        catch (FileStorageUnavailableException) { throw; }
++        catch (IOException ex) when (SystemFileSystem.IsStorageUnavailable(ex, absolutePath))
++        {
++            throw new FileStorageUnavailableException(ex);
++        }
+         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+         {
+             return false;
+@@ -153,6 +158,7 @@ public sealed class WindowsEndpointPathPolicy(IEnumerable<string> roots) : IPath
+             name.EnsureCapacity(checked((int)size + 1));
+             size = GetFinalPathNameByHandle(handle, name, (uint)name.Capacity, 0);
+         }
++        if (size == 0) SystemFileSystem.CheckProbeError(path, Marshal.GetLastWin32Error());
+         if (size == 0 || size >= name.Capacity ||
+             !string.Equals(NormalizeDevicePrefix(name.ToString()).TrimEnd('\\'), Path.GetFullPath(path).TrimEnd('\\'),
+                 StringComparison.OrdinalIgnoreCase))
+diff --git a/src/AegisSync.Infrastructure/FileSystem/WindowsVolumeIdentityResolver.cs b/src/AegisSync.Infrastructure/FileSystem/WindowsVolumeIdentityResolver.cs
+index fc8fbb3..2da082d 100644
+--- a/src/AegisSync.Infrastructure/FileSystem/WindowsVolumeIdentityResolver.cs
++++ b/src/AegisSync.Infrastructure/FileSystem/WindowsVolumeIdentityResolver.cs
+@@ -55,12 +55,17 @@ public sealed class WindowsVolumeIdentityResolver : IEndpointVolumeIdentityResol
+ 
+     // Use the nearest existing directory so uncreated destinations can share its capacity identity.
+     public FileSystemStorageLocation ResolveStorageLocation(string path) =>
+-        ResolveStorageLocation(path, ReadCanonicalDirectory);
++        ResolveStorageLocation(path, directory => ReadCanonicalDirectory(directory, false));
+ 
+-    internal FileSystemStorageLocation ResolveStorageLocation(string path, Func<string, string?> readCanonicalDirectory)
++    // The sync root has already been inspected. Directory.Exists would hide a disconnected device.
++    internal FileSystemStorageLocation ResolveSyncLocation(string path, string observedDirectory) =>
++        ResolveStorageLocation(path, directory => ReadCanonicalDirectory(directory, true), observedDirectory);
++
++    internal FileSystemStorageLocation ResolveStorageLocation(string path, Func<string, string?> readCanonicalDirectory,
++        string? observedDirectory = null)
+     {
+         var address = FileSystemStorageLocation.FromPath(path);
+-        var directory = FindExistingDirectory(address.CanonicalPath);
++        var directory = observedDirectory ?? FindExistingDirectory(address.CanonicalPath);
+         if (directory is null)
+             return address with { VolumeKey = ResolveLaneKey(address.CanonicalPath) };
+ 
+@@ -86,9 +91,11 @@ public sealed class WindowsVolumeIdentityResolver : IEndpointVolumeIdentityResol
+ 
+         if (TryGetUncShareRoot(canonicalPath, out var uncRoot))
+             return new($"unc:{uncRoot}", address.VolumeRoot, canonicalPath);
+-        if (TryGetWindowsVolumeName(directory, out var volumeName, out var mountPath))
++        if (TryGetWindowsVolumeName(directory, out var volumeName, out var mountPath, observedDirectory is not null))
+             return new($"volume:{volumeName.TrimEnd('\\')}", mountPath, canonicalPath);
+ 
++        if (observedDirectory is not null)
++            throw new IOException($"A stable sync volume could not be established for '{path}'.");
+         return address with { VolumeKey = ResolveLaneKey(canonicalPath), CanonicalPath = canonicalPath };
+     }
+ 
+@@ -116,25 +123,32 @@ public sealed class WindowsVolumeIdentityResolver : IEndpointVolumeIdentityResol
+         return null;
+     }
+ 
+-    private static string? ReadCanonicalDirectory(string path)
++    private static string? ReadCanonicalDirectory(string path, bool observing)
+     {
+         const uint backupSemantics = 0x02000000;
+         using var handle = CreateFile(path, 0, FileShare.ReadWrite | FileShare.Delete, IntPtr.Zero,
+             FileMode.Open, backupSemantics, IntPtr.Zero);
+         if (handle.IsInvalid)
++        {
++            if (observing) SystemFileSystem.CheckProbeError(path, Marshal.GetLastWin32Error());
+             return null;
++        }
+ 
+         var result = new StringBuilder(512);
+         // Prefer the volume GUID so a local junction and its target use the same path for reservations.
+-        var length = GetFinalPathNameByHandle(handle, result, (uint)result.Capacity, 1);
+-        if (length == 0)
+-            length = GetFinalPathNameByHandle(handle, result, (uint)result.Capacity, 0);
++        uint ReadName(uint flags)
++        {
++            var size = GetFinalPathNameByHandle(handle, result, (uint)result.Capacity, flags);
++            if (size == 0 && observing) SystemFileSystem.CheckProbeError(path, Marshal.GetLastWin32Error());
++            return size;
++        }
++        var length = ReadName(1);
++        if (length == 0) length = ReadName(0);
+         if (length >= result.Capacity && length <= 32768)
+         {
+             result.EnsureCapacity((int)length);
+-            length = GetFinalPathNameByHandle(handle, result, (uint)result.Capacity, 1);
+-            if (length == 0)
+-                length = GetFinalPathNameByHandle(handle, result, (uint)result.Capacity, 0);
++            length = ReadName(1);
++            if (length == 0) length = ReadName(0);
+         }
+         if (length == 0 || length >= result.Capacity)
+             return null;
+@@ -178,18 +192,28 @@ public sealed class WindowsVolumeIdentityResolver : IEndpointVolumeIdentityResol
+         return true;
+     }
+ 
+-    private static bool TryGetWindowsVolumeName(string fullPath, out string volumeName, out string mountPath)
++    internal static bool TryGetWindowsVolumeName(string fullPath, out string volumeName, out string mountPath,
++        bool observing = false, Func<string, StringBuilder, uint, bool>? mount = null,
++        Func<string, StringBuilder, uint, bool>? name = null)
+     {
+         volumeName = "";
+         mountPath = "";
+         var volumePath = new StringBuilder(512);
+-        if (!GetVolumePathName(fullPath, volumePath, (uint)volumePath.Capacity))
++        mount ??= GetVolumePathName;
++        name ??= GetVolumeNameForVolumeMountPoint;
++        if (!mount(fullPath, volumePath, (uint)volumePath.Capacity))
++        {
++            if (observing) SystemFileSystem.CheckProbeError(fullPath, Marshal.GetLastWin32Error());
+             return false;
++        }
+         mountPath = volumePath.ToString();
+ 
+         var volume = new StringBuilder(512);
+-        if (!GetVolumeNameForVolumeMountPoint(mountPath, volume, (uint)volume.Capacity))
++        if (!name(mountPath, volume, (uint)volume.Capacity))
++        {
++            if (observing) SystemFileSystem.CheckProbeError(mountPath, Marshal.GetLastWin32Error());
+             return false;
++        }
+ 
+         volumeName = volume.ToString();
+         return !string.IsNullOrWhiteSpace(volumeName);
+diff --git a/src/AegisSync.Service/Http/OrchestratorHttpEndpoints.cs b/src/AegisSync.Service/Http/OrchestratorHttpEndpoints.cs
+index 23bef64..40cc138 100644
+--- a/src/AegisSync.Service/Http/OrchestratorHttpEndpoints.cs
++++ b/src/AegisSync.Service/Http/OrchestratorHttpEndpoints.cs
+@@ -469,6 +469,9 @@ public static class OrchestratorHttpEndpoints
+         }
+         catch (JobAdmissionException ex)
+         {
++            if (ex.ReviewConflict is { } review)
++                return Results.Conflict(new { error = ex.Code, status = review.JobStatus, taskId = review.TaskId,
++                    detail = ex.Message, rejectedAdmission = ex.RejectedAdmission });
+             var error = new
+             {
+                 error = ex.Code,
+diff --git a/tests/AegisSync.Application.Tests/Services/EndpointWorkServiceTests.cs b/tests/AegisSync.Application.Tests/Services/EndpointWorkServiceTests.cs
+index 747daa9..b34b089 100644
+--- a/tests/AegisSync.Application.Tests/Services/EndpointWorkServiceTests.cs
++++ b/tests/AegisSync.Application.Tests/Services/EndpointWorkServiceTests.cs
+@@ -1009,12 +1009,25 @@ public sealed class EndpointWorkServiceTests
+         Assert.Equal(1, fs.CopyWithHashCallCount);
+     }
+ 
+-    // Only the signed two-way overwrite path can request a prior destination checksum.
++    // Two-way fixtures provide the identity and pin operations used by signed copy requests.
+     private sealed class OverwriteFileSystem : FakeFileSystem, IMirrorFileSystem
+     {
+-        public ObservedSyncRoot ObserveSyncRoot(string path) => new(path, "volume", true, "root");
+-        public IDisposable PinMirrorDirectory(string path) => new MemoryStream();
+-        public MirrorPathKind InspectMirrorPath(string path) => throw new NotSupportedException();
++        public Action? BeforeObserve { get; set; }
++        public ObservedSyncRoot ObserveSyncRoot(string path)
++        {
++            BeforeObserve?.Invoke();
++            return new(path, "volume", true, "root");
++        }
++        public Action<string>? BeforePin { get; set; }
++        public IDisposable PinSyncFile(string path) => Pin(path);
++        public IDisposable PinMirrorDirectory(string path) => Pin(path);
++        private IDisposable Pin(string path)
++        {
++            BeforePin?.Invoke(path);
++            return new MemoryStream();
++        }
++        public Func<string, MirrorPathKind>? InspectPath { get; set; }
++        public MirrorPathKind InspectMirrorPath(string path) => InspectPath?.Invoke(path) ?? throw new NotSupportedException();
+         public FileObjectIdentity ReadMirrorDirectoryIdentity(string path) => throw new NotSupportedException();
+         public void CreateMirrorDirectory(string path) => throw new NotSupportedException();
+         public void RemoveEmptyMirrorDirectory(string path, FileObjectIdentity identity) => throw new NotSupportedException();
+@@ -1022,6 +1035,199 @@ public sealed class EndpointWorkServiceTests
+         public MirrorFileDisposition DisposeHeldMirrorFile(string path, VerifiedFile expected) => throw new NotSupportedException();
+     }
+ 
++    [Theory]
++    [InlineData(true, false)]
++    [InlineData(false, false)]
++    [InlineData(true, true)]
++    [InlineData(false, true)]
++    [InlineData(true, false, true)]
++    [InlineData(false, false, true)]
++    public async Task TwoWayPinFailureLeavesOtherRowsRunnable(bool source, bool denied, bool transient = false)
++    {
++        var fs = new OverwriteFileSystem();
++        var artifacts = new FakeEndpointWorkArtifactStore();
++        var request = await QueuePinBatchAsync(fs, artifacts, source);
++        var first = request.Items![0];
++        var attempts = 0;
++        fs.BeforePin = path =>
++        {
++            if (path != (source ? first.SourcePath : Path.GetDirectoryName(first.DestinationPath))) return;
++            attempts++;
++            if (transient && attempts > 1) return;
++            if (denied) throw new UnauthorizedAccessException("Cannot verify path.");
++            throw new IOException("Missing path component.");
++        };
++        var outcome = await BuildService(fs, artifacts, new FakeHashCalculator(DigestA)).ProcessOneAsync(
++            JobsRoot, request.EndpointId, UnrestrictedEndpointPathPolicy.Instance, TestContext.Current.CancellationToken);
++        Assert.Equal(transient ? EndpointOperationStatus.Succeeded : EndpointOperationStatus.Failed, outcome?.Status);
++        var rows = Assert.Single(artifacts.Results.Values).Items!;
++        Assert.Equal(3, rows.Count);
++        Assert.Equal(transient ? 2 : 3, attempts);
++        Assert.Equal(transient ? 1 : 3, rows[0].AttemptCount);
++        Assert.Equal(transient, fs.HasFile(source ? first.StagedPayloadPath! : first.DestinationPath!));
++        if (!transient)
++            Assert.DoesNotContain(artifacts.FinalizationIntents.Values, intent => intent.ActionId == first.ActionId);
++        Assert.All(rows.Skip(1), row =>
++        {
++            Assert.Equal(EndpointOperationStatus.Succeeded, row.Status);
++            Assert.Equal(0, row.AttemptCount);
++        });
++    }
++
++    [Theory]
++    [InlineData(true, false)]
++    [InlineData(false, false)]
++    [InlineData(true, true)]
++    [InlineData(false, true)]
++    [InlineData(true, true, true)]
++    [InlineData(false, true, true)]
++    public async Task TwoWayPinWaitDoesNotChargeAnAttempt(bool source, bool outage, bool observing = false)
++    {
++        var fs = new OverwriteFileSystem();
++        var artifacts = new FakeEndpointWorkArtifactStore();
++        var request = await QueuePinBatchAsync(fs, artifacts, source);
++        var first = request.Items![0];
++        if (observing)
++            fs.BeforeObserve = () => throw new FileStorageUnavailableException(new IOException("Lost sync root."));
++        else fs.BeforePin = path =>
++        {
++            if (path != (source ? first.SourcePath : Path.GetDirectoryName(first.DestinationPath))) return;
++            if (outage) throw new FileStorageUnavailableException(new IOException("Offline."));
++            throw new FileBusyException(path, new IOException("Sharing violation."));
++        };
++        var clock = new BatchClock();
++        var service = BuildService(fs, artifacts, new FakeHashCalculator(DigestA), clock: clock);
++        var policy = UnrestrictedEndpointPathPolicy.Instance;
++        Assert.Equal(EndpointOperationStatus.Running, (await service.ProcessOneAsync(JobsRoot, request.EndpointId, policy))?.Status);
++        var state = artifacts.ItemStates[EndpointJobLayout.EndpointWorkItemStatePath(JobsRoot, request.OperationId.Value, first.ActionId)];
++        Assert.Equal(0, state.AttemptCount);
++        if (outage) Assert.Equal(EndpointWorkItemStatus.WaitingForStorage, state.Status);
++        else Assert.NotNull(state.LockedSinceUtc);
++        fs.BeforePin = null;
++        fs.BeforeObserve = null;
++        clock.UtcNow = Now.AddSeconds(35);
++        Assert.Equal(EndpointOperationStatus.Succeeded, (await service.ProcessOneAsync(JobsRoot, request.EndpointId, policy))?.Status);
++        Assert.All(Assert.Single(artifacts.Results.Values).Items!, row => Assert.Equal(0, row.AttemptCount));
++    }
++
++    [Theory]
++    [InlineData(true)]
++    [InlineData(false)]
++    public async Task PersistentPinOutageLeavesHealthyRowsRunnableAcrossRestart(bool source)
++    {
++        var fs = new OverwriteFileSystem();
++        var artifacts = new FakeEndpointWorkArtifactStore();
++        var request = await QueuePinBatchAsync(fs, artifacts, source);
++        var first = request.Items![0];
++        var calls = 0;
++        fs.BeforePin = path =>
++        {
++            if (path != (source ? first.SourcePath : Path.GetDirectoryName(first.DestinationPath))) return;
++            calls++;
++            throw new FileStorageUnavailableException(new IOException("Path timed out."));
++        };
++        var clock = new BatchClock();
++        EndpointWorkItemState Row(EndpointWorkItem item) => artifacts.ItemStates[
++            EndpointJobLayout.EndpointWorkItemStatePath(JobsRoot, request.OperationId.Value, item.ActionId)];
++        async Task<EndpointOperationStatus?> Restart() => (await BuildService(fs, artifacts,
++            new FakeHashCalculator(DigestA), clock: clock).ProcessOneAsync(JobsRoot, request.EndpointId,
++                UnrestrictedEndpointPathPolicy.Instance))?.Status;
++
++        Assert.Equal(EndpointOperationStatus.Running, await Restart());
++        Assert.Equal(EndpointWorkItemStatus.WaitingForStorage, Row(first).Status);
++        Assert.Equal(EndpointFailureKind.EndpointUnavailable, Row(first).LastFailureKind);
++        Assert.Null(Row(first).LockedSinceUtc);
++        Assert.Equal(Now.AddSeconds(1), Row(first).RetryAfterUtc);
++        Assert.All(request.Items.Skip(1), item => Assert.Equal(EndpointWorkItemStatus.Succeeded, Row(item).Status));
++        Assert.Equal(EndpointOperationStatus.Running, await Restart());
++        Assert.Equal(1, calls);
++        clock.UtcNow = Now.AddSeconds(1);
++        Assert.Equal(EndpointOperationStatus.Running, await Restart());
++        Assert.Equal(2, calls);
++        Assert.Equal(Now.AddSeconds(3), Row(first).RetryAfterUtc);
++        Assert.Equal(0, Row(first).AttemptCount);
++        fs.BeforePin = null;
++        clock.UtcNow = Now.AddSeconds(3);
++        Assert.Equal(EndpointOperationStatus.Succeeded, await Restart());
++        Assert.All(Assert.Single(artifacts.Results.Values).Items!, item => Assert.Equal(0, item.AttemptCount));
++    }
++
++    [Theory]
++    [InlineData(false)]
++    [InlineData(true)]
++    public async Task TwoWayPinFailureAfterRenamePreservesRecoveryAndDoesNotRepeatTheWrite(bool outage)
++    {
++        var fs = new OverwriteFileSystem();
++        var artifacts = new FakeEndpointWorkArtifactStore();
++        var request = await QueuePinBatchAsync(fs, artifacts, source: false);
++        var first = request.Items![0];
++        var renames = 0;
++        fs.AfterRename = (_, destination) =>
++        {
++            if (destination != first.DestinationPath) return;
++            renames++;
++            throw new IOException("Lost acknowledgement.");
++        };
++        var clock = new BatchClock();
++        var service = BuildService(fs, artifacts, new FakeHashCalculator(DigestA), clock: clock);
++        var policy = UnrestrictedEndpointPathPolicy.Instance;
++        Assert.Equal(EndpointOperationStatus.Running, (await service.ProcessOneAsync(JobsRoot, request.EndpointId, policy))?.Status);
++        Assert.Single(artifacts.FinalizationIntents);
++        fs.BeforePin = _ => throw (outage ? new FileStorageUnavailableException(new IOException("Offline."))
++            : new IOException("Cannot inspect the existing rename."));
++        clock.UtcNow = Now.AddSeconds(5);
++        Assert.Equal(EndpointOperationStatus.Running, (await service.ProcessOneAsync(JobsRoot, request.EndpointId, policy))?.Status);
++        Assert.Empty(artifacts.Results);
++        fs.BeforePin = null;
++        clock.UtcNow = Now.AddSeconds(10);
++        Assert.Equal(EndpointOperationStatus.Succeeded, (await service.ProcessOneAsync(JobsRoot, request.EndpointId, policy))?.Status);
++        Assert.Equal(1, renames);
++        Assert.Equal(0, Assert.Single(artifacts.Results.Values).Items![0].AttemptCount);
++    }
++
++    private static async Task<EndpointWorkRequest> QueuePinBatchAsync(
++        OverwriteFileSystem fs, FakeEndpointWorkArtifactStore artifacts, bool source, bool overwrite = false)
++    {
++        var draft = ThreeTransfers(source);
++        var root = source ? @"C:\Left" : @"H:\Right";
++        var first = draft.Items![0] with
++        {
++            RelativePath = "blocked/1.bin",
++            SourcePath = source ? @"C:\Left\blocked\1.bin" : null,
++            DestinationPath = @"H:\Right\blocked\1.bin"
++        };
++        if (overwrite)
++        {
++            first = first with
++            {
++                FinalizationMode = FinalizationMode.Overwrite, ExpectedDestinationSizeBytes = 5,
++                ExpectedDestinationLastModifiedUtc = Now, ExpectedDestinationChecksum = DigestA
++            };
++            fs.AddFile(first.DestinationPath!, "prior"u8.ToArray(), Now);
++        }
++        var send = TwoWayOperations.Copy(draft.RunId!, EndpointSide.Left, onSource: true);
++        var request = Sign(draft with
++        {
++            SchemaVersion = EndpointWorkRequest.TwoWaySchemaVersion, RootPath = root,
++            ExpectedSyncRoot = fs.ObserveSyncRoot(root),
++            OperationId = TwoWayOperations.Copy(draft.RunId!, EndpointSide.Left, onSource: source),
++            SourceSide = EndpointSide.Left, DestinationSide = EndpointSide.Right,
++            Items = draft.Items.Select((item, index) => index == 0 ? first : item)
++                .Select(item => source ? item : item with
++                {
++                    SourceProofPath = EndpointJobLayout.EndpointSourceProofPath(JobsRoot, send.Value, item.ActionId)
++                }).ToArray()
++        });
++        foreach (var item in request.Items!)
++        {
++            fs.AddFile(source ? item.SourcePath! : item.StagedPayloadPath!, "alpha"u8.ToArray(), Now);
++            if (!source)
++                await artifacts.WriteSourceProofAsync(SourceProofFor(request, item, DigestA), item.SourceProofPath!);
++        }
++        Queue(artifacts, fs, request);
++        return request;
++    }
++
+     [Theory]
+     [InlineData("identity")]
+     [InlineData("metadata")]
+@@ -2807,6 +3013,38 @@ public sealed class EndpointWorkServiceTests
+         Assert.Equal(EndpointWorkItemStatus.Succeeded, state.Status);
+     }
+ 
++    [Fact]
++    public async Task DestinationBatch_StorageWaitOnSourceDoesNotHideLaterProof()
++    {
++        var fs = new FakeFileSystem();
++        var artifacts = new FakeEndpointWorkArtifactStore();
++        var source = Sign(SourceBatchRequest("op-source-waiting"));
++        var draft = DestinationBatchRequest("op-destination-waiting");
++        var destination = Sign(draft with
++        {
++            Items = draft.Items!.Select(item => item with
++            {
++                SourceProofPath = EndpointJobLayout.EndpointSourceProofPath(JobsRoot, source.OperationId.Value, item.ActionId)
++            }).ToArray()
++        });
++        var waiting = source.Items![0];
++        var healthy = destination.Items![1];
++        fs.AddFile(healthy.StagedPayloadPath!, "beta"u8.ToArray(), Now);
++        var state = ItemStateFor(source, waiting, EndpointWorkItemStatus.WaitingForStorage, 0) with
++        {
++            LastFailureKind = EndpointFailureKind.EndpointUnavailable, RetryAfterUtc = Now.AddSeconds(5)
++        };
++        await artifacts.WriteItemStateAsync(state,
++            EndpointJobLayout.EndpointWorkItemStatePath(JobsRoot, source.OperationId.Value, waiting.ActionId));
++        await artifacts.WriteSourceProofAsync(SourceProofFor(destination, healthy, DigestA), healthy.SourceProofPath!);
++        Queue(artifacts, fs, destination);
++        var outcome = await BuildService(fs, artifacts, new FakeHashCalculator(DigestA))
++            .ProcessOneAsync(JobsRoot, destination.EndpointId, UnrestrictedEndpointPathPolicy.Instance);
++        Assert.Equal(EndpointOperationStatus.Running, outcome?.Status);
++        Assert.True(fs.HasFile(healthy.DestinationPath!));
++        Assert.Empty(artifacts.Results);
++    }
++
+     [Theory]
+     [InlineData(true)]
+     [InlineData(false)]
+@@ -2973,6 +3211,368 @@ public sealed class EndpointWorkServiceTests
+         Assert.Equal("alpha"u8.ToArray(), fs.GetContent(source ? item.StagedPayloadPath! : item.DestinationPath!));
+     }
+ 
++    private sealed class InaccessibleRoot(string root, bool offline) : IPathAllowlist
++    {
++        public Func<bool>? Available { get; set; }
++        public IReadOnlyList<string> AllowedRoots => [root];
++        public bool RestrictedModeEnabled => true;
++        public int Checks { get; private set; }
++        public bool IsAllowed(string absolutePath)
++        {
++            if (Available?.Invoke() == true) return true;
++            Checks++;
++            if (offline) throw new FileStorageUnavailableException(new IOException("Offline."));
++            throw new FileBusyException(root, new IOException("Sharing violation."));
++        }
++    }
++
++    private static EndpointWorkRequest TrackedPreparation() => Sign(PreparationRequest("op-root-wait") with
++    {
++        SchemaVersion = EndpointWorkRequest.TwoWaySchemaVersion, RunId = "prepare-task",
++        TrackSyncRoot = true, IncludeDirectories = true, AllowMissingAsEmpty = true,
++        Waits = new(FileLockMinutes: 1)
++    });
++
++    [Theory]
++    [InlineData(true)]
++    [InlineData(false)]
++    public async Task RestrictedRootLockExpiresAcrossRestartWithoutAnotherProbe(bool switchToStorageLoss)
++    {
++        var fs = new FakeFileSystem();
++        var artifacts = new FakeEndpointWorkArtifactStore();
++        var request = TrackedPreparation();
++        Queue(artifacts, fs, request);
++        var firstPolicy = new InaccessibleRoot(request.RootPath!, false);
++        var policy = firstPolicy;
++        var clock = new BatchClock();
++        async Task<EndpointOperationStatus?> Restart() => (await BuildService(fs, artifacts, clock: clock)
++            .ProcessOneAsync(JobsRoot, request.EndpointId, policy))?.Status;
++        Assert.Equal(EndpointOperationStatus.Running, await Restart());
++        clock.UtcNow = Now.AddSeconds(45);
++        policy = new InaccessibleRoot(request.RootPath!, switchToStorageLoss);
++        Assert.Equal(EndpointOperationStatus.Running, await Restart());
++        clock.UtcNow = Now.AddMinutes(1);
++        Assert.Equal(EndpointOperationStatus.Failed, await Restart());
++        Assert.Equal(1, firstPolicy.Checks);
++        Assert.Equal(1, policy.Checks);
++        Assert.Equal(EndpointFailureKind.FileLocked, Assert.Single(artifacts.Results.Values).FailureKind);
++    }
++
++    [Theory]
++    [InlineData(true)]
++    [InlineData(false)]
++    public async Task RestrictedRootWaitAllowsSignedCancellationWithoutAnotherProbe(bool offline)
++    {
++        var fs = new FakeFileSystem();
++        var artifacts = new FakeEndpointWorkArtifactStore();
++        var request = TrackedPreparation();
++        var policy = new InaccessibleRoot(request.RootPath!, offline);
++        Queue(artifacts, fs, request);
++        var service = BuildService(fs, artifacts);
++        Assert.Equal(EndpointOperationStatus.Running,
++            (await service.ProcessOneAsync(JobsRoot, request.EndpointId, policy))?.Status);
++        if (offline)
++        {
++            service = BuildService(fs, artifacts);
++            Assert.Equal(EndpointOperationStatus.Running,
++                (await service.ProcessOneAsync(JobsRoot, request.EndpointId, policy))?.Status);
++            Assert.Equal(1, policy.Checks);
++        }
++        var ticket = QueueStop(fs, artifacts, request, Now);
++        Assert.Equal(EndpointOperationStatus.Cancelled,
++            (await service.ProcessOneAsync(JobsRoot, request.EndpointId, policy))?.Status);
++        Assert.Equal(1, policy.Checks);
++        Assert.Equal(EndpointOperationStatus.Succeeded,
++            artifacts.ResultAt(EndpointJobLayout.CompletedEndpointWorkResultPath(JobsRoot, ticket.Value)).Status);
++    }
++
++    private static EndpointOperationId QueueStop(FakeFileSystem fs, FakeEndpointWorkArtifactStore artifacts,
++        EndpointWorkRequest request, DateTimeOffset now)
++    {
++        var ticket = EndpointJobLayout.ControlTicket(request.OperationId, 1);
++        var control = EndpointJobLayout.ControlRequestPath(JobsRoot, request.OperationId.Value);
++        artifacts.Requests[control] = Sign(new EndpointWorkRequest
++        {
++            OperationId = ticket, EndpointId = request.EndpointId, OrchestratorId = request.OrchestratorId,
++            RunId = request.RunId, RootPath = request.OperationId.Value, OperationKind = EndpointOperationKind.CancelOperation,
++            ControlMode = JobControlMode.Cancel, ControlRevision = 1, RequestedAt = now
++        });
++        fs.AddFile(control, [], now);
++        return ticket;
++    }
++
++    [Theory]
++    [InlineData("recover", false)]
++    [InlineData("recover", true)]
++    [InlineData("cancel", true)]
++    [InlineData("cancel", false)]
++    [InlineData("expire", false)]
++    [InlineData("recover", true, true)]
++    [InlineData("cancel", true, true)]
++    public async Task MirrorSourceRootPreservesWaitAcrossRestart(string action, bool offline, bool inspection = false)
++    {
++        var fs = new OverwriteFileSystem { InspectPath = _ => MirrorPathKind.Directory };
++        var artifacts = new FakeEndpointWorkArtifactStore();
++        var draft = SourceBatchRequest("op-mirror") with
++        {
++            OperationId = EndpointMirrorOperations.SourceFor("run-1"),
++            OperationKind = EndpointOperationKind.MirrorSourceCheck, RootPath = @"C:\Left",
++            Waits = new(FileLockMinutes: 1),
++            Items = [new EndpointWorkItem
++            {
++                ActionId = "act-0001", RelativePath = "dir", SourceSide = EndpointSide.Left,
++                DestinationSide = EndpointSide.Right, MirrorAction = SyncActionType.CreateDirectory
++            }]
++        };
++        if (inspection)
++            draft = draft with
++            {
++                SchemaVersion = EndpointWorkRequest.TwoWaySchemaVersion,
++                ExpectedSyncRoot = fs.ObserveSyncRoot(draft.RootPath!),
++                SourceSide = EndpointSide.Left, DestinationSide = EndpointSide.Right,
++                OperationId = TwoWayOperations.DirectoryOrRemoval("run-1", EndpointSide.Left, true, true)
++            };
++        var request = Sign(draft);
++        Queue(artifacts, fs, request);
++        var clock = new BatchClock();
++        var pins = 0;
++        var observations = 0;
++        fs.BeforeObserve = () => observations++;
++        if (inspection)
++            fs.InspectPath = path =>
++            {
++                Assert.Equal(request.RootPath, path);
++                Assert.Equal(++pins, observations);
++                throw new FileStorageUnavailableException(new IOException("Inspection timed out.", unchecked((int)0x80070079)));
++            };
++        else fs.BeforePin = path =>
++        {
++            pins++;
++            if (offline) throw new FileStorageUnavailableException(new IOException("Disconnected."));
++            throw new FileBusyException(path, new IOException("Busy root."));
++        };
++        async Task<EndpointOperationStatus?> Restart() => (await BuildService(fs, artifacts, clock: clock)
++            .ProcessOneAsync(JobsRoot, request.EndpointId, new PathAllowlist([request.RootPath!])))?.Status;
++        Assert.Equal(EndpointOperationStatus.Running, await Restart());
++        Assert.Equal(1, pins);
++        if (inspection)
++        {
++            var journal = Path.Combine(EndpointJobLayout.Working(JobsRoot), request.OperationId.Value + ".root-wait.json");
++            Assert.Equal("storage", Assert.Single(await artifacts.ReadLocksAsync(journal, default)).RelativePath);
++            clock.UtcNow = Now.AddSeconds(2);
++            Assert.Equal(EndpointOperationStatus.Running, await Restart());
++            Assert.Equal(1, observations);
++        }
++        clock.UtcNow = Now.AddSeconds(40);
++        Assert.Equal(EndpointOperationStatus.Running, await Restart());
++        Assert.Equal(2, pins);
++        clock.UtcNow = Now.AddSeconds(action == "expire" ? 60 : 46);
++        if (action == "cancel")
++        {
++            var ticket = QueueStop(fs, artifacts, request, clock.UtcNow);
++            Assert.Equal(EndpointOperationStatus.Cancelled, await Restart());
++            Assert.Equal(EndpointOperationStatus.Succeeded,
++                artifacts.ResultAt(EndpointJobLayout.CompletedEndpointWorkResultPath(JobsRoot, ticket.Value)).Status);
++        }
++        else if (action == "expire")
++        {
++            Assert.Equal(EndpointOperationStatus.Failed, await Restart());
++            Assert.Equal(EndpointFailureKind.FileLocked, Assert.Single(Assert.Single(artifacts.Results.Values).Items!).FailureKind);
++        }
++        else
++        {
++            fs.BeforePin = null;
++            fs.InspectPath = _ => MirrorPathKind.Directory;
++            Assert.Equal(EndpointOperationStatus.Succeeded, await Restart());
++        }
++        Assert.Equal(2, pins);
++    }
++
++    [Theory]
++    [InlineData(true)]
++    [InlineData(false)]
++    [InlineData(true, "row")]
++    [InlineData(false, "row")]
++    [InlineData(true, "mirror")]
++    [InlineData(false, "intent")]
++    [InlineData(false, "proof")]
++    [InlineData(false, "hash")]
++    [InlineData(false, "stage-exists")]
++    [InlineData(false, "stage-identity")]
++    [InlineData(false, "stage-metadata")]
++    [InlineData(false, "destination-identity")]
++    [InlineData(false, "backup-exists")]
++    [InlineData(false, "backup-identity")]
++    [InlineData(false, "backup-metadata")]
++    [InlineData(false, "backup-hash")]
++    [InlineData(false, "policy-1")]
++    [InlineData(false, "policy-3")]
++    public async Task ExpiredRootCancellationUsesOnlyJournalsAcrossRestart(bool mirror, string? expireDuring = null)
++    {
++        var fs = new OverwriteFileSystem();
++        var artifacts = new FakeEndpointWorkArtifactStore();
++        var clock = new BatchClock();
++        var service = BuildService(fs, artifacts, new FakeHashCalculator(DigestA), clock: clock);
++        EndpointWorkRequest request;
++        if (mirror)
++        {
++            request = Sign(SourceBatchRequest("op-mirror") with
++            {
++                OperationId = EndpointMirrorOperations.DestinationFor("run-1"),
++                OperationKind = EndpointOperationKind.MirrorDestinationApply,
++                EndpointId = _endpointId, RootPath = @"H:\Right",
++                Items = [new EndpointWorkItem
++                {
++                    ActionId = "act-0001", RelativePath = "dir", SourceSide = EndpointSide.Left,
++                    DestinationSide = EndpointSide.Right, MirrorAction = SyncActionType.CreateDirectory
++                }]
++            });
++            Queue(artifacts, fs, request);
++        }
++        else
++        {
++            var overwrite = expireDuring?.Contains('-') == true;
++            request = await QueuePinBatchAsync(fs, artifacts, source: false, overwrite);
++            if (expireDuring is "stage-identity" or "stage-metadata" or "backup-exists")
++                fs.AfterDisplacingDestination = _ => throw new IOException("Interrupted after displacement.");
++            else
++                fs.AfterRename = (_, _) => throw new IOException("Acknowledgement lost.");
++            Assert.Equal(EndpointOperationStatus.Running, (await service.ProcessOneAsync(JobsRoot,
++                request.EndpointId, UnrestrictedEndpointPathPolicy.Instance))?.Status);
++            Assert.Single(artifacts.FinalizationIntents);
++            clock.UtcNow = Now.AddSeconds(5);
++        }
++        var policy = new InaccessibleRoot(request.RootPath!, false);
++        Assert.Equal(EndpointOperationStatus.Running,
++            (await service.ProcessOneAsync(JobsRoot, request.EndpointId, policy))?.Status);
++        Assert.Equal(1, policy.Checks);
++        var deadline = clock.UtcNow.AddMinutes(request.Waits.FileLockMinutes);
++        clock.UtcNow = expireDuring is null ? deadline : deadline.AddSeconds(-1);
++        policy.Available = () => clock.UtcNow < deadline;
++        artifacts.BeforeRowRead = () => { if (expireDuring == "row") clock.UtcNow = deadline; };
++        artifacts.BeforeMirrorRead = () => { if (expireDuring == "mirror") clock.UtcNow = deadline; };
++        artifacts.BeforeRecordRead = (_, intent) =>
++        {
++            if (expireDuring == (intent ? "intent" : "proof")) clock.UtcNow = deadline;
++        };
++        var ticket = QueueStop(fs, artifacts, request, clock.UtcNow);
++        var hash = new FakeHashCalculator(DigestA);
++        var timestamps = 0;
++        fs.AfterSetTimestamp = _ => timestamps++;
++        if (expireDuring == "hash") hash.OnCompute = (_, _) => clock.UtcNow = deadline;
++        var late = new List<string>();
++        if (expireDuring?.StartsWith("policy-", StringComparison.Ordinal) == true)
++        {
++            var calls = 0;
++            policy.Available = () =>
++            {
++                if (clock.UtcNow >= deadline) late.Add("policy");
++                if (expireDuring == $"policy-{++calls}") clock.UtcNow = deadline;
++                return true;
++            };
++            fs.BeforeObserve = () => { if (clock.UtcNow >= deadline) late.Add("observation"); };
++        }
++        if (expireDuring?.Contains('-') == true)
++        {
++            var first = request.Items![0];
++            var backup = first.StagedPayloadPath! + ".aegissync-replaced";
++            void Probe(string path, string operation)
++            {
++                var name = path == first.StagedPayloadPath ? "stage" : path == first.DestinationPath ? "destination"
++                    : path == backup ? "backup" : null;
++                if (name is null) return;
++                if (clock.UtcNow >= deadline) late.Add($"{name}-{operation}");
++                if (expireDuring == $"{name}-{operation}") clock.UtcNow = deadline;
++            }
++            fs.BeforeFileExists = path => Probe(path, "exists");
++            fs.BeforeIdentity = path => Probe(path, "identity");
++            fs.BeforeMetadata = path => Probe(path, "metadata");
++            hash.OnCompute = (path, _) => Probe(path, "hash");
++        }
++        var restarted = BuildService(fs, artifacts, hash, clock: clock);
++        var outcome = await restarted.ProcessOneAsync(JobsRoot, request.EndpointId, policy);
++        Assert.Equal(deadline, clock.UtcNow);
++        Assert.Empty(late);
++        if (expireDuring is "hash" or "backup-hash") Assert.Single(hash.RequestedPaths);
++        else Assert.Empty(hash.RequestedPaths);
++        Assert.Equal(0, timestamps);
++        Assert.Equal(1, policy.Checks);
++        Assert.True(EndpointOperationStatusRules.IsTerminal(outcome!.Status));
++        Assert.Equal(EndpointOperationStatus.Succeeded,
++            artifacts.ResultAt(EndpointJobLayout.CompletedEndpointWorkResultPath(JobsRoot, ticket.Value)).Status);
++        var result = artifacts.ResultAt(EndpointJobLayout.FailedEndpointWorkFailurePath(JobsRoot, request.OperationId.Value));
++        if (!mirror) Assert.Single(artifacts.FinalizationIntents);
++        Assert.Equal(mirror ? EndpointFailureKind.FileLocked : EndpointFailureKind.FinalizationAmbiguous,
++            result.Items![0].FailureKind);
++    }
++
++    private sealed class EmptyTrackedInventory : IFileSystemReader
++    {
++        private readonly FakeFileSystemReader _empty = new([]);
++        public int Traversals => _empty.Traversals;
++        public IAsyncEnumerable<FileSystemEntry> EnumerateAsync(string path, CancellationToken ct = default) =>
++            _empty.EnumerateAsync(path, ct);
++        public IAsyncEnumerable<FileSystemEntry> EnumerateTreeAsync(string path, CancellationToken ct = default) =>
++            _empty.EnumerateAsync(path, ct);
++    }
++
++    [Theory]
++    [InlineData(false, false, "recover")]
++    [InlineData(true, false, "recover")]
++    [InlineData(false, true, "recover")]
++    [InlineData(true, true, "cancel")]
++    [InlineData(false, false, "expire")]
++    [InlineData(true, false, "expire")]
++    public async Task TrackedRootAcquisitionKeepsOriginalWaitAfterPolicyPass(bool pin, bool offline, string action)
++    {
++        var fs = new OverwriteFileSystem();
++        var artifacts = new FakeEndpointWorkArtifactStore();
++        var request = TrackedPreparation();
++        Queue(artifacts, fs, request);
++        var clock = new BatchClock();
++        var calls = 0;
++        void Fail()
++        {
++            calls++;
++            if (offline) throw new FileStorageUnavailableException(new IOException("Disconnected."));
++            throw new FileBusyException(request.RootPath!, new IOException("Root busy."));
++        }
++        if (pin) fs.BeforePin = _ => Fail();
++        else fs.BeforeObserve = Fail;
++        var policy = new PathAllowlist([request.RootPath!]);
++        var inventory = new EmptyTrackedInventory();
++        async Task<EndpointOperationStatus?> Restart() => (await BuildService(fs, artifacts, clock: clock,
++            scanService: new ScanService(inventory, new FakeHashCalculator(), new FakeManifestWriter(), clock))
++            .ProcessOneAsync(JobsRoot, request.EndpointId, policy))?.Status;
++        Assert.Equal(EndpointOperationStatus.Running, await Restart());
++        Assert.Equal(1, calls);
++        clock.UtcNow = Now.AddSeconds(40);
++        Assert.Equal(EndpointOperationStatus.Running, await Restart());
++        Assert.Equal(2, calls);
++        clock.UtcNow = Now.AddSeconds(action == "expire" ? 60 : 46);
++        if (action == "cancel")
++        {
++            var ticket = QueueStop(fs, artifacts, request, clock.UtcNow);
++            Assert.Equal(EndpointOperationStatus.Cancelled, await Restart());
++            Assert.Equal(EndpointOperationStatus.Succeeded,
++                artifacts.ResultAt(EndpointJobLayout.CompletedEndpointWorkResultPath(JobsRoot, ticket.Value)).Status);
++        }
++        else if (action == "expire")
++        {
++            Assert.Equal(EndpointOperationStatus.Failed, await Restart());
++            Assert.Equal(EndpointFailureKind.FileLocked, Assert.Single(artifacts.Results.Values).FailureKind);
++        }
++        else
++        {
++            fs.BeforeObserve = null;
++            fs.BeforePin = null;
++            var result = await Restart();
++            Assert.True(result == EndpointOperationStatus.Succeeded, artifacts.Results.Values.SingleOrDefault()?.Message);
++        }
++        Assert.Equal(action == "recover" ? 1 : 0, inventory.Traversals);
++        Assert.Equal(2, calls);
++    }
++
+     [Fact]
+     public async Task OperatorCancellation_StopsQueuedPreparationBeforeLocalWork()
+     {
+@@ -4139,9 +4739,12 @@ public sealed class EndpointWorkServiceTests
+             return Task.CompletedTask;
+         }
+ 
++        public Action? BeforeMirrorRead { get; set; }
++        public Action? BeforeRowRead { get; set; }
+         public Task<EndpointMirrorIntent?> TryReadMirrorIntentAsync(string path, CancellationToken cancellationToken)
+         {
+             cancellationToken.ThrowIfCancellationRequested();
++            BeforeMirrorRead?.Invoke();
+             return Task.FromResult(_mirror.GetValueOrDefault(path));
+         }
+ 
+@@ -4178,6 +4781,7 @@ public sealed class EndpointWorkServiceTests
+             lock (_gate)
+             {
+                 RowReads++;
++                BeforeRowRead?.Invoke();
+                 return Task.FromResult(ItemStates.TryGetValue(path, out var state) ? state : null);
+             }
+         }
+diff --git a/tests/AegisSync.Infrastructure.Tests/FileSystem/SystemFileSystemTests.cs b/tests/AegisSync.Infrastructure.Tests/FileSystem/SystemFileSystemTests.cs
+index 550ad47..b78ecb5 100644
+--- a/tests/AegisSync.Infrastructure.Tests/FileSystem/SystemFileSystemTests.cs
++++ b/tests/AegisSync.Infrastructure.Tests/FileSystem/SystemFileSystemTests.cs
+@@ -11,6 +11,95 @@ public sealed class SystemFileSystemTests : IDisposable
+ 
+     public void Dispose() => _dir.Dispose();
+ 
++    [Theory]
++    [InlineData(21)]
++    [InlineData(64)]
++    [InlineData(121)]
++    public void IdentityProbeLossCannotBecomeAnUnsupportedIdentity(int code)
++    {
++        Assert.Throws<FileStorageUnavailableException>(() =>
++            SystemFileSystem.DecodeIdentity(_dir.Root, code, 0, 0, 0));
++        Assert.Null(SystemFileSystem.DecodeIdentity(_dir.Root, 50, 0, 0, 0));
++        Assert.Null(SystemFileSystem.DecodeIdentity(_dir.Root, 0, 1, 0, 0));
++        Assert.Equal(new FileObjectIdentity(1, 2, 3), SystemFileSystem.DecodeIdentity(_dir.Root, 0, 1, 2, 3));
++    }
++
++    [Theory]
++    [InlineData(true, 21)]
++    [InlineData(false, 64)]
++    [InlineData(true, 121)]
++    [InlineData(false, 121)]
++    public void VolumeProbeLossCannotFallBackToALaneKey(bool atMount, int code)
++    {
++        bool Error(string path, StringBuilder value, uint length)
++        {
++            System.Runtime.InteropServices.Marshal.SetLastPInvokeError(code);
++            return false;
++        }
++        bool Mount(string path, StringBuilder value, uint length)
++        {
++            if (atMount) return Error(path, value, length);
++            value.Append(_dir.Root);
++            return true;
++        }
++        bool Probe(bool observing) => WindowsVolumeIdentityResolver.TryGetWindowsVolumeName(
++            _dir.Root, out _, out _, observing, Mount, Error);
++        Assert.Throws<FileStorageUnavailableException>(() => Probe(true));
++        Assert.False(Probe(false));
++    }
++
++    [Theory]
++    [InlineData(21)]
++    [InlineData(53)]
++    [InlineData(64)]
++    [InlineData(121)]
++    [InlineData(1167)]
++    public void SyncPathInspectionRecognizesNativeOutages(int code)
++    {
++        var failure = new IOException("Cannot establish Windows identity.", new System.ComponentModel.Win32Exception(code));
++        var wait = Assert.Throws<FileStorageUnavailableException>(() =>
++            SystemFileSystem.InspectSyncPath<IDisposable>(@"C:\Left\file.bin", () => throw failure));
++        Assert.Same(failure, wait.InnerException);
++        var hresult = new IOException("Volume unavailable.", unchecked((int)0x80070000) | code);
++        Assert.Throws<FileStorageUnavailableException>(() =>
++            SystemFileSystem.InspectSyncPath<ObservedSyncRoot>(@"H:\Right", () => throw hresult));
++    }
++
++    [Theory]
++    [InlineData(true, 64)]
++    [InlineData(false, 64)]
++    [InlineData(true, 121)]
++    [InlineData(false, 121)]
++    public void MirrorInspectionTranslatesNativeDisconnectsAndTimeouts(bool atPin, int code)
++    {
++        var failure = atPin ? new IOException("Pin disconnected.", new System.ComponentModel.Win32Exception(code))
++            : new IOException("Attribute request timed out.", unchecked((int)0x80070000) | code);
++        var wait = Assert.Throws<FileStorageUnavailableException>(() =>
++            SystemFileSystem.InspectMirrorPath(_dir.Root, _ => atPin ? throw failure : null, _ => throw failure));
++        Assert.Same(failure, wait.InnerException);
++    }
++
++    [Fact]
++    public void MirrorInspectionKeepsAbsenceDistinctFromAnOutage()
++    {
++        Assert.Equal(MirrorPathKind.Missing, SystemFileSystem.InspectMirrorPath(_dir.Root,
++            _ => null, _ => throw new FileNotFoundException()));
++        Assert.Equal(MirrorPathKind.Missing, SystemFileSystem.InspectMirrorPath(_dir.Root,
++            _ => null, _ => throw new DirectoryNotFoundException()));
++    }
++
++    [Fact]
++    public void SyncPathInspectionPreservesLocksAndOrdinaryFailures()
++    {
++        const string path = @"C:\Left\file.bin";
++        foreach (var error in new Exception[] { new IOException("Missing child."), new UnauthorizedAccessException(),
++            new FileBusyException(path, new IOException("Held.")), new FileStorageUnavailableException(new IOException("Offline.")) })
++        {
++            var actual = Record.Exception(() => SystemFileSystem.InspectSyncPath<IDisposable>(path, () => throw error));
++            Assert.Same(error, actual);
++        }
++    }
++
+     [Fact]
+     public async Task StorageLocation_AliasUsesTheSameCapacityAndReservationIdentity()
+     {
+diff --git a/tests/AegisSync.Service.Tests/OrchestratorEngineHttpContractTests.cs b/tests/AegisSync.Service.Tests/OrchestratorEngineHttpContractTests.cs
+index d4dccdf..bcd9604 100644
+--- a/tests/AegisSync.Service.Tests/OrchestratorEngineHttpContractTests.cs
++++ b/tests/AegisSync.Service.Tests/OrchestratorEngineHttpContractTests.cs
+@@ -8,6 +8,52 @@ namespace AegisSync.Service.Tests;
+ // Phase 8.1: HTTP contract tests for the wizard-supporting engine endpoints.
+ public sealed class OrchestratorEngineHttpContractTests
+ {
++    [Theory]
++    [InlineData(false)]
++    [InlineData(true)]
++    public async Task Submit_ReviewOwnerConflictRefusesOnlyTheExactUncommittedAdmission(bool group)
++    {
++        using var limit = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
++        limit.CancelAfter(TimeSpan.FromSeconds(30));
++        var ct = limit.Token;
++        await using var host = await OrchestratorHttpHostFixture.StartAsync(startEndpointRunners: true);
++        using var owner = new HttpOrchestratorControlClient(host.BaseAddress);
++        using var other = new HttpOrchestratorControlClient(host.BaseAddress);
++        var left = Directory.CreateDirectory(Path.Combine(host.JobsRoot, "..", "From")).FullName;
++        var right = Directory.CreateDirectory(Path.Combine(host.JobsRoot, "..", "To")).FullName;
++        await File.WriteAllTextAsync(Path.Combine(left, "file.txt"), "contents", ct);
++        const string name = "draft";
++        await SaveProfileAsync(owner, name, name, left, right, compareMode: "Fast");
++        var plan = Assert.Single((await owner.PrepareRunAsync(new(name,
++            [new("pair-1", "Pair 1", true, left, right, null, null, "OneWayLeftToRight", "Fast")],
++            JobDefinitionName: name), ct)).Plans);
++        var id = new SubmissionIdentity(Guid.NewGuid(), group);
++        var store = new FileSystemJobGroupStore(host.JobsRoot, new SystemClock());
++
++        async Task<string> Submit(HttpOrchestratorControlClient client)
++        {
++            if (!group)
++                return (await client.SubmitAsync(new(plan.PlanPath, false, name, name, "pair-1",
++                    plan.PlanRevision, RequestId: id.RequestId), ct)).RunId;
++            var pair = new SubmitGroupPlanDto(plan.PlanPath, "pair-1", "Pair 1", false, name, name, plan.PlanRevision);
++            var receipt = await client.SubmitGroupAsync(new([pair], id.RequestId), ct);
++            Assert.Equal(id.AdmissionId, receipt.GroupId);
++            return Assert.Single(receipt.Children).RunId;
++        }
++
++        var error = await Assert.ThrowsAsync<HttpRequestException>(() => Submit(other));
++        Assert.Equal(System.Net.HttpStatusCode.Conflict, error.StatusCode);
++        Assert.Contains("job-not-ready", error.Message);
++        Assert.Null(await store.FindAdmissionAsync(id.AdmissionId, ct));
++        Assert.True(SubmissionRejection.Confirmed(error, id));
++        Assert.False(SubmissionRejection.Confirmed(error, new(id.RequestId, !group)));
++        Assert.False(SubmissionRejection.Confirmed(error, new(Guid.NewGuid(), group)));
++
++        Assert.Equal(id.ChildRunId(0), await Submit(owner));
++        Assert.True((await store.FindAdmissionAsync(id.AdmissionId, ct))!.IsCommitted);
++        Assert.Equal(id.ChildRunId(0), await Submit(owner));
++    }
++
+     [Fact]
+     public async Task WizardTask_SecondDesktopCannotDisruptScanOrSubmitOpenReviewAcrossServiceRestart()
+     {
