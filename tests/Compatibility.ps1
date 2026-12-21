@@ -31,7 +31,7 @@ $project = Read-Selection ''
 $catalog = Read-PraxisJson ([IO.File]::ReadAllText("$framework/catalog.json"))
 $layout = Get-PraxisLayout $catalog
 Check-Contract 'version set' {
-    Confirm-Value $project.frameworkVersion '0.1.0-alpha.1'
+    Confirm-Value $project.frameworkVersion '1.0.0-rc.1'
     Confirm-Value ($catalog.contracts.Values -join ',') '1,1,1,2,1'
     $api = Read-PraxisJson ([IO.File]::ReadAllText("$root/framework/installer.json"))
     Confirm-Value $api.defaultMode 'Preview'

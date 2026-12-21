@@ -1,6 +1,6 @@
 # Praxis project manager
 
-Open **Praxis.Installer.exe** in `artifacts/Installer`. This Windows x64 build uses the installed .NET 10 Desktop Runtime. It includes the local Praxis `0.1.0-alpha.1` candidate. The installer performs discovery, preview, application, rollback and recovery in C#. It never launches a script, runs the project verification adapter or changes Git settings. The installed framework still includes its PowerShell review tools. The published folder includes the [YamlDotNet license](Praxis.Installer/YamlDotNet-LICENSE.txt).
+Open **Praxis.Installer.exe** in `artifacts/Installer`. This Windows x64 build uses the installed .NET 10 Desktop Runtime and includes Praxis `1.0.0-rc.1`. The installer performs discovery, preview, application, rollback and recovery in C#. It never launches a script, runs the project verification adapter or changes Git settings. The installed framework still includes its PowerShell review tools. The published folder includes the [YamlDotNet license](Praxis.Installer/YamlDotNet-LICENSE.txt).
 
 ## Choose projects
 
@@ -12,6 +12,8 @@ The scan looks up to three directories below each selected folder. It stops at a
 - **Updates only** replaces the selection with visible installed projects that have a compatible version update. **Select all** includes all visible rows, including fresh installations. Filtering preserves checks outside the filter. **Clear** removes every check.
 - **Choose bundle** opens a trusted local kit's `manifest.json`. The manager checks the kit against the supported contracts, paths and content hashes. Verify the manifest ID against a trusted source. Hashes alone cannot identify a publisher. Restart to return to the included release.
 - The installed version comes from `.agents/framework.lock.json`. A project with older engineering skills and no Praxis lock can show **Ready to adopt**. A file at a managed destination that the installer cannot match to an engineering skill still appears as a conflict.
+
+Projects pinned to the original `0.1.0-alpha.1` candidate can update directly to the bundled RC1. The installer checks the prior manifest and file hashes during preview. **Roll back** restores the exact prior installation. [Migration notes](../framework/Migrations.md#upgrade-boundaries)
 
 ## Adopt existing engineering skills
 
@@ -50,4 +52,4 @@ dotnet publish installer/Praxis.Installer/Praxis.Installer.csproj -c Release -r 
 
 Tests use private temporary directories, local Git and one PowerShell invocation to exercise the installed consumer tools. The desktop test uses a WPF dispatcher and renders the checklist and confirmation screens offscreen. The simulated subsequent release exists only in disposable tests.
 
-[Default.manifest.json](Praxis.Engine/Default.manifest.json) is a byte-for-byte copy of the verified Stage 2 manifest. Resources come from the corresponding source files. A change to that input requires a coordinated, tested candidate and pin update. A compatible new bundle may update content or explicitly retire an optional module within the known file inventory. New paths, schema changes or major-version migrations require a compatible installer. Existing independent project enforcement stays in place.
+[Default.manifest.json](Praxis.Engine/Default.manifest.json) is a byte-for-byte copy of the verified RC1 candidate manifest. Resources come from the corresponding source files. A change to that input requires a coordinated, tested candidate and pin update. A compatible new bundle may update content or explicitly retire an optional module within the known file inventory. New paths, schema changes or major-version migrations require a compatible installer. Existing independent project enforcement stays in place.

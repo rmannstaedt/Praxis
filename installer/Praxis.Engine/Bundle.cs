@@ -42,6 +42,12 @@ public sealed class Bundle
     internal static readonly Dictionary<string,Entry> Owners = Baseline.Files
         .Where(e => e.Path != null).ToDictionary(e => e.Path!, StringComparer.Ordinal);
 
+    private static readonly byte[] AlphaManifest = Resource("0.1.0-alpha.1.manifest.json");
+    internal static readonly Manifest Alpha = Decode<Manifest>(AlphaManifest);
+    internal static readonly string AlphaManifestId = Hash(AlphaManifest);
+    internal static readonly Dictionary<string,Entry> AlphaOwners = Alpha.Files
+        .Where(e => e.Path != null).ToDictionary(e => e.Path!, StringComparer.Ordinal);
+
     private Bundle(string? source)
     {
         Source = source;

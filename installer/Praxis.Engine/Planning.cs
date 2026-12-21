@@ -94,6 +94,10 @@ public sealed partial class Manager(Bundle kit)
         if (pin.FrameworkVersion == Bundle.BuiltIn.Version)
             Require(pin.ManifestId == Bundle.BuiltIn.Id && pin.Files.All(p => Bundle.Owners[p.Key].Sha256 == p.Value),
                 "The installed lock differs from the bundled version.");
+        if (pin.FrameworkVersion == Bundle.Alpha.FrameworkVersion)
+            Require(pin.ManifestId == Bundle.AlphaManifestId && pin.Files.All(p =>
+                Bundle.AlphaOwners.TryGetValue(p.Key,out var entry) && entry.Sha256 == p.Value),
+                "The installed lock differs from the previous Praxis alpha.");
         return pin;
     }
 
@@ -151,7 +155,11 @@ public sealed partial class Manager(Bundle kit)
             if (pinned.ManifestId == Kit.Id)
                 Require(Kit.Version == pinned.FrameworkVersion && pinned.Files.All(p =>
                     Kit.Files.TryGetValue(p.Key,out var bytes) && Hash(bytes) == p.Value), "Lock differs from this release.");
-            Require(Kit.Version.Split('.')[0] == pinned.FrameworkVersion.Split('.')[0], "A major upgrade needs a migration.");
+            // ReadPin has already checked the exact prior alpha identity and file inventory.
+            bool alphaToRc1 = pinned.FrameworkVersion == Bundle.Alpha.FrameworkVersion &&
+                Kit.Version == "1.0.0-rc.1" && Kit.Id == Bundle.BuiltIn.Id;
+            Require(alphaToRc1 || Kit.Version.Split('.')[0] == pinned.FrameworkVersion.Split('.')[0],
+                "A major upgrade needs a migration.");
         }
         var legacy = pinned == null ? LegacySkills.Find(root) : new();
         IEnumerable<string> requested = profile?.Modules ?? options ?? Defaults(pinned);
