@@ -47,6 +47,6 @@ Ledger owns its invoice identity, immediate preview, payment, calendar and provi
 
 ## Inspect the candidate
 
-The [builder](../Build-Candidate.ps1) checks the source, runs the [compatibility suite](../tests/Compatibility.ps1), writes a fresh local directory and verifies its manifest against the snapshot. Its five kit-only entries have null destinations. The manifest lists 26 potential managed files. The manifest itself brings the complete kit to 32 files. Rebuilding from the kit creates a sibling and keeps the original intact.
+The [builder](../Build-Candidate.ps1) checks the source, runs the [compatibility suite](../tests/Compatibility.ps1), writes a fresh local directory and verifies its manifest against the snapshot. Its five kit-only entries have null destinations. The RC1 manifest lists 27 potential managed files, including the [MIT License](../LICENSE). The manifest itself brings the complete kit to 33 files. Rebuilding from the kit creates a sibling and keeps the original intact.
 
 [Candidate tests](../tests/Candidate.ps1) compare every byte with the source snapshot across disposable Git repositories and a kit-only rebuild. See [Plan 003](../.agents/implementation-plans/active/003-praxis-shared-framework.md#reproduce-stage-2) for the recorded identity and commands. The [interface](../framework/installer.json) describes future installation. The existing fixture installer still accepts only its original pilot data.

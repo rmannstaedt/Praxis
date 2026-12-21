@@ -54,7 +54,11 @@ function Assert-Ownership {
             throw "Ownership conflict at $($item.path)"
         }
     }
-    if ($managed.Count -ne 26) { throw 'Unexpected shared file count' }
+    if ($managed.Count -ne 27) { throw 'Unexpected shared file count' }
+    $notice = @($managed | Where-Object { $_.source -ceq 'LICENSE' })
+    if ($notice.Count -ne 1 -or $notice[0].module -cne 'core' -or $notice[0].path -cne '.agents/framework/LICENSE') {
+        throw 'Missing or misplaced Praxis license'
+    }
     foreach ($project in $fixture.projects) {
         foreach ($file in $project.files) {
             if ($file.path -cin $managed.path -and $file.path -cnotin $workflows) {
@@ -115,7 +119,7 @@ try {
     $lost = "$second/framework/payload/framework/modules/database.md"
     [IO.File]::Move($lost,"$second/held.md")
     Expect-Refusal 'missing reference' 'Missing framework' { Get-PraxisSnapshot $second }
-    Write-Host "Candidate passed 2 builds and a kit rebuild, $($one.files) files each, 26 managed paths and $($checked.Count) refusals"
+    Write-Host "Candidate passed 2 builds and a kit rebuild, $($one.files) files each, 27 managed paths and $($checked.Count) refusals"
     Write-Host "Manifest $($one.manifestId)"
 }
 finally {

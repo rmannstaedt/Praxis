@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
     <EmbeddedResource Include="Default.manifest.json" LogicalName="manifest.json" />
+    <EmbeddedResource Include="../../LICENSE" LogicalName="LICENSE" />
     <EmbeddedResource Include="0.1.0-alpha.1.manifest.json" LogicalName="0.1.0-alpha.1.manifest.json" />
     <EmbeddedResource Include="../../framework/**/*" LogicalName="framework/%(RecursiveDir)%(Filename)%(Extension)" />
     <EmbeddedResource Include="../../src/Modules.ps1;../../src/ReviewContract.ps1;../../src/Decisions.ps1;../../src/Bundle.ps1"

@@ -8,6 +8,7 @@
   </Folder>
   <Folder Name="/Start here/">
     <File Path="README.md" />
+    <File Path="LICENSE" />
     <File Path="Praxis-Handover.md" />
     <File Path="Praxis-Start.txt" />
     <File Path="AGENTS.md" />

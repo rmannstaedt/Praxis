@@ -2,6 +2,7 @@
 # Set default behavior to automatically normalize line endings.
 ###############################################################################
 * text=auto
+/LICENSE text eol=lf
 installer/Praxis.Engine/Default.manifest.json text eol=lf
 installer/Praxis.Engine/0.1.0-alpha.1.manifest.json text eol=lf
 
