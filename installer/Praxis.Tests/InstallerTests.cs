@@ -15,6 +15,8 @@ public sealed class InstallerTests : IDisposable
     const string Companion = ".agents/skills/code-review/references/project-guidance.md";
     const string Policy = ".agents/framework/policy.md";
     const string Runner = ".agents/skills/plan-runner/SKILL.md";
+    const string License = ".agents/framework/LICENSE";
+    const string CatalogPath = ".agents/framework/catalog.json";
     const string ProfileText = """
         {"schemaVersion":1,"modules":["wpf","sqlite"],"verificationAdapter":"tools/project/Verify.ps1",
         "interactiveTests":"explicit","independentReview":"requiredForImplementation"}
@@ -65,7 +67,8 @@ public sealed class InstallerTests : IDisposable
     string NextKit(bool retire = false, string version = "1.0.0-rc.2")
     {
         var folder = Directory.CreateDirectory(Path.Combine(lab,"New Kit")).FullName;
-        var data = Decode<Manifest>(Bundle.Resource("manifest.json"));
+        var template = version.StartsWith("0.",StringComparison.Ordinal) ? "0.1.0-alpha.1.manifest.json" : "manifest.json";
+        var data = Decode<Manifest>(Bundle.Resource(template));
         var modules = data.Modules;
         if (retire) modules.Remove("services");
         var files = new List<Entry>();
@@ -74,7 +77,7 @@ public sealed class InstallerTests : IDisposable
             var bytes = Bundle.Resource(item.Source);
             if (item.Path == Policy) bytes = [..bytes,..Utf8.GetBytes("\nUpdated policy\n")];
             if (item.Path == Runner) bytes = [..bytes,..Utf8.GetBytes("\nUpdated plan-runner workflow for this test.\n")];
-            if (item.Path == ".agents/framework/catalog.json")
+            if (item.Path == CatalogPath)
                 bytes = Encode(new Catalog(version,1,Bundle.Supported,"7.4",modules));
             var path = Path.Combine(folder,item.Source);
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
@@ -456,16 +459,37 @@ public sealed class InstallerTests : IDisposable
         $"---\r\nname: {name}\r\ndescription: Local workflow\r\n---\r\n\r\nOld {name} logic.\r\n";
 
     [Fact]
+    public void CoreInstallsAndRollsBackItsOwnLicenseWithoutTakingOverProjectNotices()
+    {
+        var folder = Project();
+        Write(folder,"LICENSE","Application license.");
+        var original = Snapshot(folder);
+        manager.Apply(manager.Plan(folder));
+        Assert.Equal(Bundle.Resource("LICENSE"),Read(folder,License));
+        Assert.Equal("Application license.",File.ReadAllText(Path.Combine(folder,"LICENSE")));
+        manager.Apply(manager.Undo(folder));
+        Assert.Equal(original,Snapshot(folder));
+
+        Write(folder,License,"Existing local notice.");
+        var before = Snapshot(folder);
+        var blocked = manager.Plan(folder);
+        Assert.Contains(blocked.Changes,c => c.Path == License && c.Kind == Change.Conflict);
+        Assert.Throws<InvalidDataException>(() => manager.Apply(blocked));
+        Assert.Equal(before,Snapshot(folder));
+    }
+
+    [Fact]
     public void ReviewedAlphaCanUpgradeToRc1AndRollBackToTheExactAlphaPin()
     {
         var folder = Project();
-        const string catalogue = ".agents/framework/catalog.json";
         Write(folder,Companion,"Application guidance.");
         manager.Apply(manager.Plan(folder,["wpf"]));
         var pin = Decode<Pin>(Read(folder,LockPath)!);
-        var alphaCatalog = Utf8.GetString(Read(folder,catalogue)!)
+        var alphaCatalog = Utf8.GetString(Read(folder,CatalogPath)!)
             .Replace("1.0.0-rc.1","0.1.0-alpha.1",StringComparison.Ordinal);
-        Write(folder,catalogue,alphaCatalog);
+        Write(folder,CatalogPath,alphaCatalog);
+        pin.Files.Remove(License);
+        File.Delete(Path.Combine(folder,License));
         foreach (var path in pin.Files.Keys.ToArray())
         {
             pin.Files[path] = Bundle.AlphaOwners[path].Sha256;
@@ -479,7 +503,9 @@ public sealed class InstallerTests : IDisposable
         Assert.True(row.IsUpdate,row.Message);
         var update = row.Plan!;
         Assert.Equal("1.0.0-rc.1",update.Target);
+        Assert.Contains(update.Changes,c => c.Path == License && c.Kind == Change.Add);
         manager.Apply(update);
+        Assert.Equal(Bundle.Resource("LICENSE"),Read(folder,License));
         Assert.Equal("1.0.0-rc.1",manager.Inspect(folder).Version);
         manager.Apply(manager.Undo(folder));
         Assert.Equal(original,Snapshot(folder));
@@ -504,8 +530,8 @@ public sealed class InstallerTests : IDisposable
     [Fact]
     public void IncludedReleaseMatchesVerifiedKitAndPilotRules()
     {
-        Assert.Equal("03F6B10CA7A01D1316F2ED10AC38E26C5B3AE6C23993DD49E850B89C40250961",manager.Kit.Id);
-        Assert.Equal(26,manager.Kit.Files.Count);
+        Assert.Equal("4BE7BD8316F76A783A72F501C030D10AB79124CD036C321B140E6CD2208F6831",manager.Kit.Id);
+        Assert.Equal(27,manager.Kit.Files.Count);
         using var json = JsonDocument.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory,"Cases.json")));
         var cases = json.RootElement.GetProperty("fileCases");
         Assert.Equal(14,cases.GetArrayLength());
@@ -717,19 +743,20 @@ public sealed class InstallerTests : IDisposable
     }
 
     [Theory]
-    [InlineData("before",0)]
-    [InlineData("parked",0)]
-    [InlineData("published",0)]
-    [InlineData("published",17)]
-    public void RecoverInterruptedUpdateAfterRestart(string when,int index)
+    [InlineData("before",CatalogPath)]
+    [InlineData("parked",CatalogPath)]
+    [InlineData("published",CatalogPath)]
+    [InlineData("published",LockPath)]
+    public void RecoverInterruptedUpdateAfterRestart(string when,string path)
     {
         var folder = Project();
         manager.Apply(manager.Plan(folder));
         var before = Snapshot(folder);
         var next = new Manager(Bundle.Open(NextKit()));
-        Assert.Throws<InterruptedWrite>(() => next.Execute(next.Plan(folder),(phase,i) =>
+        var update = next.Plan(folder);
+        Assert.Throws<InterruptedWrite>(() => next.Execute(update,(phase,i) =>
         {
-            if (i == index && phase == when) throw new InterruptedWrite();
+            if (update.Changes[i].Path == path && phase == when) throw new InterruptedWrite();
         }));
         Assert.True(manager.Inspect(folder).Recovery);
         Assert.Throws<InvalidDataException>(() => manager.Plan(folder));
@@ -837,9 +864,10 @@ public sealed class InstallerTests : IDisposable
         var folder = Project();
         manager.Apply(manager.Plan(folder));
         var next = new Manager(Bundle.Open(NextKit()));
-        Assert.Throws<InterruptedWrite>(() => next.Execute(next.Plan(folder),(phase,i) =>
+        var update = next.Plan(folder);
+        Assert.Throws<InterruptedWrite>(() => next.Execute(update,(phase,i) =>
         {
-            if (i == 0 && phase == "published") throw new InterruptedWrite();
+            if (update.Changes[i].Path == CatalogPath && phase == "published") throw new InterruptedWrite();
         }));
         File.Delete(Directory.GetFiles(Manager.History(folder),"*.old").Single());
         var recovery = next.Undo(folder,true);
@@ -856,9 +884,10 @@ public sealed class InstallerTests : IDisposable
         var next = new Manager(Bundle.Open(NextKit()));
         next.Apply(next.Plan(folder,["wpf"]));
         var original = Snapshot(folder);
-        Assert.Throws<InterruptedWrite>(() => next.Execute(next.Undo(folder),(phase,i) =>
+        var rollback = next.Undo(folder);
+        Assert.Throws<InterruptedWrite>(() => next.Execute(rollback,(phase,i) =>
         {
-            if (i == 0 && phase == "parked") throw new InterruptedWrite();
+            if (rollback.Changes[i].Path == CatalogPath && phase == "parked") throw new InterruptedWrite();
         }));
         manager.Apply(manager.Undo(folder,true));
         Assert.Equal(original,Snapshot(folder));

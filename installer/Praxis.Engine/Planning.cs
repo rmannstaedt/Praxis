@@ -88,7 +88,8 @@ public sealed partial class Manager(Bundle kit)
         Require(pin.SchemaVersion == 1 && pin.Contracts == Bundle.Supported && Bundle.ValidVersion(pin.FrameworkVersion) &&
             IsHash(pin.ManifestId) && pin.Requested.Distinct().Count() == pin.Requested.Length &&
             Bundle.BuiltIn.ResolveModules(pin.Requested).SequenceEqual(pin.Modules), "Unsupported version or module lock.");
-        var owners = Bundle.Owners.Where(p => pin.Modules.Contains(p.Value.Module!)).Select(p => p.Key);
+        var owners = Bundle.LayoutFor(pin.FrameworkVersion).Files
+            .Where(entry => entry.Module != null && pin.Modules.Contains(entry.Module)).Select(entry => entry.Path!);
         Require(pin.Files.Keys.ToHashSet(StringComparer.Ordinal).SetEquals(owners) && pin.Files.Values.All(IsHash),
             "The project lock has missing or unrecognised files.");
         if (pin.FrameworkVersion == Bundle.BuiltIn.Version)

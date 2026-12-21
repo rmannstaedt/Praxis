@@ -38,6 +38,7 @@ function Get-PraxisLayout($Catalog) {
         'framework/installer.json','tests/Compatibility.ps1') {
         Register-PraxisFile $file $null $null
     }
+    Register-PraxisFile 'LICENSE' 'core' '.agents/framework/LICENSE'
     foreach ($name in 'Decisions','Modules','ReviewContract') {
         Register-PraxisFile "src/$name.ps1" 'core' "tools/engineering/$name.ps1"
     }

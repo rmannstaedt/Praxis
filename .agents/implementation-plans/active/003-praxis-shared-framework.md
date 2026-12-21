@@ -251,7 +251,19 @@ The final correction validates both earlier declaration formats when reading an 
 
 ## Praxis v1.0 RC1
 
-The local release candidate uses `1.0.0-rc.1` for the framework catalogue, generated manifest and Windows installer version. Its manifest SHA-256 is `03F6B10CA7A01D1316F2ED10AC38E26C5B3AE6C23993DD49E850B89C40250961`. The Windows x64 executable SHA-256 is `F951D1355E777F5E9AAA65CBCE1897CA2C2209A04ACCD55E2C1AE1986379811A`. [Candidate manifest](../../../artifacts/candidate-0d754c49534141aea241fb8e8096af76/manifest.json)
+### Current local build · MIT License
+
+Ruben chose the [MIT License](../../../LICENSE) for Praxis and confirmed that nobody had adopted RC1. The licensed build supersedes the first local build at `1.0.0-rc.1`. The installer continues to reject two different manifests for the same installed version.
+
+The [framework kit](../../../artifacts/candidate-0d458bcd9668485298d264250dbc9c18/manifest.json) contains 33 files, with 27 possible managed paths. The manifest SHA-256 is `4BE7BD8316F76A783A72F501C030D10AB79124CD036C321B140E6CD2208F6831`. The [Windows x64 installer](../../../artifacts/Installer/) includes the Praxis and YamlDotNet notices. The executable SHA-256 is `E9BE0FE2A889988636B48FDD02A88403F4768A1B6FF49738A93E2BCA6DA262E3`.
+
+**55 installer tests and 76 framework compatibility checks passed.** Two clean builds and a rebuild from the kit matched byte-for-byte. All 14 invalid candidate cases were refused. A pre-existing project file at `.agents/framework/LICENSE` blocks installation. [Installer tests](../../../artifacts/rc1-mit-verification/RC1-MIT.trx)
+
+In a disposable Git project, the packaged engine upgraded `0.1.0-alpha.1` by adding `.agents/framework/LICENSE` and updating the catalogue and lock. Rollback restored the alpha installation, then the original project, byte-for-byte. A fresh RC1 adoption also rolled back exactly. The application's own licence stayed intact throughout. [Packaged upgrade verification](../../../artifacts/rc1-mit-verification/Packaged-upgrade.json)
+
+### First local build · Superseded
+
+The first local release candidate used `1.0.0-rc.1` for the framework catalogue, generated manifest and Windows installer version. Its manifest SHA-256 was `03F6B10CA7A01D1316F2ED10AC38E26C5B3AE6C23993DD49E850B89C40250961`. The Windows x64 executable SHA-256 was `F951D1355E777F5E9AAA65CBCE1897CA2C2209A04ACCD55E2C1AE1986379811A`. [Candidate manifest](../../../artifacts/candidate-0d754c49534141aea241fb8e8096af76/manifest.json)
 
 The installer allows the original `0.1.0-alpha.1` pin to upgrade to the bundled RC1 after verifying the prior manifest, lock and file hashes. The packaged engines performed the earlier adoption, the RC1 upgrade and both rollbacks in a disposable Git project. The upgrade changed only the catalogue and lock. Rollback restored the alpha installation byte-for-byte, then restored the project's original skills and guidance. A fresh RC1 adoption also rolled back cleanly. [Packaged upgrade verification](../../../artifacts/rc1-verification/Packaged-upgrade.json)
 
@@ -259,4 +271,4 @@ The installer allows the original `0.1.0-alpha.1` pin to upgrade to the bundled 
 
 ## Next step
 
-The Ledger development copy remains on its original alpha pin. The AegisSync rollback trial ended in its pre-Praxis state. RC1 is built and locally verified. Project adoption and release acceptance remain separate decisions.
+Keep the Praxis name for now and revisit alternatives in early January 2027. The Ledger development copy remains on its original alpha pin. The AegisSync rollback trial ended in its pre-Praxis state. The MIT-licensed RC1 is built and locally verified. Project adoption and release acceptance remain separate decisions.

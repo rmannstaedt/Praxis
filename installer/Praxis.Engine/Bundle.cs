@@ -48,6 +48,10 @@ public sealed class Bundle
     internal static readonly Dictionary<string,Entry> AlphaOwners = Alpha.Files
         .Where(e => e.Path != null).ToDictionary(e => e.Path!, StringComparer.Ordinal);
 
+    // The 0.x packages and their saved rollback records predate the managed license.
+    internal static Manifest LayoutFor(string version) =>
+        version.StartsWith("0.",StringComparison.Ordinal) ? Alpha : Baseline;
+
     private Bundle(string? source)
     {
         Source = source;
@@ -63,7 +67,8 @@ public sealed class Bundle
         Require(Data.Retired.Distinct().Count() == Data.Retired.Length &&
                 Data.Retired.All(p => Owners.TryGetValue(p, out var item) && item.Module != "core"),
                 "Invalid retirement or attempted retirement of a core file.");
-        var expected = Baseline.Files.Where(e => e.Path == null || !Data.Retired.Contains(e.Path))
+        var layout = LayoutFor(Version);
+        var expected = layout.Files.Where(e => e.Path == null || !Data.Retired.Contains(e.Path))
             .ToDictionary(e => e.Source);
         foreach (var entry in Data.Files)
         {
@@ -84,15 +89,15 @@ public sealed class Bundle
         Require(catalog.SchemaVersion == 1 && catalog.Contracts == Supported && catalog.FrameworkVersion == Version &&
             catalog.MinimumPowerShell == Data.MinimumPowerShell &&
             Encode(catalog.Modules).SequenceEqual(Encode(Data.Modules)), "The module catalogue and manifest disagree.");
-        foreach (var pair in Baseline.Modules)
+        foreach (var pair in layout.Modules)
         {
-            var owned = Baseline.Files.Where(e => e.Module == pair.Key).ToArray();
+            var owned = layout.Files.Where(e => e.Module == pair.Key).ToArray();
             var removed = owned.Count(e => Data.Retired.Contains(e.Path!));
             Require(removed == owned.Length ? !Data.Modules.ContainsKey(pair.Key) :
                 removed == 0 && Data.Modules.TryGetValue(pair.Key, out var def) && Encode(def).SequenceEqual(Encode(pair.Value)),
                 $"Incomplete or incompatible module {pair.Key}.");
         }
-        Require(Data.Modules.Keys.All(Baseline.Modules.ContainsKey), "Unknown technology module.");
+        Require(Data.Modules.Keys.All(layout.Modules.ContainsKey), "Unknown technology module.");
         ResolveModules(Data.Modules.Keys);
         if (Version == Baseline.FrameworkVersion)
             Require(Id == Hash(Resource("manifest.json")), "The bundled version has a different identity.");

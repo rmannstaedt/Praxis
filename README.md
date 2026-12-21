@@ -2,6 +2,12 @@
 
 **Praxis v1.0 RC1** uses the framework version `1.0.0-rc.1`. Open `artifacts/Installer/Praxis.Installer.exe` to see the project checklist, installed versions and available updates. The local package can archive and replace existing engineering skills, roll back upgrades and restore the original skills and guidance when rolling back a first adoption. [Installer guide](installer/README.md) · [RC1 verification](.agents/implementation-plans/active/003-praxis-shared-framework.md#praxis-v10-rc1)
 
+## License
+
+Praxis is open source under the [MIT License](LICENSE). Copyright (c) 2026 Ruben Mannstaedt.
+
+The framework installs its notice at `.agents/framework/LICENSE`. The Windows installer ships with a separate [YamlDotNet notice](installer/Praxis.Installer/YamlDotNet-LICENSE.txt).
+
 ## Shared framework candidate
 
 [Plan 003 · Stage 2](.agents/implementation-plans/active/003-praxis-shared-framework.md#stage-2-execution-record) produced the first local framework candidate, `0.1.0-alpha.1`. The [source map](docs/Shared-Source.md) explains the eight skills, shared rules and optional modules. The [migration notes](framework/Migrations.md) record the original contracts. Stage 3 moved the installer interface to WPF. PowerShell remains in the developer tooling and review payload.

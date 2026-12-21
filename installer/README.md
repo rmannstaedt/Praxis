@@ -1,6 +1,8 @@
 # Praxis project manager
 
-Open **Praxis.Installer.exe** in `artifacts/Installer`. This Windows x64 build uses the installed .NET 10 Desktop Runtime and includes Praxis `1.0.0-rc.1`. The installer performs discovery, preview, application, rollback and recovery in C#. It never launches a script, runs the project verification adapter or changes Git settings. The installed framework still includes its PowerShell review tools. The published folder includes the [YamlDotNet license](Praxis.Installer/YamlDotNet-LICENSE.txt).
+Open **Praxis.Installer.exe** in `artifacts/Installer`. This Windows x64 build uses the installed .NET 10 Desktop Runtime and includes Praxis `1.0.0-rc.1`. The installer performs discovery, preview, application, rollback and recovery in C#. It never launches a script, runs the project verification adapter or changes Git settings. The installed framework still includes its PowerShell review tools.
+
+Keep the [Praxis MIT License](../LICENSE) and [YamlDotNet license](Praxis.Installer/YamlDotNet-LICENSE.txt) with the executable when distributing the installer. The framework installs the Praxis notice at `.agents/framework/LICENSE` inside each project.
 
 ## Choose projects
 
