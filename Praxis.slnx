@@ -1,4 +1,11 @@
 <Solution>
+  <Folder Name="/Installer/">
+    <File Path="installer/README.md" />
+    <File Path="installer/Directory.Build.props" />
+    <Project Path="installer/Praxis.Engine/Praxis.Engine.csproj" />
+    <Project Path="installer/Praxis.Installer/Praxis.Installer.csproj" />
+    <Project Path="installer/Praxis.Tests/Praxis.Tests.csproj" />
+  </Folder>
   <Folder Name="/Start here/">
     <File Path="README.md" />
     <File Path="Praxis-Handover.md" />
@@ -7,12 +14,16 @@
   </Folder>
   <Folder Name="/Implementation plans/">
     <File Path=".agents/implementation-plans/active/001-praxis-pilot.md" />
+    <File Path=".agents/implementation-plans/active/002-historical-review.md" />
+    <File Path=".agents/implementation-plans/active/003-praxis-shared-framework.md" />
   </Folder>
   <Folder Name="/Design and sources/">
+    <File Path="docs/Praxis-Origins.md" />
     <File Path="docs/Engineering-Framework-Implementation.md" />
     <File Path="docs/AegisSync-Review-Transfer.md" />
     <File Path="docs/Source-Comparison.md" />
     <File Path="docs/Pilot-Reconciliation.md" />
+    <File Path="docs/Shared-Source.md" />
   </Folder>
   <Folder Name="/Pilot data/">
     <File Path="docs/Engineering-Framework-Pilot.json" />
@@ -36,14 +47,102 @@
     <File Path="src/Files.ps1" />
     <File Path="src/Transaction.ps1" />
     <File Path="src/Review.ps1" />
+    <File Path="src/ReviewHistory.ps1" />
+    <File Path="src/IndependentReview.ps1" />
+  </Folder>
+  <Folder Name="/Historical experiment/">
+    <File Path="experiments/AegisSync/New-Lab.ps1" />
+    <File Path="experiments/AegisSync/Lab.ps1" />
+    <File Path="experiments/AegisSync/Review.ps1" />
+    <File Path="experiments/AegisSync/Verify.ps1" />
+    <File Path="experiments/AegisSync/Test-Lab.ps1" />
+    <File Path="experiments/AegisSync/Test-OfflineGate.ps1" />
+    <File Path="experiments/AegisSync/correction.patch" />
+    <File Path="experiments/AegisSync/Endpoint-finding.md" />
+    <File Path="experiments/AegisSync/endpoint-regression.patch" />
+    <File Path="experiments/AegisSync/open-findings.patch" />
+  </Folder>
+  <Folder Name="/Controlled review/">
+    <File Path="experiments/Submission/.gitattributes" />
+    <File Path="experiments/Submission/Base/Client.ps1" />
+    <File Path="experiments/Submission/Base/Contract.md" />
+    <File Path="experiments/Submission/Base/Service.ps1" />
+    <File Path="experiments/Submission/Base/Test-Client.ps1" />
+    <File Path="experiments/Submission/Base/Test-Desk.ps1" />
+    <File Path="experiments/Submission/Base/Test-Receipts.ps1" />
+    <File Path="experiments/Submission/Correction/Service.ps1" />
+    <File Path="experiments/Submission/Correction/Test-Capacity.ps1" />
+    <File Path="experiments/Submission/Correction/Test-Workflow.ps1" />
+    <File Path="experiments/Submission/Evidence.ps1" />
+    <File Path="experiments/Submission/Proposal/Service.ps1" />
+    <File Path="experiments/Submission/Proposal/Test-Capacity.ps1" />
+    <File Path="experiments/Submission/Run-Review.ps1" />
+    <File Path="experiments/Submission/Test-Example.ps1" />
+    <File Path="experiments/Submission/Test-Experiment.ps1" />
+    <File Path="experiments/Submission/Test-Regression.ps1" />
+    <File Path="experiments/Submission/review.schema.json" />
+  </Folder>
+  <Folder Name="/Shared framework/">
+    <File Path="Build-Candidate.ps1" />
+    <File Path="framework/Migrations.md" />
+    <File Path="framework/installer.json" />
+    <File Path="src/Bundle.ps1" />
+    <File Path="src/Modules.ps1" />
+    <File Path="src/ReviewContract.ps1" />
+  </Folder>
+  <Folder Name="/Shared framework/Core/">
+    <File Path="framework/payload/framework/catalog.json" />
+    <File Path="framework/payload/framework/policy.md" />
+    <File Path="framework/payload/framework/project.schema.json" />
+    <File Path="framework/payload/framework/review.schema.json" />
+    <File Path="framework/payload/framework/standards.md" />
+    <File Path="framework/payload/framework/start.md" />
+  </Folder>
+  <Folder Name="/Shared framework/Modules/">
+    <File Path="framework/payload/framework/modules/database.md" />
+    <File Path="framework/payload/framework/modules/dotnet.md" />
+    <File Path="framework/payload/framework/modules/durable-files.md" />
+    <File Path="framework/payload/framework/modules/services.md" />
+    <File Path="framework/payload/framework/modules/sqlite.md" />
+    <File Path="framework/payload/framework/modules/sqlserver.md" />
+    <File Path="framework/payload/framework/modules/ui.md" />
+    <File Path="framework/payload/framework/modules/wpf.md" />
+  </Folder>
+  <Folder Name="/Shared framework/Skills/architecture-review/">
+    <File Path="framework/payload/skills/architecture-review/SKILL.md" />
+  </Folder>
+  <Folder Name="/Shared framework/Skills/code-review/">
+    <File Path="framework/payload/skills/code-review/SKILL.md" />
+    <File Path="framework/payload/skills/code-review/references/code-review-checks.md" />
+  </Folder>
+  <Folder Name="/Shared framework/Skills/documentation-refresh/">
+    <File Path="framework/payload/skills/documentation-refresh/SKILL.md" />
+  </Folder>
+  <Folder Name="/Shared framework/Skills/handoff-generation/">
+    <File Path="framework/payload/skills/handoff-generation/SKILL.md" />
+  </Folder>
+  <Folder Name="/Shared framework/Skills/implementation-plan/">
+    <File Path="framework/payload/skills/implementation-plan/SKILL.md" />
+  </Folder>
+  <Folder Name="/Shared framework/Skills/plan-runner/">
+    <File Path="framework/payload/skills/plan-runner/SKILL.md" />
+  </Folder>
+  <Folder Name="/Shared framework/Skills/refactor-planning/">
+    <File Path="framework/payload/skills/refactor-planning/SKILL.md" />
+  </Folder>
+  <Folder Name="/Shared framework/Skills/ui-review/">
+    <File Path="framework/payload/skills/ui-review/SKILL.md" />
   </Folder>
   <Folder Name="/Tests/">
+    <File Path="tests/Compatibility.ps1" />
+    <File Path="tests/Candidate.ps1" />
     <File Path="tests/Run.ps1" />
     <File Path="tests/Compare-Sources.ps1" />
     <File Path="tests/P1.ps1" />
     <File Path="tests/P2.ps1" />
     <File Path="tests/Interrupt.ps1" />
     <File Path="tests/P3.ps1" />
+    <File Path="tests/History.ps1" />
     <File Path="tests/ReviewerFixture.ps1" />
   </Folder>
 </Solution>

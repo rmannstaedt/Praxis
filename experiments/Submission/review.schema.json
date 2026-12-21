@@ -1,0 +1,10 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "scope": {"type": "string"},
+    "verdict": {"type": "string", "enum": ["pass", "block"]},
+    "blockers": {"type": "array", "items": {"type": "string"}},
+    "advice": {"type": "array", "items": {"type": "string"}}
+  }
+}

@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <EmbeddedResource Include="Default.manifest.json" LogicalName="manifest.json" />
+    <EmbeddedResource Include="../../framework/**/*" LogicalName="framework/%(RecursiveDir)%(Filename)%(Extension)" />
+    <EmbeddedResource Include="../../src/Modules.ps1;../../src/ReviewContract.ps1;../../src/Decisions.ps1;../../src/Bundle.ps1"
+                      LogicalName="src/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="../../tests/Compatibility.ps1" LogicalName="tests/Compatibility.ps1" />
+    <EmbeddedResource Include="../../Build-Candidate.ps1" LogicalName="Build-Candidate.ps1" />
+    <InternalsVisibleTo Include="Praxis.Tests" />
+    <PackageReference Include="YamlDotNet" Version="18.1.2" />
+  </ItemGroup>
+</Project>

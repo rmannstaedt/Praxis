@@ -1,5 +1,5 @@
 #requires -Version 7.0
-param([ValidateSet('P1','P2','P3')][string[]] $Stage = @('P1','P2','P3'))
+param([ValidateSet('P1','P2','P3','History')][string[]] $Stage = @('P1','P2','P3','History'))
 
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest

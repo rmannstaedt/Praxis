@@ -1,4 +1,34 @@
-# Praxis isolated pilot
+# Praxis
+
+**Windows project manager.** Open `artifacts/Installer/Praxis.Installer.exe` to see the project checklist, installed versions and available updates. The local package can archive and replace existing engineering skills, roll back upgrades and restore the original skills and guidance when rolling back a first adoption. [Installer guide](installer/README.md) · [AegisSync trial](.agents/implementation-plans/active/003-praxis-shared-framework.md#full-adoption-rollback)
+
+## Shared framework candidate
+
+[Plan 003 · Stage 2](.agents/implementation-plans/active/003-praxis-shared-framework.md#stage-2-execution-record) produced the first local framework candidate, `0.1.0-alpha.1`. The [source map](docs/Shared-Source.md) explains the eight skills, shared rules and optional modules. The [migration notes](framework/Migrations.md) record the original contracts. Stage 3 moved the installer interface to WPF. PowerShell remains in the developer tooling and review payload.
+
+Build locally with PowerShell 7.4 or newer. The first command verifies reproducibility in disposable Git repositories. The second keeps a fresh candidate under `artifacts/`. Neither command changes an application.
+
+```powershell
+pwsh -NoProfile -File .\tests\Candidate.ps1
+& .\Build-Candidate.ps1 | Format-List
+```
+
+## Controlled reviewer experiment
+
+A blind Full review blocked a definite refusal that the client treated as an uncertain write. A Focused review accepted the correction and a separate Full review confirmed it on the identical revision. See [Stage 1 verification](.agents/implementation-plans/active/003-praxis-shared-framework.md#reproduce-stage-1) for the controls and recorded evidence.
+
+Run the example offline with PowerShell 7.4 or newer and Git. This creates a disposable directory and prints its path. It makes no reviewer calls.
+
+```powershell
+pwsh -NoProfile -File .\experiments\Submission\Test-Example.ps1
+```
+
+## Original pilot
+
+See [Why Praxis works this way](docs/Praxis-Origins.md) for the original design discussion,
+review examples and questions for the independent reviewer experiment.
+
+The [historical AegisSync experiment](.agents/implementation-plans/active/002-historical-review.md) records real independent reviews in a disposable clone. Its [reproduction instructions](.agents/implementation-plans/active/002-historical-review.md#final-user-test-instructions) are separate from the offline pilot below.
 
 Run from the Praxis root on Windows with PowerShell 7 (tested with 7.6 and 7.7) and Git for Windows. Use a temporary volume that permits NTFS junctions. No test framework, account, global skill or hook setup is needed.
 
@@ -7,7 +37,7 @@ Set-Location -LiteralPath 'D:\Visual Studio\Praxis'
 pwsh -NoProfile -File .\tests\Run.ps1
 ```
 
-Expect 86 passes across 30 supplied cases, 29 installer tests and 27 simulated review tests. The test runner creates and cleans up its own repositories. Add `-Stage P1`, `-Stage P2` or `-Stage P3` for one stage. Run the separate read-only source audit with `pwsh -NoProfile -File .\tests\Compare-Sources.ps1` when all four sibling repositories are present. See the [reconciliation](docs/Pilot-Reconciliation.md) and [evidence and resume point](.agents/implementation-plans/active/001-praxis-pilot.md#verification-record).
+Expect 104 passes across 30 supplied cases, 29 installer tests, 27 simulated review tests and 18 history checks. The test runner creates and cleans up its own repositories. Add `-Stage P1`, `-Stage P2`, `-Stage P3` or `-Stage History` for one group. Run the separate read-only source audit with `pwsh -NoProfile -File .\tests\Compare-Sources.ps1` when all four sibling repositories are present. See the [reconciliation](docs/Pilot-Reconciliation.md) and [original evidence](.agents/implementation-plans/active/001-praxis-pilot.md#verification-record).
 
 ## Inspect one upgrade by hand
 
@@ -59,4 +89,4 @@ Both comparisons should return `True`. The last command removes the entire dispo
 
 - `Install` handles initial installation and upgrades between the two supplied fixtures. The module selection is fixed on the first install. The manifests list the only managed payloads. Keep both versions available. Managed text is UTF-8 with CRLF normalized to LF for comparisons. Preview IDs also cover the original bytes. A conflict or stale ID requires another inspection.
 - `Rollback` reverses the most recent nonempty transaction. `Recover` handles an interrupted transaction. Preview it with `$repair = .\Framework.ps1 Recover -Project $project`, inspect `$repair.Steps` and `$repair.Conflicts`, then use `.\Framework.ps1 Recover -Project $project -Apply -PreviewId $repair.PreviewId`. A divergent edit stays in place. Save it separately and reconcile against the recorded transaction before retrying. Empty directories can remain. Recovery assumes intact private workspace files and a cooperative local filesystem.
-- Review output is simulated. The fixture runs small PowerShell checks against a model of ownership, retry and prior receipts. Proposal identities use a fixed synthetic parent and a content hash. Each attempt gets a fresh run ID. The session keeps findings and evidence in memory. No product build, live reviewer, hook, independent acceptance or release action occurs.
+- P3 review output is simulated. The fixture runs small PowerShell checks against a model of ownership, retry and prior receipts. Proposal identities use a fixed synthetic parent and a content hash. Each attempt gets a fresh run ID. The P3 session keeps findings and evidence in memory. The offline suite never launches a product build or a reviewer.

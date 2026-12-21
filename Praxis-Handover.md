@@ -4,6 +4,12 @@
 
 ## Start here
 
+**Current checkpoint · 21 December 2026 · v0.4 beta.** Plan 003 Stages 1–4 and the first Ledger development adoption are complete. The Windows project manager in `artifacts/Installer/Praxis.Installer.exe` includes the independently reviewed `0.1.0-alpha.1` bundle. The Ledger copy at `D:\Visual Studio\Praxis-Lab\Ledger-Praxis-Adoption\Elena's Business Ledger` uses that exact pin on `codex/praxis-ledger-adoption`. Its eight prior skills and checklist were preserved as Ledger references. The 453 Ledger tests passed both before and after adoption. The branch remains local and uncommitted. [Ledger adoption record](.agents/implementation-plans/active/003-praxis-shared-framework.md#first-adoption-in-the-ledger-development-copy)
+
+The original pilot passed 104 offline checks. The [historical comparison](.agents/implementation-plans/active/002-historical-review.md) remains a separate record with three open findings on its last historical proposal. AegisSync later accepted its own fix at `f29d0bc6`. The remaining handover describes the original design and starting point.
+
+**Full adoption rollback passed independent Focused review.** The corrected package in `artifacts/Installer` passed 52 installer tests. Its live trial in the isolated AegisSync copy archived 12 legacy files, verified 23 managed files and restored all 748 baseline files. A separate upgrade trial restored the previous Praxis skill bytes and lock before restoring the original skills and guidance. The real AegisSync checkout stayed clean. The review closed the remaining historical journal finding and retained all earlier resolutions. [Review and trial record](.agents/implementation-plans/active/003-praxis-shared-framework.md#focused-corrections-and-repeat-verification)
+
 Praxis is the agreed name for a reusable, versioned engineering framework for Codex. Ruben has created the project folder and a new Codex project. This handover carries the decisions from the original discussion into a fresh thread. No access to that thread is required.
 
 **The first deliverable is a working, isolated pilot.** Show that one shared skill can be installed and upgraded without changing a project’s private guidance. Then demonstrate that correcting a defect after a Full rejection can lead to Focused acceptance when the evidence and applicable rules permit it.
@@ -11,6 +17,9 @@ Praxis is the agreed name for a reusable, versioned engineering framework for Co
 The seed includes a documents-only Visual Studio solution. There is no production installer, registered skill, deployed gate or published framework release yet. The earlier assessment and proposal remain as written. Their embedded starter requests are historical. Use `Praxis-Start.txt` for this project.
 
 ## What prompted the work
+
+The [notes from the original discussion](docs/Praxis-Origins.md) preserve Ruben’s design priorities,
+how the review policy evolved and examples to carry into the shared skills.
 
 AegisSync’s independent reviewer caught an interaction between two implementation stages after 1,919 automated tests passed. A submission could be refused without giving the caller enough information to choose a safe retry. That is why the reviewer must trace a change through its next consequential reader.
 
@@ -53,7 +62,8 @@ After a Full rejection, check each blocker, inspect the correction and its downs
 | File relative to the project root | Use |
 | --- | --- |
 | `AGENTS.md` | Working conventions for developing Praxis itself. |
-| `.agents/implementation-plans/active/001-praxis-pilot.md` | Current stages, completion criteria, test scenarios and progress log. |
+| `.agents/implementation-plans/active/001-praxis-pilot.md` | Original isolated pilot stages, completion criteria and progress log. |
+| [002 historical review](.agents/implementation-plans/active/002-historical-review.md) | Independent AegisSync review experiment, evidence, limitations and resume point. |
 | `docs/Source-Comparison.md` | Proposed ownership decisions, links to the exact 27 workflow inputs and an index of supporting material. |
 | `docs/Engineering-Framework-Implementation.md` | Architecture, proposed PowerShell interface, release process and rollout. |
 | `docs/Engineering-Framework-Pilot.json` | Pinned file identities, proposed modules and test vectors. It is not an installation manifest. |
