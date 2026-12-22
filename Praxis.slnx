@@ -13,6 +13,17 @@
     <File Path="Praxis-Start.txt" />
     <File Path="AGENTS.md" />
   </Folder>
+  <Folder Name="/Publications/">
+    <File Path="docs/publications/Praxis-Engineering-Case-Study.md" />
+    <File Path="docs/publications/Praxis-Engineering-Case-Study.pdf" />
+    <File Path="docs/publications/Praxis-Engineering-Case-Study.docx" />
+    <File Path="docs/publications/Praxis-Product-Brochure.pdf" />
+    <File Path="docs/publications/Praxis-Product-Brochure.docx" />
+    <File Path="docs/publications/Praxis-User-Manual.pdf" />
+    <File Path="docs/publications/Praxis-User-Manual.docx" />
+    <File Path="docs/publications/Praxis-Administrators-Guide.pdf" />
+    <File Path="docs/publications/Praxis-Administrators-Guide.docx" />
+  </Folder>
   <Folder Name="/Implementation plans/">
     <File Path=".agents/implementation-plans/active/001-praxis-pilot.md" />
     <File Path=".agents/implementation-plans/active/002-historical-review.md" />

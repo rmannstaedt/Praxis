@@ -269,6 +269,20 @@ The installer allows the original `0.1.0-alpha.1` pin to upgrade to the bundled 
 
 **54 installer tests, 104 pilot tests and 76 framework compatibility checks passed.** Repeated bundle builds also produced the same manifest and passed the 14 candidate refusal checks. The independent Focused result above remains attached to the preceding exact alpha package. [RC1 installer tests](../../../artifacts/rc1-verification/RC1.trx)
 
+## RC1 documentation
+
+The [documentation index](../../../README.md#documentation) links the 12-page User Manual, 12-page Administrator’s Guide, two-page Product Brochure and ten-page Engineering Case Study in Word and PDF. The [case study](../../../docs/publications/Praxis-Engineering-Case-Study.md) also has a Markdown edition with five illustrations. The publications describe the RC1 source at `72a4d42`.
+
+The WPF views were rendered offscreen against disposable projects. The example engine restored the original skills after adoption, restored the alpha after an upgrade and recovered an interrupted first installation. The guide’s WPF and SQLite declaration resolved to six modules and 24 managed files. A repeat preview had nothing to apply. The routing example returned Focused review and Full testing. The offline submission example reproduced both expected failures and passed 11 original and 17 corrected checks.
+
+All 36 pages were inspected after LibreOffice rendering. Word and PDF source destinations matched, and all 62 PDF contents and return links reached the intended pages. The Markdown comparison covered 78 text paragraphs, 53 table cells and five illustrations. All 112 solution entries resolved and [55 installer tests](../../../artifacts/publications/check/solution/Publications.trx) passed without skips. This documentation check does not change release acceptance.
+
+### Applied AI engineering
+
+The case study, brochure and README distinguish AI-assisted software engineering from designing, evaluating and deploying the skills that guide AI agents. The case study describes the reusable review instruction drawn from Cadenza and the predeclared detection criteria for the blind submission review.
+
+The revised ten-page case study and two-page brochure were rendered in LibreOffice and inspected. All 29 source links matched across Word and PDF. The Markdown comparison covered the case study cover, 80 paragraphs, 53 table cells, 27 source links and five illustrations. Both local publication folders and the 15-entry [documentation ZIP](../../../artifacts/Praxis-1.0-RC1-Documentation.zip) matched. The manuals and images stayed unchanged. All 23 local README links and 112 solution entries resolved.
+
 ## Next step
 
-Keep the Praxis name for now and revisit alternatives in early January 2027. The Ledger development copy remains on its original alpha pin. The AegisSync rollback trial ended in its pre-Praxis state. The MIT-licensed RC1 is built and locally verified. Project adoption and release acceptance remain separate decisions.
+Review the first-person case study and settle how to distribute the separate AegisSync experiment patches before public release. Keep the Praxis name for now and revisit alternatives in early January 2027. The Ledger development copy remains on its original alpha pin. The AegisSync rollback trial ended in its pre-Praxis state. The MIT-licensed RC1 is built and locally verified. Project adoption and release acceptance remain separate decisions.
