@@ -1,6 +1,21 @@
 # Praxis
 
-**Praxis v1.0 RC1** uses the framework version `1.0.0-rc.1`. Open `artifacts/Installer/Praxis.Installer.exe` to see the project checklist, installed versions and available updates. The local package can archive and replace existing engineering skills, roll back upgrades and restore the original skills and guidance when rolling back a first adoption. [Installer guide](installer/README.md) · [RC1 verification](.agents/implementation-plans/active/003-praxis-shared-framework.md#praxis-v10-rc1)
+Praxis is an **applied AI engineering framework for Codex**. It helps you design, evaluate and deploy reusable skills that guide how AI agents plan software changes, review code and report evidence.
+
+Using Codex to fix a defect is **AI-assisted software engineering**. Designing a skill that helps an agent find the same kind of defect in another project, then testing whether it does, is **applied AI engineering**. In the [controlled reviewer experiment](#controlled-reviewer-experiment), eleven checks passed even though a client chose the wrong action. A blind AI review traced the error into the unchanged client and identified the weak test that had let it through.
+
+The Windows project manager lets you preview file changes, select projects, deploy a versioned set of skills and roll back to the previous installation or the original workflows. Each project keeps its own test commands, approval rules and application knowledge.
+
+**Praxis v1.0 RC1** uses framework version `1.0.0-rc.1`. For a first trial, [build the Windows package](installer/README.md#development-checks) from source, then open `artifacts/Installer/Praxis.Installer.exe` and add a disposable development copy. The executable is generated locally. [RC1 verification](.agents/implementation-plans/active/003-praxis-shared-framework.md#praxis-v10-rc1)
+
+## Documentation
+
+| Publication | What you can do | Editions |
+| --- | --- | --- |
+| [Engineering Case Study](docs/publications/Praxis-Engineering-Case-Study.md) | Follow the design, evaluation and reversible deployment of reusable skills for AI agents. | [PDF](docs/publications/Praxis-Engineering-Case-Study.pdf) / [Word](docs/publications/Praxis-Engineering-Case-Study.docx) |
+| Product Brochure | See how a missed defect can inspire a review skill for other projects. | [PDF](docs/publications/Praxis-Product-Brochure.pdf) / [Word](docs/publications/Praxis-Product-Brochure.docx) |
+| User Manual | Try the manager, use the skills in Codex and reverse a change. | [PDF](docs/publications/Praxis-User-Manual.pdf) / [Word](docs/publications/Praxis-User-Manual.docx) |
+| Administrator’s Guide | Build a package, configure verification and protect rollback history. | [PDF](docs/publications/Praxis-Administrators-Guide.pdf) / [Word](docs/publications/Praxis-Administrators-Guide.docx) |
 
 ## License
 
