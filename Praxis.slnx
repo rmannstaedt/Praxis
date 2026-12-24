@@ -13,6 +13,18 @@
     <File Path="Praxis-Start.txt" />
     <File Path="AGENTS.md" />
   </Folder>
+  <Folder Name="/Development pin/">
+    <File Path=".agents/project-profile.md" />
+    <File Path=".agents/framework.json" />
+    <File Path=".agents/framework.lock.json" />
+    <File Path=".agents/framework/start.md" />
+    <File Path=".agents/framework/policy.md" />
+    <File Path="tools/project/Verify-Praxis.ps1" />
+  </Folder>
+  <Folder Name="/Reviews/">
+    <File Path="docs/reviews/004-architecture.md" />
+    <File Path="docs/reviews/004-code.md" />
+  </Folder>
   <Folder Name="/Publications/">
     <File Path="docs/publications/Praxis-Engineering-Case-Study.md" />
     <File Path="docs/publications/Praxis-Engineering-Case-Study.pdf" />
@@ -28,6 +40,7 @@
     <File Path=".agents/implementation-plans/active/001-praxis-pilot.md" />
     <File Path=".agents/implementation-plans/active/002-historical-review.md" />
     <File Path=".agents/implementation-plans/active/003-praxis-shared-framework.md" />
+    <File Path=".agents/implementation-plans/active/004-praxis-manager.md" />
   </Folder>
   <Folder Name="/Design and sources/">
     <File Path="docs/Praxis-Origins.md" />
@@ -146,6 +159,7 @@
     <File Path="framework/payload/skills/ui-review/SKILL.md" />
   </Folder>
   <Folder Name="/Tests/">
+    <File Path="tests/DevelopmentPin.ps1" />
     <File Path="tests/Compatibility.ps1" />
     <File Path="tests/Candidate.ps1" />
     <File Path="tests/Run.ps1" />

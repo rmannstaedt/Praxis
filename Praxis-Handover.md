@@ -4,6 +4,8 @@
 
 ## Start here
 
+**[Plan 004 · Stage 0](.agents/implementation-plans/active/004-praxis-manager.md#stage-0-execution-record).** Praxis uses the MIT RC1 pin for its own development. Self-adoption passed independent Focused review. Read the [project profile](.agents/project-profile.md) for verification and update instructions. The [architecture](docs/reviews/004-architecture.md) and [code](docs/reviews/004-code.md) audits identified four blockers and one usability issue in the current solution. Start Stage 1 with checkout identity and private history placement once authorised. Manager will establish its own compatibility baseline.
+
 **Current checkpoint · Praxis v1.0 RC1.** The local Windows project manager in `artifacts/Installer/Praxis.Installer.exe` includes the `1.0.0-rc.1` framework bundle. Verification covered a fresh installation and an upgrade from the original `0.1.0-alpha.1` pin, with exact rollback in both cases. [RC1 verification](.agents/implementation-plans/active/003-praxis-shared-framework.md#praxis-v10-rc1)
 
 The Ledger development copy at `D:\Visual Studio\Praxis-Lab\Ledger-Praxis-Adoption\Elena's Business Ledger` uses the independently reviewed `0.1.0-alpha.1` pin on `codex/praxis-ledger-adoption`. Its eight prior skills and checklist were preserved as Ledger references. The 453 Ledger tests passed both before and after adoption. The branch remains local and uncommitted. [Ledger adoption record](.agents/implementation-plans/active/003-praxis-shared-framework.md#first-adoption-in-the-ledger-development-copy)

@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "modules": ["durable-files", "wpf"],
+  "verificationAdapter": "tools/project/Verify-Praxis.ps1",
+  "interactiveTests": "explicit",
+  "independentReview": "requiredForImplementation",
+  "finalRequiresFull": false
+}

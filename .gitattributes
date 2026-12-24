@@ -3,6 +3,12 @@
 ###############################################################################
 * text=auto
 /LICENSE text eol=lf
+# Match the installer bytes for the separately pinned development workflows.
+/.agents/framework.lock.json text eol=lf
+/.agents/framework/** text eol=lf
+/.agents/skills/**/SKILL.md text eol=lf
+/.agents/skills/code-review/references/code-review-checks.md text eol=lf
+/tools/engineering/*.ps1 text eol=lf
 installer/Praxis.Engine/Default.manifest.json text eol=lf
 installer/Praxis.Engine/0.1.0-alpha.1.manifest.json text eol=lf
 
