@@ -1,0 +1,43 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "modules",
+    "verificationAdapter",
+    "interactiveTests",
+    "independentReview"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "modules": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z][a-z-]*$"
+      }
+    },
+    "verificationAdapter": {
+      "type": "string",
+      "pattern": "^tools/project/[A-Za-z0-9_-]+\\.ps1$"
+    },
+    "interactiveTests": {
+      "enum": [
+        "explicit",
+        "disabled"
+      ]
+    },
+    "independentReview": {
+      "enum": [
+        "requiredForImplementation",
+        "requiredForAll"
+      ]
+    },
+    "finalRequiresFull": {
+      "type": "boolean"
+    }
+  }
+}
