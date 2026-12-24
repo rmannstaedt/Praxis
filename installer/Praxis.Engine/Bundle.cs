@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using static Praxis.Engine.Storage;
 
@@ -42,15 +43,9 @@ public sealed class Bundle
     internal static readonly Dictionary<string,Entry> Owners = Baseline.Files
         .Where(e => e.Path != null).ToDictionary(e => e.Path!, StringComparer.Ordinal);
 
-    private static readonly byte[] AlphaManifest = Resource("0.1.0-alpha.1.manifest.json");
-    internal static readonly Manifest Alpha = Decode<Manifest>(AlphaManifest);
-    internal static readonly string AlphaManifestId = Hash(AlphaManifest);
-    internal static readonly Dictionary<string,Entry> AlphaOwners = Alpha.Files
-        .Where(e => e.Path != null).ToDictionary(e => e.Path!, StringComparer.Ordinal);
-
-    // The 0.x packages and their saved rollback records predate the managed license.
-    internal static Manifest LayoutFor(string version) =>
-        version.StartsWith("0.",StringComparison.Ordinal) ? Alpha : Baseline;
+    internal static bool SupportedVersion(string version) =>
+        ValidVersion(version) && version.StartsWith("1.",StringComparison.Ordinal) &&
+        CompareVersions(version,Baseline.FrameworkVersion) >= 0;
 
     private Bundle(string? source)
     {
@@ -63,11 +58,11 @@ public sealed class Bundle
         Data = Decode<Manifest>(bytes);
         Id = Hash(bytes);
         Require(Data.SchemaVersion == 1 && Data.Contracts == Supported && Data.MinimumPowerShell == "7.4" &&
-                ValidVersion(Version), "Unsupported release or contract version.");
+                SupportedVersion(Version), "Unsupported release or contract version.");
         Require(Data.Retired.Distinct().Count() == Data.Retired.Length &&
                 Data.Retired.All(p => Owners.TryGetValue(p, out var item) && item.Module != "core"),
                 "Invalid retirement or attempted retirement of a core file.");
-        var layout = LayoutFor(Version);
+        var layout = Baseline;
         var expected = layout.Files.Where(e => e.Path == null || !Data.Retired.Contains(e.Path))
             .ToDictionary(e => e.Source);
         foreach (var entry in Data.Files)
@@ -76,9 +71,37 @@ public sealed class Bundle
                 throw new InvalidDataException($"Unknown or duplicate ownership in {entry.Source}.");
             var content = Load(entry.Source);
             Require(Hash(content) == entry.Sha256, $"Content differs from the manifest in {entry.Source}.");
+            // The kit builder requires canonical UTF-8 for every source. A valid
+            // digest alone cannot establish that a required tool contains text.
+            var text = Utf8.GetString(content);
+            Require(!string.IsNullOrWhiteSpace(text) && text[0] != '\uFEFF' && !text.Contains('\r') && !text.Contains('\0'),
+                $"Empty or noncanonical release text in {entry.Source}.");
             if (entry.Path != null)
             {
-                Require(TextHash(content) == entry.Sha256, $"Noncanonical release text in {entry.Source}.");
+                if (entry.Path.EndsWith("/SKILL.md",StringComparison.Ordinal))
+                {
+                    var name = entry.Path.Split('/')[2];
+                    Require(LegacySkills.Name(content,requireDescription:true) == name,$"The declared skill name does not match {entry.Path}.");
+                    Require(text.StartsWith($"---\nname: {name}\ndescription: ",StringComparison.Ordinal) &&
+                        Regex.IsMatch(text,@"\A---\nname: [a-z-]+\ndescription: [^\s\n][^\n]*\n---\n",RegexOptions.NonBacktracking) &&
+                        Regex.IsMatch(text,@"\]\(\.\./\.\./framework/start\.md(?:#[^)]*)?\)",RegexOptions.NonBacktracking) &&
+                        Regex.IsMatch(text,@"(?:^|[\s`(])references/project-guidance\.md(?:$|[\s`)]|\.(?:\s|$))",RegexOptions.NonBacktracking),
+                        $"Incomplete skill header or project guidance in {entry.Path}.");
+                }
+                if (entry.Path.EndsWith(".schema.json",StringComparison.Ordinal))
+                {
+                    // These schemas implement the exact project and review contracts
+                    // declared in Supported. Allow JSON formatting, not contract drift.
+                    try
+                    {
+                        Require(JsonElement.DeepEquals(Decode<JsonElement>(content),Decode<JsonElement>(Resource(entry.Source))),
+                            $"Unsupported schema contract in {entry.Path}.");
+                    }
+                    catch (JsonException error)
+                    {
+                        throw new InvalidDataException($"Invalid schema in {entry.Path}.",error);
+                    }
+                }
                 Files.Add(entry.Path, content);
             }
             if (entry.Source == "framework/installer.json")

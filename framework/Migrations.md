@@ -1,4 +1,4 @@
-# Local candidate and compatibility
+# Praxis 1.5.0 compatibility
 
 The [catalogue](payload/framework/catalog.json) owns the release number, PowerShell minimum, contract versions, module dependencies and skill membership. The builder emits one inventory, including builder, [installer interface](installer.json), migration notes and compatibility checks. A null destination denotes a kit file that must stay outside the application. Select only destinations in the resolved modules. A release must never infer ownership of neighbouring files.
 
@@ -35,8 +35,10 @@ Keep one stable ID per guarantee in current coverage. Each recheck must identify
 
 The Windows project manager previews and applies the release bundle. Preview is read-only. Application requires an explicit request tied to a target, framework version, manifest and preview. The earlier PowerShell fixture installer accepts only its own pilot fixtures.
 
-Before a future adoption, verify the existing skill locations, obligations, active plans, gate, suite selection and hooks. Review the diff and transfer ownership explicitly even for identical files. Preserve `AGENTS.md`, the project profile and declaration, project guidance, local standards, tests, commands, plans, hooks and extra skills. The installer will own only its lock. Keep existing enforcement until parity is demonstrated.
+Before adoption, verify the existing skill locations, obligations, active plans, gate, suite selection and hooks. Review the diff and transfer ownership explicitly even for identical files. Manager records the installed package in project lock format 2 and keeps private history in format 2. It manages the selected files and its own guidance section. Preserve the rest of `AGENTS.md`, the project profile and declaration, project guidance, local standards, tests, commands, plans, hooks and extra skills.
 
-The project manager supports upgrading the pinned Praxis `0.1.0-alpha.1` bundle to `1.0.0-rc.1`. The releases share their contract versions. RC1 adds the [Praxis MIT License](../LICENSE) at `.agents/framework/LICENSE` for every module selection. Before applying the reviewed update, the manager verifies the old lock against the recorded alpha manifest and checks the installed files. Rollback restores the prior lock and bytes.
+Praxis Manager 1.5.0 starts with the bundled `1.5.0` framework and accepts compatible later 1.x kits. The [Praxis MIT License](../LICENSE) is installed at `.agents/framework/LICENSE` for every module selection. A move between Codex and Claude Code preserves the installed framework version. Keep the matching kit and the private history with the checkout for rollback.
+
+The earlier alpha and RC1 packages, project locks and trial histories are outside this baseline. Keep those trials separate. Use the original application and history to undo a trial before a fresh adoption. Do not delete the lock to force installation.
 
 Compatible corrections use patch releases and compatible additions use minor releases. Breaking contracts need a major release, a reviewed migration and a tested recovery path. Record enforcement changes even if the schema stays stable. Preserve the prior bundle, lock and related project changes together for rollback. An unknown lock, changed managed file, unowned collision or unlisted retirement blocks an update.

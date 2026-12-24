@@ -2,7 +2,11 @@
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <UseWPF>true</UseWPF>
-    <AssemblyName>Praxis.Installer</AssemblyName>
+    <AssemblyName>Praxis.Manager</AssemblyName>
+    <RootNamespace>Praxis.Installer</RootNamespace>
+    <Product>Praxis Manager</Product>
+    <Company>Ruben Mannstaedt</Company>
+    <Version Condition="'$(ManagerVersion)' != ''">$(ManagerVersion)</Version>
     <ApplicationManifest>app.manifest</ApplicationManifest>
   </PropertyGroup>
   <ItemGroup>

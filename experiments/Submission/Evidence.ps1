@@ -1,10 +1,12 @@
 #requires -Version 7.4
 # A private bare repository holds real trees. No commit, checkout or application repository is needed.
+. "$PSScriptRoot/../../src/TrialGit.ps1"
 . "$PSScriptRoot/../../src/Decisions.ps1"
 . "$PSScriptRoot/../../src/ReviewHistory.ps1"
 . "$PSScriptRoot/../../src/IndependentReview.ps1"
 
 function Invoke-TreeGit($Repo, [string[]] $Arguments) {
+    Assert-IsolatedTrialGit
     $result = & git --no-optional-locks --no-lazy-fetch "--git-dir=$Repo" @Arguments
     if ($LASTEXITCODE) { throw "Git failed: $($Arguments[0])" }
     $result
@@ -32,6 +34,7 @@ function Get-ExampleId($Repo) {
 }
 
 function New-ExampleRepository($Directory, [switch]$Corrected) {
+    Assert-IsolatedTrialGit
     $repo = "$Directory/repository.git"
     $null = New-Item -ItemType Directory -Path "$Directory/empty"
     git init --quiet --bare --object-format=sha1 "--template=$Directory/empty" $repo

@@ -8,18 +8,30 @@ internal sealed class ProjectRow : INotifyPropertyChanged
 {
     readonly Manager manager;
     public ProjectInfo Info { get; }
+    public ProjectEvidence Evidence { get; }
     public string Name => Path.GetFileName(Root);
     public string Root => Info.Root;
-    public string Installed => Info.Version ?? (Info.Issue != null && File.Exists(Path.Combine(Root, ".agents/framework.lock.json"))
+    public string Installed => Info.Version ?? (Info.Issue != null || Info.Recovery
         ? "Unknown" : "Not installed");
+    public string Detected { get; }
+    internal static string Client(string? id) => id switch
+    {
+        "codex" => "Codex", "claude-code" => "Claude Code", _ => "Unknown"
+    };
+    public string Destination => Info.Integration == "codex" ? "claude-code" : "codex";
+    public string Managed => Info.Integration == "claude-code" ? "Claude Code  ·  Anthropic" : Info.Integration == "codex" ? "Codex  ·  OpenAI" :
+        Info.Issue != null || Info.Recovery ? "Managed integration unknown" : "No active Praxis integration";
+    public string EvidenceText { get; }
     public string[] Options { get; private set; }
+    public string[] ActiveModules { get; private set; } = [];
     public string Status { get; private set; } = "";
     public string Message { get; private set; } = "";
     public string Tint { get; private set; } = "";
     public string Tone { get; private set; } = "";
-    public Preview? Plan { get; private set; }
-    public bool IsUpdate => Plan is { CanApply: true, Installed: not null } && Plan.Installed != Plan.Target;
-    public bool CanEdit => !Info.Configured && !Info.Recovery && Info.Issue == null;
+    public bool IsUpdate { get; private set; }
+    public bool HasModuleEdits => !Options.Order(StringComparer.Ordinal).SequenceEqual(Info.Modules.Order(StringComparer.Ordinal));
+    public bool CanEdit => !Info.Configured && !Info.Recovery && Info.Issue == null && Info.Selection != ReleaseSelection.Newer;
+    public bool Selectable => !Info.Recovery && Info.Issue == null && Info.CheckoutToken != null;
     bool check;
     public bool Checked
     {
@@ -33,6 +45,27 @@ internal sealed class ProjectRow : INotifyPropertyChanged
     {
         this.manager = manager;
         Info = manager.Inspect(folder);
+        Evidence = EnvironmentDetection.Inspect(Info.Root);
+        var detected = Evidence.Environments.Select(m => m.Integration).ToList();
+        if (Info.Integration != null && !detected.Contains(Client(Info.Integration)))
+            detected.Insert(0,Client(Info.Integration));
+        Detected = detected.Count > 0 ? string.Join(" + ",detected) :
+            Evidence.SharedGuidance.Length > 0 ? "Shared only" : "Unknown";
+        var lines = new List<string>
+        {
+            Evidence.ProjectFiles.Length > 0 ? string.Join(", ",Evidence.ProjectFiles) : "No recognised build or Git marker"
+        };
+        lines.AddRange(Evidence.Environments.Select(m =>
+            $"{m.Integration} · {m.Provider}  —  {string.Join(", ",m.Evidence)}"));
+        if (Evidence.SharedGuidance.Length > 0) lines.Add("Shared guidance  —  " + string.Join(", ",Evidence.SharedGuidance));
+        lines.AddRange(Evidence.Warnings);
+        foreach (var model in Evidence.Models) lines.Add($"Configured model  —  {model.Name} · {model.Path}");
+        lines.Add(Evidence.Models.Length == 0 ? "Model unknown. File markers cannot identify a live session." :
+            "The live session’s model is unknown. Settings can be overridden.");
+        lines.Add($"Selected release  —  {manager.Kit.Version}");
+        if (manager.Kit.Version != Bundle.BuiltIn.Version)
+            lines.Add($"Included release  —  {Bundle.BuiltIn.Version}");
+        EvidenceText = string.Join("\n",lines);
         Options = Info.Modules;
         Refresh();
     }
@@ -46,7 +79,7 @@ internal sealed class ProjectRow : INotifyPropertyChanged
 
     private void Refresh()
     {
-        Plan = null;
+        IsUpdate = false;
         Tone = "#92500C";
         Tint = "#FFF0D7";
         try
@@ -59,23 +92,30 @@ internal sealed class ProjectRow : INotifyPropertyChanged
             }
             else
             {
-                Plan = manager.Plan(Root,Options);
-                if (Plan.Blocked)
+                ActiveModules = manager.Kit.ResolveModules(Options);
+                if (Info.Conflict != null)
                 {
-                    var conflicts = Plan.Changes.Where(c => c.Kind == Change.Conflict).ToArray();
                     Status = "Conflict";
-                    Message = $"{conflicts.Length} local or unowned file(s) need attention. {conflicts[0].Path}";
+                    Message = Info.Conflict;
+                }
+                else if (Info.Selection == ReleaseSelection.Newer)
+                {
+                    Status = "Newer installed";
+                    Message = "The installed release is newer than the selected bundle. Preview an individual downgrade or select a different release.";
                 }
                 else
                 {
-                    var fresh = Plan.Installed == null;
-                    Status = fresh ? (Plan.LegacyFileCount == 0 ? "Ready to install" : "Ready to adopt") : !Plan.CanApply ? "Current" :
-                        Plan.Target == Plan.Installed ? "Module change" : "Update available";
+                    manager.CheckCompatibility(Info,Options);
+                    bool fresh = Info.Version == null;
+                    IsUpdate = Info.Selection == ReleaseSelection.Upgrade;
+                    bool changed = !Options.Where(name => name != "core").Order(StringComparer.Ordinal).SequenceEqual(Info.InstalledRequests);
+                    Status = fresh ? "Unmanaged" : IsUpdate ? "Update available" :
+                        changed ? "Module change" : "Current";
+                    Message = fresh ? "Review first installation to check for existing engineering skills and local conflicts." :
+                        Status == "Current" ? "The installed files match the selected release and modules." :
+                        "Review the proposed files and module choices before applying changes.";
                     Tone = fresh ? "#365773" : "#076C60";
                     Tint = fresh ? "#E9F0F7" : "#DDF3EB";
-                    Message = Plan.CanApply
-                        ? $"{Plan.Changes.Count(c => c.Kind != Change.Unchanged)} file changes for Praxis {Plan.Target}. Review before applying."
-                        : "The installed files match the selected release and modules.";
                 }
             }
         }

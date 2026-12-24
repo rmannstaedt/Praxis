@@ -6,27 +6,34 @@ public record Outcome(string Project, bool Succeeded, string Detail);
 
 public sealed partial class Manager
 {
-    // Private to each project path and on the same volume. No journal enters the worktree.
-    internal static string History(string root)
-    {
-        var parent = Path.GetDirectoryName(root)!;
-        return Resolve(parent, ".praxis-history/" + Hash(Utf8.GetBytes(root.ToUpperInvariant())));
-    }
+    internal static string History(string root) => Checkout.Inspect(root).History;
 
-    static string JournalFile(string root, bool pending) => Resolve(History(root),pending ? "pending.json" : "previous.json");
-    static string Slot(string root, Journal journal, Image image, string suffix) =>
-        Resolve(History(root), $"{journal.Id}-{Hash(Utf8.GetBytes(image.Path))}.{suffix}");
+    static string JournalFile(string history, bool pending) => Resolve(history,pending ? "pending.json" : "previous.json");
+    static string Slot(string history, Journal journal, Image image, string suffix) =>
+        Resolve(history, $"{journal.Id}-{Hash(Utf8.GetBytes(image.Path))}.{suffix}");
     enum Restoration { AlreadyRestored, ParkPublished, RestoreOriginal, Conflict }
 
-    static Restoration RecoveryState(string root, Journal journal, Image image, byte[]? actual)
+    static Restoration RecoveryState(string history, Journal journal, Image image, byte[]? actual)
     {
         var original = Digest(image.Before);
         var current = Digest(actual);
-        if (current == original) return Restoration.AlreadyRestored;
-        var backup = Read(History(root),Path.GetFileName(Slot(root,journal,image,"old")));
+        if (current == original)
+        {
+            // A prior lock returned by the user must be parked again. Inspect both
+            // private slots during preview and again under the writer reservation.
+            if (image.Path == LockPath && actual != null)
+            {
+                var previous = Read(history,Path.GetFileName(Slot(history,journal,image,"old")));
+                var next = Read(history,Path.GetFileName(Slot(history,journal,image,"new")));
+                if (previous != null && Digest(previous) != original ||
+                    next != null && Digest(next) != Digest(image.After)) return Restoration.Conflict;
+            }
+            return Restoration.AlreadyRestored;
+        }
+        var backup = Read(history,Path.GetFileName(Slot(history,journal,image,"old")));
         if (Digest(backup) != original) return Restoration.Conflict;
         var incoming = Digest(image.After);
-        var staged = Read(History(root),Path.GetFileName(Slot(root,journal,image,"new")));
+        var staged = Read(history,Path.GetFileName(Slot(history,journal,image,"new")));
         if (incoming != null && staged == null && current == incoming) return Restoration.ParkPublished;
         if (current == null && Digest(staged) == incoming) return Restoration.RestoreOriginal;
         return Restoration.Conflict;
@@ -34,11 +41,29 @@ public sealed partial class Manager
 
     static Journal? LoadJournal(string root, bool pending) => ReadJournal(root,pending ? "pending.json" : "previous.json");
 
-    static Journal ReadArchive(string root,string id)
+    // A backup may be checked in place, never activated by path or by version alone.
+    public string VerifyBackup(string folder,string archive)
+    {
+        var root = Root(folder);
+        var checkout = Checkout.Inspect(root);
+        var source = Root(archive);
+        var bytes = Read(root,LockPath);
+        Require(Pin.Read(bytes) != null,"An installed lock is required for archive verification.");
+        Require(LoadJournal(root,true) == null && Read(source,"pending.json") == null,
+            "An interrupted operation needs recovery first.");
+        var previous = UndoJournal(root,bytes,out var original,source);
+        Require(previous != null && original != null && Digest(previous.Images[^1].After) == Digest(bytes),
+            "This archive cannot prove a complete adoption for the current pin and checkout.");
+        Require(Checkout.Inspect(root) == checkout && Digest(Read(root,LockPath)) == Digest(bytes),
+            "Project changed during verification. Check again.");
+        return checkout.History;
+    }
+
+    static Journal ReadArchive(string root,string id,string? source)
     {
         Require(Guid.TryParseExact(id,"N",out _),"Invalid rollback history link.");
-        var archive = ReadJournal(root,$"archive-{id}.json");
-        Require(archive?.Id == id && archive.History?.RolledBack != true,"Missing or inconsistent archived installation.");
+        var archive = ReadJournal(root,$"archive-{id}.json",source);
+        Require(archive?.Id == id && archive.Kind is not (JournalKind.Rollback or JournalKind.Uninstall),"Missing or inconsistent archived installation.");
         return archive!;
     }
 
@@ -51,62 +76,93 @@ public sealed partial class Manager
     static bool MatchesInstalledLock(Journal journal,byte[]? installedLock) =>
         installedLock != null && TextHash(journal.Images[^1].After) == TextHash(installedLock);
 
-    static Journal? PreviousInstallation(string root,Journal journal)
-    {
-        var installedLock = journal.Images[^1].Before;
-        if (installedLock == null || journal.History?.PreviousId is not { } id) return null;
-        var previous = ReadArchive(root,id);
-        if (!IsForwardInstallation(previous)) return null;
-        Require(MatchesInstalledLock(previous,installedLock),
-            "The previous archive does not match the starting installation.");
-        return previous;
-    }
+    static Journal? UndoJournal(string root,byte[]? installedLock) => UndoJournal(root,installedLock,out _);
 
-    static Journal? UndoJournal(string root,byte[]? installedLock)
+    static Journal? UndoJournal(string root,byte[]? installedLock,out Journal? adoption,string? source = null)
     {
+        adoption = null;
         if (installedLock == null) return null;
-        var latest = LoadJournal(root,false);
+        var latest = ReadJournal(root,"previous.json",source);
         if (latest == null || !MatchesInstalledLock(latest,installedLock)) return null;
-        if (latest.History is { RolledBack:true } link)
+        var seen = new HashSet<string>(StringComparer.Ordinal) { latest.Id };
+        var current = latest;
+        Journal? undo = latest.Kind == JournalKind.Rollback ? null : latest;
+        while (current.PreviousId is { } id)
         {
-            if (link.PreviousId == null) return null;
-            var previous = ReadArchive(root,link.PreviousId);
-            if (!IsForwardInstallation(previous)) return null;
-            Require(MatchesInstalledLock(previous,installedLock),
-                "The linked archive does not match the installed lock.");
-            return previous;
+            Require(seen.Add(id),"Circular rollback history.");
+            var expected = current.Kind == JournalKind.Rollback ? current.Images[^1].After : current.Images[^1].Before;
+            current = ReadArchive(root,id,source);
+            Require(MatchesInstalledLock(current,expected),"The archive does not match the previous installation.");
+            undo ??= current;
         }
-        return IsForwardInstallation(latest) ? latest : null;
+        if (current.Kind == JournalKind.Adoption) adoption = current;
+        return undo;
     }
 
-    static bool IsForwardInstallation(Journal journal)
+    private static JournalKind ForwardKind(Pin? before, Pin after)
     {
-        var after = ReadPin(journal.Images[^1].After);
-        if (after == null) return false;
-        if (journal.History is { } history) return !history.RolledBack;
-        // Old journals have no direction flag. A first install and a strictly
-        // newer version establish forward history. A downgrade or same-version
-        // record can be an old rollback and must not become an earlier release.
-        var before = ReadPin(journal.Images[^1].Before);
-        return before == null || Bundle.CompareVersions(after.FrameworkVersion,before.FrameworkVersion) > 0;
+        if (before == null) return JournalKind.Adoption;
+        int direction = Bundle.CompareVersions(after.FrameworkVersion,before.FrameworkVersion);
+        return direction switch
+        {
+            > 0 => JournalKind.Upgrade,
+            < 0 => JournalKind.Downgrade,
+            _ when !before.Package.Integrations.Select(a => a.Id).SequenceEqual(
+                after.Package.Integrations.Select(a => a.Id)) => JournalKind.Move,
+            _ => JournalKind.Modules
+        };
     }
 
-    static Journal? ReadJournal(string root,string name)
+    private static void ValidateTransition(Journal journal, Pin? before, Pin? after)
     {
-        var bytes = Read(History(root),name);
+        Require(journal.SchemaVersion == 2 && (before != null || after != null),"Unknown history format.");
+        if (before != null && after != null)
+            Require(before.ProjectId == after.ProjectId && before.AdoptionId == after.AdoptionId,
+                "History crosses adoption boundaries.");
+        if (before != null && after != null && before.Integration != after.Integration)
+        {
+            Require(journal.Kind is JournalKind.Move or JournalKind.Rollback && journal.PreviousId != null &&
+                before.ManifestId == after.ManifestId && before.FrameworkVersion == after.FrameworkVersion &&
+                before.Requested.SequenceEqual(after.Requested) && before.Modules.SequenceEqual(after.Modules),
+                "A move cannot change the framework, module selection or adoption history.");
+            foreach (var path in before.Package.Integrations.Single().Shared)
+                Require(after.Files.GetValueOrDefault(path) == before.Files[path],"A move cannot change shared files.");
+            foreach (var image in journal.Images.Where(i => i.Path == LegacySkills.GuidancePath))
+                Require(LegacySkills.TrySwitch(image.Before,before.Integration,after.Integration,out var routed) &&
+                    Digest(routed) == Digest(image.After),"Invalid switch of project guidance.");
+        }
+        if (journal.Kind == JournalKind.Uninstall)
+            Require(before != null && after == null && journal.PreviousId == null,"Invalid uninstall record.");
+        else if (journal.Kind == JournalKind.Rollback)
+            Require(before != null && (after != null || journal.PreviousId == null),"Invalid rollback record.");
+        else
+            Require(after != null && journal.Kind == ForwardKind(before,after) &&
+                (before != null || journal.PreviousId == null),"Inconsistent transaction kind or predecessor.");
+    }
+
+    static Journal? ReadJournal(string root,string name,string? source = null)
+    {
+        var checkout = Checkout.Inspect(root);
+        var bytes = Read(source ?? checkout.History,name);
         if (bytes == null) return null;
         var envelope = Decode<Envelope>(bytes);
         var journal = envelope.Transaction;
+        if (name == "pending.json")
+            Require(journal.Revision == checkout.Revision,"Return to the interrupted checkout before recovering.");
         Require(Hash(Encode(journal)) == envelope.Checksum &&
-            root.Equals(journal.Project,StringComparison.OrdinalIgnoreCase) && Guid.TryParseExact(journal.Id,"N",out _) &&
+            checkout.Id == journal.CheckoutId && root.Equals(journal.Project,StringComparison.OrdinalIgnoreCase) && Guid.TryParseExact(journal.Id,"N",out _) &&
             journal.Images.Length > 0 && journal.Images[^1].Path == LockPath, "Unrecognised project history.");
-        if (journal.History?.PreviousId is { } parent)
+        if (journal.PreviousId is { } parent)
             Require(Guid.TryParseExact(parent,"N",out _) && parent != journal.Id,"Invalid rollback history link.");
-        var before = ReadPin(journal.Images[^1].Before);
-        var after = ReadPin(journal.Images[^1].After);
+        var before = Pin.Read(journal.Images[^1].Before);
+        var after = Pin.Read(journal.Images[^1].After);
+        ValidateTransition(journal,before,after);
         var legacy = LegacySkills.Validate(journal,before == null,after == null);
-        var allowed = Bundle.Owners.Keys.Where(p => before?.Files.ContainsKey(p) == true || after?.Files.ContainsKey(p) == true)
-            .ToHashSet(StringComparer.Ordinal);
+        var allowed = new HashSet<string>(StringComparer.Ordinal);
+        if (before != null) allowed.UnionWith(before.Files.Keys);
+        if (after != null) allowed.UnionWith(after.Files.Keys);
+        if (before != null && after != null && before.Integration != after.Integration &&
+            journal.Images.Any(i => i.Path == LegacySkills.GuidancePath)) allowed.Add(LegacySkills.GuidancePath);
         allowed.UnionWith(legacy);
         if (legacy.Count != 0) allowed.Add(LegacySkills.GuidancePath);
         var unique = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { LockPath };
@@ -145,9 +201,12 @@ public sealed partial class Manager
 
     internal Preview Refresh(Preview preview) => preview.Operation switch
     {
+        Operation.Move => Move(preview.Project,preview.TargetIntegration!),
+        Operation.Downgrade => Downgrade(preview.Project),
+        Operation.Uninstall => Uninstall(preview.Project),
         Operation.Rollback => Undo(preview.Project),
         Operation.Recover => Undo(preview.Project,true),
-        _ => Plan(preview.Project,preview.Requested)
+        _ => Plan(preview.Project,preview.Requested,Pin.Read(preview.Images[^1].After))
     };
 
     static void Check(byte[]? actual, byte[]? expected, string path) =>
@@ -168,21 +227,48 @@ public sealed partial class Manager
 
     public void Apply(Preview preview) => Execute(preview);
 
-    internal void Execute(Preview preview, Action<string,int>? checkpoint = null)
+    public void Apply(Preview preview,CancellationToken cancellation) => Execute(preview,null,cancellation);
+
+    internal void Execute(Preview preview, Action<string,int>? checkpoint = null,
+        CancellationToken cancellation = default, Action? beforeReservation = null)
     {
         var root = Root(preview.Project);
         Require(preview.CanApply, "Preview has conflicts or nothing to apply.");
-        if (preview.Operation is Operation.Install or Operation.Update) Kit.Recheck();
-        var current = Refresh(preview);
-        Require(current.Id == preview.Id, "The preview is stale. Review the project again.");
-        var history = History(root);
+        cancellation.ThrowIfCancellationRequested();
+        Require(Refresh(preview).Id == preview.Id, "The preview is stale. Review the project again.");
+        beforeReservation?.Invoke();
+
+        // A per-checkout file guard cannot protect the choice of its own location.
+        // Serialise cooperating writers on the volume before creating any directory.
+        // This path is synchronous. The owning thread always releases the mutex.
+        using var reservation = new Mutex(false,preview.Checkout.WriterName);
+        try
+        {
+            int result = WaitHandle.WaitAny([cancellation.WaitHandle,reservation],TimeSpan.FromSeconds(5));
+            if (result == WaitHandle.WaitTimeout) throw new IOException("Another Praxis operation is in progress. Try again.");
+            if (result == 0) throw new OperationCanceledException(cancellation);
+        }
+        catch (AbandonedMutexException) { } // We acquired it. Re-read all state, including pending journals.
+        try
+        {
+            if (preview.Operation is Operation.Install or Operation.Update or Operation.Downgrade or Operation.Move) Kit.Recheck();
+            Require(Refresh(preview).Id == preview.Id, "The preview is stale. Review the project again.");
+            cancellation.ThrowIfCancellationRequested();
+            Publish(root,preview,checkpoint);
+        }
+        finally { reservation.ReleaseMutex(); }
+    }
+
+    private void Publish(string root,Preview preview,Action<string,int>? checkpoint)
+    {
+        var history = preview.Checkout.History;
         Directory.CreateDirectory(history);
-        using var writer = new FileStream(Resolve(History(root),"writer"),FileMode.OpenOrCreate,FileAccess.Write,FileShare.None);
-        current = Refresh(preview);
+        using var writer = new FileStream(Resolve(history,"writer"),FileMode.OpenOrCreate,FileAccess.Write,FileShare.None);
+        var current = Refresh(preview);
         Require(current.Id == preview.Id, "The preview is stale. Review the project again.");
         if (current.Operation == Operation.Recover)
         {
-            Restore(root,LoadJournal(root,true)!);
+            Restore(root,current,LoadJournal(root,true)!,checkpoint);
             return;
         }
 
@@ -190,86 +276,214 @@ public sealed partial class Manager
         // operation leaves the current history and its previous installation intact.
         var previous = UndoJournal(root,Read(root,LockPath));
         var rollingBack = current.Operation == Operation.Rollback;
-        var previousId = rollingBack ? PreviousInstallation(root,previous!)?.Id : previous?.Id;
-        if (!rollingBack && previous != null) Archive(root,previous);
-        var journal = new Journal(root,Guid.NewGuid().ToString("N"),current.Images,current.LegacyPaths,
-            new HistoryLink(previousId,rollingBack));
-        var pending = JournalFile(root,true);
+        var uninstalling = current.Operation == Operation.Uninstall;
+        var previousId = uninstalling ? null : rollingBack ? previous!.PreviousId : previous?.Id;
+        if (!rollingBack)
+        {
+            // A reset can remove the pin without removing its private history. Keep that
+            // displaced installation for reconciliation, but never link a new adoption to it.
+            var displaced = previous ?? LoadJournal(root,false);
+            if (displaced != null && displaced.Kind != JournalKind.Rollback) Archive(root,displaced);
+        }
+        var change = current.Images[^1];
+        var before = Pin.Read(change.Before);
+        var after = Pin.Read(change.After);
+        var kind = uninstalling ? JournalKind.Uninstall : rollingBack ? JournalKind.Rollback : ForwardKind(before,after!);
+        var journal = new Journal(2,root,current.Checkout.Id,current.Checkout.Revision,Guid.NewGuid().ToString("N"),kind,previousId,
+            current.Images,current.LegacyPaths);
+        ValidateTransition(journal,before,after);
+        LegacySkills.Validate(journal,before == null,after == null);
+        var pending = JournalFile(history,true);
         var draft = Resolve(history,journal.Id + ".json");
         bool begun = false;
         try
         {
             foreach (var image in journal.Images.Where(i => Digest(i.Before) != Digest(i.After) && i.After != null))
-                Create(Slot(root,journal,image,"new"),image.After!);
+                Create(Slot(history,journal,image,"new"),image.After!);
             Create(draft,Encode(new Envelope(Hash(Encode(journal)),journal)));
             File.Move(draft,pending);
             begun = true;
+            bool destinationVerified = false;
             for (int i=0; i<journal.Images.Length; ++i)
             {
                 var image = journal.Images[i];
                 checkpoint?.Invoke("before",i);
+                if (current.SwitchesIntegration && !destinationVerified &&
+                    (image.After == null || image.Path == LegacySkills.GuidancePath))
+                {
+                    foreach (var entry in journal.Images.Take(i))
+                    {
+                        Require(!WithinNestedProject(root,entry.Path),$"The integration boundary changed at {entry.Path}.");
+                        Check(Read(root,entry.Path),entry.After,entry.Path);
+                    }
+                    CheckRoutes();
+                    destinationVerified = true;
+                }
+                Require(Checkout.Inspect(root) == current.Checkout,"The working copy changed during apply.");
                 Require(!WithinNestedProject(root,image.Path),$"The destination now belongs to a nested Git project. {image.Path}");
                 Check(Read(root,image.Path),image.Before,image.Path);
                 if (Digest(image.Before) == Digest(image.After)) continue;
                 if (image.Before != null)
-                    MoveChecked(Resolve(root,image.Path),Slot(root,journal,image,"old"),image.Before);
+                    MoveChecked(Resolve(root,image.Path),Slot(history,journal,image,"old"),image.Before);
                 checkpoint?.Invoke("parked",i);
+                if (image.Path == LockPath) VerifyPayload();
                 if (image.After != null)
                 {
+                    if (image.Path == LockPath) Checkout.CheckHistoryBoundary(root);
+                    Require(Checkout.Inspect(root) == current.Checkout && !WithinNestedProject(root,image.Path),
+                        $"The destination changed during apply. {image.Path}");
                     Directory.CreateDirectory(Path.GetDirectoryName(Resolve(root,image.Path))!);
-                    MoveChecked(Slot(root,journal,image,"new"),Resolve(root,image.Path),image.After);
+                    MoveChecked(Slot(history,journal,image,"new"),Resolve(root,image.Path),image.After);
                 }
                 checkpoint?.Invoke("published",i);
             }
-            foreach (var image in journal.Images) Check(Read(root,image.Path),image.After,image.Path);
-            Require(Digest(Read(root,ProfilePath)) == current.ProfileHash, "Project settings changed during apply.");
-            File.Move(pending,JournalFile(root,false),true);
+            VerifyPayload();
+            Check(Read(root,LockPath),change.After,LockPath);
+            File.Move(pending,JournalFile(history,false),true);
+
+            // The first pass protects the publication boundary even if an earlier file
+            // changed during retirement. Verify again before closing the journal.
+            void VerifyPayload()
+            {
+                foreach (var image in journal.Images[..^1])
+                {
+                    Require(!WithinNestedProject(root,image.Path),$"The integration boundary changed at {image.Path}.");
+                    Check(Read(root,image.Path),image.After,image.Path);
+                }
+                if (after != null) Checkout.CheckHistoryBoundary(root);
+                Require(!WithinNestedProject(root,LockPath),"The installation lock is in a nested project.");
+                var declaration = Read(root,ProfilePath);
+                Require(ProfileIdentity(root,declaration,ReadProfile(declaration)) == current.ProfileHash &&
+                    Checkout.Inspect(root) == current.Checkout,"Project settings or checkout changed during apply.");
+                if (current.GuidanceHash != null)
+                    Require(Digest(Read(root,LegacySkills.GuidancePath)) == current.GuidanceHash,RoutingIssue);
+                CheckRoutes();
+            }
+
+            void CheckRoutes()
+            {
+                if (current.RouteProof != null)
+                    Require(IntegrationRoutes.Inspect(root,journal.Images,current.GuidanceHash != null) == current.RouteProof,
+                        "Project instructions or skills changed. Review the integration again.");
+            }
         }
         catch (Exception e) when (e is not InterruptedWrite)
         {
             if (begun)
             {
-                try { Restore(root,journal); }
+                try { Restore(root,current,journal); }
                 catch (Exception restore)
                 {
                     throw new IOException($"{e.Message} Recovery pending. {restore.Message}",e);
                 }
             }
-            else Cleanup(root,journal);
+            else Cleanup(history,journal);
             throw;
         }
-        Cleanup(root,journal);
+        Cleanup(history,journal);
     }
 
-    // Explicit recovery preflights every path in Undo. Recheck each path as it moves.
-    // Automatic recovery can still unwind unaffected changes while leaving conflicts pending.
-    static void Restore(string root, Journal journal)
+    // Keep an incomplete installation unpublished. The pending journal remains the
+    // authoritative recovery record until every restored image has been checked.
+    static void Restore(string root, Preview current, Journal journal, Action<string,int>? checkpoint = null)
     {
-        List<string> errors = [];
-        foreach (var image in journal.Images.Reverse())
+        var checkout = current.Checkout;
+        var history = checkout.History;
+        void VerifyReturningIntegration()
         {
+            if (Pin.Read(journal.Images[^1].Before) == null) return;
+            if (current.SwitchesIntegration || current.Operation == Operation.Recover)
+            {
+                var declaration = Read(root,ProfilePath);
+                Require(ProfileIdentity(root,declaration,ReadProfile(declaration),
+                    allowMissingAdapter:!current.SwitchesIntegration) == current.ProfileHash,
+                    "Project settings changed. Review recovery again.");
+            }
+            if (current.GuidanceHash != null)
+                Require(Digest(Read(root,LegacySkills.GuidancePath)) == current.GuidanceHash,RoutingIssue);
+            var proof = IntegrationRoutes.Inspect(root,journal.Images,current.GuidanceHash != null);
+            Require(current.RouteProof == null || proof == current.RouteProof,
+                "Client instructions changed. Review recovery again.");
+        }
+        var marker = journal.Images[^1];
+        Require(checkout.Id == journal.CheckoutId && Checkout.Inspect(root) == checkout,
+            "The working copy changed. Recovery pending.");
+        if (marker.Before != null) Checkout.CheckHistoryBoundary(root);
+        var target = Resolve(root,LockPath);
+        var old = Slot(history,journal,marker,"old");
+        var staged = Slot(history,journal,marker,"new");
+        Require(!WithinNestedProject(root,LockPath),"The installation lock is in a nested project.");
+        var actual = Read(root,LockPath);
+        var state = RecoveryState(history,journal,marker,actual);
+        Require(state != Restoration.Conflict,"Missing or changed recovery lock.");
+        if (state == Restoration.ParkPublished) MoveChecked(target,staged,marker.After!);
+        else if (state == Restoration.AlreadyRestored && marker.Before != null)
+        {
+            // An external restore can replace a published marker while its original
+            // is still parked. Reseed the staged side before unpublishing so even a
+            // second interruption leaves the same recoverable state as a normal park.
+            if (marker.After != null && !File.Exists(staged))
+            {
+                var draft = Resolve(history,Guid.NewGuid().ToString("N") + ".tmp");
+                Create(draft,marker.After);
+                MoveChecked(draft,staged,marker.After);
+            }
+            if (!File.Exists(old)) MoveChecked(target,old,marker.Before);
+            else
+            {
+                Check(File.ReadAllBytes(old),marker.Before,old);
+                var duplicate = Resolve(history,Guid.NewGuid().ToString("N") + ".returned");
+                MoveChecked(target,duplicate,marker.Before);
+                // Keep both copies until the private backup has been rechecked.
+                Check(File.ReadAllBytes(old),marker.Before,old);
+                Check(File.ReadAllBytes(duplicate),marker.Before,duplicate);
+                File.Delete(duplicate);
+            }
+        }
+        checkpoint?.Invoke("recovery-start",journal.Images.Length-1);
+        VerifyReturningIntegration();
+
+        List<string> errors = [];
+        for (int i = journal.Images.Length-2; i >= 0; --i)
+        {
+            var image = journal.Images[i];
             if (Digest(image.Before) == Digest(image.After)) continue;
             try
             {
+                Require(Checkout.Inspect(root) == checkout,"The working copy changed during recovery.");
                 var path = Resolve(root,image.Path);
                 Require(!WithinNestedProject(root,image.Path),$"The destination now belongs to a nested Git project. {image.Path}");
-                var staged = Slot(root,journal,image,"new");
-                var backup = Slot(root,journal,image,"old");
-                var action = RecoveryState(root,journal,image,Read(root,image.Path));
+                var action = RecoveryState(history,journal,image,Read(root,image.Path));
                 if (action == Restoration.AlreadyRestored) continue;
                 Require(action != Restoration.Conflict,$"Missing or changed recovery data for {image.Path}.");
-                if (action == Restoration.ParkPublished) MoveChecked(path,staged,image.After!);
-                if (image.Before != null)
-                    MoveChecked(backup,Resolve(root,image.Path),image.Before);
+                if (action == Restoration.ParkPublished) MoveChecked(path,Slot(history,journal,image,"new"),image.After!);
+                if (image.Before != null) MoveChecked(Slot(history,journal,image,"old"),Resolve(root,image.Path),image.Before);
             }
             catch (Exception e) { errors.Add(e.Message); }
+            checkpoint?.Invoke("restored",i);
         }
         if (errors.Count != 0) throw new IOException(string.Join(Environment.NewLine,errors));
-        File.Delete(JournalFile(root,true));
-        Cleanup(root,journal);
+        Require(Checkout.Inspect(root) == checkout,"Checkout changed before recovery completed.");
+        foreach (var image in journal.Images[..^1])
+        {
+            Require(!WithinNestedProject(root,image.Path),$"New nested project at {image.Path}.");
+            Check(Read(root,image.Path),image.Before,image.Path);
+        }
+        VerifyReturningIntegration();
+        if (marker.Before != null)
+        {
+            Checkout.CheckHistoryBoundary(root);
+            Require(!WithinNestedProject(root,LockPath),"The lock now belongs to a nested project.");
+            MoveChecked(old,Resolve(root,LockPath),marker.Before);
+        }
+        Check(Read(root,LockPath),marker.Before,LockPath);
+        Require(Checkout.Inspect(root) == checkout,"Checkout changed before recovery completed.");
+        VerifyReturningIntegration();
+        File.Delete(JournalFile(history,true));
+        Cleanup(history,journal);
     }
 
-    static void Cleanup(string root, Journal journal)
+    static void Cleanup(string history, Journal journal)
     {
         foreach (var image in journal.Images)
         foreach (var (suffix,bytes) in new[] { ("old",image.Before),("new",image.After) })
@@ -277,7 +491,7 @@ public sealed partial class Manager
             if (bytes == null) continue;
             try
             {
-                var path = Slot(root,journal,image,suffix);
+                var path = Slot(history,journal,image,suffix);
                 if (File.Exists(path) && Digest(File.ReadAllBytes(path)) == Digest(bytes)) File.Delete(path);
             }
             catch (IOException) { }
@@ -287,6 +501,8 @@ public sealed partial class Manager
 
     public Outcome[] ApplyBatch(IReadOnlyList<Preview> plans)
     {
+        Require(plans.Count <= 1 || plans.All(p => p.Operation is Operation.Install or Operation.Update or Operation.Rollback),
+            "Use an individual preview for this operation.");
         Require(plans.Select(p => p.Project).Distinct(StringComparer.OrdinalIgnoreCase).Count() == plans.Count,
             "The same project was selected twice.");
         List<Outcome> results = [];
@@ -297,7 +513,11 @@ public sealed partial class Manager
                 Apply(plan);
                 string detail = plan.Operation switch
                 {
+                    Operation.Move => $"Moved to {plan.TargetIntegration}. Start a fresh client session.",
+                    Operation.Recover when plan.SwitchesIntegration => $"Recovered {plan.TargetIntegration}. Start a fresh client session.",
+                    Operation.Rollback when plan.SwitchesIntegration => $"Restored {plan.TargetIntegration}. Start a fresh client session.",
                     Operation.Recover => "Recovered the state before the interruption.",
+                    Operation.Uninstall => "Praxis uninstalled. Original project files restored.",
                     Operation.Rollback when plan.LegacyFileCount > 0 => "Restored the original engineering skills and guidance.",
                     Operation.Rollback when plan.Target != null => $"Restored {plan.Target}.",
                     _ when plan.Target == null => "Installation removed.",

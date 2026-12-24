@@ -32,6 +32,7 @@ function Test-Case([string] $Name, [scriptblock] $Body) {
 foreach ($part in $Stage) {
     $before = $passed.Count
     & "$PSScriptRoot/$part.ps1"
+    if ($part -eq 'P2') { Test-Case 'git/disposable trial isolation' { & "$PSScriptRoot/TrialGit.ps1" } }
     Write-Host "$part passed $($passed.Count - $before)"
 }
 Write-Host "Pilot passed $($passed.Count) tests"

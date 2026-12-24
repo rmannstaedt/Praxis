@@ -8,10 +8,12 @@ using static Praxis.Engine.Storage;
 
 namespace Praxis.Tests;
 
-public sealed class InstallerTests : IDisposable
+public sealed partial class InstallerTests : IDisposable
 {
     readonly string lab = Directory.CreateTempSubdirectory("Praxis Installer ").FullName;
     readonly Manager manager = new(Bundle.BuiltIn);
+    const string NextRelease = "1.5.1";
+    const string LaterRelease = "1.5.2";
     const string Companion = ".agents/skills/code-review/references/project-guidance.md";
     const string Policy = ".agents/framework/policy.md";
     const string Runner = ".agents/skills/plan-runner/SKILL.md";
@@ -64,11 +66,10 @@ public sealed class InstallerTests : IDisposable
         .Select(p => Path.GetRelativePath(folder,p) + "=" + Hash(File.ReadAllBytes(p))).Order().ToArray();
 
     // A test-only subsequent release, generated in this test's private directory.
-    string NextKit(bool retire = false, string version = "1.0.0-rc.2")
+    internal string NextKit(bool retire = false, string version = NextRelease)
     {
         var folder = Directory.CreateDirectory(Path.Combine(lab,"New Kit")).FullName;
-        var template = version.StartsWith("0.",StringComparison.Ordinal) ? "0.1.0-alpha.1.manifest.json" : "manifest.json";
-        var data = Decode<Manifest>(Bundle.Resource(template));
+        var data = Decode<Manifest>(Bundle.Resource("manifest.json"));
         var modules = data.Modules;
         if (retire) modules.Remove("services");
         var files = new List<Entry>();
@@ -204,55 +205,18 @@ public sealed class InstallerTests : IDisposable
     }
 
     [Theory]
-    [InlineData("name:code-review\r\ndescription: Local workflow", false, false, false)]
-    [InlineData("name:code-review\r\ndescription: Local workflow", false, true, false)]
-    [InlineData("name:code-review\r\ndescription: Local workflow", true, false, false)]
-    [InlineData("name: code-review # old workflow\r\ndescription: [unfinished", false, false, false)]
-    [InlineData("name: code-review # old workflow\r\ndescription: [unfinished", true, true, false)]
-    [InlineData("\"name\" : 'code-review' # old workflow\r\ndescription: [unfinished", false, true, true)]
-    [InlineData("\"name\" : 'code-review' # old workflow\r\ndescription: [unfinished", true, false, false)]
-    public void OlderArchiveDeclarationsCanBeRestoredVerbatim(string header, bool interrupted, bool flat, bool upgraded)
+    [InlineData("name:code-review")]
+    [InlineData("name: code-review # old workflow\ndescription: [unfinished")]
+    public void MalformedLegacySkillIsNeverClaimed(string header)
     {
         var folder = Project();
-        var path = flat ? ".codex/skills/code-review.md" : ".ai/skills/Old review/SKILL.md";
-        var oldEntry = $"---\r\n{header}\r\n---\r\nOld workflow.\r\n";
-        Write(folder,path,oldEntry);
-        var original = Snapshot(folder);
-        Assert.DoesNotContain(manager.Plan(folder).Changes,c => c.Path == path);
-
-        // Build a real transaction and substitute the exact original bytes
-        // that the previous discovery grammar would have archived.
-        Write(folder,path,LegacyEntry("code-review"));
+        Write(folder,".ai/skills/old/SKILL.md",$"---\n{header}\n---\nPreserve");
+        var before = Snapshot(folder);
         var plan = manager.Plan(folder);
-        var index = Array.FindIndex(plan.Images,i => i.Path == path);
-        Assert.True(index >= 0);
-        if (interrupted)
-        {
-            Assert.Throws<InterruptedWrite>(() => manager.Execute(plan,(phase,i) =>
-            {
-                if (i == index && phase == "published") throw new InterruptedWrite();
-            }));
-        }
-        else manager.Apply(plan);
-        var history = Manager.History(folder);
-        var record = Path.Combine(history,interrupted ? "pending.json" : "previous.json");
-        var journal = Decode<Envelope>(File.ReadAllBytes(record)).Transaction;
-        var bytes = Utf8.GetBytes(oldEntry);
-        journal.Images[index] = journal.Images[index] with { Before = bytes };
-        if (interrupted)
-            File.WriteAllBytes(Path.Combine(history,$"{journal.Id}-{Hash(Utf8.GetBytes(path))}.old"),bytes);
-        File.WriteAllBytes(record,Encode(new Envelope(Hash(Encode(journal)),journal)));
-
-        var restarted = new Manager(Bundle.BuiltIn);
-        if (upgraded)
-        {
-            var update = new Manager(Bundle.Open(NextKit()));
-            update.Apply(update.Plan(folder));
-            restarted.Apply(restarted.Undo(folder));
-            Assert.Equal("Not installed",restarted.Inspect(folder).UndoVersion);
-        }
-        restarted.Apply(restarted.Undo(folder,interrupted));
-        Assert.Equal(original,Snapshot(folder));
+        Assert.Equal(0,plan.LegacyFileCount);
+        manager.Apply(plan);
+        manager.Apply(manager.Undo(folder));
+        Assert.Equal(before,Snapshot(folder));
     }
 
     [Fact]
@@ -283,78 +247,7 @@ public sealed class InstallerTests : IDisposable
     }
 
     [Fact]
-    public void OldRollbackJournalDoesNotBecomeAnEarlierInstallation()
-    {
-        var folder = Project();
-        manager.Apply(manager.Plan(folder));
-        var update = new Manager(Bundle.Open(NextKit()));
-        update.Apply(update.Plan(folder));
-        update.Apply(update.Undo(folder));
-        var path = Path.Combine(Manager.History(folder),"previous.json");
-        // Stage 4 journals used the same before/after images with no direction flag.
-        var old = Decode<Envelope>(File.ReadAllBytes(path)).Transaction with { History = null };
-        File.WriteAllBytes(path,Encode(new Envelope(Hash(Encode(old)),old)));
-        Assert.Equal("1.0.0-rc.1",manager.Inspect(folder).Version);
-        Assert.Null(manager.Inspect(folder).UndoVersion);
-        Assert.Throws<IOException>(() => manager.Undo(folder));
-
-        update.Apply(update.Plan(folder));
-        update.Apply(update.Undo(folder));
-        Assert.Equal("1.0.0-rc.1",manager.Inspect(folder).Version);
-        Assert.Null(manager.Inspect(folder).UndoVersion);
-    }
-
-    [Fact]
-    public void OlderFirstAdoptionWithStaleParentStillRestoresOriginalProject()
-    {
-        var folder = Project();
-        Write(folder,Runner,LegacyEntry("plan-runner"));
-        Write(folder,"AGENTS.md","Original application guidance.\r\n");
-        var original = Snapshot(folder);
-        manager.Apply(manager.Plan(folder));
-        var path = Path.Combine(Manager.History(folder),"previous.json");
-        var journal = Decode<Envelope>(File.ReadAllBytes(path)).Transaction
-            with { History = new HistoryLink(Guid.NewGuid().ToString("N"),false) };
-        File.WriteAllBytes(path,Encode(new Envelope(Hash(Encode(journal)),journal)));
-
-        manager.Apply(manager.Undo(folder));
-        Assert.Equal(original,Snapshot(folder));
-        Assert.Null(manager.Inspect(folder).UndoVersion);
-        Assert.Throws<IOException>(() => manager.Undo(folder));
-    }
-
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void OlderArchivedDowngradeNeverBecomesAnEarlierInstallation(bool alreadyRolledBack)
-    {
-        var folder = Project();
-        manager.Apply(manager.Plan(folder));
-        var previous = Snapshot(folder);
-        var update = new Manager(Bundle.Open(NextKit()));
-        update.Apply(update.Plan(folder));
-        update.Apply(update.Undo(folder));
-        var history = Manager.History(folder);
-        var path = Path.Combine(history,"previous.json");
-        var rollback = Decode<Envelope>(File.ReadAllBytes(path)).Transaction;
-        var oldDowngrade = rollback with { Id = Guid.NewGuid().ToString("N"), History = null };
-        File.WriteAllBytes(Path.Combine(history,$"archive-{oldDowngrade.Id}.json"),
-            Encode(new Envelope(Hash(Encode(oldDowngrade)),oldDowngrade)));
-
-        if (!alreadyRolledBack) update.Apply(update.Plan(folder));
-        var current = Decode<Envelope>(File.ReadAllBytes(path)).Transaction
-            with { History = new HistoryLink(oldDowngrade.Id,alreadyRolledBack) };
-        File.WriteAllBytes(path,Encode(new Envelope(Hash(Encode(current)),current)));
-        if (!alreadyRolledBack) update.Apply(update.Undo(folder));
-
-        Assert.Equal(previous,Snapshot(folder));
-        Assert.Equal("1.0.0-rc.1",manager.Inspect(folder).Version);
-        Assert.Null(manager.Inspect(folder).UndoVersion);
-        Assert.Throws<IOException>(() => manager.Undo(folder));
-    }
-
-    [Fact]
-    public void OnlyHistoryForTheCurrentLockCanBeLinkedToAnUpgrade()
+    public void StaleHistoryCannotBeLinkedOrOverwrittenByAnUpgrade()
     {
         var folder = Project();
         manager.Apply(manager.Plan(folder));
@@ -364,12 +257,14 @@ public sealed class InstallerTests : IDisposable
         update.Apply(update.Plan(folder));
         // Simulate history left at a different installation after checkout changes.
         File.WriteAllBytes(path,stale);
-        Assert.Equal("1.0.0-rc.2",manager.Inspect(folder).Version);
+        Assert.Equal(NextRelease,manager.Inspect(folder).Version);
         Assert.Null(manager.Inspect(folder).UndoVersion);
-        var newer = new Manager(Bundle.Open(NextKit(version:"1.0.0-rc.3")));
-        newer.Apply(newer.Plan(folder));
-        newer.Apply(newer.Undo(folder));
-        Assert.Equal("1.0.0-rc.2",newer.Inspect(folder).Version);
+        var newer = new Manager(Bundle.Open(NextKit(version:LaterRelease)));
+        var before = Snapshot(folder);
+        Assert.Throws<InvalidDataException>(() => newer.Plan(folder));
+        Assert.Equal(before,Snapshot(folder));
+        Assert.Equal(stale,File.ReadAllBytes(path));
+        Assert.Equal(NextRelease,newer.Inspect(folder).Version);
         Assert.Null(newer.Inspect(folder).UndoVersion);
     }
 
@@ -383,13 +278,13 @@ public sealed class InstallerTests : IDisposable
         var firstInstallation = Snapshot(folder);
         var update = new Manager(Bundle.Open(NextKit()));
         update.Apply(update.Plan(folder));
-        Assert.Equal("1.0.0-rc.2",update.Inspect(folder).Version);
+        Assert.Equal(NextRelease,update.Inspect(folder).Version);
         Assert.Equal(update.Kit.Files[Runner],Read(folder,Runner));
         Assert.NotEqual(manager.Kit.Files[Runner],Read(folder,Runner));
 
         var restarted = new Manager(Bundle.BuiltIn);
         var previous = restarted.Undo(folder);
-        Assert.Equal("1.0.0-rc.1",previous.Target);
+        Assert.Equal("1.5.0",previous.Target);
         Assert.Equal(0,previous.LegacyFileCount);
         restarted.Apply(previous);
         Assert.Equal(firstInstallation,Snapshot(folder));
@@ -442,7 +337,7 @@ public sealed class InstallerTests : IDisposable
         var recovery = presentation.Preview!;
         if (rollback)
         {
-            Assert.Contains("Restore the installed Praxis 1.0.0-rc.1 skills and their AGENTS.md routing",presentation.Detail);
+            Assert.Contains("Restore the installed Praxis 1.5.0 skills and their AGENTS.md routing",presentation.Detail);
             Assert.DoesNotContain("Restore the original engineering skills",presentation.Detail);
             Assert.Contains(recovery.Changes,c => c.Path == retired && c.Kind == Change.Retire && c.After == null);
         }
@@ -478,59 +373,27 @@ public sealed class InstallerTests : IDisposable
         Assert.Equal(before,Snapshot(folder));
     }
 
-    [Fact]
-    public void ReviewedAlphaCanUpgradeToRc1AndRollBackToTheExactAlphaPin()
+    [Theory]
+    [InlineData("0.1.0-alpha.1")]
+    [InlineData("0.1.0-alpha.2")]
+    [InlineData("1.0.0-beta.1")]
+    [InlineData("1.0.0-rc.1")]
+    [InlineData("1.5.0-rc.1")]
+    [InlineData("2.0.0")]
+    public void UnsupportedVersionsAreRejectedAtImport(string version)
     {
-        var folder = Project();
-        Write(folder,Companion,"Application guidance.");
-        manager.Apply(manager.Plan(folder,["wpf"]));
-        var pin = Decode<Pin>(Read(folder,LockPath)!);
-        var alphaCatalog = Utf8.GetString(Read(folder,CatalogPath)!)
-            .Replace("1.0.0-rc.1","0.1.0-alpha.1",StringComparison.Ordinal);
-        Write(folder,CatalogPath,alphaCatalog);
-        pin.Files.Remove(License);
-        File.Delete(Path.Combine(folder,License));
-        foreach (var path in pin.Files.Keys.ToArray())
-        {
-            pin.Files[path] = Bundle.AlphaOwners[path].Sha256;
-            Assert.Equal(pin.Files[path],TextHash(Read(folder,path)));
-        }
-        var alpha = pin with { FrameworkVersion = "0.1.0-alpha.1", ManifestId = Bundle.AlphaManifestId };
-        File.WriteAllBytes(Path.Combine(folder,LockPath),Encode(alpha));
-        var original = Snapshot(folder);
-
-        var row = new ProjectRow(manager,folder);
-        Assert.True(row.IsUpdate,row.Message);
-        var update = row.Plan!;
-        Assert.Equal("1.0.0-rc.1",update.Target);
-        Assert.Contains(update.Changes,c => c.Path == License && c.Kind == Change.Add);
-        manager.Apply(update);
-        Assert.Equal(Bundle.Resource("LICENSE"),Read(folder,License));
-        Assert.Equal("1.0.0-rc.1",manager.Inspect(folder).Version);
-        manager.Apply(manager.Undo(folder));
-        Assert.Equal(original,Snapshot(folder));
-        Assert.Null(manager.Inspect(folder).UndoVersion);
-
-        var differentPin = alpha with { ManifestId = manager.Kit.Id };
-        File.WriteAllBytes(Path.Combine(folder,LockPath),Encode(differentPin));
-        Assert.Throws<InvalidDataException>(() => manager.Plan(folder));
-    }
-
-    [Fact]
-    public void Rc1DoesNotEnableAnUnknownMajorUpgrade()
-    {
-        var folder = Project();
-        var previewBundle = new Manager(Bundle.Open(NextKit(version:"0.1.0-alpha.2")));
-        previewBundle.Apply(previewBundle.Plan(folder));
-        var original = Snapshot(folder);
-        Assert.Contains("A major upgrade needs a migration",Assert.Throws<InvalidDataException>(() => manager.Plan(folder)).Message);
-        Assert.Equal(original,Snapshot(folder));
+        string path = NextKit(version:version);
+        Assert.Throws<InvalidDataException>(() => Bundle.Open(path));
+        File.AppendAllText(path,"\n");
+        Assert.Throws<InvalidDataException>(() => Bundle.Open(path));
     }
 
     [Fact]
     public void IncludedReleaseMatchesVerifiedKitAndPilotRules()
     {
-        Assert.Equal("4BE7BD8316F76A783A72F501C030D10AB79124CD036C321B140E6CD2208F6831",manager.Kit.Id);
+        Assert.Equal("1.5.0",manager.Kit.Version);
+        Assert.Equal(new Version(1,5,0,0),typeof(Bundle).Assembly.GetName().Version);
+        Assert.Equal("5476DAA0326B6F40709A23679C817D98D8FDD9F6A681EBF5BCD143016238EE4B",manager.Kit.Id);
         Assert.Equal(27,manager.Kit.Files.Count);
         using var json = JsonDocument.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory,"Cases.json")));
         var cases = json.RootElement.GetProperty("fileCases");
@@ -627,7 +490,7 @@ public sealed class InstallerTests : IDisposable
         Assert.Equal(original,Snapshot(folder));
         Assert.False(Directory.Exists(Manager.History(folder)));
         manager.Apply(plan);
-        Assert.Equal("1.0.0-rc.1", manager.Inspect(folder).Version);
+        Assert.Equal("1.5.0", manager.Inspect(folder).Version);
         Assert.False(manager.Plan(folder).CanApply);
         Assert.Throws<InvalidDataException>(() => manager.Apply(plan));
         Assert.Equal("Not installed",manager.Inspect(folder).UndoVersion);
@@ -649,7 +512,7 @@ public sealed class InstallerTests : IDisposable
         Assert.Contains(update.Changes,c => c.Path.EndsWith("services.md") && c.Kind == Change.Retire);
         Assert.Contains(update.Changes,c => c.Path == Policy && c.Kind == Change.Update);
         next.Apply(update);
-        Assert.Equal("1.0.0-rc.2", manager.Inspect(folder).Version);
+        Assert.Equal(NextRelease, manager.Inspect(folder).Version);
         Assert.Throws<InvalidDataException>(() => manager.Plan(folder));
         Assert.False(next.Plan(folder).CanApply);
         var restarted = new Manager(Bundle.BuiltIn);
@@ -686,7 +549,7 @@ public sealed class InstallerTests : IDisposable
         Assert.All(next.ApplyBatch(projects.Select(p => next.Plan(p)).ToArray()),r => Assert.True(r.Succeeded,r.Detail));
         var batch = projects.Take(2).Select(p => next.Undo(p)).ToArray();
         Assert.All(next.ApplyBatch(batch),r => Assert.True(r.Succeeded,r.Detail));
-        Assert.Equal(["1.0.0-rc.1","1.0.0-rc.1","1.0.0-rc.2"],projects.Select(p => next.Inspect(p).Version));
+        Assert.Equal(["1.5.0","1.5.0",NextRelease],projects.Select(p => next.Inspect(p).Version));
     }
 
     [Fact]
@@ -891,7 +754,7 @@ public sealed class InstallerTests : IDisposable
         }));
         manager.Apply(manager.Undo(folder,true));
         Assert.Equal(original,Snapshot(folder));
-        Assert.Equal("1.0.0-rc.1",manager.Inspect(folder).UndoVersion);
+        Assert.Equal("1.5.0",manager.Inspect(folder).UndoVersion);
     }
 
     [Fact]

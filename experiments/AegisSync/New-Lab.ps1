@@ -1,6 +1,8 @@
 #requires -Version 7.4
 param([Parameter(Mandatory)][string]$Source,[Parameter(Mandatory)][string]$Lab)
 $ErrorActionPreference = 'Stop'
+. "$PSScriptRoot/../../src/TrialGit.ps1"
+Assert-IsolatedTrialGit
 $src = (Resolve-Path -LiteralPath $Source).ProviderPath
 $dest = [IO.Path]::GetFullPath($Lab, $PWD.Path)
 if ((Test-Path -LiteralPath $dest) -or $dest.StartsWith("$src\",[StringComparison]::OrdinalIgnoreCase)) {

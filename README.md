@@ -1,12 +1,12 @@
-# Praxis
+# Praxis 1.5.0
 
-Praxis is an **applied AI engineering framework for Codex**. It helps you design, evaluate and deploy reusable skills that guide how AI agents plan software changes, review code and report evidence.
+Praxis is an **applied AI engineering framework for Codex and Claude Code**. It helps you design, evaluate and deploy reusable skills that guide how AI agents plan software changes, review code and report evidence.
 
 Using Codex to fix a defect is **AI-assisted software engineering**. Designing a skill that helps an agent find the same kind of defect in another project, then testing whether it does, is **applied AI engineering**. In the [controlled reviewer experiment](#controlled-reviewer-experiment), eleven checks passed even though a client chose the wrong action. A blind AI review traced the error into the unchanged client and identified the weak test that had let it through.
 
 The Windows project manager lets you preview file changes, select projects, deploy a versioned set of skills and roll back to the previous installation or the original workflows. Each project keeps its own test commands, approval rules and application knowledge.
 
-**Praxis v1.0 RC1** uses framework version `1.0.0-rc.1`. For a first trial, [build the Windows package](installer/README.md#development-checks) from source, then open `artifacts/Installer/Praxis.Installer.exe` and add a disposable development copy. The executable is generated locally. [RC1 verification](.agents/implementation-plans/active/003-praxis-shared-framework.md#praxis-v10-rc1)
+**Praxis Manager 1.5.0** includes the Praxis 1.5.0 framework. Installation verification is pending on `dev`. The [Windows setup build](installer/README.md#development-checks) installs a per-user desktop application. Open Manager to add a disposable project and preview its changes. The [project lifecycle guide](installer/README.md#change-versions-or-uninstall-praxis) covers deliberate downgrades and full uninstall. Detection can report multiple tools. Adopt through Codex first. You can then [move a project between Codex and Claude Code](installer/README.md#move-between-codex-and-claude-code) or roll back the move. Manager uses a new project lock and history format. Keep pre-1.5.0 trials separate. The [RC1 verification](.agents/implementation-plans/active/003-praxis-shared-framework.md#praxis-v10-rc1) and published manuals describe the earlier installer.
 
 ## Documentation
 
@@ -23,11 +23,11 @@ Praxis is open source under the [MIT License](LICENSE). Copyright (c) 2026 Ruben
 
 The framework installs its notice at `.agents/framework/LICENSE`. The Windows installer ships with a separate [YamlDotNet notice](installer/Praxis.Installer/YamlDotNet-LICENSE.txt).
 
-## Shared framework candidate
+## Build the shared framework
 
 [Plan 003 · Stage 2](.agents/implementation-plans/active/003-praxis-shared-framework.md#stage-2-execution-record) produced the first local framework candidate, `0.1.0-alpha.1`. The [source map](docs/Shared-Source.md) explains the eight skills, shared rules and optional modules. The [migration notes](framework/Migrations.md) record the original contracts. Stage 3 moved the installer interface to WPF. PowerShell remains in the developer tooling and review payload.
 
-Build locally with PowerShell 7.4 or newer. The first command verifies reproducibility in disposable Git repositories. The second keeps a fresh candidate under `artifacts/`. Neither command changes an application.
+Build locally with PowerShell 7.4 or newer. The first command verifies reproducibility in disposable Git repositories. The second keeps a fresh framework kit under `artifacts/`. Neither command changes an application.
 
 ```powershell
 pwsh -NoProfile -File .\tests\Candidate.ps1

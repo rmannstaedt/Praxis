@@ -1,7 +1,14 @@
 <Solution>
   <Folder Name="/Installer/">
     <File Path="installer/README.md" />
+    <File Path="docs/contracts/004-environments.md" />
+    <File Path="docs/contracts/004-installation.md" />
+    <File Path="docs/contracts/example-lock.json" />
     <File Path="installer/Directory.Build.props" />
+    <File Path="installer/setup/Build-Manager.ps1" />
+    <File Path="installer/setup/Test-ManagerSetup.ps1" />
+    <File Path="installer/setup/Praxis.Manager.iss" />
+    <File Path="installer/setup/Manager.install" />
     <Project Path="installer/Praxis.Engine/Praxis.Engine.csproj" />
     <Project Path="installer/Praxis.Installer/Praxis.Installer.csproj" />
     <Project Path="installer/Praxis.Tests/Praxis.Tests.csproj" />
@@ -69,6 +76,7 @@
     <File Path="New-PilotTarget.ps1" />
     <File Path="Remove-PilotTarget.ps1" />
     <File Path="src/Decisions.ps1" />
+    <File Path="src/TrialGit.ps1" />
     <File Path="src/Files.ps1" />
     <File Path="src/Transaction.ps1" />
     <File Path="src/Review.ps1" />
@@ -160,6 +168,8 @@
   </Folder>
   <Folder Name="/Tests/">
     <File Path="tests/DevelopmentPin.ps1" />
+    <File Path="tests/IntegrationClients.ps1" />
+    <File Path="tests/TrialGit.ps1" />
     <File Path="tests/Compatibility.ps1" />
     <File Path="tests/Candidate.ps1" />
     <File Path="tests/Run.ps1" />

@@ -1,8 +1,9 @@
 <Window x:Class="Praxis.Installer.MainWindow"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    Title="Praxis  ·  Project manager" Width="1190" Height="810" MinWidth="980" MinHeight="660"
+    Title="Praxis Manager" Width="1220" Height="835" MinWidth="980" MinHeight="660"
     WindowStartupLocation="CenterScreen" Closing="ClosingWindow">
+    <Grid>
     <Grid x:Name="Surface">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition/>
@@ -22,22 +23,34 @@
                         <Path Fill="#8EE5D3" Data="M 0,15 L 18,25 36,15 36,22 18,32 0,22 Z"/>
                         <Path Fill="#38AE9F" Data="M 0,26 L 18,36 36,26 36,30 18,40 0,30 Z"/>
                     </Canvas>
-                    <TextBlock Text="Praxis" Foreground="White" FontSize="27" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                    <Border Width="1" Height="24" Background="#466175" Margin="19,0"/>
-                    <TextBlock Text="Project manager" Foreground="#C3D6E2" FontSize="16" VerticalAlignment="Center"/>
+                    <TextBlock Text="Praxis Manager" Foreground="White" FontSize="26" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                    <TextBlock x:Name="Edition" Foreground="#C3D6E2" FontSize="13" VerticalAlignment="Center" Margin="14,5,0,0"/>
                 </StackPanel>
             </DockPanel>
         </Border>
-        <DockPanel Grid.Row="1" Margin="26,20,26,16">
+        <StackPanel Grid.Row="1" Margin="26,18,26,16">
+        <Border x:Name="PreferenceWarning" Visibility="Collapsed" CornerRadius="6" Background="#FFF0D7" Padding="12" Margin="0,0,0,12">
+            <DockPanel>
+                <Button DockPanel.Dock="Right" x:Name="ResetPreferences" Content="Back up and reset…" Click="ResetClick"/>
+                <Button DockPanel.Dock="Right" Margin="10,0" Content="Reload" Click="RetryClick"/>
+                <TextBlock x:Name="PreferenceError" TextWrapping="Wrap" Foreground="#7C4109" MaxHeight="62"
+                           TextTrimming="CharacterEllipsis" VerticalAlignment="Center" AutomationProperties.LiveSetting="Assertive"/>
+            </DockPanel>
+        </Border>
+        <DockPanel>
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                <Button Content="Add _folder…" Click="AddClick" VerticalAlignment="Center" Margin="10,0"/>
-                <Button Content="_Refresh" Click="RefreshClick" VerticalAlignment="Center"/>
+                <Button x:Name="ErrorsButton" Click="ReportClick" Visibility="Collapsed" Foreground="#92500C" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                <Button x:Name="Locations" Content="_Locations ▾" Click="LocationsClick" VerticalAlignment="Center" ToolTip="Manage scan folders, manual projects and exclusions"/>
+                <Button Content="Add _folder…" Click="AddClick" VerticalAlignment="Center" Margin="8,0" ToolTip="Find projects in a workspace"/>
+                <Button Content="Add _project…" Click="AddProjectClick" VerticalAlignment="Center" Margin="0,0,8,0" ToolTip="Include this exact folder, even without a recognised project file"/>
+                <Button Content="_Rescan" Click="RefreshClick" VerticalAlignment="Center"/>
             </StackPanel>
             <StackPanel>
                 <TextBlock Text="Projects" FontSize="24" FontWeight="SemiBold"/>
                 <TextBlock x:Name="Folders" Foreground="{StaticResource Muted}" TextTrimming="CharacterEllipsis" Margin="0,2,0,0"/>
             </StackPanel>
         </DockPanel>
+        </StackPanel>
         <Grid Grid.Row="2" Margin="26,0,26,0">
             <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="18"/><ColumnDefinition Width="310"/></Grid.ColumnDefinitions>
             <Border Style="{StaticResource Panel}">
@@ -61,10 +74,11 @@
                         </Border>
                     </DockPanel>
                     <Grid Grid.Row="1" Background="#F4F7FA">
-                        <Grid.ColumnDefinitions><ColumnDefinition Width="50"/><ColumnDefinition/><ColumnDefinition Width="130"/><ColumnDefinition Width="152"/></Grid.ColumnDefinitions>
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="50"/><ColumnDefinition/><ColumnDefinition Width="140"/><ColumnDefinition Width="112"/><ColumnDefinition Width="152"/></Grid.ColumnDefinitions>
                         <TextBlock Grid.Column="1" Style="{StaticResource Label}" x:Name="ListLabel" Text="PROJECT"/>
-                        <TextBlock Grid.Column="2" Style="{StaticResource Label}" Text="INSTALLED"/>
-                        <TextBlock Grid.Column="3" Style="{StaticResource Label}" Text="STATUS"/>
+                        <TextBlock Grid.Column="2" Style="{StaticResource Label}" Text="DETECTED"/>
+                        <TextBlock Grid.Column="3" Style="{StaticResource Label}" Text="PRAXIS"/>
+                        <TextBlock Grid.Column="4" Style="{StaticResource Label}" Text="STATUS"/>
                     </Grid>
                     <ListBox x:Name="Rows" Grid.Row="2" BorderThickness="0" ItemContainerStyle="{StaticResource Row}"
                         ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Visible"
@@ -72,15 +86,16 @@
                         <ListBox.ItemTemplate>
                             <DataTemplate>
                                 <Grid MinHeight="65" ToolTip="{Binding Message}">
-                                    <Grid.ColumnDefinitions><ColumnDefinition Width="50"/><ColumnDefinition/><ColumnDefinition Width="130"/><ColumnDefinition Width="135"/></Grid.ColumnDefinitions>
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="50"/><ColumnDefinition/><ColumnDefinition Width="140"/><ColumnDefinition Width="112"/><ColumnDefinition Width="135"/></Grid.ColumnDefinitions>
                                     <CheckBox VerticalAlignment="Center" HorizontalAlignment="Center" Padding="0" Click="ToggleRow"
-                                        AutomationProperties.Name="{Binding Name}" IsChecked="{Binding Checked,Mode=TwoWay}"/>
+                                        AutomationProperties.Name="{Binding Name}" IsEnabled="{Binding Selectable}" IsChecked="{Binding Checked,Mode=TwoWay}"/>
                                     <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,6,12,6">
                                         <TextBlock Text="{Binding Name}" FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
-                                        <TextBlock Text="{Binding Root}" Foreground="{StaticResource Muted}" FontSize="12" Margin="0,3,0,0" TextTrimming="CharacterEllipsis"/>
+                                        <TextBlock Text="{Binding Root}" ToolTip="{Binding Root}" Foreground="{StaticResource Muted}" FontSize="12" Margin="0,3,0,0" TextTrimming="CharacterEllipsis"/>
                                     </StackPanel>
-                                    <TextBlock Grid.Column="2" Text="{Binding Installed}" Foreground="{StaticResource Muted}" VerticalAlignment="Center"/>
-                                    <Border Grid.Column="3" CornerRadius="5" Background="{Binding Tint}" HorizontalAlignment="Left" VerticalAlignment="Center" Padding="9,4">
+                                    <TextBlock Grid.Column="2" Text="{Binding Detected}" Margin="0,0,7,0" FontSize="13" TextWrapping="Wrap" ToolTip="{Binding EvidenceText}" VerticalAlignment="Center"/>
+                                    <TextBlock Grid.Column="3" Text="{Binding Installed}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Installed}" Foreground="{StaticResource Muted}" VerticalAlignment="Center"/>
+                                    <Border Grid.Column="4" CornerRadius="5" Background="{Binding Tint}" HorizontalAlignment="Left" VerticalAlignment="Center" Padding="9,4">
                                         <TextBlock Text="{Binding Status}" Foreground="{Binding Tone}" FontWeight="SemiBold" FontSize="12"/>
                                     </Border>
                                 </Grid>
@@ -93,21 +108,46 @@
             </Border>
             <Border Grid.Column="2" Style="{StaticResource Panel}" Padding="18,16,10,16">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <Grid>
+                    <StackPanel x:Name="GettingStarted" Margin="2,6,12,10">
+                        <TextBlock Style="{StaticResource Label}" Text="GETTING STARTED"/>
+                        <TextBlock Text="Choose a workspace" FontSize="18" FontWeight="SemiBold" Margin="0,16,0,5"/>
+                        <TextBlock Text="Use Add folder to scan for code, or Add project to include one specific project root." TextWrapping="Wrap" Foreground="{StaticResource Muted}"/>
+                        <TextBlock Text="Review the changes" FontSize="18" FontWeight="SemiBold" Margin="0,22,0,5"/>
+                        <TextBlock Text="Select a row to see its details. Check one or more projects to preview the files that would change." TextWrapping="Wrap" Foreground="{StaticResource Muted}"/>
+                        <TextBlock Text="Keep control" FontSize="18" FontWeight="SemiBold" Margin="0,22,0,5"/>
+                        <TextBlock Text="Removing Manager leaves your projects and their local rollback history in place." TextWrapping="Wrap" Foreground="{StaticResource Muted}"/>
+                    </StackPanel>
                     <StackPanel Margin="0,0,8,0" x:Name="Details">
                         <TextBlock Text="PROJECT DETAILS" Style="{StaticResource Label}"/>
                         <TextBlock x:Name="ProjectTitle" FontSize="18" FontWeight="SemiBold" Margin="0,7,0,4" TextWrapping="Wrap"/>
+                        <TextBlock x:Name="Managed" TextWrapping="Wrap" Foreground="{StaticResource Teal}" FontSize="13" FontWeight="SemiBold" Margin="0,1,0,6"/>
                         <TextBlock x:Name="DetailsText" TextWrapping="Wrap" Foreground="{StaticResource Muted}" FontSize="13"/>
+                        <Expander Header="Project and tool evidence" Margin="0,8,2,2" FontSize="13">
+                            <TextBlock x:Name="Evidence" Margin="4,6,0,4" Foreground="{StaticResource Muted}" TextWrapping="Wrap" FontSize="13"/>
+                        </Expander>
                         <Button x:Name="Recover" Content="Preview recovery…" Click="RecoveryClick" Margin="0,10,0,0" Visibility="Collapsed"/>
+                        <Button x:Name="MoveIntegration" Click="MoveClick" Margin="0,10,0,0" Visibility="Collapsed"/>
+                        <TextBlock x:Name="MoveHint" TextWrapping="Wrap" Foreground="{StaticResource Muted}" FontSize="13"
+                                   Margin="0,6,0,0" Visibility="Collapsed"/>
+                        <Button x:Name="Downgrade" Content="Preview downgrade…" Click="DowngradeClick" Margin="0,10,0,0" Visibility="Collapsed"/>
+                        <Button x:Name="Locate" Content="Check history backup…" Click="LocateClick" Margin="0,10,0,0" Visibility="Collapsed"/>
                         <TextBlock x:Name="Previous" TextWrapping="Wrap" Foreground="{StaticResource Muted}" FontSize="13" Margin="0,6,0,0"/>
+                        <Button x:Name="Uninstall" Content="Uninstall Praxis…" Click="UninstallClick" HorizontalAlignment="Stretch"
+                                Foreground="#A14624" Margin="0,8,0,0" Visibility="Collapsed"/>
                         <Border Background="{StaticResource Line}" Height="1" Margin="0,14"/>
                         <TextBlock Text="Modules" FontWeight="SemiBold" FontSize="16"/>
                         <TextBlock x:Name="ModuleHint" TextWrapping="Wrap" Foreground="{StaticResource Muted}" FontSize="13" Margin="0,5,0,10"/>
                         <StackPanel x:Name="ModuleList"/>
+                        <Border Background="{StaticResource Line}" Height="1" Margin="0,14"/>
+                        <Button Content="Remove from list…" Click="RemoveClick" HorizontalAlignment="Left"/>
                     </StackPanel>
+                    </Grid>
                 </ScrollViewer>
             </Border>
         </Grid>
-        <TextBlock Grid.Row="3" Margin="26,11,26,11" x:Name="Notice" TextWrapping="Wrap" Foreground="{StaticResource Muted}" FontSize="13"/>
+        <TextBlock Grid.Row="3" Margin="26,11,26,11" x:Name="Notice" TextWrapping="Wrap" TextTrimming="CharacterEllipsis"
+                   MaxHeight="60" AutomationProperties.LiveSetting="Polite" Foreground="{StaticResource Muted}" FontSize="13"/>
         <Border Grid.Row="4" Background="White" BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0" Padding="26,14">
             <DockPanel>
                 <Button DockPanel.Dock="Right" x:Name="Review" Content="_Review changes…" Style="{StaticResource Primary}" Click="ReviewClick" Padding="22,10"/>
@@ -115,5 +155,15 @@
                 <TextBlock x:Name="Selection" VerticalAlignment="Center" FontWeight="SemiBold" FontSize="15"/>
             </DockPanel>
         </Border>
+    </Grid>
+    <Border x:Name="ScanOverlay" Visibility="Collapsed" Background="#57122C40">
+        <Border Style="{StaticResource Panel}" Padding="26" HorizontalAlignment="Center" VerticalAlignment="Center" Width="340">
+            <StackPanel>
+                <TextBlock Text="Reading projects…" FontWeight="SemiBold" FontSize="19"/>
+                <ProgressBar Height="4" Foreground="{StaticResource Teal}" IsIndeterminate="True" Margin="0,16"/>
+                <Button Content="_Cancel scan" IsCancel="False" Click="CancelClick" HorizontalAlignment="Right"/>
+            </StackPanel>
+        </Border>
+    </Border>
     </Grid>
 </Window>
