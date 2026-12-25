@@ -43,7 +43,7 @@ public sealed class DesktopTests
                 var initial = new MainWindow(store);
                 Await(initial.StartAsync());
                 Assert.Equal("v1.6.1",initial.Edition.Text);
-                Assert.Equal("1.5.0",initial.Release.Text);
+                Assert.Equal("1.6.1",initial.Release.Text);
                 Assert.Empty(initial.Rows.Items);
                 Assert.False(initial.Review.IsEnabled);
                 Assert.False(File.Exists(store.Location));

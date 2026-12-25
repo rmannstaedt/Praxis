@@ -23,7 +23,7 @@ $archive=Read-KitIndex "$root/kits"
 if (!$archive.kits.Count) { throw 'Empty kit archive' }
 Assert-QualitySet $archive.kits.version @(Get-ChildItem "$root/kits" -Directory -Force | ForEach-Object Name) 'Archived kits'
 if ((Get-FileHash "$root/installer/Praxis.Engine/Default.manifest.json").Hash -cne
-    ($archive.kits | Where-Object version -CEQ '1.5.0').manifestId) { throw 'Embedded manifest differs from the frozen release' }
+    ($archive.kits | Where-Object version -CEQ '1.6.1').manifestId) { throw 'Embedded manifest differs from the frozen release' }
 $sources=@(($inventory | Where-Object role -eq maintained).path)
 $report=[ordered]@{
     run=$runId; status='incomplete'; command='Verify-Praxis.ps1 -Suite Quality'

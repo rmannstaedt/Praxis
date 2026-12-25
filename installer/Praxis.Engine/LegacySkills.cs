@@ -14,7 +14,7 @@ internal sealed class LegacySkills
         .ToHashSet(StringComparer.Ordinal);
 
     internal static IEnumerable<string> Locations => Roots;
-    internal static IEnumerable<string> EngineeringNames => Engineering.Append(Bundle.DomainSkill);
+    internal static IEnumerable<string> EngineeringNames => Engineering;
 
     internal SortedDictionary<string,byte[]> Files { get; } = new(StringComparer.Ordinal);
     internal HashSet<string> Names { get; } = new(StringComparer.Ordinal);
@@ -91,13 +91,13 @@ internal sealed class LegacySkills
     {
         var body = FrontMatter(bytes);
         var name = body == null ? null : ReadYamlName(body,requireDescription);
-        return name != null && (Engineering.Contains(name) || name == Bundle.DomainSkill) ? name : null;
+        return name != null && Engineering.Contains(name) ? name : null;
     }
 
     // Domain Analysis has no legacy predecessor. A local skill with that name
     // must remain project-owned and surface as a conflict on adoption.
     private static string? LegacyName(byte[] bytes) =>
-        Name(bytes) is { } name && Engineering.Contains(name) ? name : null;
+        Name(bytes) is { } name && name != "domain-analysis" ? name : null;
 
     private static string? FrontMatter(byte[] bytes)
     {

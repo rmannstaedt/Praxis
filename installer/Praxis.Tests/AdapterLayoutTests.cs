@@ -9,8 +9,8 @@ namespace Praxis.Tests;
 public sealed partial class InstallerTests
 {
     [Theory]
-    [InlineData(false,7)]
-    [InlineData(true,8)]
+    [InlineData(false,8)]
+    [InlineData(true,9)]
     public void AdapterLayoutHasReversibleEntriesAndSharedControls(bool wpf,int expected)
     {
         var kit = manager.Kit;

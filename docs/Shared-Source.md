@@ -1,8 +1,8 @@
 # How the nine skills fit together
 
-**Framework 1.6.1 candidate**
+**Included framework 1.6.1**
 
-Praxis now has a local candidate for nine workflows. Start at the [shared guidance](../framework/payload/framework/start.md). A project supplies its own requirements, examples and commands. The [catalogue](../framework/payload/framework/catalog.json) determines the shared files available to it. Every skill can be used on its own.
+Praxis Manager includes nine workflows. Start at the [shared guidance](../framework/payload/framework/start.md). A project supplies its own requirements, examples and commands. The [catalogue](../framework/payload/framework/catalog.json) determines the shared files available to it. Every skill can be used on its own.
 
 ## Develop and retain a skill
 
@@ -15,7 +15,7 @@ Edit [the shared source](../framework/payload/skills/) and the relevant [standar
 3. Only for approved bytes, load `. ./tools/project/KitArchive.ps1` and call `Add-VerifiedKit` with `-Store ./kits -Directory $candidate.directory -ExpectedId $trustedId -Revision $revision -Manager $reader -Changes $notes -Evidence $proof`. Verify the [index](../kits/index.json) and retain the whole new directory and index together under version control. The archive is append-only. Retrying identical bytes can finish an interrupted index write. Reconcile any conflicting directory or digest. Unindexed staging folders require inspection before removal.
 4. Run `Get-PraxisSkillHistory architecture-review` after loading the script. Group by `revision` to find each distinct skill and reference set across releases. Each row gives the kit version, location and manifest digest. Compare the standards and selected modules separately when judging behavioural differences. [Manager](../installer/README.md#local-framework-releases) selects a coherent kit and its modules.
 
-The archive begins at 1.5.0. Earlier local candidate folders include two different RC1 digests. The development lock identifies the reviewed MIT RC1. The other RC1 and the alpha are historical trials outside Manager 1.5.0 support. No complete pre-1.5.0 archive is claimed.
+The [first supported framework](../kits/1.6.1/manifest.json) is 1.6.1. It is also Manager's default. Earlier work is preserved in Git history. The separate RC1 development installation governs work on Praxis itself. It has no effect on a project's framework selection.
 
 ## Domain Analysis in 1.6.1
 

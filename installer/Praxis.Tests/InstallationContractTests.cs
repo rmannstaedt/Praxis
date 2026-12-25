@@ -829,7 +829,7 @@ public sealed partial class InstallerTests
         Write(folder,Companion,"Application guidance");
         manager.Apply(manager.Plan(folder));
         Assert.Equal(Encode(package),Encode(InstalledPin(folder).Package));
-        Assert.Equal(8,package.Integrations.Single().Entries.Count(p => p.EndsWith("/SKILL.md")));
+        Assert.Equal(9,package.Integrations.Single().Entries.Count(p => p.EndsWith("/SKILL.md")));
         foreach (string relative in package.Files.Keys.Where(p => p.EndsWith(".md")))
         {
             var full = Path.Combine(folder,relative);

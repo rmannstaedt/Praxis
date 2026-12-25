@@ -18,7 +18,7 @@ internal sealed record KitRegistration(string Manifest,string Version,string Dig
         if (string.IsNullOrWhiteSpace(Manifest) || !Path.IsPathFullyQualified(Manifest) ||
             Manifest.StartsWith(@"\\",StringComparison.Ordinal) || Manifest != Path.GetFullPath(Manifest) ||
             Path.GetFileName(Manifest) != "manifest.json" || string.IsNullOrWhiteSpace(Version) ||
-            Version == Bundle.BuiltIn.Version || Version.Any(char.IsControl) ||
+            !Bundle.SupportedVersion(Version) || Version == Bundle.BuiltIn.Version ||
             Digest is not {Length:64} || !Digest.All(char.IsAsciiHexDigitUpper))
             throw new InvalidDataException("Invalid local release registration.");
     }

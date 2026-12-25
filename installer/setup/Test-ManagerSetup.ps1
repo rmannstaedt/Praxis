@@ -119,8 +119,8 @@ function Remove-TrialApplication([string]$Step,[string]$KeepShortcutHash = '') {
     } elseif (Test-Path -LiteralPath $shortcut) {throw 'Manager shortcut remains'}
 }
 
-$first = New-TrialSetup '1.5.0'
-$second = New-TrialSetup '1.5.1'
+$first = New-TrialSetup '1.6.1'
+$second = New-TrialSetup '1.6.2'
 $baseline = Get-TrialInventory
 Test-RefusedDestination $first 'directory'
 Test-RefusedDestination $first 'shortcut'
@@ -131,7 +131,7 @@ Test-TrialApp $first
 $assembly = [Praxis.Engine.Bundle].Assembly
 $manifest = Get-Content -Raw -LiteralPath "$root/installer/Praxis.Engine/Default.manifest.json" | ConvertFrom-Json
 $originalVersion = $manifest.frameworkVersion
-$manifest.frameworkVersion = '1.5.1'
+$manifest.frameworkVersion = '1.6.2'
 foreach ($entry in $manifest.files) {
     $resource = $assembly.GetManifestResourceNames() | Where-Object { $_.Replace('\','/') -ceq $entry.source }
     $reader = [IO.StreamReader]::new($assembly.GetManifestResourceStream($resource))

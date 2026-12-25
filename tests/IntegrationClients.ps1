@@ -157,8 +157,7 @@ throw 'Not interrupted'
 $before=Get-TrialInventory
 $engine.Apply($engine.Plan($project))
 $expected=@('architecture-review','code-review','documentation-refresh','handoff-generation',
-    'implementation-plan','plan-runner','refactor-planning','ui-review')
-if ([version]$kit.Version.Split('-')[0] -ge [version]'1.6.1') { $expected+='domain-analysis' }
+    'implementation-plan','plan-runner','refactor-planning','ui-review','domain-analysis')
 $codexState=Get-TrialInventory
 Test-TrialInventory 'adoption' 'codex' $expected.Count 0 $codexState
 Test-InterruptedMove 'claude-code' $codexState

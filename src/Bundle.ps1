@@ -69,8 +69,8 @@ function Get-PraxisLayout($Catalog) {
     }
     $null = Resolve-PraxisModules $Catalog @($Catalog.modules.Keys)
     $core = @('architecture-review','code-review','documentation-refresh','handoff-generation',
-        'implementation-plan','plan-runner','refactor-planning')
-    if ([version]$Catalog.frameworkVersion.Split('-')[0] -ge [version]'1.6.1') { $core += 'domain-analysis' }
+        'implementation-plan','plan-runner','refactor-planning','domain-analysis')
+    if ([semver]$Catalog.frameworkVersion -lt [semver]'1.6.1') { throw 'Unsupported framework version' }
     if ($skills.Count -ne ($core.Count + 1) -or $skills['ui-review'] -cne 'ui' -or
         ($Catalog.modules.core.skills -join ',') -cne ($core -join ',')) {
         throw 'Incomplete skill set'

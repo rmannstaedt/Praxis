@@ -29,7 +29,7 @@ public sealed partial class InstallerTests
     }
 
     [Fact]
-    public void CandidateReachesBothClientsWithExactRecoveryAndDowngrade()
+    public void DefaultKitMatchesTheRebuildAndSupportsFutureUpdatesOnBothClients()
     {
         var root = new DirectoryInfo(AppContext.BaseDirectory);
         while (root != null && !File.Exists(Path.Combine(root.FullName,"Praxis.slnx"))) root = root.Parent;
@@ -37,23 +37,22 @@ public sealed partial class InstallerTests
         var location = Run(root.FullName,"pwsh","-NoProfile","-Command",
             "$ErrorActionPreference='Stop'; $kit=& ./Build-Candidate.ps1 6>$null; $kit.directory");
         var file = Path.Combine(location,"manifest.json");
-        var registration = KitRegistration.Verify(Bundle.Open(file),Hash(File.ReadAllBytes(file)));
+        Assert.Equal(manager.Kit.Id,Bundle.Open(file).Id);
+        Assert.Equal("1.6.1",manager.Kit.Version);
+        var future = NextKit();
+        var registration = KitRegistration.Verify(Bundle.Open(future),Hash(File.ReadAllBytes(future)));
         var next = new Manager(registration.Open());
-        CheckDomainOwnership(next);
-        CheckArchivedDomainAlias(next,"Codex","Domain-Analysis");
-        CheckArchivedDomainAlias(next,"Claude","Domain-Analysis");
-        CheckArchivedDomainAlias(next,"Exact","domain-analysis");
         var control = Project("Untouched");
         manager.Apply(manager.Plan(control));
         var held = Snapshot(control);
         var fresh = Project("Fresh");
         Write(fresh,ProfilePath,File.ReadAllText(Path.Combine(root.FullName,ProfilePath)));
-        Assert.Throws<InvalidDataException>(() => next.Plan(fresh));
+        Assert.Throws<InvalidDataException>(() => manager.Plan(fresh));
         Write(fresh,TrialAdapter,File.ReadAllText(Path.Combine(root.FullName,TrialAdapter)));
-        next.Apply(next.Plan(fresh));
-        Assert.False(next.Plan(fresh).CanApply);
+        manager.Apply(manager.Plan(fresh));
+        Assert.False(manager.Plan(fresh).CanApply);
         VerifyCandidatePin(root.FullName,fresh);
-        next.Apply(next.Uninstall(fresh));
+        manager.Apply(manager.Uninstall(fresh));
         foreach (var client in new[] { "codex","claude-code" })
         {
             var path = MixedTools(client);
@@ -79,7 +78,7 @@ public sealed partial class InstallerTests
             restarted.Apply(restarted.Plan(path));
             Assert.False(restarted.Plan(path).CanApply);
             var updated = InstalledPin(path);
-            Assert.Equal("1.6.1",updated.FrameworkVersion);
+            Assert.Equal(NextRelease,updated.FrameworkVersion);
             var domain = AdapterLayout.Destination(DomainEntry,client);
             Assert.Contains(domain,updated.Files.Keys);
             Assert.Contains("name: domain-analysis",Utf8.GetString(Read(path,domain)!));
@@ -93,7 +92,9 @@ public sealed partial class InstallerTests
             Assert.Contains("Duplicated knowledge",Utf8.GetString(Read(path,checklist)!));
             var upgraded = Snapshot(path);
             manager.Apply(manager.Downgrade(path));
-            Assert.Null(Read(path,domain));
+            Assert.Equal(before,Snapshot(path));
+            Assert.Contains("name: domain-analysis",Utf8.GetString(Read(path,domain)!));
+            Assert.Throws<InvalidDataException>(() => manager.Downgrade(path));
             Assert.Equal(pin.ManifestId,InstalledPin(path).ManifestId);
             manager.Apply(manager.Undo(path));
             Assert.Equal(upgraded,Snapshot(path));
@@ -121,16 +122,21 @@ public sealed partial class InstallerTests
         Assert.Equal(before,Snapshot(path));
     }
 
-    private void CheckArchivedDomainAlias(Manager next,string scenario,string folder)
+    [Theory]
+    [InlineData("Codex","UI-Review")]
+    [InlineData("Claude","UI-Review")]
+    [InlineData("Exact","ui-review")]
+    public void OptionalEntryCannotBreakRestorationOfAnArchivedAlias(string scenario,string folder)
     {
+        var next = new Manager(Bundle.Open(NextKit()));
         var path = Project("Archived " + scenario);
         const string former = ".agents/skills/old-review/SKILL.md";
         var alias = $".agents/skills/{folder}/SKILL.md";
         var original = LegacyEntry("code-review");
         Write(path,former,original);
         manager.Apply(manager.Plan(path));
-        // The 1.5.0 reader permitted this alias. Model its archived spelling
-        // without relaxing current adoption rules to create the fixture.
+        // Model a previously archived alias at an inactive destination
+        // without relaxing the name checks on new adoptions.
         var journal = JournalAt(JournalPath(path));
         SaveJournal(JournalPath(path),journal with
         {
@@ -138,12 +144,12 @@ public sealed partial class InstallerTests
             Images = journal.Images.Select(i => i.Path == former ? i with { Path = alias } : i).ToArray()
         });
         if (scenario == "Claude") manager.Apply(manager.Move(path,"claude-code"));
-        if (scenario != "Codex") next.Apply(next.Plan(path));
+        if (scenario != "Codex") next.Apply(next.Plan(path,["ui"]));
         if (scenario != "Exact")
         {
             var before = Snapshot(path);
             var error = Assert.Throws<InvalidDataException>(() =>
-                scenario == "Claude" ? next.Move(path,"codex") : next.Plan(path));
+                scenario == "Claude" ? next.Move(path,"codex") : next.Plan(path,["ui"]));
             Assert.Contains("Ambiguous restoration",error.Message);
             Assert.Equal(before,Snapshot(path));
         }
@@ -151,39 +157,46 @@ public sealed partial class InstallerTests
         Assert.Equal(original,Utf8.GetString(Read(path,alias)!));
     }
 
-    private void CheckDomainOwnership(Manager next)
+    [Fact]
+    public void DefaultCoreProtectsDomainKnowledgeAndLocalSkills()
     {
         var local = Project("Local domain skill");
         Write(local,DomainEntry,LegacyEntry("domain-analysis"));
         var before = Snapshot(local);
-        Assert.True(next.Plan(local).Blocked);
-        manager.Apply(manager.Plan(local));
-        Assert.True(next.Plan(local).Blocked);
-        manager.Apply(manager.Uninstall(local));
+        var conflict = manager.Plan(local);
+        Assert.True(conflict.Blocked);
+        Assert.Throws<InvalidDataException>(() => manager.Apply(conflict));
         Assert.Equal(before,Snapshot(local));
 
         var path = Project("Domain knowledge");
         Write(path,".agents/project-profile.md","Domain-aware. See [domain](../docs/domain/Domain.md).");
         Write(path,DomainRecord,"First decision");
-        next.Apply(next.Plan(path));
+        manager.Apply(manager.Plan(path));
         Assert.Contains(DomainEntry,InstalledPin(path).Files.Keys);
+        Assert.DoesNotContain(".agents/skills/ui-review/SKILL.md",InstalledPin(path).Files.Keys);
         Write(path,DomainRecord,"Revised decision");
-        next.Apply(next.Move(path,"claude-code"));
-        next.Apply(next.Plan(path,["ui"]));
-        next.Apply(next.Undo(path));
+        manager.Apply(manager.Move(path,"claude-code"));
+        manager.Apply(manager.Plan(path,["ui"]));
+        manager.Apply(manager.Undo(path));
         Assert.Equal("Revised decision",Utf8.GetString(Read(path,DomainRecord)!));
-        next.Apply(next.Uninstall(path));
+        manager.Apply(manager.Uninstall(path));
         Assert.Equal("Revised decision",Utf8.GetString(Read(path,DomainRecord)!));
     }
 
     [Fact]
-    public void DomainEntryIsRequiredOnlyFromItsFirstRelease()
+    public void EverySupportedReleaseAndLockRequiresDomainAnalysis()
     {
-        Assert.Equal("1.6.0",Bundle.Open(NextKit(version:"1.6.0")).Version);
-        var incomplete = NextKit(version:"1.6.1");
+        var incomplete = NextKit();
+        var data = Decode<Manifest>(File.ReadAllBytes(incomplete));
+        File.WriteAllBytes(incomplete,Encode(data with { Files = data.Files.Where(f => f.Path != DomainEntry).ToArray() }));
         Assert.Throws<InvalidDataException>(() => Bundle.Open(incomplete));
-        var older = Package.Select(Bundle.BuiltIn,[]);
-        var missing = Pin.Create(older with { FrameworkVersion = "1.6.1" });
+        var package = Package.Select(Bundle.BuiltIn,[]);
+        Assert.True(package.Files.Remove(DomainEntry));
+        var missing = Pin.Create(package with
+        {
+            FrameworkVersion = NextRelease,
+            Integrations = [AdapterLayout.Describe("codex",package.Files.Keys)]
+        });
         Assert.Throws<InvalidDataException>(() => Pin.Read(Encode(missing)));
     }
 
@@ -205,7 +218,7 @@ public sealed partial class InstallerTests
     public void EmbeddedKitIsExactlyTheReviewedInventory()
     {
         var kit = Bundle.BuiltIn;
-        Assert.Equal("5476DAA0326B6F40709A23679C817D98D8FDD9F6A681EBF5BCD143016238EE4B",kit.Id);
+        Assert.Equal("0656A886B82FF1B28F7ADDFC8E3E9E4C4614AE16D675D4ADE3B030D276B22121",kit.Id);
         var assembly = typeof(Bundle).Assembly;
         var expected = kit.Data.Files.ToDictionary(entry => entry.Source,entry => entry.Sha256);
         expected.Add("manifest.json",kit.Id);
@@ -220,10 +233,9 @@ public sealed partial class InstallerTests
     }
 
     [Theory]
-    [InlineData("1.4.9",false)]
-    [InlineData("1.5.0",true)]
-    [InlineData("1.6.0",true)]
+    [InlineData("1.6.1-rc.1",false)]
     [InlineData("1.6.1",true)]
+    [InlineData(NextRelease,true)]
     [InlineData("2.0.0",false)]
     public void ReleaseAndLockShareTheCompatibilityFloor(string version,bool accepted) =>
         Assert.Equal(accepted,Bundle.SupportedVersion(version));

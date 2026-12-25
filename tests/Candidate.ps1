@@ -72,16 +72,16 @@ function Assert-Ownership {
 function Assert-RelativeKitPaths($Trial,$Baseline) {
     $previous=[Environment]::CurrentDirectory
     $sibling=(New-Item -ItemType Directory "$Trial/other").FullName
-    Copy-Item -LiteralPath "$root/kits/1.5.0" -Destination "$Trial/source" -Recurse
+    Copy-Item -LiteralPath "$root/kits/$($Baseline.version)" -Destination "$Trial/source" -Recurse
     Push-Location $Trial
     try {
         # PowerShell can change locations independently of the process.
         [Environment]::CurrentDirectory=$sibling
         $null=Add-VerifiedKit -Store ./relative -Directory ./source -ExpectedId $Baseline.manifestId `
-            -Revision 'trial' -Manager '1.5.0' -Changes 'location' -Evidence 'relative paths'
+            -Revision 'trial' -Manager $Baseline.manager -Changes 'location' -Evidence 'relative paths'
         $index=Read-KitIndex ./relative
         $row=Get-PraxisSkillHistory architecture-review ./relative
-        if ($index.kits.Count -ne 1 -or $row.manifest -ne (Resolve-Path './relative/1.5.0/manifest.json').Path -or
+        if ($index.kits.Count -ne 1 -or $row.manifest -ne (Resolve-Path "./relative/$($Baseline.version)/manifest.json").Path -or
             (Get-ChildItem -Force -LiteralPath $sibling)) { throw 'Used the wrong working directory' }
     } finally {
         [Environment]::CurrentDirectory=$previous
@@ -90,15 +90,14 @@ function Assert-RelativeKitPaths($Trial,$Baseline) {
 }
 
 function Assert-SkillRevisions($Store,[string[]]$Versions) {
-    # Eight entries change, one debuts. The trial changes only the checklist.
+    # Change every entry in one trial, then only the checklist in the next.
     $entries = @($source.manifest.files.path -clike '.agents/skills/*/SKILL.md')
     if ($entries.Count -ne 9) { throw 'Expected nine skill entries' }
     foreach ($entry in $entries) {
         $skill = $entry.Split('/')[2]
         $history = @(Get-PraxisSkillHistory $skill $Store)
-        $expected = if ($skill -ceq 'domain-analysis') { $Versions[1..2] } else { $Versions }
-        if (($history.version -join ',') -cne ($expected -join ',')) { throw "Incomplete history for $skill" }
-        if ($history.Count -eq 3 -and $history[0].revision -ceq $history[1].revision) { throw "Missing candidate revision for $skill" }
+        if (($history.version -join ',') -cne ($Versions -join ',')) { throw "Incomplete history for $skill" }
+        if ($history[0].revision -ceq $history[1].revision) { throw "Missing candidate revision for $skill" }
         $hasChecklist = $skill -ceq 'code-review'
         $fileCount = if ($hasChecklist) { 2 } else { 1 }
         if ($history[-2].files -ne $fileCount -or $history[-1].files -ne $fileCount) {
@@ -110,41 +109,50 @@ function Assert-SkillRevisions($Store,[string[]]$Versions) {
     }
 }
 
+function New-TrialRelease($Folder,[version]$Current) {
+    $next=[version]::new($Current.Major,$Current.Minor,($Current.Build+1)).ToString()
+    $catalog="$Folder/framework/payload/framework/catalog.json"
+    [IO.File]::WriteAllText($catalog,[IO.File]::ReadAllText($catalog).Replace(('"{0}"' -f $Current),('"{0}"' -f $next)))
+    $compatibility="$Folder/tests/Compatibility.ps1"
+    [IO.File]::WriteAllText($compatibility,[IO.File]::ReadAllText($compatibility).Replace("'$Current'","'$next'"))
+    & "$Folder/Build-Candidate.ps1"
+}
+
 function Assert-KitArchive($Candidate,$Trial) {
     $store="$Trial/verification"
     $null=New-Item -ItemType Directory -Path "$store/index.json" -Force
     $baseline=(Read-KitIndex "$root/kits").kits[0]
+    if ($baseline.version -cne '1.6.1' -or $baseline.manifestId -cne $Candidate.manifestId) {
+        throw 'Candidate differs from the included framework'
+    }
     Assert-RelativeKitPaths $Trial $baseline
     $common=@{Store=$store; Revision='fixture'; Manager='1.6.1'; Changes='trial'; Evidence='2026-12-24T11:00:00Z'}
-    $old=@{Directory="$root/kits/1.5.0"; ExpectedId=$baseline.manifestId}
-    $next=@{Directory=$Candidate.directory; ExpectedId=$Candidate.manifestId}
+    $included=@{Directory="$root/kits/$($baseline.version)"; ExpectedId=$baseline.manifestId}
     # Force index replacement to fail after publishing the complete first folder.
-    Expect-Refusal 'interrupted archive' 'Move' { Add-VerifiedKit @common @old }
-    if (![IO.Directory]::Exists("$store/1.5.0")) { throw 'Did not reach index publication' }
+    Expect-Refusal 'interrupted archive' 'Move' { Add-VerifiedKit @common @included }
+    if (![IO.Directory]::Exists("$store/$($baseline.version)")) { throw 'Did not reach index publication' }
     [IO.Directory]::Move("$store/index.json","$Trial/interrupted-index")
-    $null=Add-VerifiedKit @common @old
-    $null=Add-VerifiedKit @common @next
+    $null=Add-VerifiedKit @common @included
     $hash=(Get-FileHash "$store/index.json").Hash
-    if ((Read-KitIndex $store).kits[1].evidence -cne $common.Evidence) { throw 'Lost evidence identity' }
-    $null=Add-VerifiedKit @common @next
+    if ((Read-KitIndex $store).kits[0].evidence -cne $common.Evidence) { throw 'Lost evidence identity' }
+    $null=Add-VerifiedKit @common -Directory $Candidate.directory -ExpectedId $Candidate.manifestId
     if ((Get-FileHash "$store/index.json").Hash -cne $hash) { throw 'Retry rewrote archive' }
     $other="$Trial/variant"
     Copy-CandidateInput $other
-    [IO.File]::AppendAllText("$other/framework/payload/skills/code-review/references/code-review-checks.md","Separate trial.")
+    foreach ($entry in Get-ChildItem "$other/framework/payload/skills" -File -Recurse -Filter SKILL.md) {
+        [IO.File]::AppendAllText($entry.FullName,"Separate trial.")
+    }
     $different=& "$other/Build-Candidate.ps1"
     Expect-Refusal 'same version different digest' 'Different identity' {
         Add-VerifiedKit @common -Directory $different.directory -ExpectedId $different.manifestId
     }
-    $current=[version]$Candidate.frameworkVersion
-    $trialVersion=[version]::new($current.Major,$current.Minor,($current.Build+1)).ToString()
-    $catalog="$other/framework/payload/framework/catalog.json"
-    [IO.File]::WriteAllText($catalog,[IO.File]::ReadAllText($catalog).Replace(('"{0}"' -f $current),('"{0}"' -f $trialVersion)))
-    $compatibility="$other/tests/Compatibility.ps1"
-    [IO.File]::WriteAllText($compatibility,[IO.File]::ReadAllText($compatibility).Replace("'$current'","'$trialVersion'"))
-    $variant=& "$other/Build-Candidate.ps1"
+    $updated=New-TrialRelease $other $Candidate.frameworkVersion
+    $null=Add-VerifiedKit @common -Directory $updated.directory -ExpectedId $updated.manifestId
+    [IO.File]::AppendAllText("$other/framework/payload/skills/code-review/references/code-review-checks.md","Separate trial.")
+    $variant=New-TrialRelease $other $updated.frameworkVersion
     $null=Add-VerifiedKit @common -Directory $variant.directory -ExpectedId $variant.manifestId
-    Assert-SkillRevisions $store @($baseline.version,$current.ToString(),$trialVersion)
-    $missing="$store/1.5.0/framework/payload/framework/start.md"
+    Assert-SkillRevisions $store @($baseline.version,$updated.frameworkVersion,$variant.frameworkVersion)
+    $missing="$store/$($baseline.version)/framework/payload/framework/start.md"
     [IO.File]::Move($missing,"$Trial/original.md")
     Expect-Refusal 'missing archive input' 'Missing framework' { Read-KitIndex $store }
     [IO.File]::WriteAllText($missing,'altered')
@@ -183,7 +191,7 @@ try {
         @('unknown contract','Invalid fields',{ $data.contracts.scope=1 }),
         @('unrecognised path grant','Invalid fields',{ $data.modules.core.path='.agents/framework.json' }),
         @('substituted domain skill','Incomplete skill set',{ $data.modules.core.skills[-1]='other' }),
-        @('domain skill in old layout','Incomplete skill set',{ $data.frameworkVersion='1.6.0' }),
+        @('earlier candidate','Unsupported framework version',{ $data.frameworkVersion='1.6.1-rc.1' }),
         @('missing skill','Incomplete skill set',{ $data.modules.ui.skills=@() })
     )) {
         $data = Read-PraxisJson $catalogue

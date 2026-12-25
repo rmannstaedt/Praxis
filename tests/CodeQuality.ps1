@@ -41,13 +41,13 @@ $c=@(Read-CSharpSource ($snippet.Replace('+2','-2')))
 Assert-Control ((Test-CopyPair $a $c $a.Count) -eq 0) 'different operations'
 
 # Independently expressed eligibility checks can diverge without a matching block.
-$floor=[version]'1.5.0'
+$floor=[version]'1.6.1'
 $eligible={param([version]$v) $v.Major -eq 1 -and $v -ge $floor}
 $drift={param([version]$v) $v.CompareTo($floor) -gt 0 -and $v.Major -lt 2}
 Assert-Control ((& $eligible $floor) -and !(& $drift $floor)) 'divergent floor'
 $reader={param($v) & $eligible $v}
-foreach ($v in '1.4.9','1.5.0','1.6.0','2.0.0') {
-    Assert-Control ((& $reader $v) -eq ($v -in '1.5.0','1.6.0')) "shared version rule $v"
+foreach ($v in '1.6.1','1.6.2','2.0.0') {
+    Assert-Control ((& $reader $v) -eq ($v -in '1.6.1','1.6.2')) "shared version rule $v"
 }
 $settings=Import-PowerShellDataFile "$root/tools/project/Quality.psd1"
 $engine=$settings.Projects['Praxis.Engine']

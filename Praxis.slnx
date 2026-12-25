@@ -63,7 +63,7 @@
   <Folder Name="/Kit archive/">
     <File Path="tools/project/KitArchive.ps1" />
     <File Path="kits/index.json" />
-    <File Path="kits/1.5.0/manifest.json" />
+    <File Path="kits/1.6.1/manifest.json" />
   </Folder>
   <Folder Name="/Design and sources/">
     <File Path="docs/Praxis-Origins.md" />

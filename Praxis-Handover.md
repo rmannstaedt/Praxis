@@ -4,7 +4,7 @@
 
 ## Start here
 
-**Praxis Manager and framework 1.6.1 candidate.** The current authoring source reconciles the original eight skills and adds [Domain Analysis](framework/payload/skills/domain-analysis/SKILL.md) to core. Use Manager 1.6.1 for disposable trials of the new kit. The embedded release remains 1.5.0 and the development pin remains RC1. See the [requirements comparison](docs/Skill-Requirements.md) and [compatibility notes](framework/Migrations.md). Release approval, Windows installation acceptance and any merge to `master` remain separate.
+**Praxis Manager and included framework 1.6.1.** Manager starts with the [1.6.1 kit](kits/1.6.1/manifest.json). Core includes [Domain Analysis](framework/payload/skills/domain-analysis/SKILL.md) and UI adds the ninth skill. The included kit sets the minimum supported framework version. There are no earlier installations to migrate. Earlier releases remain in Git history. Keep the separately approved development pin at RC1. See the [requirements comparison](docs/Skill-Requirements.md) and [compatibility notes](framework/Migrations.md). Windows installation acceptance and any merge to `master` remain separate.
 
 **[Plan 006 · Praxis v1.6.0](.agents/implementation-plans/active/006-praxis-v1.6.0.md#execution-record-and-resume-point) · Planned.** Implementation has not started. This plan brings versioned frameworks, reusable profiles and project-owned local capabilities into one Windows Manager and removes PowerShell throughout Praxis. Start with Stage A once authorised. Preserve the unpublished Plan 005 rehearsal as evidence and reconcile the planned version label with 1.6.1 before establishing the new baseline without backward compatibility. Agent Teams is reserved for v2.0.
 

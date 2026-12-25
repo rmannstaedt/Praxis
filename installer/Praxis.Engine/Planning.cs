@@ -301,7 +301,7 @@ public sealed partial class Manager(Bundle kit)
             {
                 var source = path.StartsWith(AdapterLayout.ClaudePrefix,StringComparison.Ordinal)
                     ? AdapterLayout.CodexPrefix + path[AdapterLayout.ClaudePrefix.Length..] : path;
-                Require(Kit.AccountsForRemoval(source), $"Missing retirement for {path}.");
+                Require(Kit.Files.ContainsKey(source) || Kit.Data.Retired.Contains(source), $"Missing retirement for {path}.");
             }
             var target = action == Change.Unchanged ? current : hash == null ? null : layout.Contents[path];
             images.Add(new(path,current,target));

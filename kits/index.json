@@ -2,12 +2,12 @@
   "schemaVersion": 1,
   "kits": [
     {
-      "version": "1.5.0",
-      "manifestId": "5476DAA0326B6F40709A23679C817D98D8FDD9F6A681EBF5BCD143016238EE4B",
-      "revision": "d438f391e00ecae004f6cd2582c3604bdb07d936",
-      "manager": "1.5.0",
-      "changes": "Included framework and compatibility floor",
-      "evidence": "Plan 004 version verification and Plan 005 A"
+      "version": "1.6.1",
+      "manifestId": "0656A886B82FF1B28F7ADDFC8E3E9E4C4614AE16D675D4ADE3B030D276B22121",
+      "revision": "2000957f380e245cd46bfa713fc45ff7bb55b03c with 1.6.1 baseline changes to src/Bundle.ps1 and framework/Migrations.md",
+      "manager": "1.6.1",
+      "changes": "First supported framework. Nine skills including Domain Analysis, eight in core and UI Review with UI.",
+      "evidence": "Verify-Praxis.ps1 -Suite All and both client inventories for this manifest"
     }
   ]
 }
