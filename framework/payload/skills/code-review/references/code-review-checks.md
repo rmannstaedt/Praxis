@@ -22,7 +22,7 @@ Use the [standards](../../../framework/standards.md) and selected module guidanc
 
 ## How to use the detailed checks
 
-For each component trace the applicable concerns below and any hazards specific to the project. Some prompts name expected guarantees, others describe defects to look for. Test them against reachable scenarios. Record an explicit reason for exclusions that could affect the conclusion. Load the installed language, presentation, persistence or runtime guidance for technology-specific checks.
+For each component trace the applicable concerns below and any hazards specific to the project. Some prompts name expected guarantees, others describe defects to look for. Test them against reachable scenarios. Apply every relevant section throughout the requested scope. For each inapplicable section record why it does not apply. Group exclusions with the same reason. Load the installed language, presentation, persistence or runtime guidance for technology-specific checks.
 
 ## General Code Review Checks
 
@@ -59,6 +59,10 @@ Look for these failure modes.
 - Dead code, duplicated logic, confusing control flow, or unnecessary complexity when it affects correctness, readability, maintainability, efficiency, or change safety.
 - Brittle logic patterns such as duplicated conditionals, inverted boolean meaning, mixed inclusive/exclusive bounds, fall-through defaults, hidden side effects, stringly typed state, boolean mode flags, or partially updated state.
 - Compiler, analyzer, nullable, security, or code-style warnings that indicate real correctness, contract, maintainability, efficiency, or safety issues.
+
+## Platform checks
+
+Use the module directory identified by [shared guidance](../../../framework/start.md). For managed code apply `dotnet.md`, including the language checklist, data access, HTTP client lifetime and XML documentation. For a Windows Presentation Foundation UI also apply `wpf.md` and `ui.md`, including notification threads and editable selectors. Check the actual operating system version when platform behaviour matters. If an applicable module is missing, record the gap and outstanding checks.
 
 ## Comments and XML Documentation
 
@@ -202,7 +206,7 @@ Try to reproduce these failures.
 - An external item, generated artifact, queue message, cache entry, search index, or read model is treated as updated merely because local state or UI state changed.
 - Tests cover the mutating command and downstream reader independently but not the sequence `mutate -> immediately read through downstream workflow`.
 
-Under the default severity scale, consider Critical when money, tax, invoice, payment, credit, receipt, audit, finalization, destructive action, or user/account ownership can attach to the wrong durable entity.
+Under the default severity scale, classify the finding as Critical when money, tax, invoice, payment, credit, receipt, audit, finalization, destructive action, or user/account ownership can attach to the wrong durable entity.
 
 ## Authoritative reads, writes and projections
 
@@ -228,7 +232,7 @@ Test each point against the actual behaviour and its contract.
 - Reconciliation and cleanup are retained as recovery paths but are not required for ordinary immediate correctness.
 - Tests exercise command-then-reader scenarios, including partial failure between sources.
 
-Under the default severity scale, consider Critical when money, audit, permissions, destructive action, legal/tax output, or finalized artifacts can use stale or contradictory state. Consider High when user-visible state can contradict durable state in ways likely to cause wrong decisions.
+Under the default severity scale, classify the finding as Critical when money, audit, permissions, destructive action, legal/tax output, or finalized artifacts can use stale or contradictory state. Classify it as High when user-visible state can contradict durable state in ways likely to cause wrong decisions.
 
 ## Local design and SOLID checks
 

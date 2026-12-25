@@ -42,7 +42,7 @@ public sealed class DesktopTests
                 var store = new WorkspaceStore(Path.Combine(lab,"Settings"));
                 var initial = new MainWindow(store);
                 Await(initial.StartAsync());
-                Assert.Equal("v1.5.0",initial.Edition.Text);
+                Assert.Equal("v1.6.1",initial.Edition.Text);
                 Assert.Equal("1.5.0",initial.Release.Text);
                 Assert.Empty(initial.Rows.Items);
                 Assert.False(initial.Review.IsEnabled);

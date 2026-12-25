@@ -5,13 +5,37 @@ Read the project's `AGENTS.md`, `.agents/project-profile.md`, active decisions a
 ## Select the guidance
 
 1. Use the skill for the requested job. Read the selected skill's sibling `references/project-guidance.md` if present. That file belongs to this project. Check its applicability against the current repository and task. Keep examples and instructions for other projects out of the decision. Follow its current links to commands, examples, restrictions, decisions and relevant local standards. Verify old paths before using them.
-2. Use [engineering standards](standards.md) and the [review policy](policy.md). The project selects modules in `.agents/framework.json`. The lock records the resolved set. Load `modules/<name>.md` for each applicable installed module other than core, including dependencies. Keep SDK selections, supported provider versions and tool commands local.
+2. Use [engineering standards](standards.md) and the [review policy](policy.md). The project selects modules in `.agents/framework.json`. The lock records the resolved set. Use the module table below to identify every applicable guide, including dependencies. Keep SDK selections, supported provider versions and tool commands local.
 3. For each outcome keep the requirement, responsible component, affected readers, verification, limitations and remaining obligations together. Use stable IDs from the project. Carry this evidence between plan, reviews, corrections, documentation and handoff. Link one existing record instead of copying mutable status across documents.
+
+## Supporting modules
+
+Resolve each filename below relative to the `modules/` directory beside this document, irrespective of which client loaded the skill. Start with the project's declared modules, lock and applicable companion. Verify the actual stack in project files, imports, runtime registration, deployment settings and affected source. A project may use more than one stack. Follow every matching row for the work in scope, including the dependencies of each match. These are instructions to read, never requirements to install technology.
+
+Use the installed Praxis guides for the engineering checks. Apply additional rules declared by the project where relevant, including coding and verification for implementation, design and runtime constraints for architecture, and UI and accessibility rules for the actual stack. For plans, execution, documentation and handoffs, follow the project's own templates, record locations, verification commands and bookkeeping when defined. If the project has no extra standards or companion, proceed with the installed guidance and the skill's defaults.
+
+| Guide | When to consult it | Related guides |
+| --- | --- | --- |
+| `dotnet.md` | Managed projects such as `.csproj`, solution builds, assemblies, package references, language contracts, async tasks, data access or tests on that runtime | Pair with the applicable subject guides below. |
+| `ui.md` | Any screen, interaction, accessibility or user-visible outcome, including a change behind a screen | Include the guide for the actual presentation framework when available. |
+| `wpf.md` | Windows Presentation Foundation. Look for its project setting, PresentationFramework references or System.Windows controls and bindings. XAML alone is inconclusive. | Always read `ui.md` and `dotnet.md` too. |
+| `services.md` | Hosts, workers, scheduled or queued jobs, interprocess communication, service lifetimes, remote calls or recovery | Include storage and client guides wherever effects cross those boundaries. |
+| `durable-files.md` | File identity, imports, exports, publication, retained reports, backups, restore, cleanup or file-based recovery | Include the data or service guide if another component relies on the artifact. |
+| `database.md` | Persistent records, mappings, queries, migrations, transactions, consistency or concurrency | Identify the actual provider from configuration, registration and schema. |
+| `sqlite.md` | SQLite connections, migrations, locking, backup or restart | Always include `database.md`. |
+| `sqlserver.md` | SQL Server connections, migrations, permissions, isolation or restore | Always include `database.md`. |
+
+**If guidance is missing**, name the guide and the evidence of applicability. Use the installed common checks and any authoritative local equivalent. Record exactly what was covered, what remains unverified and how to settle it. Keep mandatory evidence open. Continue unaffected work. Do not fetch a different release, activate modules, change a profile or silently classify a missing guide as inapplicable.
+
+For example, a desktop selector that triggers a queued write can require presentation, runtime, worker, database and provider checks together. Determine the provider from the actual deployment. A shared solution containing several providers does not make all of them relevant to every operation.
 
 ## Choose the right workflow
 
+Before substantial systems design, architecture decisions or refactoring, use `domain-analysis` to check what the project knows about each affected business decision. Also use it when business meaning is unclear or changes. Reuse current answers. Routine work with established rules needs no interview. Keep the requested scope and return the evidence to the calling workflow. The project profile can require strategic Domain-Driven Design and point to a project-owned domain record.
+
 | Request | Begin with | Pass on |
 | --- | --- | --- |
+| Establish domain knowledge or clarify a business decision | `domain-analysis` | Rule IDs, contexts, contrasting examples, sources and which decisions can proceed |
 | Assess ownership, dependencies or a design | `architecture-review` | Boundary map, guarantees and counterexamples |
 | Find defects or review a correction | `code-review` | Findings, affected readers, evidence and open proof |
 | Evaluate an interaction or interface | `ui-review` where installed | Journey, transitions, user impact and reproduction |

@@ -1,6 +1,10 @@
-# Praxis 1.6.0 compatibility
+# Praxis 1.6.1 compatibility
 
-This kit revises all eight skill procedures, the Code Review checklist, shared standards, review guidance and technology modules. Reviewers follow consequences through readers and recovery. Planning, execution, documentation and handoff now carry decisions, verification and outstanding obligations across stages. Project declarations, companions, module membership, lock and review formats are unchanged. Import a verified local release in Manager 1.5.0. Keep that folder available for later use. A fresh client session reads the new guidance.
+This kit adds [Domain Analysis](payload/skills/domain-analysis/SKILL.md) to core, reconciles the eight original skills and the Code Review checklist, and makes supporting module selection explicit. Import the verified folder using **Praxis Manager 1.6.1**. Manager 1.5.0 does not recognise the new skill destination. Keep the folder available for later use and start a fresh client session. The project declaration, lock and review formats stay the same.
+
+Before substantial design or refactoring, check the project’s existing rules. A single agent can run Domain Analysis without Agent Teams. To require strategic Domain-Driven Design, include wording such as “This project is domain-aware. Use the domain record at `docs/domain/Domain.md` relative to the project root” in `.agents/project-profile.md`. Use an existing equivalent record where available. Tactical patterns remain optional. No extra JSON field or domain file is required for installation.
+
+The project owns its profile, domain knowledge and optional `references/project-guidance.md` companions. Manager leaves them in place on upgrades, moves, rollback and removal. Reconcile a local skill that competes with `domain-analysis` before installation. It has no predecessor in the legacy adoption inventory. A deliberate downgrade to a pre-1.6.1 kit removes the unmodified managed entry while retaining project decisions.
 
 The project owns its analyzers, thresholds and verification commands. Reviewers report missing measurements and inspect the affected decisions directly. Adoption never installs or executes a project analyser. No project must copy the Praxis development configuration. The project can use its existing rollback history or explicitly preview a downgrade to the included release.
 
@@ -23,7 +27,7 @@ The [project declaration](payload/framework/project.schema.json) is version 1. T
 }
 ```
 
-Core is implicit. UI adds the eighth skill. The other modules supply technology references. `explicit` requires desktop permission, `disabled` excludes desktop interaction. Independent implementation review covers corrections and final acceptance too. `requiredForAll` also requires independence for diagnostics. A plan may strengthen the project requirement. Unsupported versions, unknown or duplicate fields, unknown modules and dependency cycles require reconciliation. Keep each project's supported runtime and provider versions there.
+Core is implicit and provides eight skills. UI adds the ninth skill. The other modules supply technology references. `explicit` requires desktop permission, `disabled` excludes desktop interaction. Independent implementation review covers corrections and final acceptance too. `requiredForAll` also requires independence for diagnostics. A plan may strengthen the project requirement. Unsupported versions, unknown or duplicate fields, unknown modules and dependency cycles require reconciliation. Keep each project's supported runtime and provider versions there.
 
 ## Review evidence
 
@@ -41,7 +45,7 @@ The Windows project manager previews and applies the release bundle. Preview is 
 
 Before adoption, verify the existing skill locations, obligations, active plans, gate, suite selection and hooks. Review the diff and transfer ownership explicitly even for identical files. Manager records the installed package in project lock format 2 and keeps private history in format 2. It manages the selected files and its own guidance section. Preserve the rest of `AGENTS.md`, the project profile and declaration, project guidance, local standards, tests, commands, plans, hooks and extra skills.
 
-Praxis Manager 1.5.0 starts with the bundled `1.5.0` framework and accepts compatible later 1.x kits. The [Praxis MIT License](../LICENSE) is installed at `.agents/framework/LICENSE` for every module selection. A move between Codex and Claude Code preserves the installed framework version. Keep the matching kit and the private history with the checkout for rollback.
+Praxis Manager 1.6.1 starts with the bundled `1.5.0` framework and accepts compatible later 1.x kits. The [Praxis MIT License](../LICENSE) is installed at `.agents/framework/LICENSE` for every module selection. A move between Codex and Claude Code preserves the installed framework version. Keep the matching kit and the private history with the checkout for rollback.
 
 The earlier alpha and RC1 packages, project locks and trial histories are outside this baseline. Keep those trials separate. Use the original application and history to undo a trial before a fresh adoption. Do not delete the lock to force installation.
 

@@ -1,21 +1,48 @@
 ---
 name: code-review
-description: Review code, a diff, a correction or a solution for bugs, contract failures, unsafe state changes, complexity, duplication, dead code and gaps in test evidence. Use for code audits and regression reviews.
+description: Review code for defects, regression risk, safety, contracts, SOLID, standards, performance and test gaps. Audit the entire solution for an unqualified request. Trace affected behaviour for a bounded change or correction.
 ---
 
 # Review code and consequences
 
-Start with the [shared guidance](../../framework/start.md). Read this skill’s `references/project-guidance.md` if present and the applicable installed modules. Apply the [review policy](../../framework/policy.md) for scope, evidence, independence and corrections.
+Start with the [shared guidance](../../framework/start.md). If `references/project-guidance.md` exists, check its applicability and use the matching local instructions. Apply the [review policy](../../framework/policy.md) for scope, evidence, independence and corrections.
+
+## Purpose and triggers
+
+Review correctness, safety, readability, maintainability, efficiency under realistic loads, standards and local design. Invoke after meaningful implementation, agent-authored source changes, fixes or a feature spanning files and subsystems. Use before commit or merge, when effects extend beyond the diff, and for a general audit or standards question. Include public contracts, CLI, external processes, services, UI behaviour, security, persistence, databases and artifacts.
+
+Skip trivial documentation edits, harmless renames and pure formatting unless asked to review them. Check for local ownership drift, over-broad interfaces, dependency violations and changes that make the next correction harder. Refer system-level design questions to `architecture-review`.
+
+## Supporting modules
+
+Inspect the actual implementation and unchanged consumers. Resolve the guides in the `modules/` directory beside the shared `start.md`. Apply every matching rule, including dependencies.
+
+- Read `ui.md` for commands, state aggregation, editing or rendering. For Windows Presentation Foundation, also read `wpf.md` and `dotnet.md`.
+- Read `dotnet.md` for language, build, async, API comments, packages and data access in managed projects.
+- Read `services.md` for service boundaries, deadlines, cancellation, retry and job ownership. Use `durable-files.md` for file identity, publication, restore and interrupted writes.
+- Read `database.md` for queries, mapping, identity, transaction and migration behaviour. Add `sqlite.md` for SQLite and `sqlserver.md` for SQL Server wherever each is used.
+
+If a matching guide is absent, name the gap and the evidence still needed. Use available project guidance and keep unresolved obligations open.
 
 ## Establish the assignment
 
 Confirm the request, exact parent and proposed content, affected requirements, applicable standards, existing user edits, previous review, tests and stated exclusions. Compare a change against its actual base. For a solution audit fix the baseline even when there is no diff. Identify pre-existing problems separately from regressions.
 
-Remain read-only as reviewer. Give a repair direction and regression check. If separately authorised to fix findings, limit edits to that authority, protect other work, check the agreed behaviour and obtain fresh review where required. Independent reviewers hand findings back to the implementer.
+Read the actual solution and project definitions, working tree, configuration and local conventions. Compare contracts, current implementations, tests and documented behaviour. Apply all relevant sections of the [code review checks](references/code-review-checks.md) to each component. Record reasons for inapplicable checks. Include the comments and XML documentation pass in every managed-code review. Check missing explanations as well as inaccuracies.
 
-Default to Focused for a bounded change or correction. Include callers, unchanged readers and shared implementations until the consequences are bounded. For Full, inventory the whole solution. Keep review breadth independent of the test inventory.
+**Review mode.** Remain read-only. Report the problem and smallest safe remedy without applying a patch or prescribing unrelated edits. The implementer owns changes. An independent reviewer cannot implement and approve the same work.
+
+**Authorised fixes.** Enter implementation only when asked. Limit edits to the requested findings or severity levels. Keep them reviewable and protect unrelated work. Preserve behaviour except for the agreed defect. Broaden a change only when needed for a safe fix and within authority. Add useful comments and update or remove obsolete explanations and XML documentation in the affected code. Run relevant checks and recommend any still needed. Obtain fresh review when required.
+
+**Full by default for a general review.** An unqualified request or invocation covers the entire solution and all applicable aspects. “Review the code, especially the retry changes” still requires Full. A recent diff, prior report, open file, screenshot or highlighted concern can guide the order and depth of checks. None alone narrows the assignment.
+
+**Focused for a bounded assignment.** “Review only the changes in this PR” limits the assessment to that scope and the connected behaviour needed to judge it. Apply the review policy for implementation checks, corrections, explicit limits and binding obligations. Record the scope and reason. Choose test breadth independently.
+
+In Focused reviews include unchanged readers, callers, alternative implementations and downstream effects until the consequences are bounded.
 
 ## Review procedure
+
+For a change to business behaviour consult `domain-analysis` and the affected project rules. Derive a passing case and a counterexample from confirmed intent independently of the diff. Trace each rule ID through writers, readers, translations, tests and recovery. Identify assumptions shared by code and tests. Distinguish a demonstrated violation from missing evidence or disputed intent. Report the precise gap, owner and effect on the verdict without inventing policy or editing the record.
 
 1. **Inventory the implementation.** Account for every project and component in scope, including production code,
    tests, entry points, dependencies, and behavior-affecting configuration, scripts, schemas, and migrations. Identify
@@ -35,7 +62,7 @@ Default to Focused for a bounded change or correction. Include callers, unchange
    Name the unreviewed area, its blocker, and the evidence needed to finish it. Record source inspection, prior test
    evidence, checks executed during this review, and remaining runtime verification separately.
 
-Use the [code review checks](references/code-review-checks.md) throughout the review. Read all applicable sections, including comments and contracts. Supplement them with the selected technology modules. For generated code check the generating input, regeneration path and resulting behaviour. Check both the old and new sides of a removal, including configuration and packaging.
+For generated code check the generating input, regeneration path and resulting behaviour. Check both the old and new sides of a removal, including configuration and packaging.
 
 ## Review connected paths
 
@@ -81,6 +108,8 @@ Try to reproduce these failures.
 - A command writes local durable state and shows success, but the external item, generated artifact, queue message, cache, search index, or read model used by later workflows was not created or updated.
 - Tests cover the mutation and downstream reader independently but not the immediate sequence `mutate -> downstream read`.
 
+Treat weak or lost identity in billing, payments, tax, issued documents and audit records as likely Critical. Test plausible duplicates and future edits even when today's data is unique.
+
 ## Identify the faulty contract
 
 Work back from the first decision that depends on a result. Compare these possibilities before recommending a repair.
@@ -103,7 +132,7 @@ Check the domain, storage, mapping and presentation boundaries for information l
 
 ## Verify the evidence
 
-Read tests for what they observe and what would make them fail. Check the regression against the old behaviour where possible, a neighbouring success, a realistic consumer and effects that must never occur. A state leak requires the earlier interaction that creates it. A race needs controlled ordering. A recovery claim requires the actual durable state after restart.
+Read tests for what they observe and what would make them fail. Check the regression against the old behaviour where possible, a neighbouring success, a realistic consumer and effects that must never occur. A state leak requires the earlier interaction that creates it. For unintended edits test save, discard, selection change, reuse and reopen where relevant, checking the next record before interaction and after reopening. If automation misses this sequence, require the exact manual scenario and keep acceptance open. Source assertions cannot verify it. A race needs controlled ordering. A recovery claim requires the actual durable state after restart.
 
 Compare static diagnostics, executed tests and direct workflow observations. Identify gaps in each. Explicitly record unavailable tools, skipped suites and untested environments. Keep interactive testing within the project's desktop rules. For corrections, compare the rejected and proposed versions, recheck all affected guarantees and carry the full blocker history forward.
 
@@ -127,8 +156,24 @@ Use this order to guide investigation. Rank actual findings by consequence.
 
 Do not inflate minor style issues above correctness or safety.
 
+## Severity
+
+Apply the project’s binding scale when defined. Otherwise use these discipline-specific levels. Cite the source and authority of each rule, weigh impact and likelihood, and distinguish blockers from optional improvements.
+
+- **Critical.** Likely data loss, corruption, security issue, false success, destructive action without proper guard, broken build, severe correctness failure, stale split-source state reaching a financial/audit/destructive/permission reader, or financial/audit state being applied to the wrong durable entity.
+- **High.** Likely runtime bug, serious safety/workflow/security bug, important contract flaw, major test gap around risky behavior, or significant local ownership/design drift.
+- **Medium.** Plausible edge-case failure, maintainability issue, incomplete verification, unclear contract, SOLID/coding-standard concern, performance risk for realistic workloads, or missing tests that should be addressed soon.
+- **Low.** Minor clarity, naming, style, or small cleanup issue worth fixing only if nearby.
+
+Base severity on the evidenced impact and likelihood. For a finding based on a rule, cite its source and identify it
+as a safety or correctness invariant, an accepted project decision, an engineering default, or advisory guidance.
+Explain the concrete consequence of departing from a default, such as unclear ownership, brittle tests, or higher
+change cost. Present purely advisory preferences as optional suggestions.
+
 ## Deliver the review
 
-Lead with findings as specified in the policy. Classify each as a bug, contract failure, design issue, standards violation, performance risk, test gap, documentation mismatch or architectural concern. Include the shortest reproducible sequence, expected and actual effects, location and outstanding proof.
+Lead with findings grouped by severity. For each, give its stable ID, file and line or symbol, problem, shortest reproducible sequence, expected and actual effects, evidence, impact, smallest safe remedy, regression check and outstanding proof. Classify each as a bug, contract failure, design or SOLID issue, standards violation, performance risk, test gap, documentation mismatch or architectural concern. Separate established bugs, plausible risks and design concerns. Group symptoms by root cause. Avoid speculative abstractions and invented findings.
 
-Summarise coverage by component and concern, including sound areas, exclusions and remaining checks. Name any needed `architecture-review`, `ui-review`, `refactor-planning` or `documentation-refresh` and explain why. If no blocker remains, state exactly what that conclusion covers.
+Report baseline, requested scope, coverage status and a verdict limited to the evidence. Summarise coverage by component and concern, including sound areas, reasons for exclusions, blockers, prior evidence, actual verification and remaining tests or runtime checks. Expose gaps between the source mutated and the one used by the next reader. If no important issues are found, say so explicitly for the reviewed scope.
+
+State whether each follow-on is warranted and why. Refer system-level questions to `architecture-review`, affected interactions to `ui-review`, structural friction to `refactor-planning` before editing and stale guidance to `documentation-refresh`. Recommend next actions.

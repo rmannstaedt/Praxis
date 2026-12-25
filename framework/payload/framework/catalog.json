@@ -1,5 +1,5 @@
 {
-  "frameworkVersion": "1.6.0",
+  "frameworkVersion": "1.6.1",
   "schemaVersion": 1,
   "contracts": {
     "manifest": 1,
@@ -19,7 +19,8 @@
         "handoff-generation",
         "implementation-plan",
         "plan-runner",
-        "refactor-planning"
+        "refactor-planning",
+        "domain-analysis"
       ]
     },
     "database": {

@@ -1,12 +1,12 @@
-# How the eight skills fit together
+# How the nine skills fit together
 
-**Plan 003 · Stage 2 · 21 December 2026**
+**Framework 1.6.1 candidate**
 
-Praxis now has a local candidate for the eight workflows. Start at the [shared guidance](../framework/payload/framework/start.md). A project supplies its own requirements, examples and commands. The [catalogue](../framework/payload/framework/catalog.json) determines the shared files available to it. Every skill can be used on its own.
+Praxis now has a local candidate for nine workflows. Start at the [shared guidance](../framework/payload/framework/start.md). A project supplies its own requirements, examples and commands. The [catalogue](../framework/payload/framework/catalog.json) determines the shared files available to it. Every skill can be used on its own.
 
 ## Develop and retain a skill
 
-The [development-branch comparison](Skill-Reconciliation.md) records the source choices for all eight 1.6.0 workflows and test cases for detecting lost behaviour. The pilot comparisons below describe the earlier baseline.
+The [development-branch comparison](Skill-Reconciliation.md) records the source choices and test cases for detecting lost behaviour. The [1.6.1 requirements comparison](Skill-Requirements.md) traces the restored checks for the eight original skills. The pilot comparisons below describe the earlier baseline.
 
 Edit [the shared source](../framework/payload/skills/) and the relevant [standards and modules](../framework/payload/framework/). Keep a checklist beside its skill. The separately approved [development installation](../.agents/project-profile.md) remains in force until its own pin replacement. Companions and verification settings belong to each consuming project.
 
@@ -16,6 +16,19 @@ Edit [the shared source](../framework/payload/skills/) and the relevant [standar
 4. Run `Get-PraxisSkillHistory architecture-review` after loading the script. Group by `revision` to find each distinct skill and reference set across releases. Each row gives the kit version, location and manifest digest. Compare the standards and selected modules separately when judging behavioural differences. [Manager](../installer/README.md#local-framework-releases) selects a coherent kit and its modules.
 
 The archive begins at 1.5.0. Earlier local candidate folders include two different RC1 digests. The development lock identifies the reviewed MIT RC1. The other RC1 and the alpha are historical trials outside Manager 1.5.0 support. No complete pre-1.5.0 archive is claimed.
+
+## Domain Analysis in 1.6.1
+
+[Domain Analysis](../framework/payload/skills/domain-analysis/SKILL.md) is a new core workflow. One agent can check a decision, interview its owner when needed and pass the result to the calling skill. The profile can require strategic DDD. The [migration guide](../framework/Migrations.md) shows how to point to a project-owned record. The template is inside the skill so the installer never owns a project's answers.
+
+| When | Follow the rule |
+| --- | --- |
+| Architecture Review and Refactor Planning | Identify who owns a decision, what crosses boundaries and which identities, exceptions and outcomes must survive. |
+| Implementation Plan and Plan Runner | Link confirmed rules to acceptance examples. Resolve known choices once and carry open dependencies into the relevant stage. |
+| Code Review and UI Review | Check positive and contrasting cases against observed behaviour, including error handling and recovery. |
+| Documentation Refresh and Handoff Generation | Keep sources, earlier decisions, unresolved disagreements and resume conditions available to the next session. |
+
+For a trial, give the agent two uses of one term with different consequences and no further answers. Check that the agent isolates the unsettled choice, continues independent work and leaves the record unchanged during a review. Then provide an authoritative decision and verify that the agent revisits only the affected cases.
 
 ## Decisions from the three versions
 
@@ -40,13 +53,13 @@ The last column describes what to verify when adopting a skill. Product-level ch
 - [Shared guidance](../framework/payload/framework/start.md) owns authority, rule selection and completion. Integrity and evidence obligations bind. The project owns explicit product decisions. Defaults admit a reasoned exception. Advice alone cannot block a change.
 - [Engineering standards](../framework/payload/framework/standards.md) own state, identity, contracts, recovery, cohesion and verification. The source standards' language, storage, background work and UI techniques have separate module homes. Local SDKs, provider configurations, CI, interactive restrictions and operating procedures stay local.
 - [Review policy](../framework/payload/framework/policy.md) defines the obligations. [Decisions.ps1](../src/Decisions.ps1) remains the sole routing function for pilot and candidate. [ReviewContract.ps1](../src/ReviewContract.ps1) adds binding sources, project obligations and evidence checks. It does not import the pilot simulator or the experiment's requirement for a Full first review. A first Focused review is valid.
-- [Modules.ps1](../src/Modules.ps1) reads a strict declaration and resolves dependencies. [Bundle.ps1](../src/Bundle.ps1) derives the exact file list. Its only skill reference destination is the code-review checklist. All eight optional local companions are outside that list.
+- [Modules.ps1](../src/Modules.ps1) reads a strict declaration and resolves dependencies. [Bundle.ps1](../src/Bundle.ps1) derives the exact file list. Its only skill reference destination is the code-review checklist. All nine optional local companions are outside that list.
 
 ## Selection examples
 
 | Requested modules | Also available | What stays out |
 | --- | --- | --- |
-| None | Core with seven skills | UI review and all technology guidance |
+| None | Core with eight skills including Domain Analysis | UI review and all technology guidance |
 | [UI](../framework/payload/framework/modules/ui.md) | Core and UI review | WPF and .NET |
 | [WPF](../framework/payload/framework/modules/wpf.md) and [SQLite](../framework/payload/framework/modules/sqlite.md) | Core, [UI](../framework/payload/framework/modules/ui.md), [.NET](../framework/payload/framework/modules/dotnet.md) and [database](../framework/payload/framework/modules/database.md) | SQL Server, services and durable files |
 | [SQL Server](../framework/payload/framework/modules/sqlserver.md) | Core and database | SQLite and UI |
@@ -60,6 +73,6 @@ Ledger owns its invoice identity, immediate preview, payment, calendar and provi
 
 ## Inspect the candidate
 
-The [builder](../Build-Candidate.ps1) checks the source, runs the [compatibility suite](../tests/Compatibility.ps1), writes a fresh local directory and verifies its manifest against the snapshot. Its five kit-only entries have null destinations. The RC1 manifest lists 27 potential managed files, including the [MIT License](../LICENSE). The manifest itself brings the complete kit to 33 files. Rebuilding from the kit creates a sibling and keeps the original intact.
+The [builder](../Build-Candidate.ps1) checks the source, runs the [compatibility suite](../tests/Compatibility.ps1), writes a fresh local directory and verifies its manifest against the snapshot. Its five kit-only entries have null destinations. The 1.6.1 manifest lists 28 potential managed files, including the [MIT License](../LICENSE). The manifest itself brings the complete kit to 34 files. Rebuilding from the kit creates a sibling and keeps the original intact.
 
 [Candidate tests](../tests/Candidate.ps1) compare every byte with the source snapshot across disposable Git repositories and a kit-only rebuild. See [Plan 003](../.agents/implementation-plans/active/003-praxis-shared-framework.md#reproduce-stage-2) for the recorded identity and commands. The [interface](../framework/installer.json) describes future installation. The existing fixture installer still accepts only its original pilot data.

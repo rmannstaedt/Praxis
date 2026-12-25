@@ -14,7 +14,7 @@ internal sealed class LegacySkills
         .ToHashSet(StringComparer.Ordinal);
 
     internal static IEnumerable<string> Locations => Roots;
-    internal static IEnumerable<string> EngineeringNames => Engineering;
+    internal static IEnumerable<string> EngineeringNames => Engineering.Append(Bundle.DomainSkill);
 
     internal SortedDictionary<string,byte[]> Files { get; } = new(StringComparer.Ordinal);
     internal HashSet<string> Names { get; } = new(StringComparer.Ordinal);
@@ -39,13 +39,11 @@ internal sealed class LegacySkills
                 inPackage = !Roots.Contains(Relative(directory),StringComparer.OrdinalIgnoreCase);
                 var relative = Relative(entry);
                 var bytes = Read(root,relative)!;
-                owner = Name(bytes);
+                owner = LegacyName(bytes);
                 if (owner != null)
                 {
                     Require(inPackage,
                         $"An engineering SKILL.md cannot claim a shared discovery folder. Reconcile {relative}.");
-                    Require(!Engineering.Contains(Path.GetFileName(directory)) || Path.GetFileName(directory) == owner,
-                        $"Ambiguous workflow folder and declared name. Reconcile {relative}.");
                     Add(relative,bytes,owner);
                 }
             }
@@ -59,7 +57,7 @@ internal sealed class LegacySkills
                 else if (!inPackage && !IsProjectCompanion(relative) && IsFlatEntry(relative))
                 {
                     var bytes = Read(root,relative)!;
-                    if (Name(bytes) is { } name)
+                    if (LegacyName(bytes) is { } name)
                     {
                         Require(MatchesFlatEntry(relative,name),
                             $"Ambiguous workflow path and declared name. Reconcile {relative} before adoption.");
@@ -78,6 +76,12 @@ internal sealed class LegacySkills
         string Relative(string path) => Path.GetRelativePath(root,path).Replace('\\','/');
         void Add(string path, byte[] bytes, string name)
         {
+            // Reserve today's names on fresh adoption only. An older archive
+            // may legitimately contain an alias predating a new skill.
+            var identity = path.EndsWith("/SKILL.md",StringComparison.OrdinalIgnoreCase)
+                ? Path.GetFileName(Path.GetDirectoryName(path)!) : Path.GetFileNameWithoutExtension(path);
+            Require(!EngineeringNames.Contains(identity,StringComparer.OrdinalIgnoreCase) || identity == name,
+                $"Ambiguous workflow path and declared name. Reconcile {path} before adoption.");
             result.Files.Add(path,bytes);
             result.Names.Add(name);
         }
@@ -87,8 +91,13 @@ internal sealed class LegacySkills
     {
         var body = FrontMatter(bytes);
         var name = body == null ? null : ReadYamlName(body,requireDescription);
-        return name != null && Engineering.Contains(name) ? name : null;
+        return name != null && (Engineering.Contains(name) || name == Bundle.DomainSkill) ? name : null;
     }
+
+    // Domain Analysis has no legacy predecessor. A local skill with that name
+    // must remain project-owned and surface as a conflict on adoption.
+    private static string? LegacyName(byte[] bytes) =>
+        Name(bytes) is { } name && Engineering.Contains(name) ? name : null;
 
     private static string? FrontMatter(byte[] bytes)
     {
@@ -101,7 +110,7 @@ internal sealed class LegacySkills
 
     private static bool IsArchivedSkill(byte[] bytes, string? expected = null)
     {
-        var name = Name(bytes);
+        var name = LegacyName(bytes);
         return name != null && (expected == null || name == expected);
     }
 
@@ -263,7 +272,7 @@ internal sealed class LegacySkills
         }
         foreach (var path in allowed)
             Require(owners.Any(owner => path.StartsWith(owner,StringComparison.Ordinal)) ||
-                MatchesFlatEntry(path,Name(Original(images[path])!)),
+                MatchesFlatEntry(path,LegacyName(Original(images[path])!)),
                 $"Archived file does not belong to an engineering skill. {path}");
         Require(images.ContainsKey(GuidancePath), "Missing adoption routing history.");
         var guidance = images[GuidancePath];

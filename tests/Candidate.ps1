@@ -45,7 +45,8 @@ function Assert-Ownership {
     $fixture = Read-PraxisJson ([IO.File]::ReadAllText("$root/docs/Engineering-Framework-Pilot.json"))
     $managed = @($source.manifest.files | Where-Object { $null -ne $_.path })
     $workflows = @($managed.path -clike '.agents/skills/*')
-    if ($workflows.Count -ne 9 -or (Compare-Object $fixture.proposedSharedWorkflowPaths $workflows -CaseSensitive)) {
+    $expected = $fixture.proposedSharedWorkflowPaths + '.agents/skills/domain-analysis/SKILL.md'
+    if ($workflows.Count -ne 10 -or (Compare-Object $expected $workflows -CaseSensitive)) {
         throw 'Workflow destinations differ from the audited source inventory'
     }
     foreach ($item in $managed) {
@@ -54,7 +55,7 @@ function Assert-Ownership {
             throw "Ownership conflict at $($item.path)"
         }
     }
-    if ($managed.Count -ne 27) { throw 'Unexpected shared file count' }
+    if ($managed.Count -ne 28) { throw 'Unexpected shared file count' }
     $notice = @($managed | Where-Object { $_.source -ceq 'LICENSE' })
     if ($notice.Count -ne 1 -or $notice[0].module -cne 'core' -or $notice[0].path -cne '.agents/framework/LICENSE') {
         throw 'Missing or misplaced Praxis license'
@@ -88,21 +89,22 @@ function Assert-RelativeKitPaths($Trial,$Baseline) {
     }
 }
 
-function Assert-SkillRevisions($Store) {
-    # All eight entries changed in 1.6.0. Only the checklist changes in the trial release.
+function Assert-SkillRevisions($Store,[string[]]$Versions) {
+    # Eight entries change, one debuts. The trial changes only the checklist.
     $entries = @($source.manifest.files.path -clike '.agents/skills/*/SKILL.md')
-    if ($entries.Count -ne 8) { throw 'Expected the eight skill entries' }
+    if ($entries.Count -ne 9) { throw 'Expected nine skill entries' }
     foreach ($entry in $entries) {
         $skill = $entry.Split('/')[2]
         $history = @(Get-PraxisSkillHistory $skill $Store)
-        if (($history.version -join ',') -cne '1.5.0,1.6.0,1.6.1') { throw "Incomplete history for $skill" }
-        if ($history[0].revision -ceq $history[1].revision) { throw "Missing 1.6.0 revision for $skill" }
+        $expected = if ($skill -ceq 'domain-analysis') { $Versions[1..2] } else { $Versions }
+        if (($history.version -join ',') -cne ($expected -join ',')) { throw "Incomplete history for $skill" }
+        if ($history.Count -eq 3 -and $history[0].revision -ceq $history[1].revision) { throw "Missing candidate revision for $skill" }
         $hasChecklist = $skill -ceq 'code-review'
         $fileCount = if ($hasChecklist) { 2 } else { 1 }
-        if ($history[1].files -ne $fileCount -or $history[2].files -ne $fileCount) {
+        if ($history[-2].files -ne $fileCount -or $history[-1].files -ne $fileCount) {
             throw "Incorrect reference inventory for $skill"
         }
-        if (($history[1].revision -cne $history[2].revision) -ne $hasChecklist) {
+        if (($history[-2].revision -cne $history[-1].revision) -ne $hasChecklist) {
             throw "Reference-only change misclassified for $skill"
         }
     }
@@ -113,7 +115,7 @@ function Assert-KitArchive($Candidate,$Trial) {
     $null=New-Item -ItemType Directory -Path "$store/index.json" -Force
     $baseline=(Read-KitIndex "$root/kits").kits[0]
     Assert-RelativeKitPaths $Trial $baseline
-    $common=@{Store=$store; Revision='fixture'; Manager='1.5.0'; Changes='trial'; Evidence='2026-12-24T11:00:00Z'}
+    $common=@{Store=$store; Revision='fixture'; Manager='1.6.1'; Changes='trial'; Evidence='2026-12-24T11:00:00Z'}
     $old=@{Directory="$root/kits/1.5.0"; ExpectedId=$baseline.manifestId}
     $next=@{Directory=$Candidate.directory; ExpectedId=$Candidate.manifestId}
     # Force index replacement to fail after publishing the complete first folder.
@@ -133,12 +135,15 @@ function Assert-KitArchive($Candidate,$Trial) {
     Expect-Refusal 'same version different digest' 'Different identity' {
         Add-VerifiedKit @common -Directory $different.directory -ExpectedId $different.manifestId
     }
+    $current=[version]$Candidate.frameworkVersion
+    $trialVersion=[version]::new($current.Major,$current.Minor,($current.Build+1)).ToString()
     $catalog="$other/framework/payload/framework/catalog.json"
-    [IO.File]::WriteAllText($catalog,[IO.File]::ReadAllText($catalog).Replace('"1.6.0"','"1.6.1"'))
-    [IO.File]::WriteAllText("$other/tests/Compatibility.ps1",[IO.File]::ReadAllText("$other/tests/Compatibility.ps1").Replace("'1.6.0'","'1.6.1'"))
+    [IO.File]::WriteAllText($catalog,[IO.File]::ReadAllText($catalog).Replace(('"{0}"' -f $current),('"{0}"' -f $trialVersion)))
+    $compatibility="$other/tests/Compatibility.ps1"
+    [IO.File]::WriteAllText($compatibility,[IO.File]::ReadAllText($compatibility).Replace("'$current'","'$trialVersion'"))
     $variant=& "$other/Build-Candidate.ps1"
     $null=Add-VerifiedKit @common -Directory $variant.directory -ExpectedId $variant.manifestId
-    Assert-SkillRevisions $store
+    Assert-SkillRevisions $store @($baseline.version,$current.ToString(),$trialVersion)
     $missing="$store/1.5.0/framework/payload/framework/start.md"
     [IO.File]::Move($missing,"$Trial/original.md")
     Expect-Refusal 'missing archive input' 'Missing framework' { Read-KitIndex $store }
@@ -177,6 +182,8 @@ try {
         @('unknown version','Unsupported review',{ $data.contracts.review=1 }),
         @('unknown contract','Invalid fields',{ $data.contracts.scope=1 }),
         @('unrecognised path grant','Invalid fields',{ $data.modules.core.path='.agents/framework.json' }),
+        @('substituted domain skill','Incomplete skill set',{ $data.modules.core.skills[-1]='other' }),
+        @('domain skill in old layout','Incomplete skill set',{ $data.frameworkVersion='1.6.0' }),
         @('missing skill','Incomplete skill set',{ $data.modules.ui.skills=@() })
     )) {
         $data = Read-PraxisJson $catalogue
@@ -198,7 +205,7 @@ try {
     $lost = "$second/framework/payload/framework/modules/database.md"
     [IO.File]::Move($lost,"$second/held.md")
     Expect-Refusal 'missing reference' 'Missing framework' { Get-PraxisSnapshot $second }
-    Write-Host "Candidate passed 2 builds and a kit rebuild, $($one.files) files each, 27 managed paths and $($checked.Count) refusals"
+    Write-Host "Candidate passed 2 builds and a kit rebuild, $($one.files) files each, 28 managed paths and $($checked.Count) refusals"
     Write-Host "Manifest $($one.manifestId)"
 }
 finally {

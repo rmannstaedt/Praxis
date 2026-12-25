@@ -1,4 +1,4 @@
-# Praxis 1.5.0
+# Praxis 1.6.1
 
 Praxis is an **applied AI engineering framework for Codex and Claude Code**. It helps you design, evaluate and deploy reusable skills that guide how AI agents plan software changes, review code and report evidence.
 
@@ -6,11 +6,13 @@ Using Codex to fix a defect is **AI-assisted software engineering**. Designing a
 
 The Windows project manager lets you preview file changes, select projects, deploy a versioned set of skills and roll back to the previous installation or the original workflows. Each project keeps its own test commands, approval rules and application knowledge.
 
-**Praxis Manager 1.5.0** includes the Praxis 1.5.0 framework. Installation verification is pending on `dev`. The [Windows setup build](installer/README.md#development-checks) installs a per-user desktop application. Open Manager to add a disposable project and preview its changes. The [project lifecycle guide](installer/README.md#change-versions-or-uninstall-praxis) covers deliberate downgrades and full uninstall. Detection can report multiple tools. Adopt through Codex first. You can then [move a project between Codex and Claude Code](installer/README.md#move-between-codex-and-claude-code) or roll back the move. Manager uses a new project lock and history format. Keep pre-1.5.0 trials separate. The [RC1 verification](.agents/implementation-plans/active/003-praxis-shared-framework.md#praxis-v10-rc1) and published manuals describe the earlier installer.
+**Praxis Manager 1.6.1** includes the frozen Praxis 1.5.0 framework. Import the verified 1.6.1 candidate separately for trials. Installation verification is pending on `dev`. The [Windows setup build](installer/README.md#development-checks) installs a per-user desktop application. Open Manager to add a disposable project and preview its changes. The [project lifecycle guide](installer/README.md#change-versions-or-uninstall-praxis) covers deliberate downgrades and full uninstall. Detection can report multiple tools. Adopt through Codex first. You can then [move a project between Codex and Claude Code](installer/README.md#move-between-codex-and-claude-code) or roll back the move. Manager uses a new project lock and history format. Keep pre-1.5.0 trials separate. The [RC1 verification](.agents/implementation-plans/active/003-praxis-shared-framework.md#praxis-v10-rc1) and published manuals describe the earlier installer.
 
-### Developing the next framework
+### Framework 1.6.1 candidate
 
-The [1.6.0 candidate](framework/Migrations.md) adds explicit review of complexity, duplication and dead code. Manager still includes 1.5.0. See [skill sources and the kit archive](docs/Shared-Source.md#develop-and-retain-a-skill) for the distinction between editable source, installed skills and retained releases. Run `pwsh -NoProfile -File ./tools/project/Verify-Praxis.ps1 -Suite Quality` for [Praxis-specific checks and review decisions](docs/Code-Quality.md). They are also part of All.
+[Domain Analysis](framework/payload/skills/domain-analysis/SKILL.md) is the ninth skill. It checks which business rules are understood before substantial design and refactoring. The agent reads the project’s decisions first, asks about unresolved cases and traces the answers through planning, review and verification. [Project setup and an example profile](framework/Migrations.md) explain where the project keeps its knowledge. No Agent Teams configuration is needed.
+
+The [1.6.1 framework candidate](framework/Migrations.md) restores checks across the eight original skills, explains when to consult each module and includes explicit review of complexity, duplication and dead code. The [requirements comparison](docs/Skill-Requirements.md) records the changes. See [skill sources and the kit archive](docs/Shared-Source.md#develop-and-retain-a-skill) for how framework versions are built and retained. Run `pwsh -NoProfile -File ./tools/project/Verify-Praxis.ps1 -Suite Quality` for [Praxis-specific checks and review decisions](docs/Code-Quality.md).
 
 ## Documentation
 
@@ -29,7 +31,7 @@ The framework installs its notice at `.agents/framework/LICENSE`. The Windows in
 
 ## Build the shared framework
 
-[Plan 003 · Stage 2](.agents/implementation-plans/active/003-praxis-shared-framework.md#stage-2-execution-record) produced the first local framework candidate, `0.1.0-alpha.1`. The [source map](docs/Shared-Source.md) explains the eight skills, shared rules and optional modules. The [migration notes](framework/Migrations.md) record the original contracts. Stage 3 moved the installer interface to WPF. PowerShell remains in the developer tooling and review payload.
+[Plan 003 · Stage 2](.agents/implementation-plans/active/003-praxis-shared-framework.md#stage-2-execution-record) produced the first local framework candidate, `0.1.0-alpha.1`. The [source map](docs/Shared-Source.md) explains the nine skills, shared rules and optional modules. The [migration notes](framework/Migrations.md) record the original contracts. Stage 3 moved the installer interface to WPF. PowerShell remains in the developer tooling and review payload.
 
 Build locally with PowerShell 7.4 or newer. The first command verifies reproducibility in disposable Git repositories. The second keeps a fresh framework kit under `artifacts/`. Neither command changes an application.
 

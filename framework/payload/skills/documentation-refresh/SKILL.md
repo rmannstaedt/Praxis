@@ -1,17 +1,40 @@
 ---
 name: documentation-refresh
-description: Refresh or audit documentation against requirements, implementation, tests and observed behaviour. Use for stale instructions, rule changes, status drift, renamed artifacts, missing coverage or contradictory claims.
+description: Refresh or audit documentation and agent context after changes to code, architecture, commands, configuration, behaviour, artifacts, structure or decisions. Verify claims against implementation without changing product behaviour.
 ---
 
 # Reconcile documentation
 
-Start with the [shared guidance](../../framework/start.md). Read this skill’s `references/project-guidance.md` if present and the applicable installed modules.
+Start with the [shared guidance](../../framework/start.md). If `references/project-guidance.md` exists, check its applicability and use the matching local instructions.
+
+## When to refresh
+
+- After meaningful implementation work.
+- After architecture, requirements, workflow, safety, security, UI, CLI, database, service, worker, job, artifact, or project-structure changes.
+- After public behavior, command-line behavior, artifact formats, configuration, migrations, or generated outputs change.
+- After a feature or refactor changes how the system actually works.
+- When documentation may have become stale.
+- When documentation claims need checking against implementation.
+- Before handing work over to a future Codex session.
+
+For tiny local edits a short progress or handoff note may suffice.
+
+## Supporting modules
+
+Trace each claim to the relevant implementation and test. Resolve the guides in the `modules/` directory beside the shared `start.md`. Apply every matching rule, including dependencies.
+
+- Read `ui.md` for screens, navigation, interaction and accessibility instructions. For Windows Presentation Foundation, also read `wpf.md` and `dotnet.md`.
+- Read `dotnet.md` for SDK, build, package, public API and XML documentation claims in managed projects.
+- Read `services.md` for host setup, scheduling, worker outcomes or retry instructions. Use `durable-files.md` for schemas for files, report paths, retention and restore instructions.
+- Read `database.md` for record semantics, schema, query and upgrade claims. Add `sqlite.md` for SQLite and `sqlserver.md` for SQL Server wherever each is used.
+
+If a matching guide is absent, name the gap and the evidence still needed. Use available project guidance and keep unresolved obligations open.
 
 ## Establish the assignment
 
-Identify the audience, requested scope, baseline and source of authority. Distinguish a read-only audit from permission to edit documents. A documentation task confers no authority to alter product behaviour. Preserve unrelated work, historical records and explicit decisions.
+Identify the audience, requested scope, baseline and source of authority. Distinguish a read-only audit from permission to edit documents. A documentation task confers no authority to alter product behaviour. Preserve unrelated work, historical records and explicit decisions. Update only relevant documentation and agent context. Do not edit source, project files, schemas, migrations or generated artifacts, regenerate outputs or change runtime behaviour without explicit authority for that work. Verify existing claims against implementation before relying on them.
 
-Read the relevant setup, architecture, requirements, decision and rule records. Check active plans, progress, handoff and release status. Inspect the current implementation, actual consumers, project and build settings, schemas, tests, shipped output where available and pending changes. Give particular attention to these claims.
+Read the relevant onboarding, setup, architecture, requirements, decision and rule records. Check active plans, progress, handoff and release status. Inspect the current implementation, actual consumers, project and build settings, schemas, tests, shipped output where available and pending changes. Give particular attention to these claims.
 
 - Safety, security, authorization, trust, or privacy guarantees.
 - Verification or finalization guarantees.
@@ -55,9 +78,10 @@ Prefer one maintained owner per claim and link to it from other entry points. Ke
 | Implemented and accurately described | Keep it. Record the verification limit when consequential. |
 | Implemented differently from obsolete instructions | Correct the relevant instructions, examples and dependent references. Retain the historical record in context. |
 | Implemented but undocumented | Explain the supported behaviour where callers or users will look for it. Avoid promising accidental behaviour. |
-| Partial or missing implementation of an accepted rule | Preserve its wording and ID. Identify the unmet case, current limitation, consequence, owning component and verification needed. |
+| Partially implemented | Identify which paths work and the exact missing case or guarantee. Retain the rule and ID, label the limitation and record the impact, owner and test needed. |
+| Not implemented | Preserve its wording and ID. Identify the unmet case, current limitation, consequence, owning component and verification needed. |
 | Future proposal | Label it planned, pending or superseded according to the actual decision. Keep it out of current operating instructions. |
-| Conflicting decisions or unclear evidence | Cite both sources, narrow the claim to what can be shown, identify the decisive check and escalate only unresolved intent. |
+| Unclear, including conflicting decisions | Cite both sources, narrow the claim to what can be shown, identify the decisive check and escalate only unresolved intent. |
 
 For example, a requirement says retry preserves the original operation ID. A unit test covers retry within one session, while restart generates a new ID. Keep the requirement, document the restart gap and propose a restart-and-replay test that checks the final effect count. Do not silently relax the requirement or claim coverage across restart.
 
@@ -89,6 +113,8 @@ Verify agreement across the document set.
 
 ## Rule and requirement handling
 
+For domain changes use `domain-analysis` to compare the project-owned record with decisions, examples, code and tests. Preserve rule IDs, sources, status and supersession rationale. A changed implementation alone cannot confirm a business rule. Update the linked record only when authorised, otherwise propose the exact change and identify the owner of any disputed decision.
+
 Preserve established IDs and their histories. Never renumber for appearance or reuse a retired ID. If an authorised decision changes meaning, follow the project's replacement or versioning convention, record the decision and update consumers.
 
 - Update the rule text.
@@ -109,9 +135,11 @@ In progress notes, capture recent completed work, current state, evidence or doc
 
 ## Comments and public contracts
 
-Inspect nearby comments and API or XML documentation for outdated invariants, ordering, error behaviour, return values, cancellation, side effects and ownership. Trace guarantees beyond edited lines. Update source comments only within authority. Preserve the reason for non-obvious mechanics, remove misleading claims and avoid narrating obvious code. Record implementation problems for the owning review.
+Inspect nearby comments and API or XML documentation for outdated invariants, ordering, error behaviour, return values, cancellation, side effects and ownership. Trace guarantees beyond edited lines. Report stale comments and XML docs. Edit them only with explicit permission for adjacent comment changes. Keep them short and follow coding standards. Avoid a general commenting pass. Preserve the reason for non-obvious mechanics, remove misleading claims and avoid narrating obvious code. Record implementation problems for the owning review.
 
 ## Verify the refresh
+
+Always perform a consistency pass. Compare significant safety, security, workflow, verification, UI, database and architecture claims with current code. Record claims that could not be verified. For prose alone no build is needed unless the project requires one. Reassess relevant builds and tests for authorised source, project, generator input, command, artifact format, schema or migration changes. If this work unexpectedly alters source or project files, stop and report the paths and changes. Preserve unrelated edits.
 
 - Check relative links and anchors from the reader's location, including renamed files, casing, solution entries, indexes, manifests and generated destinations. Search for references to the retired path or terminology. Preserve valid historical references.
 - Compare examples with the actual parser, configuration defaults, supported versions, tool name, arguments, working directory, output, exit code and cleanup. Use safe sample data. Run only authorised examples in isolation. Mark any unexecuted instructions.
@@ -121,4 +149,18 @@ Inspect nearby comments and API or XML documentation for outdated invariants, or
 
 ## Report
 
-Summarise the documents and reasons for changes, evidence inspected, mismatch classifications, stable IDs affected, verification actually performed and unresolved limitations. Name any needed `code-review`, `architecture-review` or `refactor-planning` and the specific reason. If no updates are warranted, give the basis for that conclusion and any remaining gaps.
+Include the following, grouping related changes.
+
+- Documents changed.
+- Why they changed.
+- Implementation/documentation mismatches found.
+- Implementation gaps documented.
+- Implemented-but-undocumented behavior added.
+- Consistency checks performed.
+- Rule IDs added, changed, deprecated, or marked not yet implemented.
+- Source files inspected for correlation.
+- Verification performed.
+- Anything intentionally left unchanged.
+- Unresolved questions or recommended follow-up reviews.
+
+Distinguish source evidence from observed results and list the mismatch classifications. Name any needed `code-review`, `architecture-review` or `refactor-planning` and the specific reason. If no updates are warranted, give the basis for that conclusion and any remaining gaps.

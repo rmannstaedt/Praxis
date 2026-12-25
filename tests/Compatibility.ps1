@@ -27,11 +27,21 @@ $profile = '{"schemaVersion":1,"modules":[],"verificationAdapter":"tools/project
 function Read-Selection([string] $Modules) {
     Read-PraxisProject $framework $profile.Replace('[]',"[$Modules]")
 }
+function Assert-PortableGuidance([string] $Body) {
+    # A conditional pointer to an optional guide is safe in a core-only project.
+    if ($Body.Replace('`wpf.md`','') -match 'WPF|\.NET|C#') { throw 'Platform leak' }
+}
+function Assert-SelfContainedGuidance([string] $Body) {
+    # Plain text instructions and code spans can direct an agent outside the kit too.
+    if ($Body.Replace('\','/') -match 'standards[ -]pack|\.agents/(?:README\.md|standards/)') {
+        throw 'External guidance reference'
+    }
+}
 $project = Read-Selection ''
 $catalog = Read-PraxisJson ([IO.File]::ReadAllText("$framework/catalog.json"))
 $layout = Get-PraxisLayout $catalog
 Check-Contract 'version set' {
-    Confirm-Value $project.frameworkVersion '1.6.0'
+    Confirm-Value $project.frameworkVersion '1.6.1'
     Confirm-Value ($catalog.contracts.Values -join ',') '1,1,1,2,1'
     $api = Read-PraxisJson ([IO.File]::ReadAllText("$root/framework/installer.json"))
     Confirm-Value $api.defaultMode 'Preview'
@@ -58,18 +68,57 @@ Check-Contract 'core only and optional modules' {
     Confirm-Value ((Read-Selection '"ui"').modules -join ',') 'core,ui'
     Confirm-Value ((Read-Selection '"services","durable-files"').modules -join ',') 'core,durable-files,services'
 }
+Deny-Change 'a module pointer cannot disguise a platform instruction' 'Platform leak' {
+    Assert-PortableGuidance 'Read `wpf.md`. Require WPF for every project.'
+}
+Deny-Change 'external standards paths in prose are refused' 'External guidance reference' {
+    Assert-SelfContainedGuidance 'Read `.agents\standards\example.md` before reviewing.'
+}
+Check-Contract 'C# review uses the installed comments checklist' {
+    $moduleBody = [IO.File]::ReadAllText("$framework/modules/dotnet.md")
+    $reference = 'references/code-review-checks.md'
+    Confirm-Value $moduleBody.Contains($reference) $true
+    $checklist = [IO.File]::ReadAllText("$root/framework/payload/skills/code-review/$reference")
+    Confirm-Value $checklist.Contains('## Comments and XML Documentation') $true
+}
+Check-Contract 'skills identify optional guides by their installed names' {
+    $guides = @($layout.Values | Where-Object { $_.path -clike '*/modules/*.md' })
+    Confirm-Value $guides.Count ($catalog.modules.Count - 1)
+    foreach ($entry in $layout.Values) {
+        if ($entry.path -cnotlike '*/SKILL.md' -and $entry.path -cnotlike '*/start.md') { continue }
+        $body = [IO.File]::ReadAllText("$root/$($entry.source)")
+        $section = [regex]::Match($body,'(?ms)^## Supporting modules\r?\n(.+?)(?=^## |\z)').Groups[1].Value
+        foreach ($guide in $guides) {
+            $name = [IO.Path]::GetFileName($guide.path)
+            if (!$section.Contains(('`{0}`' -f $name))) { throw "$($entry.path) lacks a route for $name" }
+        }
+    }
+}
+Check-Contract 'domain workflow is available from every entry and leaves knowledge project-owned' {
+    Confirm-Value ('domain-analysis' -cin $catalog.modules.core.skills) $true
+    foreach ($entry in $layout.Values) {
+        if ($entry.path -clike '*/SKILL.md' -or $entry.path -clike '*/start.md') {
+            $body = [IO.File]::ReadAllText("$root/$($entry.source)")
+            if ($entry.path -cnotlike '*/domain-analysis/SKILL.md' -and !$body.Contains('`domain-analysis`')) {
+                throw "Missing domain workflow route in $($entry.path)"
+            }
+        }
+        if ($entry.path -like 'docs/*' -or $entry.path -eq '.agents/project-profile.md') { throw 'Claimed project documentation' }
+    }
+}
 foreach ($module in $catalog.modules.Keys) {
     Check-Contract "portable links and selection $module" {
         $modules = @(Resolve-PraxisModules $catalog @($module))
         $selected = @($layout.Values | Where-Object { $_.module -cin $modules })
         $skills = @($selected | Where-Object { $_.path -clike '*/SKILL.md' })
-        Confirm-Value $skills.Count (7 + [int]('ui' -cin $modules))
+        Confirm-Value $skills.Count (8 + [int]('ui' -cin $modules))
         foreach ($file in $selected) {
             if ($file.source -cnotlike '*.md') { continue }
             $path = "$root/$($file.source)"
             $body = [IO.File]::ReadAllText($path)
             if ($body -match 'AegisSync|Cadenza|Business Ledger|\.ai/|[A-Za-z]:\\') { throw 'Local rule leaked' }
-            if ('dotnet' -cnotin $modules -and $body -match 'WPF|\.NET|C#') { throw 'Platform leak' }
+            Assert-SelfContainedGuidance $body
+            if ('dotnet' -cnotin $modules) { Assert-PortableGuidance $body }
             foreach ($match in [regex]::Matches($body,'\]\(([^)]+)\)')) {
                 $destination = [IO.Path]::GetFullPath($match.Groups[1].Value,[IO.Path]::GetDirectoryName($path))
                 $relative = [IO.Path]::GetRelativePath($root,$destination).Replace('\','/')

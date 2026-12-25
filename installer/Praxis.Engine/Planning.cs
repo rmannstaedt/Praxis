@@ -301,7 +301,7 @@ public sealed partial class Manager(Bundle kit)
             {
                 var source = path.StartsWith(AdapterLayout.ClaudePrefix,StringComparison.Ordinal)
                     ? AdapterLayout.CodexPrefix + path[AdapterLayout.ClaudePrefix.Length..] : path;
-                Require(Kit.Files.ContainsKey(source) || Kit.Data.Retired.Contains(source), $"Missing retirement for {path}.");
+                Require(Kit.AccountsForRemoval(source), $"Missing retirement for {path}.");
             }
             var target = action == Change.Unchanged ? current : hash == null ? null : layout.Contents[path];
             images.Add(new(path,current,target));
@@ -342,6 +342,9 @@ public sealed partial class Manager(Bundle kit)
         Require(!legacy.Names.Contains("ui-review") || package.Modules.Contains("ui"),
             "The project declaration omits UI review. Resolve the legacy UI workflow before adoption.");
         var next = Pin.Create(package,pinned ?? proposed);
+        // A newly selected entry can collide with an alias archived by an
+        // earlier release even when there is no file left in the checkout.
+        _ = RestorationPaths(next,adoption?.LegacyPaths ?? []);
         var (images,conflicts) = PlanPackageFiles(root,pinned,legacy,layout,moving,previous);
         if (legacy.Files.Count > 0)
         {
@@ -384,6 +387,15 @@ public sealed partial class Manager(Bundle kit)
             legacyPaths:legacy.Files.Count == 0 ? null : legacy.Files.Keys.ToArray(),routeProof:proof,guidanceHash:guidanceHash);
     }
 
+    private static List<string> RestorationPaths(Pin installed,string[] legacy)
+    {
+        var paths = installed.Files.Keys.Union(legacy,StringComparer.Ordinal).ToList();
+        if (legacy.Length != 0) paths.Add(LegacySkills.GuidancePath);
+        Require(paths.Distinct(StringComparer.OrdinalIgnoreCase).Count() == paths.Count,
+            "Ambiguous restoration destinations. Restore the original installation and reconcile casing first.");
+        return paths;
+    }
+
     // Restore only the active package and the displaced originals. A file retired by
     // an intermediate version may now belong to the project and must stay untouched.
     public Preview Uninstall(string folder)
@@ -401,10 +413,7 @@ public sealed partial class Manager(Bundle kit)
         var legacy = original.LegacyPaths ?? [];
         HashSet<string> conflicts = [];
         List<Image> images = [];
-        var paths = installed.Files.Keys.Union(legacy,StringComparer.Ordinal).ToList();
-        if (legacy.Length != 0) paths.Add(LegacySkills.GuidancePath);
-        Require(paths.Distinct(StringComparer.OrdinalIgnoreCase).Count() == paths.Count,
-            "Ambiguous restoration destinations. Reconcile casing first.");
+        var paths = RestorationPaths(installed,legacy);
         foreach (var path in paths.Append(LockPath))
         {
             var actual = Read(root,path);

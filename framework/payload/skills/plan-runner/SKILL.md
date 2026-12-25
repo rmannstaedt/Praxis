@@ -1,17 +1,28 @@
 ---
 name: plan-runner
-description: Execute, continue or resume authorised stages of an existing plan. Use to reconcile progress, resolve decisions, implement and verify changes, correct rejected work and close or pause with evidence.
+description: Execute or resume authorised stages of an existing plan. Gather known decisions before implementation, verify and review each stage, handle corrections and keep the plan and acceptance instructions current.
 ---
 
 # Execute an agreed plan
 
-Start with the [shared guidance](../../framework/start.md). Read this skill’s `references/project-guidance.md` if present and the applicable installed modules. Apply the [review policy](../../framework/policy.md) for scope, evidence, independence and corrections.
+Start with the [shared guidance](../../framework/start.md). If `references/project-guidance.md` exists, check its applicability and use the matching local instructions. Apply the [review policy](../../framework/policy.md) for scope, evidence, independence and corrections.
+
+## Supporting modules
+
+Recheck the applicable guides on resume and before each affected stage. Resolve the guides in the `modules/` directory beside the shared `start.md`. Apply every matching rule, including dependencies.
+
+- Read `ui.md` for user journeys, editing, visible outcomes or accessibility evidence. For Windows Presentation Foundation, also read `wpf.md` and `dotnet.md`.
+- Read `dotnet.md` for project builds, runtime contracts and test execution in managed projects.
+- Read `services.md` for process, job, service and retry verification. Use `durable-files.md` for staging, publishing, recovery and cleanup.
+- Read `database.md` for store access, migration rehearsal or transaction evidence. Add `sqlite.md` for SQLite and `sqlserver.md` for SQL Server wherever each is used.
+
+If a matching guide is absent, name the gap and the evidence still needed. Use available project guidance and keep unresolved obligations open.
 
 ## Authority and continuation
 
-Use `implementation-plan` or `refactor-planning` to create a plan. Running a plan covers its requested stages, implementation, review, verification, documentation and progress updates within the user's authority. Honour an explicit stage limit, wait, project restriction or approval condition. A plan can describe future work without authorising it. Obtain separate authority for committing, publishing, deploying, using paid services or operating on live data where required.
+Use `implementation-plan` or `refactor-planning` to create a plan. A request to run a plan authorises the requested stages, implementation, review, verification, documentation, follow-on skills and progress updates. This includes changes to behaviour, contracts, durable formats or safety rules specified by the accepted plan within the user’s authority. Honour an explicit stage limit, wait, project restriction or approval condition. A plan can describe future work without authorising it. Obtain separate authority for committing, publishing, deploying, using paid services or operating on live data where required.
 
-Execute one coherent stage at a time. Treat an informational review checkpoint as work for the agent. Review, verify, record and advance directly while the next authorised stage is ready. Respect a binding stop or an explicit user decision. Never manufacture an approval gate from a generic status field. Continue independent authorised work when a dependency blocks one part.
+Execute one coherent stage at a time. Treat an informational review checkpoint as work for the agent. Review, verify, record and advance directly while the next authorised stage is ready. Respect a binding stop or an explicit user decision. Never manufacture an approval gate from a generic status field. Continue in the same run until the requested scope is complete or every remaining stage is blocked. Continue independent authorised work when a dependency blocks one part.
 
 ## Select, validate, and resume the plan
 
@@ -30,6 +41,8 @@ On resume, use the durable plan, recorded decisions, verification results, and w
 
 ## Resolve known decisions before implementation
 
+Use `domain-analysis` for affected business decisions during preflight. Reuse confirmed answers, carry rule IDs and contrasting acceptance cases into stage verification, and include outstanding material choices in the single Decision Points request below. Respect an ended interview. Keep dependent work on hold and continue independent authorised work. Reopen only affected decisions when new evidence warrants it.
+
 At the start of each run, review every remaining stage in the requested scope, including its reviews and verification. Look through open questions, stated input requirements, assumptions, and conditional branches for choices the user needs to make. Include choices that affect only a later stage.
 
 Ask for a decision only when all three conditions hold.
@@ -40,7 +53,7 @@ Ask for a decision only when all three conditions hold.
 
 Material choices can affect product behavior, safety guarantees, architecture, public contracts, or durable data. Use the specified outcome when it is clear. Resolve routine implementation choices through engineering judgment and report consequential assumptions. Record previously answered questions as resolved in the plan, even if an old stage label still calls them open. Run available checks that can resolve a choice during preflight. For a foreseeable outcome that needs a user decision, ask what policy to apply if it occurs.
 
-Group known material questions into one **Decision Points** request early. Give the relevant stage, exact answer needed, meaningful options, consequences and a recommendation when supported. Record the answers in the plan. Start immediately on settled work. Hold only the work that depends on a missing decision.
+Ask all remaining required decisions together in one **Decision Points** request before implementing. For each, name the affected stage or outcome, give the meaningful options and any supported recommendation, explain the consequence, and specify the answer needed. Continue independent preparation while awaiting answers. Record the answers in the plan and start implementation once the required decisions are settled. If preflight finds no decisions to ask, start immediately.
 
 Identify any other foreseeable prerequisite the runner cannot supply, such as access to a test environment or a manual check expressly required before a later stage. Resolve what is available up front. Record any prerequisite that becomes actionable only after implementation generates the thing to inspect. Apply it only to the work that depends on it. Final post-completion user acceptance follows the rules below.
 
@@ -66,7 +79,11 @@ Run the follow-on skills the plan calls for. Route other substantial changes to 
 
 If a required review cannot run as planned, record why and check whether an authorized equivalent covers the requirement. Apply the unexpected-decision rule only if a finding genuinely requires an unresolved material choice.
 
-For behavior involving safety, persistence, migrations, services, endpoints, external processes, or UI state, exercise the affected behavior in addition to compiling the code. Create the relevant state, cross the real transition, and observe the outcome, including persisted state when applicable. For a state-leakage regression, edit and save one record, open another, check its untouched fields, and reopen it to check visible and persisted state. Repeat through another transition if the bug depends on reuse. Use source assertions as supplementary evidence.
+For behavior involving safety, persistence, migrations, services, endpoints, external processes, or UI state, exercise the affected behavior in addition to compiling the code. Create the relevant state, cross the real transition, and observe the outcome, including persisted state when applicable. For a state-leakage regression, edit and save one record, open another, check its untouched fields, discard without saving and reopen it to check visible and persisted state. Repeat through another transition if the bug depends on reuse. Use source assertions as supplementary evidence.
+
+Use the narrowest checks that cover the affected behaviour and complete any required integrated verification at closure. Compare unaffected controls alongside the changed records where relevant.
+
+If automation cannot exercise the decisive scenario, require the exact manual check. Specify the starting state, sequence, expected visible and persisted results, cleanup, responsible tester and evidence. Keep implementation, verification and release status separate. Packaging can proceed when authorised, but the result remains an unverified candidate until that check passes. A build or installer cannot establish the behavioural fix.
 
 ## Review the actual proposal
 
@@ -107,7 +124,7 @@ After each stage update the persistent plan with the following information.
 - Deviations, risks, assumptions, decisions, open questions, and the next stage or dependency.
 - Any changes to the final user test instructions.
 
-Record the tested revision, review references, outstanding blockers, verification duration when measured, rollback point and first safe resume action. Mark failed, skipped and unavailable checks explicitly. An authorised exception must state its scope, owner and remaining uncertainty. Preserve the actual result and every obligation the decision does not waive. Skip an unnecessary stage only with a documented reason supported by the plan or user.
+Record the tested revision, review references, outstanding blockers, verification duration when measured, rollback point and first safe resume action. For failed, skipped and unavailable checks, record the reason, remedy attempted, what remains unverified, impact and next action. Complete a stage only when its criteria pass or the user explicitly accepts the outstanding waivable work. Never count that acceptance as a passed check or waive a binding obligation. An authorised exception must state its scope, owner and remaining uncertainty. Preserve the actual result and every obligation the decision does not waive. Skip a stage only with user approval or when the plan records why the stage became unnecessary.
 
 Before resuming, check for drift since the last checkpoint. If a build passed before a contract changed, rerun affected checks. If a user completed part of the stage, verify that work and continue from the first unmet condition. Never infer completion from a checkbox alone.
 
@@ -137,3 +154,7 @@ check that is pending. When automated checks cover acceptance, identify what the
 - A migration choice was answered later in the conversation. Record the answer and check the implementation against it.
 - A mandatory test cannot run without a service. Diagnose the prerequisite and use permitted alternatives for partial evidence. Leave that test open and proceed with unrelated authorised work.
 - The user reserved installation acceptance before release. Finish authorised development verification, label the artifact a candidate and retain the user's test and release hold in the plan and handoff.
+- Stage 4 passes verification and has `Review stop: Yes`, `Automatic continuation: No at the review stop`, and `User input required before stage: No`. Record the review and start Stage 5.
+- Stage 2 has an unresolved behavior choice and Stage 7 has an unresolved deployment policy. Ask both questions in the same request before starting the first stage.
+- An unexpected recovery bug exposes two fixes with materially different user-visible outcomes. If prior decisions and the new evidence leave the desired outcome open, ask which outcome the user wants while completing independent checks.
+- A required test initially fails. Diagnose and fix the issue within scope, rerun the test, and continue once it passes.

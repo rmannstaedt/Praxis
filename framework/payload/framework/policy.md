@@ -4,7 +4,9 @@ This policy governs the three review skills and the runner. The executable route
 
 ## Scope
 
-**Strong default.** Use Focused for a bounded change, a named review or a correction. Inspect the proposal and affected behaviour across project boundaries. Trace the write or result through its contract, adapters and first consequential reader, then through changed decisions, recovery, persistence, projections and tests until the effect is bounded. An unchanged caller can be affected.
+**Interpret the request before selecting a scope.** An unqualified invocation of `architecture-review`, `code-review` or `ui-review` is a general audit of that discipline. Route it as `Diagnostic` with `generalRequest=true` and record the request as the reason for **Full**. Cover the entire solution in that discipline, including every relevant interface for a UI audit. An example, open file, screenshot, recent diff, prior review or emphasis such as “especially Settings” directs attention without reducing coverage.
+
+**Strong default.** Use Focused for an explicitly bounded assignment such as a named workflow, a review of a particular change, an implementation check or a correction. Inspect the proposal and affected behaviour across project boundaries. Trace the write or result through its contract, adapters and first consequential reader, then through changed decisions, recovery, persistence, projections and tests until the effect is bounded. An unchanged caller can be affected.
 
 **Hard requirement.** Full covers the whole solution in the requested discipline. Use it for an explicit Full request, a general solution audit, a binding stage or exact-final requirement, or demonstrably unbounded impact. Before any automatic escalation record the actual rule and source or the guarantee and why the affected behaviour cannot be bounded. File count, retries, rejection, a new reviewer, running every test or closing a plan alone never justify Full. Honour a user's Focused limit and record any outstanding obligation.
 
@@ -24,7 +26,7 @@ Start from the requested guarantee and the baseline. In a Focused review identif
 
 Distinguish observed failure, a defect established by a code path, a credible risk needing a check, sound behaviour and a missing prerequisite. Give reasons for material exclusions. Identify partial coverage explicitly. Separate source inspection, prior results, checks run on this proposal and environment-specific proof still needed. Do not invent findings or infer readiness from silence.
 
-Where the project has no scale, use these severity descriptions. Explain reachability, likelihood, affected users or data, recoverability and the cost of a wrong decision. Severity describes impact. Determine blocking status from the violated guarantee, binding obligations and available proof. Keep preferences advisory.
+Use the project's binding severity scale where defined. Otherwise apply the discipline-specific descriptions in the review skill, using the general descriptions below for cases they do not address. Preserve specific consequences such as an inaccessible core workflow even if a local scale uses different labels. Explain reachability, likelihood, affected users or data, recoverability and the cost of a wrong decision. Severity describes impact. Determine blocking status from the violated guarantee, binding obligations and available proof. Keep preferences advisory.
 
 | Severity | Typical consequence |
 | --- | --- |
@@ -33,7 +35,7 @@ Where the project has no scale, use these severity descriptions. Explain reachab
 | Medium | A bounded defect with a workable recovery, or a specific design or verification gap likely to cause regressions |
 | Low | Limited friction, local inconsistency or maintainability cost with a demonstrated effect |
 
-Lead with the most consequential finding. Group repeated symptoms under a common cause and list all affected paths. Explain the smallest safe change, trade-offs and the test that could disprove the finding. Give scope, rationale, evidence and residual risk even for a clean result. Keep details in the existing finding text or associated evidence when using structured output. Preserve the exchange format.
+For each finding cite its authority. Distinguish an integrity, safety or correctness invariant, a binding project decision, an engineering default and optional advice. Explain the cost of departing from a default, such as unclear ownership, brittle tests or a riskier change. Group findings by severity, with the most consequential first. Group repeated symptoms under a common cause and list all affected paths. Explain the smallest safe change, trade-offs and the test that could disprove the finding. Give scope, rationale, evidence and residual risk even for a clean result. Keep details in the existing finding text or associated evidence when using structured output. Preserve the exchange format.
 
 ## Evidence and correction
 

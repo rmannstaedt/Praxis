@@ -58,7 +58,7 @@ function Read-TrialSkills([string]$phase,[string]$inventoryRoot=$project) {
         $result=Receive-Local 2
         if (!$result.data -or $result.data[0].cwd -ne $project) {throw 'unexpected client working directory'}
         $skills=@($result.data[0].skills|Where-Object {$_.path.StartsWith("$inventoryRoot\",[StringComparison]::OrdinalIgnoreCase)})
-        if(@($skills | Where-Object { !$_.enabled }).Count -ne 0 -or $skills.Count -ne $codexCount -or ($codexCount -eq 8 -and (Compare-Object @($expected) @($skills.name)))){throw "Codex inventory differed at $phase"}
+        if(@($skills | Where-Object { !$_.enabled }).Count -ne 0 -or $skills.Count -ne $codexCount -or ($codexCount -eq $expected.Count -and (Compare-Object @($expected) @($skills.name)))){throw "Codex inventory differed at $phase"}
         if ($codexCount -eq 1 -and $skills[0].name -ne 'plan-runner'){throw 'Legacy Plan Runner missing'}
         "$phase | $($skills.Count) local skills | " + (($skills|Sort-Object name|ForEach-Object {$_.name+'='+[IO.Path]::GetRelativePath($project,$_.path)}) -join ', ')
     } finally {
@@ -89,7 +89,7 @@ function Read-ClaudeMarkers([string]$phase) {
             "No local result, status $($process.ExitCode), event types $($events.type -join ',')";$stderr.Result.Substring(0,[Math]::Min(230,$stderr.Result.Length));throw 'Claude initialization failed'
         }
         $commands=@($control[0].response.response.commands|Where-Object {$_.name -in $expected})
-        if($commands.Count -ne $claudeCount -or ($claudeCount -eq 8 -and (Compare-Object @($expected) @($commands.name)))){throw "Claude inventory differed at $phase"}
+        if($commands.Count -ne $claudeCount -or ($claudeCount -eq $expected.Count -and (Compare-Object @($expected) @($commands.name)))){throw "Claude inventory differed at $phase"}
         "$phase | $($commands.Count) matching commands | "+(($commands | ForEach-Object {$_.name}|Sort-Object)-join ', ')
     } finally { $process.Dispose() }
 }
@@ -156,22 +156,24 @@ throw 'Not interrupted'
 '@)
 $before=Get-TrialInventory
 $engine.Apply($engine.Plan($project))
-$expected=@(Get-ChildItem -LiteralPath "$project/.agents/skills" -Directory | ForEach-Object {$_.Name})
+$expected=@('architecture-review','code-review','documentation-refresh','handoff-generation',
+    'implementation-plan','plan-runner','refactor-planning','ui-review')
+if ([version]$kit.Version.Split('-')[0] -ge [version]'1.6.1') { $expected+='domain-analysis' }
 $codexState=Get-TrialInventory
-Test-TrialInventory 'adoption' 'codex' 8 0 $codexState
+Test-TrialInventory 'adoption' 'codex' $expected.Count 0 $codexState
 Test-InterruptedMove 'claude-code' $codexState
-Test-TrialInventory 'recovered Codex' 'codex' 8 0 $codexState
+Test-TrialInventory 'recovered Codex' 'codex' $expected.Count 0 $codexState
 $engine.Apply($engine.Move($project,'claude-code'))
 $claudeState=Get-TrialInventory
-Test-TrialInventory 'forward' 'claude-code' 0 8 $claudeState
+Test-TrialInventory 'forward' 'claude-code' 0 $expected.Count $claudeState
 Test-InterruptedMove 'codex' $claudeState
-Test-TrialInventory 'recovered Claude' 'claude-code' 0 8 $claudeState
+Test-TrialInventory 'recovered Claude' 'claude-code' 0 $expected.Count $claudeState
 $engine.Apply($engine.Move($project,'codex'))
-Test-TrialInventory 'return' 'codex' 8 0 $codexState
+Test-TrialInventory 'return' 'codex' $expected.Count 0 $codexState
 $engine.Apply($engine.Undo($project))
-Test-TrialInventory 'undo return' 'claude-code' 0 8 $claudeState
+Test-TrialInventory 'undo return' 'claude-code' 0 $expected.Count $claudeState
 $engine.Apply($engine.Undo($project))
-Test-TrialInventory 'undo forward' 'codex' 8 0 $codexState
+Test-TrialInventory 'undo forward' 'codex' $expected.Count 0 $codexState
 $engine.Apply($engine.Move($project,'claude-code'))
 $engine.Apply($engine.Uninstall($project))
 Test-TrialInventory 'uninstall' '' 1 0 $before

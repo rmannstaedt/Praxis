@@ -103,7 +103,7 @@ internal sealed record Pin(int SchemaVersion, Guid ProjectId, Guid AdoptionId, P
             pin.Requested.SequenceEqual(pin.Requested.Distinct().Order(StringComparer.Ordinal)) &&
             Bundle.BuiltIn.ResolveModules(pin.Requested).SequenceEqual(pin.Modules),"Unsupported version or module lock.");
         pin.Package.ValidateActivation();
-        var owners = Bundle.Baseline.Files
+        var owners = Bundle.LayoutFor(pin.FrameworkVersion).Files
             .Where(entry => entry.Module != null && pin.Modules.Contains(entry.Module)).Select(entry => AdapterLayout.Destination(entry.Path!,pin.Integration));
         if (pin.Integration == "claude-code")
         {

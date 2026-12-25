@@ -1,6 +1,8 @@
 # Recovering the eight Praxis skills
 
-The [1.6.0 authoring source](../framework/payload/skills/) combines working procedures from five development branches, the Windows standards pack and Praxis's review and correction rules. The framework remains the unit distributed by Manager. The [approved releases](../kits/index.json) and the separate skills used to work on Praxis have their own identities.
+This record describes the initial selection of source material. The [requirements comparison](Skill-Requirements.md) records the subsequent check against the standards pack, restored obligations and where each skill now directs the reader.
+
+The [framework authoring source](../framework/payload/skills/) combines working procedures from five development branches, the Windows standards pack and Praxis's review and correction rules. The framework remains the unit distributed by Manager. The [approved releases](../kits/index.json) and the separate skills used to work on Praxis have their own identities.
 
 ## What was compared
 
@@ -19,7 +21,7 @@ The 517 commits include 52 that changed skill material. The comparison covered *
 
 To repeat the search, run `git log <tip> --full-history -m --root --raw --no-renames --no-abbrev` in each checkout. Inspect both sides of moves and deletions. Include old `.ai/skills` files, `.agents/skills`, the Praxis `framework/payload/skills` source, `implementation-plan-runner`, both checklist names and companions. Exclude frozen kits, test fixtures, experiment copies, project plans and empty placeholders. Use `git cat-file blob <id>` for the original content and `git ls-tree -r <tip>` to check membership. Compare a skill together with the references available at that revision.
 
-The comparison pack is the unversioned folder `! Codex Development/csharp-dotnet-windows-standards-pack`. Its skill texts were compared directly, including the checklist and companion templates. The pack's twelve standards supplied checks for architecture, coding, domain integrity, databases, files, service workflows, trust boundaries, UI, presentation, tooling, testing and reviews. Paths, selected SDKs, machine configuration and local release rules belong to the adopting project.
+The Windows standards pack was a temporary comparison source. Its skill texts, checklist and companion templates were reviewed directly. Its twelve standards supplied checks for architecture, coding, domain integrity, databases, files, service workflows, trust boundaries, UI, presentation, tooling, testing and reviews. Praxis keeps the resulting guidance in its own versioned framework. Paths, selected SDKs, machine configuration and local release rules belong to the adopting project.
 
 ## Selection by skill
 
@@ -37,7 +39,7 @@ Prefer the version that makes an agent investigate the right failure, trace it t
 | [Refactor Planning](../framework/payload/skills/refactor-planning/SKILL.md) | `83dd01b` | `edf414d` | `6fee953` | `eaf05c0` | `a089500` | identical |
 | [UI Review](../framework/payload/skills/ui-review/SKILL.md) | `6468a1a` | `4e4523d` | `ff9fc69` | `593fd05` | `1c7ce10` | identical |
 
-Seven entries and the detailed checklist match the pack byte for byte. The pack runner corresponds to the earlier AegisSync `9f5f255` after normalising whitespace. The later runner in commit `cee5ee2` adds correction handling, precedence tests, verification cost and recovery from a failed closure.
+Seven AegisSync entries and the detailed checklist matched the temporary pack byte for byte. Its runner matched the earlier AegisSync `9f5f255` after normalising whitespace. The later runner in commit `cee5ee2` adds correction handling, precedence tests, verification cost and recovery from a failed closure.
 
 ## Editorial decisions
 

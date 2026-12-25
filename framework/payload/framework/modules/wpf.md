@@ -8,7 +8,7 @@ Apply the [editor transition](ui.md) to a reused view. Exercise Enter in a text 
 
 ## WPF/MVVM Checks
 
-Trace the following through the running view where permitted.
+Apply all these checks when project or source evidence identifies WPF. Inspect the wiring even without desktop access. Confirm the results through the running view where permitted. A missing runtime check stays visible.
 
 - MVVM boundaries are respected.
 - ViewModels own UI state, commands, validation state, filters, selection, and display models.
@@ -22,7 +22,7 @@ Trace the following through the running view where permitted.
 - Programmatic model loading, record navigation, window reuse, and window reopening cannot execute an edit path or make the form dirty without user input.
 - Deferred dispatcher callbacks are cancelled, versioned, or identity-guarded so work scheduled for an old record cannot mutate the current one.
 - `INotifyPropertyChanged`, `INotifyCollectionChanged`, commands, validation, and dispatcher/threading behavior are correct.
-- Collection updates occur on the correct thread or through safe synchronization.
+- Collection and property notifications occur on the appropriate thread. Check dispatcher use and any explicit collection synchronisation.
 - Command availability updates when state changes.
 - Cancellation, progress, and disabled reasons are visible.
 - Styles/templates/resources do not create brittle visual coupling or inaccessible controls.

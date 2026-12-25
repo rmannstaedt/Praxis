@@ -68,7 +68,11 @@ function Get-PraxisLayout($Catalog) {
         }
     }
     $null = Resolve-PraxisModules $Catalog @($Catalog.modules.Keys)
-    if ($skills.Count -ne 8 -or $skills['code-review'] -cne 'core' -or $skills['ui-review'] -cne 'ui') {
+    $core = @('architecture-review','code-review','documentation-refresh','handoff-generation',
+        'implementation-plan','plan-runner','refactor-planning')
+    if ([version]$Catalog.frameworkVersion.Split('-')[0] -ge [version]'1.6.1') { $core += 'domain-analysis' }
+    if ($skills.Count -ne ($core.Count + 1) -or $skills['ui-review'] -cne 'ui' -or
+        ($Catalog.modules.core.skills -join ',') -cne ($core -join ',')) {
         throw 'Incomplete skill set'
     }
     $checklist = 'skills/code-review/references/code-review-checks.md'

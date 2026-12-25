@@ -40,6 +40,31 @@ public sealed class Bundle
 
     // Only the reviewed destination and source pairs can become managed files.
     internal static readonly Manifest Baseline = Decode<Manifest>(Resource("manifest.json"));
+    internal const string DomainSkill = "domain-analysis";
+    private const string DomainEntry = "skills/" + DomainSkill + "/SKILL.md";
+    private static readonly Manifest DomainLayout = WithDomainSkill(Baseline);
+
+    // A layout specifies permitted paths and module membership. The selected
+    // manifest supplies the content hashes, except for the installer contract.
+    private static Manifest WithDomainSkill(Manifest original)
+    {
+        var core = original.Modules["core"];
+        return original with
+        {
+            Modules = new(original.Modules) { ["core"] = core with { Skills = [..core.Skills,DomainSkill] } },
+            Files = [..original.Files,new("framework/payload/" + DomainEntry,"core",".agents/" + DomainEntry,"")]
+        };
+    }
+
+    internal static Manifest LayoutFor(string version) =>
+        CompareVersions(version,"1.6.1-alpha.0") >= 0 ? DomainLayout : Baseline;
+
+    // A downgrade can predate a path. Explicit retirements remain mandatory
+    // for paths belonging to the target release's layout.
+    internal bool AccountsForRemoval(string source) =>
+        Files.ContainsKey(source) || Data.Retired.Contains(source) ||
+        (source == ".agents/" + DomainEntry && LayoutFor(Version) == Baseline);
+
     internal static readonly Dictionary<string,Entry> Owners = Baseline.Files
         .Where(e => e.Path != null).ToDictionary(e => e.Path!, StringComparer.Ordinal);
 
@@ -62,7 +87,7 @@ public sealed class Bundle
         Require(Data.Retired.Distinct().Count() == Data.Retired.Length &&
                 Data.Retired.All(p => Owners.TryGetValue(p, out var item) && item.Module != "core"),
                 "Invalid retirement or attempted retirement of a core file.");
-        var layout = Baseline;
+        var layout = LayoutFor(Version);
         var expected = layout.Files.Where(e => e.Path == null || !Data.Retired.Contains(e.Path))
             .ToDictionary(e => e.Source);
         foreach (var entry in Data.Files)

@@ -6,6 +6,14 @@ For complexity, inspect the effective CA1502 threshold and build severity where 
 
 **Strong default.** Check service lifetimes, deterministic disposal, cancellation propagation and exception observation across async boundaries. Avoid blocking on tasks in a context that must resume them. Distinguish an absent value from an enum default. Make culture, time zone and equality semantics explicit at durable boundaries. Check public XML documentation against return values, cancellation, exceptions and ownership. Exercise a clean build with the intended generators and package versions. Use compiled dependency checks where available.
 
+## Checks for every C# review
+
+Check that comments explain the reason for non-obvious invariants, safety decisions, framework pitfalls and architectural boundaries. Flag stale or misleading explanations and avoid narrating obvious code. Public contracts should have concise XML documentation for non-obvious, safety-relevant or durable guarantees and guarantees relied on by other layers. Verify that every promise matches the implementation.
+
+In every C# review apply **Comments and XML Documentation** in the installed Code Review skill's `references/code-review-checks.md`. Inspect both inaccurate statements and missing explanations, including contracts callers see in IntelliSense or generated API documentation. Trace the public signature through callers, exceptions, cancellation, effects and ownership. Cite the affected symbol and consequence. Where the project requires type headers, check their accuracy and coverage, including authored migrations, nested types and test helpers as applicable.
+
+Check `HttpClient` lifetime and connection reuse against the project's conventions. Exercise cancellation, timeouts and repeated requests. Check for per-request socket exhaustion.
+
 ## C#/.NET-Specific Checks
 
 Look for these failure modes.
@@ -34,6 +42,6 @@ For async APIs, inspect both synchronous completion and delayed continuations. C
 
 ## Data access and tests when applicable
 
-For EF Core, trace the lifetime and concurrency of each context, tracking mode, identity resolution, loading strategy, transaction ownership and the point a query materialises. Inspect generated SQL and migration operations. Compare the tracked entity with a fresh query from a different context. Test a concurrency conflict, cancellation and a failed save on the project's provider. Check retries around external side effects.
+For EF Core, compare entity keys, required references, nullability and defaults with domain types, transfer objects, migrations, generated artifacts and tests. Verify tracking versus no-tracking deliberately. Trace the lifetime and concurrency of each context, tracking mode, identity resolution, loading strategy, transaction ownership and the point a query materialises. Inspect generated SQL and migration operations. Compare the tracked entity with a fresh query from a different context. Test a concurrency conflict, cancellation and a failed save on the project's provider. Check retries around external side effects.
 
 For xUnit or the selected runner, confirm test discovery under the actual SDK, filters, framework targets and build configuration. Inspect shared fixtures and parallel collections for hidden order dependence. Await async assertions, dispose fixtures on failure and use unique temporary resources. Ensure a test fails for the intended defect even when run alone.

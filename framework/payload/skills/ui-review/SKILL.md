@@ -1,17 +1,51 @@
 ---
 name: ui-review
-description: Review user journeys, controls, visual layout, accessibility, editing, state leakage and interaction safety. Use for a UI audit, a redesigned workflow or a suspected interface regression.
+description: Review the entire UI by default for usability, visual design, accessibility, interaction, truthful state, safety, responsiveness and implementation on any UI stack. Follow explicit limits and bounded change assignments.
 ---
 
-# Review a user journey
+# Review the user interface
 
-Start with the [shared guidance](../../framework/start.md). Read this skill’s `references/project-guidance.md` if present and the applicable installed modules. Apply the [review policy](../../framework/policy.md) for scope, evidence, independence and corrections.
+Start with the [shared guidance](../../framework/start.md). If `references/project-guidance.md` exists, check its applicability and use the matching local instructions. Apply the [review policy](../../framework/policy.md) for scope, evidence, independence and corrections.
 
-Use the [UI module](../../framework/modules/ui.md) and selected platform guidance. Remain read-only. Establish the user, intended task, relevant design decisions, supported environments, permissions and constraints. For a mock-up identify assumptions requiring a running implementation. For a change compare the prior journey with the proposed one.
+Remain read-only unless explicitly asked for fixes. An independent reviewer reports findings to the implementer. Review any UI stack for clarity, trust, truthful state, accessibility, safe interaction, recovery, maintainability and performance.
 
-For Focused, cover the named journey, affected shared controls, ways in and out and downstream effects. For Full, cover all surfaces, workflows and supported variants. Inspect source, binding or event wiring, assets, design guidance, tests and permitted runtime evidence.
+## Purpose and triggers
+
+For each important state, can a user explain the following?
+
+- What am I looking at and what is the system doing now?
+- What can I safely do, and what will happen if I proceed?
+- What has already happened and what needs my attention?
+- What failed, was cancelled, was skipped, finished only partly or still needs verification?
+
+Use this skill on request and for changes to screens, windows, navigation, dialogs, forms, grids, lists, menus, detail panes, settings or notifications. Include indirect changes to commands, view models, bindings, selection, filtering, sorting, validation, progress aggregation, permissions, service availability, retry and cancellation. Review accessibility, keyboard use, focus, high contrast, text scaling, localisation and screen reader behaviour.
+
+Include templates, resources, styles, converters, dispatcher work, markup, code behind and UI automation. Check deletion, overwrite, export, permission changes, changes of target, tenant, account or environment and transfers across trust boundaries. A backend change warrants UI review when it affects what the user sees, understands or can do.
+
+## Supporting modules
+
+Identify the UI framework from the profile, project definitions, actual source, bindings and registrations. Inspect each stack in a mixed project. Resolve the guides in the `modules/` directory beside the shared `start.md`. Apply every matching rule, including dependencies.
+
+- Read [`ui.md`](../../framework/modules/ui.md) for every journey, including visual, keyboard and accessibility checks. For Windows Presentation Foundation, also read `wpf.md` and `dotnet.md`.
+- Read `dotnet.md` for managed models, command lifetimes, asynchronous work or runtime tests in managed projects.
+- Read `services.md` for status, delays, worker progress or cancellation driven by a service. Use `durable-files.md` for import, file selection, publishing, restore or progress based on files.
+- Read `database.md` for editing, refresh or confirmation that depends on stored records. Add `sqlite.md` for SQLite and `sqlserver.md` for SQL Server wherever each is used.
+
+If a matching guide is absent, name the gap and the evidence still needed. Use available project guidance and keep unresolved obligations open.
+
+## Inputs and scope
+
+Read the UI requirements, design references, accessibility standards, project conventions and relevant Git changes. Establish the user, task, expected outcome, supported environments, permissions and constraints. Inspect screens, commands, state, services, resources and tests. For a mock-up identify assumptions requiring a running implementation. For a change compare the previous journey with the proposed one.
+
+**Full by default for a general review.** An unqualified request or invocation covers the entire user interface, all workflows, states and supported variants and all applicable aspects. “Review the UI, with extra attention to Settings” still requires Full. A recent diff, prior report, open file, screenshot or highlighted concern can guide the order and depth of checks. None alone narrows the assignment.
+
+**Focused for a bounded assignment.** “Review only keyboard navigation in Settings” limits the assessment to that scope and the connected behaviour needed to judge it. Apply the review policy for implementation checks, corrections, explicit limits and binding obligations. Record the scope and reason. Choose test breadth independently.
+
+For Focused, include shared controls, ways in and out, command and binding paths and downstream effects. Inspect the available source, assets and permitted runtime evidence in either scope.
 
 ## Review procedure
+
+When a label, permission or transition expresses a business decision, use `domain-analysis` to identify the applicable rule and vocabulary for this context. Exercise the confirmed example and counterexample. Compare what users see, can do and can recover with the actual outcome. Flag disputed meanings separately from observed defects.
 
 1. **Inventory the UI in scope.** Identify screens, windows, tabs, dialogs, overlays, menus, notifications, shared
    controls, and entry and exit paths. Map the workflows, reachable states, and variants across supported platforms,
@@ -84,7 +118,7 @@ For a suspected unintended edit, enumerate every writer including validation, fo
 
 ## Safety-Critical UI Checks
 
-Apply these checks to irreversible, privileged, sensitive, financial or data-moving workflows.
+Apply these checks to destructive, irreversible, privileged, privacy-sensitive, security-sensitive, financial, file-sensitive or data-moving workflows. Include deletion, overwrite, export, permission changes and trust boundary crossings.
 
 - Action scope, count, affected object, account/environment/tenant/destination, and consequence are visible before action.
 - Confirmation text names the actual action and object rather than only asking "Are you sure?".
@@ -108,10 +142,30 @@ Match each claim to evidence at the right level.
 - Visual/screenshot/manual checks for layout, blank waiting states, clipping, overflow, focus, keyboard operation, high contrast, localization/text expansion, and accessibility risk.
 - Cancellation, repeated runs, refresh, selection changes, and interrupted work.
 
-Respect desktop availability, live-data restrictions and explicit permission. Use disposable fixtures. When automation fails, distinguish a test setup problem from a product defect by checking the active surface, focus, window state, timing and outcome. Keep only safe, relevant evidence.
+Respect desktop availability, live-data restrictions and explicit permission. Use disposable fixtures. When automation fails, distinguish a test setup problem from a product defect by checking the active surface, focus, window state, timing and outcome. Record the active window and visible state. Retain a screenshot and relevant process logs when practical and safe to share. Redact private data and record any evidence gap.
 
-If interaction is unavailable or automation cannot prove the sequence, provide a precise manual scenario with prerequisites, actions, expected visible and saved values, cleanup and what remains unverified. Keep any required acceptance test open. A build or static binding check cannot establish user-visible behaviour.
+For state leakage or unintended edits, the minimum regression is the complete A → B save, switch, inspect, discard and reopen sequence above. Verify the untouched fields before interacting with B and again after reopening. Check both visible values and stored records. Add transitions for shared controls, reused lists and late selection changes. Demonstrate that automatic updates cannot stand in for user intent.
+
+**If reliable automation does not cover that lifecycle, record a mandatory manual acceptance test.** Specify the environment, harmless records, exact actions, expected visible and persisted values, cleanup and evidence. Keep the affected acceptance open until the test passes. If interaction is unavailable, state the blocker and preserve the scenario. Compilation, markup inspection and isolated binding assertions cannot prove the user-visible fix. Record other unverified interactions and their required checks separately.
+
+## Severity
+
+Apply the project’s binding scale when defined. Otherwise use these discipline-specific levels. Cite the source and authority of each rule, weigh impact and likelihood, and distinguish blockers from optional improvements.
+
+- **Critical.** UI can cause likely data loss, security/privacy exposure, destructive action confusion, false success, or inaccessible core workflow.
+- **High.** UI can mislead users about state, risk, scope, failure, progress, verification, authorization, or command consequences. Serious MVVM boundary violation. Severe responsiveness/accessibility issue.
+- **Medium.** Maintainability, clarity, testability, accessibility, layout, state stability, command discoverability, or workflow recovery issue that should be addressed soon.
+- **Low.** Minor polish, wording, spacing, naming, or consistency issue that does not currently threaten clarity, accessibility, safety, or maintainability.
+
+Do not inflate cosmetic issues. A different visual arrangement alone cannot block a clear, accessible, consistent interface that fits the workflow.
 
 ## Report
 
-Lead with findings and evidence under the policy. Include the affected journey and users, environment, starting state, shortest action sequence, expected and observed result, consequence, smallest correction and regression test. Identify any problem with the underlying state owner. Separate measured usability or accessibility failures from optional design suggestions. Report sound areas, coverage limits and outstanding runtime checks even when the source review is clean.
+1. Give the reviewed baseline, scope and reason, coverage status and overall UI verdict supported by the evidence.
+2. Group findings by severity. For each, include a stable ID, screen or symbol, affected users, environment, starting state, shortest action sequence, expected and actual result, evidence, impact, smallest safe correction and regression test.
+3. Classify each finding by state, accessibility, layout, wording, presentation or MVVM responsibility, performance, safety or test coverage. Identify any underlying ownership defect.
+4. Account for the inventory and applicable aspects, including sound areas and reasons for exclusions. Group related entries only where coverage stays clear.
+5. Name unreviewed surfaces, states, variants and aspects with blockers and the evidence needed to finish.
+6. Separate inspected sources, prior tests, checks run, runtime gaps and outstanding acceptance scenarios.
+7. Say whether `code-review`, `architecture-review`, `refactor-planning` and `documentation-refresh` are warranted and why. Include open questions.
+8. When no important issue was found, say so for the assessed scope and include coverage and verification limits.

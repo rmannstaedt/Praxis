@@ -1,6 +1,6 @@
 ---
 name: architecture-review
-description: Review a design or implementation for misplaced responsibilities, dependency violations, conflicting sources of truth and gaps in recovery. Use for architecture audits, changes across components, or proposals to split or merge them.
+description: Review architecture, ownership, layering, dependencies, runtime topology, drift and change safety. Audit the entire solution by default for a general request. Trace affected boundaries for a bounded change or correction.
 ---
 
 # Review architecture
@@ -9,9 +9,48 @@ For each important operation, establish **who decides, who acts, which state cou
 
 For example, a user cancels a scheduled delivery. The screen says "Cancelled". Can a worker that already queued the delivery still send it? Trace where cancellation takes effect, what the worker reads before sending and what the user was promised. If the contract permits an in-flight delivery, check that the result communicates that limit.
 
+## Purpose and triggers
+
+Assess whether the system is understandable, coherent, safe, testable, efficient at its expected workload and practical to change. Identify strengths, misplaced policy, unclear ownership and drift. Examine accumulated decisions as well as a proposed design. Use architecture review in these situations.
+
+- After a major feature has been added.
+- After several changes may have caused design drift.
+- Before implementing a feature that crosses layers, projects, runtimes, services, workers, databases, or UI surfaces.
+- When ownership is unclear between Domain/Core, Application, Infrastructure, Presentation, CLI, service, worker, job, controller, handler, repository, adapter, database, or external integration code.
+- When a class, service, worker, repository, ViewModel, controller, handler, job, adapter, projector, presenter, or code-behind file is becoming large or difficult to reason about.
+- When business logic may be leaking into UI, infrastructure, persistence, transport, or host code.
+- When infrastructure or framework concerns may be leaking into Domain/Core or Application code.
+- When runtime topology, deployment boundaries, IPC, local/remote execution, background processing, or trust boundaries may be unclear.
+- When safety, verification, finalization, retry, resume, cancellation, idempotency, or recovery behavior crosses multiple components.
+- When a code review identifies structural friction larger than a local code issue.
+- Before running `refactor-planning` for a broad structural change.
+
+Use normal verification or `code-review` for small local edits, bugs, implementation contracts, local design and test gaps. Use this review for structural causes and their effects across boundaries.
+
 ## Establish the review boundary
 
-Remain read-only. Start with the [shared guidance](../../framework/start.md), the optional `references/project-guidance.md`, the [engineering standards](../../framework/standards.md) and applicable technology guidance. Apply the [review policy](../../framework/policy.md) for scope, verification, independent review and corrections.
+Remain read-only. Start with the [shared guidance](../../framework/start.md), any applicable local instructions in `references/project-guidance.md`, the [engineering standards](../../framework/standards.md) and applicable technology guidance. Apply the [review policy](../../framework/policy.md) for scope, verification, independent review and corrections.
+
+## Supporting modules
+
+Check boundaries against actual and intended deployments. Resolve the guides in the `modules/` directory beside the shared `start.md`. Apply every matching rule, including dependencies.
+
+- Read `ui.md` for presentation ownership, shared controls and state. For Windows Presentation Foundation, also read `wpf.md` and `dotnet.md`.
+- Read `dotnet.md` for assembly dependencies, composition, lifetimes and runtime contracts in managed projects.
+- Read `services.md` for hosts, queues, workers, IPC or remote trust boundaries. Use `durable-files.md` for publication, recovery and file ownership.
+- Read `database.md` for authoritative records, transaction ownership and migrations. Add `sqlite.md` for SQLite and `sqlserver.md` for SQL Server wherever each is used.
+
+If a matching guide is absent, name the gap and the evidence still needed. Use available project guidance and keep unresolved obligations open.
+
+## Inputs and scope
+
+Before endorsing a design, run `domain-analysis` for the business decisions it affects. Cite confirmed rules and contrasting cases. In a domain-aware project verify the ubiquitous language, bounded contexts, ownership and translations, including callers that may erase a distinction. Challenge tactical patterns against a simpler option. Separate a conflict with confirmed intent from an unanswered policy question. Report the consequences and hold only conclusions that depend on the missing answer. Keep the review read-only.
+
+Inspect solution and project definitions, source, composition roots, runtime wiring, deployments and tests. Compare Git history with authoritative documentation, decisions and standards to separate intended design, earlier verified behaviour and current implementation.
+
+**Full by default for a general review.** An unqualified request or invocation covers the entire solution and all applicable aspects. “Review the architecture, with particular attention to worker startup” still requires Full. A recent diff, prior report, open file, screenshot or highlighted concern can guide the order and depth of checks. None alone narrows the assignment.
+
+**Focused for a bounded assignment.** “Review only the worker startup and recovery design” limits the assessment to that scope and the connected behaviour needed to judge it. Apply the review policy for implementation checks, corrections, explicit limits and binding obligations. Record the scope and reason. Choose test breadth independently.
 
 - **Focused** — Start from the named concern or change. Follow each affected contract through all relevant callers, alternative entry points and downstream decisions, including unchanged code. Explain where the effect ends.
 - **Full** — Inventory the whole solution, including components, entry points, runtime roles, deployment modes, stores and external systems. Cover every significant workflow and applicable check below. Track coverage across passes and identify any gaps before giving a verdict.
@@ -220,7 +259,7 @@ For file-sensitive, content-sensitive, security-sensitive, remote-execution, bac
 
 ## Workflow and safety checks
 
-For staged, long-running, destructive or safety-sensitive work, trace each transition.
+For staged, durable, long-running, destructive or safety-sensitive workflows, trace each transition. Include a short, single-step save whenever it changes durable state.
 
 - Workflow stages are explicit.
 - Each changed durable artifact has a producer, consumers, and an owner for publication, recovery, and cleanup.
@@ -302,15 +341,31 @@ Distinguish these explanations for a mismatch.
 
 If documentation claims guarantees that code does not enforce, report that clearly. If the architecture is acceptable but documentation is stale, recommend `documentation-refresh`.
 
+## Severity
+
+Apply the project’s binding scale when defined. Otherwise use these discipline-specific levels. Cite the source and authority of each rule, weigh impact and likelihood, and distinguish blockers from optional improvements.
+
+- **Critical.** Architecture permits or causes likely data loss, corruption, false success, unsafe destructive behavior, serious security/trust-boundary failure, severe dependency-direction failure that invalidates core guarantees, or financial/audit state being attached to the wrong durable entity.
+- **High.** Significant boundary violation, misplaced policy ownership, unsafe runtime topology, serious workflow/safety drift, or structural issue likely to block near-term change.
+- **Medium.** Maintainability concern, unclear ownership, responsibility accumulation, weak abstraction, testability problem, or drift that should be planned before it becomes costly.
+- **Low.** Minor naming, organization, documentation, or clarity issue that does not currently threaten correctness or change safety.
+
+Weak identity in financial, tax, invoice, payment, receipt, credit, audit or finalisation paths is normally Critical. Keep stable source identities alongside historical snapshots. Apply state through the correct reference even when descriptive values collide. Stale state used for financial, audit, access, destructive or external decisions normally warrants Critical or High. Identify the authoritative writer, require the promised state before success and exercise an immediate downstream read. A later cleanup cannot replace a required write.
+
 ## Verification
 
 Trace each material claim to concrete projects, registrations, interfaces, call sites, tests and configuration. Find what would detect a forbidden reference, a bypassed invariant or a broken substitute. For missing enforcement, suggest an executable check at the responsible boundary. Separately identify the configurations and deployment modes that still require proof. A successful single-process test covers only the conditions it exercised.
 
 Group symptoms by root cause. Distinguish a local implementation defect from a broken architectural boundary. Route detailed bug review to `code-review` and a justified structural change to `refactor-planning`. Preserve accepted behaviour and recommend staged, reversible changes where needed.
 
+When the user requests builds or tests and the environment permits, run the applicable checks. Separate source evidence, prior results, checks run successfully and unavailable proof. Name the scenario needed to close each gap, including separate-machine behaviour where relevant. Report failures and skips. Never claim a pass from inspection alone.
+
 ## Report the result
 
 - Lead with findings in order of consequence. For each, give its stable ID, the governing rule, the actual path with source locations, a triggering scenario, the affected consumer and the observable impact. Propose the smallest correction and a check that distinguishes it from the failing behaviour.
-- Include a concise map of responsibilities and dependencies. Show where the design holds as well as where it breaks. Distinguish demonstrated defects, missing evidence and optional improvements. A folder name, method count or preferred pattern alone cannot establish a violation.
+- Include a concise map of responsibilities and dependencies. Show where the design holds as well as where it breaks. Distinguish demonstrated defects, suspected risks, missing evidence and optional improvements. Never invent issues to fill the report. A folder name, method count or preferred pattern alone cannot establish a violation.
 - State the scope, evidence inspected, checks actually run and outstanding verification. Explain any unexamined area and limit the conclusion accordingly. On correction, account for prior blockers and coverage under the review policy.
 - Resolve routine engineering questions from the evidence. Refer material trade-offs to the project owner with options and consequences.
+- Give the reviewed baseline, scope, coverage status and overall verdict. State the architectural strengths. Group findings by severity. Identify each as needing documentation, local code review, refactor planning or immediate repair.
+- Account for every component and area in scope. Include reasons for exclusions, blockers, the authoritative write/read matrix for high-risk workflows and mismatches between documentation and code.
+- State whether `code-review`, `refactor-planning` and `documentation-refresh` are warranted. Include open questions and next steps. Avoid speculative abstractions. Justify any broad redesign with concrete evidence. Leave files, organisation and behaviour intact unless implementation is explicitly authorised.
