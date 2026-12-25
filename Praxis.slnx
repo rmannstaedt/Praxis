@@ -1,174 +1,81 @@
 <Solution>
-  <Folder Name="/Installer/">
-    <File Path="installer/README.md" />
-    <File Path="installer/Directory.Build.props" />
-    <Project Path="installer/Praxis.Engine/Praxis.Engine.csproj" />
-    <Project Path="installer/Praxis.Installer/Praxis.Installer.csproj" />
-    <Project Path="installer/Praxis.Tests/Praxis.Tests.csproj" />
+  <Folder Name="/src/">
+    <Project Path="src/Praxis.Engine/Praxis.Engine.csproj" />
+    <Project Path="src/Praxis.Manager/Praxis.Manager.csproj" />
   </Folder>
-  <Folder Name="/Start here/">
+  <Folder Name="/tests/">
+    <Project Path="tests/Praxis.Tests/Praxis.Tests.csproj" />
+    <Project Path="tests/Praxis.Trials/Praxis.Trials.csproj" />
+  </Folder>
+  <Folder Name="/build/">
+    <Project Path="build/Praxis.Build/Praxis.Build.csproj" />
+    <File Path="setup/Package.targets" />
+    <File Path="setup/Praxis.Manager.iss" />
+    <File Path="Directory.Build.props" />
+    <File Path="CodeMetricsConfig.txt" />
+    <File Path=".editorconfig" />
+  </Folder>
+  <Folder Name="/framework/">
+    <File Path="framework/catalog.json" />
+    <File Path="kits/index.json" />
+  </Folder>
+  <Folder Name="/framework/guidance/">
+    <File Path="framework/guidance/project.schema.json" />
+    <File Path="framework/guidance/review.schema.json" />
+    <File Path="framework/guidance/start.md" />
+    <File Path="framework/guidance/policy.md" />
+    <File Path="framework/guidance/standards.md" />
+  </Folder>
+  <Folder Name="/framework/guidance/modules/">
+    <File Path="framework/guidance/modules/database.md" />
+    <File Path="framework/guidance/modules/dotnet.md" />
+    <File Path="framework/guidance/modules/durable-files.md" />
+    <File Path="framework/guidance/modules/services.md" />
+    <File Path="framework/guidance/modules/sqlite.md" />
+    <File Path="framework/guidance/modules/sqlserver.md" />
+    <File Path="framework/guidance/modules/ui.md" />
+    <File Path="framework/guidance/modules/wpf.md" />
+  </Folder>
+  <Folder Name="/framework/skills/" />
+  <Folder Name="/framework/skills/architecture-review/">
+    <File Path="framework/skills/architecture-review/SKILL.md" />
+  </Folder>
+  <Folder Name="/framework/skills/code-review/">
+    <File Path="framework/skills/code-review/SKILL.md" />
+    <File Path="framework/skills/code-review/references/code-review-checks.md" />
+  </Folder>
+  <Folder Name="/framework/skills/documentation-refresh/">
+    <File Path="framework/skills/documentation-refresh/SKILL.md" />
+  </Folder>
+  <Folder Name="/framework/skills/domain-analysis/">
+    <File Path="framework/skills/domain-analysis/SKILL.md" />
+  </Folder>
+  <Folder Name="/framework/skills/handoff-generation/">
+    <File Path="framework/skills/handoff-generation/SKILL.md" />
+  </Folder>
+  <Folder Name="/framework/skills/implementation-plan/">
+    <File Path="framework/skills/implementation-plan/SKILL.md" />
+  </Folder>
+  <Folder Name="/framework/skills/plan-runner/">
+    <File Path="framework/skills/plan-runner/SKILL.md" />
+  </Folder>
+  <Folder Name="/framework/skills/refactor-planning/">
+    <File Path="framework/skills/refactor-planning/SKILL.md" />
+  </Folder>
+  <Folder Name="/framework/skills/ui-review/">
+    <File Path="framework/skills/ui-review/SKILL.md" />
+  </Folder>
+  <Folder Name="/docs/">
+    <File Path="docs/Verification.md" />
+    <File Path="docs/contracts/Installation.md" />
     <File Path="README.md" />
-    <File Path="LICENSE" />
-    <File Path="Praxis-Handover.md" />
-    <File Path="Praxis-Start.txt" />
     <File Path="AGENTS.md" />
-  </Folder>
-  <Folder Name="/Development pin/">
-    <File Path=".agents/project-profile.md" />
-    <File Path=".agents/framework.json" />
-    <File Path=".agents/framework.lock.json" />
-    <File Path=".agents/framework/start.md" />
-    <File Path=".agents/framework/policy.md" />
-    <File Path="tools/project/Verify-Praxis.ps1" />
-  </Folder>
-  <Folder Name="/Reviews/">
-    <File Path="docs/reviews/004-architecture.md" />
-    <File Path="docs/reviews/004-code.md" />
-  </Folder>
-  <Folder Name="/Publications/">
-    <File Path="docs/publications/Praxis-Engineering-Case-Study.md" />
-    <File Path="docs/publications/Praxis-Engineering-Case-Study.pdf" />
-    <File Path="docs/publications/Praxis-Engineering-Case-Study.docx" />
-    <File Path="docs/publications/Praxis-Product-Brochure.pdf" />
-    <File Path="docs/publications/Praxis-Product-Brochure.docx" />
-    <File Path="docs/publications/Praxis-User-Manual.pdf" />
-    <File Path="docs/publications/Praxis-User-Manual.docx" />
-    <File Path="docs/publications/Praxis-Administrators-Guide.pdf" />
-    <File Path="docs/publications/Praxis-Administrators-Guide.docx" />
-  </Folder>
-  <Folder Name="/Implementation plans/">
-    <File Path=".agents/implementation-plans/active/001-praxis-pilot.md" />
-    <File Path=".agents/implementation-plans/active/002-historical-review.md" />
-    <File Path=".agents/implementation-plans/active/003-praxis-shared-framework.md" />
-    <File Path=".agents/implementation-plans/active/004-praxis-manager.md" />
-  </Folder>
-  <Folder Name="/Design and sources/">
-    <File Path="docs/Praxis-Origins.md" />
-    <File Path="docs/Engineering-Framework-Implementation.md" />
-    <File Path="docs/AegisSync-Review-Transfer.md" />
-    <File Path="docs/Source-Comparison.md" />
-    <File Path="docs/Pilot-Reconciliation.md" />
+    <File Path="docs/Manager.md" />
     <File Path="docs/Shared-Source.md" />
-  </Folder>
-  <Folder Name="/Pilot data/">
-    <File Path="docs/Engineering-Framework-Pilot.json" />
-  </Folder>
-  <Folder Name="/Pilot data/1.0.0/">
-    <File Path="fixtures/1.0.0/manifest.json" />
-    <File Path="fixtures/1.0.0/plan-runner.md" />
-    <File Path="fixtures/1.0.0/checks.md" />
-  </Folder>
-  <Folder Name="/Pilot data/1.1.0/">
-    <File Path="fixtures/1.1.0/manifest.json" />
-    <File Path="fixtures/1.1.0/plan-runner.md" />
-    <File Path="fixtures/1.1.0/verification.md" />
-    <File Path="fixtures/1.1.0/database-migration-review.md" />
-  </Folder>
-  <Folder Name="/PowerShell/">
-    <File Path="Framework.ps1" />
-    <File Path="New-PilotTarget.ps1" />
-    <File Path="Remove-PilotTarget.ps1" />
-    <File Path="src/Decisions.ps1" />
-    <File Path="src/Files.ps1" />
-    <File Path="src/Transaction.ps1" />
-    <File Path="src/Review.ps1" />
-    <File Path="src/ReviewHistory.ps1" />
-    <File Path="src/IndependentReview.ps1" />
-  </Folder>
-  <Folder Name="/Historical experiment/">
-    <File Path="experiments/AegisSync/New-Lab.ps1" />
-    <File Path="experiments/AegisSync/Lab.ps1" />
-    <File Path="experiments/AegisSync/Review.ps1" />
-    <File Path="experiments/AegisSync/Verify.ps1" />
-    <File Path="experiments/AegisSync/Test-Lab.ps1" />
-    <File Path="experiments/AegisSync/Test-OfflineGate.ps1" />
-    <File Path="experiments/AegisSync/correction.patch" />
-    <File Path="experiments/AegisSync/Endpoint-finding.md" />
-    <File Path="experiments/AegisSync/endpoint-regression.patch" />
-    <File Path="experiments/AegisSync/open-findings.patch" />
-  </Folder>
-  <Folder Name="/Controlled review/">
-    <File Path="experiments/Submission/.gitattributes" />
-    <File Path="experiments/Submission/Base/Client.ps1" />
-    <File Path="experiments/Submission/Base/Contract.md" />
-    <File Path="experiments/Submission/Base/Service.ps1" />
-    <File Path="experiments/Submission/Base/Test-Client.ps1" />
-    <File Path="experiments/Submission/Base/Test-Desk.ps1" />
-    <File Path="experiments/Submission/Base/Test-Receipts.ps1" />
-    <File Path="experiments/Submission/Correction/Service.ps1" />
-    <File Path="experiments/Submission/Correction/Test-Capacity.ps1" />
-    <File Path="experiments/Submission/Correction/Test-Workflow.ps1" />
-    <File Path="experiments/Submission/Evidence.ps1" />
-    <File Path="experiments/Submission/Proposal/Service.ps1" />
-    <File Path="experiments/Submission/Proposal/Test-Capacity.ps1" />
-    <File Path="experiments/Submission/Run-Review.ps1" />
-    <File Path="experiments/Submission/Test-Example.ps1" />
-    <File Path="experiments/Submission/Test-Experiment.ps1" />
-    <File Path="experiments/Submission/Test-Regression.ps1" />
-    <File Path="experiments/Submission/review.schema.json" />
-  </Folder>
-  <Folder Name="/Shared framework/">
-    <File Path="Build-Candidate.ps1" />
-    <File Path="framework/Migrations.md" />
-    <File Path="framework/installer.json" />
-    <File Path="src/Bundle.ps1" />
-    <File Path="src/Modules.ps1" />
-    <File Path="src/ReviewContract.ps1" />
-  </Folder>
-  <Folder Name="/Shared framework/Core/">
-    <File Path="framework/payload/framework/catalog.json" />
-    <File Path="framework/payload/framework/policy.md" />
-    <File Path="framework/payload/framework/project.schema.json" />
-    <File Path="framework/payload/framework/review.schema.json" />
-    <File Path="framework/payload/framework/standards.md" />
-    <File Path="framework/payload/framework/start.md" />
-  </Folder>
-  <Folder Name="/Shared framework/Modules/">
-    <File Path="framework/payload/framework/modules/database.md" />
-    <File Path="framework/payload/framework/modules/dotnet.md" />
-    <File Path="framework/payload/framework/modules/durable-files.md" />
-    <File Path="framework/payload/framework/modules/services.md" />
-    <File Path="framework/payload/framework/modules/sqlite.md" />
-    <File Path="framework/payload/framework/modules/sqlserver.md" />
-    <File Path="framework/payload/framework/modules/ui.md" />
-    <File Path="framework/payload/framework/modules/wpf.md" />
-  </Folder>
-  <Folder Name="/Shared framework/Skills/architecture-review/">
-    <File Path="framework/payload/skills/architecture-review/SKILL.md" />
-  </Folder>
-  <Folder Name="/Shared framework/Skills/code-review/">
-    <File Path="framework/payload/skills/code-review/SKILL.md" />
-    <File Path="framework/payload/skills/code-review/references/code-review-checks.md" />
-  </Folder>
-  <Folder Name="/Shared framework/Skills/documentation-refresh/">
-    <File Path="framework/payload/skills/documentation-refresh/SKILL.md" />
-  </Folder>
-  <Folder Name="/Shared framework/Skills/handoff-generation/">
-    <File Path="framework/payload/skills/handoff-generation/SKILL.md" />
-  </Folder>
-  <Folder Name="/Shared framework/Skills/implementation-plan/">
-    <File Path="framework/payload/skills/implementation-plan/SKILL.md" />
-  </Folder>
-  <Folder Name="/Shared framework/Skills/plan-runner/">
-    <File Path="framework/payload/skills/plan-runner/SKILL.md" />
-  </Folder>
-  <Folder Name="/Shared framework/Skills/refactor-planning/">
-    <File Path="framework/payload/skills/refactor-planning/SKILL.md" />
-  </Folder>
-  <Folder Name="/Shared framework/Skills/ui-review/">
-    <File Path="framework/payload/skills/ui-review/SKILL.md" />
-  </Folder>
-  <Folder Name="/Tests/">
-    <File Path="tests/DevelopmentPin.ps1" />
-    <File Path="tests/Compatibility.ps1" />
-    <File Path="tests/Candidate.ps1" />
-    <File Path="tests/Run.ps1" />
-    <File Path="tests/Compare-Sources.ps1" />
-    <File Path="tests/P1.ps1" />
-    <File Path="tests/P2.ps1" />
-    <File Path="tests/Interrupt.ps1" />
-    <File Path="tests/P3.ps1" />
-    <File Path="tests/History.ps1" />
-    <File Path="tests/ReviewerFixture.ps1" />
+    <File Path="docs/Code-Quality.md" />
+    <File Path="docs/Skill-Requirements.md" />
+    <File Path="Praxis-Handover.md" />
+    <File Path=".agents/project-profile.md" />
+    <File Path=".agents/implementation-plans/active/006-praxis-v1.6.0.md" />
   </Folder>
 </Solution>

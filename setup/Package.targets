@@ -1,0 +1,56 @@
+<Project>
+  <!-- Packaging is explicit. Regular builds and tests never publish a release. -->
+  <PropertyGroup>
+    <PraxisRoot>$(MSBuildThisFileDirectory)..\</PraxisRoot>
+    <SetupCompiler Condition="'$(SetupCompiler)' == ''">$(MSBuildProgramFiles32)\Inno Setup 6\ISCC.exe</SetupCompiler>
+    <PackageFolder>$(PraxisRoot)releases\$(Version)</PackageFolder>
+    <PackageName>PraxisManager-$(Version)-x64.exe</PackageName>
+    <ReplaceExistingPackage Condition="'$(ReplaceExistingPackage)' == ''">false</ReplaceExistingPackage>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(IsolatedTrial)' == 'true'">
+    <PackageFolder>$(PraxisRoot)artifacts\trials\$(Version)</PackageFolder>
+    <PackageName>Trial-$(PackageName)</PackageName>
+    <TrialFlag>/DIsolatedTrial</TrialFlag>
+  </PropertyGroup>
+  <Target Name="PreparePackageWork">
+    <PropertyGroup>
+      <PackageWork>$(PraxisRoot)artifacts\build\$(Version)\$([System.Guid]::NewGuid().ToString('N'))</PackageWork>
+      <PackageStage>$(PackageWork)\distribution</PackageStage>
+      <PayloadFolder>$(PackageWork)\app</PayloadFolder>
+    </PropertyGroup>
+  </Target>
+  <Target Name="PackageManager" DependsOnTargets="PreparePackageWork">
+    <Error Condition="'$(Configuration)' != 'Release'" Text="PackageManager requires the Release configuration." />
+    <Error Condition="!Exists('$(SetupCompiler)')" Text="Install Inno Setup 6 or set SetupCompiler to ISCC.exe." />
+    <Error Condition="!$([System.Text.RegularExpressions.Regex]::IsMatch('$(Version)', '^[0-9]{1,4}\.[0-9]{1,4}\.[0-9]{1,4}$'))"
+           Text="Expected a numeric three-part application version." />
+    <Exec WorkingDirectory="$(PraxisRoot)" Command="dotnet run --project build/Praxis.Build -c Release -- verify &quot;$(FrameworkVersion)&quot;" />
+    <Exec Condition="'$(FrameworkVersion)' != '$(FrameworkCompatibilityVersion)'" WorkingDirectory="$(PraxisRoot)"
+          Command="dotnet run --project build/Praxis.Build -c Release --no-build -- verify-indexed &quot;$(FrameworkCompatibilityVersion)&quot;" />
+    <Exec WorkingDirectory="$(PraxisRoot)" Command="dotnet run --project tests/Praxis.Trials -c Release -p:FrameworkVersion=$(FrameworkVersion) -- package &quot;$(FrameworkVersion)&quot;" />
+    <Exec Command="dotnet publish &quot;$(MSBuildProjectFullPath)&quot; -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -p:DebugType=None -p:ManagerVersion=$(Version) -p:FrameworkVersion=$(FrameworkVersion) -o &quot;$(PayloadFolder)&quot;" />
+    <ItemGroup>
+      <Companions Include="LICENSE;YamlDotNet-LICENSE.txt;Praxis-User-Manual.pdf;Praxis-Administrators-Guide.pdf" />
+      <Expected Include="Praxis.Manager.exe;@(Companions)" />
+      <Unexpected Include="$(PayloadFolder)\**\*" Exclude="@(Expected->'$(PayloadFolder)\%(Identity)')" />
+    </ItemGroup>
+    <Error Condition="'@(Unexpected)' != ''" Text="Unexpected payload files @(Unexpected)" />
+    <MakeDir Directories="$(PackageStage)" />
+    <Exec Command="&quot;$(SetupCompiler)&quot; /Qp /O&quot;$(PackageStage)&quot; /DPayload=&quot;$(PayloadFolder)&quot; /DManagerVersion=$(Version) $(TrialFlag) &quot;$(MSBuildThisFileDirectory)Praxis.Manager.iss&quot;" />
+    <Copy SourceFiles="@(Companions->'$(PayloadFolder)\%(Identity)')" DestinationFolder="$(PackageStage)" />
+    <Copy Condition="'$(IsolatedTrial)' == 'true'" SourceFiles="@(Expected->'$(PayloadFolder)\%(Identity)')" DestinationFolder="$(PackageStage)\app" />
+    <GetFileHash Files="$(PackageStage)\$(PackageName);@(Companions->'$(PackageStage)\%(Identity)')" Algorithm="SHA256">
+      <Output TaskParameter="Items" ItemName="PackageFiles" />
+    </GetFileHash>
+    <WriteLinesToFile File="$(PackageStage)\SHA256SUMS.txt" Lines="@(PackageFiles->'%(FileHash)  %(Filename)%(Extension)')" Overwrite="true" />
+    <Exec WorkingDirectory="$(PraxisRoot)" Command="dotnet run --project build/Praxis.Build -c Release --no-build -- publish-manager &quot;$(PackageStage)&quot; &quot;$(PackageFolder)&quot; &quot;$(PackageName)&quot; $(ReplaceExistingPackage)" />
+    <Message Importance="high" Text="Created $(PackageFolder)\$(PackageName)" />
+    <Exec WorkingDirectory="$(PraxisRoot)" IgnoreExitCode="true"
+          Command="dotnet run --project build/Praxis.Build -c Release --no-build -- clean-manager-work &quot;$(PackageWork)&quot; &quot;$(Version)&quot;" />
+    <OnError ExecuteTargets="CleanPackageWork" />
+  </Target>
+  <Target Name="CleanPackageWork" Condition="'$(PackageWork)' != ''">
+    <Exec WorkingDirectory="$(PraxisRoot)" IgnoreExitCode="true"
+          Command="dotnet run --project build/Praxis.Build -c Release --no-build -- clean-manager-work &quot;$(PackageWork)&quot; &quot;$(Version)&quot;" />
+  </Target>
+</Project>

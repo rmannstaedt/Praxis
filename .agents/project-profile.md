@@ -1,33 +1,17 @@
-# Developing Praxis with Praxis
+# Developing Praxis
 
-The [development lock](framework.lock.json) pins the MIT release of Praxis `1.0.0-rc.1`. Its eight [local skills](skills/) share the [installed rules](framework/start.md). The [declaration](framework.json) selects durable files and WPF, which bring in core, .NET and UI. Application guidance and authority stay in [AGENTS.md](../AGENTS.md) and the [active plan](implementation-plans/active/004-praxis-manager.md).
+This solution contains the Windows Manager, its project engine, a C# framework build tool, and two test projects. Follow [AGENTS.md](../AGENTS.md), the [handover](../Praxis-Handover.md), [Plan 004](implementation-plans/active/004-praxis-manager.md) for outstanding Windows acceptance and [Plan 006](implementation-plans/active/006-praxis-v1.6.0.md#execution-record-and-resume-point) for the architecture backlog.
 
-## What to edit
+## Use the approved skills
 
-| Purpose | Location |
-| --- | --- |
-| Develop the next kit | [Framework source](../framework/payload/), [builder](../Build-Candidate.ps1) and [shared tools source](../src/) |
-| Use the reviewed development workflows | [Installed framework](framework/), [skills](skills/) and [installed tools](../tools/engineering/) |
-| Change Praxis-specific rules or checks | This profile, the declaration and [verification adapter](../tools/project/Verify-Praxis.ps1) |
+Run `dotnet run --project tests/Praxis.Trials -c Release -- pin` before using the installed workflows. The check validates the [project receipt](framework.lock.json), verifies every managed byte and checks the [declaration](framework.json) and verification guide. Report failures before relying on affected workflows.
 
-Keep the two copies independent. Build and test a new kit without repointing the active workflows. Leave the installer exclusion for the source checkout in place.
+The development pin is 1.6.2 with durable files and WPF, including .NET and UI. It supplies [nine local skills](skills/) and [shared guidance](framework/start.md). The [authoring sources](../framework/) and [archived kit](../kits/) remain separate copies. New framework work must leave the development pin unchanged until its replacement is authorised.
 
-## Verification
+## Verification and release
 
-From the repository root run `pwsh -NoProfile -File ./tools/project/Verify-Praxis.ps1 -Suite Pin` before using the workflows. The adapter checks the exact lock and all managed bytes before it loads any installed scripts. An omitted suite runs **All**. Choose by affected behaviour and record failures and omissions independently of review scope.
+Use [the project verification guide](../docs/Verification.md) and [code quality rules](../docs/Code-Quality.md). Run applicable checks during iteration and the complete suite for cross-cutting changes. Keep live clients, interactive desktop trials, application adoption, Windows registration and release approval as separate decisions. The implementing and reviewing agents investigate complexity, duplication and unused code. Full test selection alone does not determine review scope.
 
-| Suite | Coverage |
-| --- | --- |
-| Pin | Approved lock, files, declaration, module resolution and review settings |
-| Installer | Windows .NET 10 Release tests for the engine, packaged resources and offscreen WPF behaviour |
-| Framework | Development pin regressions, compatibility and candidate builds |
-| Pilot | Original disposable installer, decision and review history tests |
-| Submission | Offline submission example with original and corrected cases |
+## Replacing or restoring this pin
 
-Each suite starts with Pin. Use PowerShell 7.4 or newer in the 7.x family, Git, Windows and a .NET SDK that builds `net10.0-windows` with its Desktop Runtime. The adapter uses the project files under [installer](../installer/) to select dependencies. It runs no interactive desktop automation, paid reviewer, application adoption or release operation. Obtain explicit authority for live desktop tests. Run installation trials only in disposable targets. Historical review replay requires its original evidence and stays separate.
-
-## Update and rollback
-
-For an approved replacement, verify the release manifest against its recorded identity. Use the matching engine to preview and install the selected modules into a fresh disposable Git project with the declaration and adapter. Verify a no-change repeat and exact rollback. Reinstall there and review the old and new lock inventories. Copy only the listed managed files as ordinary files, preserve local companions, reconcile removed paths explicitly and publish the new lock last. Review the adapter's expected lock hash and line endings together with that change. Run **All** and check discovery in a fresh Codex session.
-
-This checkout uses version control for the pin. The disposable consumer owns its own installer history. To revert a pin change, restore the previous reviewed set, declaration, adapter and guidance together, reconcile added paths and rerun verification. To undo first adoption, remove only unchanged additions from the adoption diff and reverse its routing, solution and attribute edits. Preserve plans, unrelated skills and later edits. Stop on a mismatch. The Manager GUI cannot roll back its own source checkout.
+Verify the new kit independently and rehearse an installation, unchanged repeat and rollback in a disposable checkout. When Ruben authorises the update, select this checkout in Praxis Manager, review the file decisions and apply the verified kit. The project receipt and managed files advance together. Run the pin check and review their Git changes together before recording the approved state. Use Manager rollback for a change with local history, or restore the complete managed set and receipt from the same approved Git revision. The authoring, kit archive and installer release folders are protected from project installation.

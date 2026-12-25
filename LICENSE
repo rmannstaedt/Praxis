@@ -1,21 +1,231 @@
-MIT License
+Praxis Manager licenses
+=======================
 
-Copyright (c) 2026 Ruben Mannstaedt
+This release of Praxis Manager is available under the Community License 1.0.
+Professional or commercial production use outside the Community permissions
+requires an accepted Professional order, acceptance of the terms and payment
+of the agreed fee. The license text alone grants no Professional rights.
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+The bundled Praxis Framework 1.6.2 kit carries its own MIT license.
+Third-party components have separate license notices.
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
+Praxis Community License 1.0
+============================
+
+Copyright (c) 2026 Franz Ruben Mannstaedt
+
+1. Who and what this license covers
+
+"You" means the individual or organization using or distributing Praxis
+Manager. If you accept for an organization, you must have authority to do so.
+"Software" means the Praxis Manager source code, executables, installer and
+documentation expressly distributed under this license. "Licensors" means
+Franz Ruben Mannstaedt and each contributor with respect to the material
+they have the right to license.
+
+By exercising permissions that depend on this license, you agree to its
+terms. Each Licensor grants you a worldwide, non-exclusive, royalty-free
+license for the life of the applicable copyright, subject to the terms
+below. You may obtain, inspect, copy, build, install, run, test and modify
+the Software for the purposes in section 2. You may share it under
+sections 3 and 4.
+
+2. Free uses
+
+- Personal use. You may use the Software in private, noncommercial work,
+  including your own personal coding projects.
+- Nonprofit operations. An organization established and operated for
+  nonprofit purposes that does not distribute profits to owners or members
+  may use the Software in its own operations, including production
+  operations. Employing staff or receiving donations or grants does not
+  disqualify it. This permission does not extend to an affiliated
+  for-profit business.
+- Education. Anyone may use the Software for teaching, study, training,
+  demonstrations and coursework. An institution's routine administration
+  is covered only if it independently qualifies.
+- Evaluation and development. Anyone may inspect, compile, demonstrate,
+  test and benchmark the Software, including for a proof of concept,
+  assessment or development of Community modifications. An organization
+  may evaluate the Software without a trial deadline. Routine reliance on
+  it for the organization's professional engineering work requires a
+  separate permission under this license or a Professional License.
+
+Your employees and contractors may act for you within your permitted use.
+They receive no independent right to use the Software for other customers.
+Routine use to manage the coding workflows of a commercial project,
+including client work, requires a Professional License when outside these
+permissions.
+
+3. Sharing the Software and forks
+
+You may distribute the original Software and versions you modify, including
+public source forks and compiled builds, without charge. The following
+conditions apply whenever you give another person or organization a copy.
+
+1. Provide this license in full. Retain all applicable copyright,
+   attribution, license and third-party notices. License your modifications
+   and derivative works based on the Software to each recipient under this
+   same Community License 1.0. Impose no additional restrictions on the
+   rights it grants.
+2. Provide the complete corresponding source of the version distributed,
+   including your changes and the scripts, dependency information and
+   instructions needed to build and install it. Supply it with the copy
+   or through a clearly identified free download available to each
+   recipient for as long as you offer that version. Identify separately
+   available build tools and dependencies. Exclude credentials, private
+   keys, customer certificates and personal data. A recipient must be able
+   to produce a working Community build without your private signing keys.
+3. Provide the credit in section 4. Identify modified files or provide a
+   change record describing what changed, who made the changes and when.
+   Distinguish your release and its maintainer from official Praxis
+   Manager releases.
+
+Private changes used within the same individual or legal entity do not
+require publication. Distributors may provide source directly to recipients.
+These requirements apply to the Software and its derivatives. Independent
+programs, separately licensed framework kits and the projects managed with
+Praxis retain their own licenses.
+
+4. Attribution and identity
+
+For each distribution, include the following credit in the main README for
+source code, in the accompanying notices for binaries and in About for any
+graphical version. Include a working link or the printed address.
+
+    Original project - Praxis Manager, designed and developed by Franz
+    Ruben Mannstaedt.
+    Copyright (c) 2026 Franz Ruben Mannstaedt.
+    https://github.com/rmannstaedt/Praxis
+
+Use a distinguishable name for a modified distribution and clearly identify
+it as an unofficial fork based on Praxis Manager. You may identify the
+original project and add your own credits. You may not imply endorsement,
+certification or support by the original author, or pass off another
+person's work as your own. No branding rights beyond truthful
+identification are granted.
+
+5. Reserved uses and ownership
+
+Professional or commercial production use outside section 2 requires a
+separate Professional License. Charging for copies, selling a derivative,
+embedding the Software in a commercial product or offering it as a hosted
+or managed service for others requires separate written permission from the
+relevant rights holders.
+
+Each Licensor retains ownership of their contributions. Third-party
+components remain subject to their own terms. No rights in your projects,
+files or data pass to the Licensors. All other rights are reserved, subject
+to applicable law and independently granted permissions.
+
+6. Safeguards, warranty and liability
+
+Review the preview and keep recoverable copies of your project files and
+history before installing, updating or removing project guidance.
+
+To the extent permitted by law, the Software is supplied as is, without
+warranties of fitness, availability, accuracy or freedom from defects.
+The Licensors undertake no obligation to provide maintenance, support or
+future releases. To the extent permitted by law, they exclude liability
+for loss of data, profit or business and for indirect or consequential
+damage. These exclusions do not apply to fraud, intentional misconduct,
+gross negligence, death or personal injury, or liability that cannot
+lawfully be excluded.
+
+7. Termination and applicable rights
+
+You may stop using the Software at any time. If you materially breach these
+terms and fail to correct the breach within 30 days after written notice
+specifying it, your permissions under this license end. Stop the affected use
+and distribution and remove copies you have no other right to keep. Compliant
+recipients retain their own licenses. Termination does not affect your data,
+accrued claims, ownership, warranty and liability provisions or independent
+rights.
+
+Danish law governs this license, subject to mandatory protections applicable
+to you, including applicable rights concerning backup copies, study, testing,
+interoperability and consumer remedies. If any provision cannot be enforced,
+the remaining provisions continue to the extent permitted by law.
+
+
+Praxis Professional License 1.0
+==============================
+
+Copyright (c) 2026 Franz Ruben Mannstaedt
+
+1. Parties and grant
+
+Franz Ruben Mannstaedt ("Licensor") grants the individual or legal entity
+identified in the accepted order ("you") a worldwide, non-exclusive license
+to install, copy for internal deployment and backup, and run the covered
+Praxis Manager software and documentation ("Software") in your business,
+professional and production operations. This includes managing guidance in
+projects you carry out for clients. The grant takes effect on acceptance of
+these terms and payment of the agreed fee. A person accepting for an
+organization must have authority to do so.
+
+2. Covered deployment
+
+The accepted order identifies the license holder, covered releases, term and
+authorized deployment scope. Retain the order confirmation and any license
+certificate issued for it. Your personnel and contractors may operate the
+Software on your behalf under your control. You are responsible for their
+compliance. Separate affiliates, subsidiaries and clients need their own
+rights for their own operations unless the order expressly covers them.
+Technical access alone does not grant Professional use rights.
+
+3. Distribution and independent rights
+
+This license covers official releases supplied or authorized by the
+Licensor. It grants no right to sell or redistribute copies, sublicense the
+Software, distribute a commercial derivative, embed it in another commercial
+product, or offer it as a hosted or managed service for others. Those
+activities require a separate written agreement. Retain all applicable
+copyright, attribution, license and third-party notices.
+
+You may separately exercise rights granted under the Community License or
+other applicable licenses. This purchase does not extend production rights
+to third-party forks or transfer rights in any contributions. Your projects,
+files and data remain yours. Separately licensed framework kits and
+third-party components retain their own terms.
+
+4. Duration, updates and administration
+
+Unless the accepted order specifies a different term, the license is
+perpetual for the purchased major version, including maintenance and minor
+releases made available for that version. Future major versions,
+individually commissioned features and dedicated technical support require
+separate arrangements unless included in the order. The Licensor makes no
+promise of a particular release schedule.
+
+5. Data safety, warranty and liability
+
+Keep recoverable copies of your project files and history, check the selected
+project and review proposed actions before approval. Test recovery procedures
+before relying on them in production.
+
+Except for express commitments in the accepted order and rights provided by
+applicable law, the Software is supplied as is. To the extent permitted by
+law, the Licensor disclaims implied warranties of fitness and uninterrupted
+or error-free operation and excludes liability for loss of data, profits or
+business and for indirect or consequential damage. The Licensor's total
+liability for other claims under this license is limited to the fees paid for
+the affected license. These exclusions and limits do not apply to fraud,
+intentional misconduct, gross negligence, death or personal injury, or
+liability that cannot lawfully be excluded or limited.
+
+6. Termination and applicable rights
+
+You may terminate the license by giving written notice and ceasing the
+licensed use. The Licensor may terminate for a material breach that remains
+uncorrected 30 days after written notice specifying the breach. On expiry
+or termination, stop new Professional use, safely settle outstanding work
+and remove copies you have no other right to keep. Preserve your projects
+and records. Accrued obligations, ownership, warranty and liability
+provisions and independently granted rights survive.
+
+Danish law governs this license, subject to mandatory protections applicable
+to you, including applicable rights concerning backup copies, study,
+testing, interoperability, lawful transfer and consumer remedies. If any
+provision cannot be enforced, the remaining provisions continue to the
+extent permitted by law.

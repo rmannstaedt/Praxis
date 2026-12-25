@@ -1,0 +1,51 @@
+<Window x:Class="Praxis.Desktop.ReviewWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Title="Praxis Manager  ·  Preview" WindowStartupLocation="CenterOwner" Width="870" Height="685" MinWidth="720" MinHeight="480">
+    <Grid Margin="24,18">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+        <TextBlock x:Name="Heading" FontWeight="SemiBold" FontSize="23"/>
+        <TextBlock x:Name="Summary" Grid.Row="1" Margin="0,6,0,14" TextWrapping="Wrap" Foreground="{StaticResource Muted}"/>
+        <Border Grid.Row="2" Style="{StaticResource Panel}" Padding="4">
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                <ItemsControl x:Name="Items">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Border BorderBrush="{StaticResource Line}" BorderThickness="0,0,0,1" Padding="12">
+                                <StackPanel>
+                                    <DockPanel>
+                                        <TextBlock DockPanel.Dock="Right" Text="{Binding State}" FontWeight="SemiBold" Foreground="{Binding Colour}"/>
+                                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="16" TextWrapping="Wrap"/>
+                                    </DockPanel>
+                                    <TextBlock Text="{Binding Folder}" Foreground="{StaticResource Muted}" FontSize="12" TextWrapping="Wrap"/>
+                                    <TextBlock Text="{Binding Detail}" Margin="0,6,0,0" TextWrapping="Wrap"/>
+                                    <Expander Header="{Binding Header}" Margin="0,9,0,0" Foreground="{StaticResource Teal}"
+                                        Visibility="{Binding HasFiles,Converter={StaticResource Visible}}" IsExpanded="{Binding Expanded,Mode=OneTime}">
+                                        <ItemsControl ItemsSource="{Binding Files}" Margin="12,5,0,0">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <DockPanel Margin="0,3" ToolTip="{Binding Fingerprints}">
+                                                        <TextBlock Text="{Binding Label}" Foreground="{Binding Colour}" Width="93" FontWeight="SemiBold"/>
+                                                        <TextBlock Text="{Binding Name}" Foreground="{StaticResource Ink}" TextWrapping="Wrap" FontSize="13"/>
+                                                    </DockPanel>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </Expander>
+                                </StackPanel>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+        </Border>
+        <TextBlock Grid.Row="3" Margin="0,12,0,0" TextWrapping="Wrap" FontSize="13" Foreground="{StaticResource Muted}" x:Name="Footer"/>
+        <StackPanel Grid.Row="4" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
+            <Button Content="Cancel" IsCancel="True" Padding="22,8" ToolTip="Close this preview and keep the project files as they are."/>
+            <Button x:Name="Confirm" Style="{StaticResource Primary}" Margin="12,0,0,0" Click="ConfirmClick"
+                ToolTip="Apply the reviewed file changes to the ready projects."/>
+        </StackPanel>
+    </Grid>
+</Window>

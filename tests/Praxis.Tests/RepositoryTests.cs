@@ -1,0 +1,188 @@
+using Praxis.Engine;
+using System.IO;
+using System.Xml.Linq;
+using Xunit;
+using static Praxis.Engine.Storage;
+
+namespace Praxis.Tests;
+
+public sealed partial class InstallerTests
+{
+    [Theory]
+    [InlineData("framework/skills")]
+    [InlineData("kits/1.6.2")]
+    [InlineData("releases/1.7.3")]
+    public void ReleaseFoldersAreProtectedAtScanAndApply(string relative)
+    {
+        var source = Project("Renamed");
+        var target = Project("Renamed/" + relative);
+        var neighbor = Project("Neighbor");
+        var stale = manager.Plan(target);
+        Write(source,"Praxis.slnx","<Solution/>");
+        Write(source,"src/Praxis.Engine/Praxis.Engine.csproj","<Project/>");
+        var before = Snapshot(lab);
+        Assert.Equal([neighbor,source],Projects.Discover([lab], [source,target,neighbor], cancellation: TestContext.Current.CancellationToken).Projects);
+        Assert.Throws<InvalidDataException>(() => manager.Plan(target));
+        Assert.Throws<InvalidDataException>(() => manager.Apply(stale, TestContext.Current.CancellationToken));
+        Assert.Equal(before,Snapshot(lab));
+    }
+
+    [Fact]
+    public void InvalidLockGuideOrSkillChangesInvalidateTheDevelopmentPin()
+    {
+        var root = Repository.Root;
+        var copy = Project();
+        CopyDevelopmentSetup(copy);
+        _ = Trials.DevelopmentPin.Verify(copy);
+        foreach (var path in new[] {LockPath,ProfilePath,DomainEntry,"docs/Verification.md"})
+        {
+            var file = Path.Combine(copy,path);
+            if (path == ProfilePath) Write(copy,path,Utf8.GetString(Read(root,path)!).Replace("explicit","disabled"));
+            else if (path == "docs/Verification.md") File.Delete(file);
+            else File.AppendAllText(file," ");
+            Assert.Throws<InvalidDataException>(() => Trials.DevelopmentPin.Verify(copy));
+            File.Copy(Path.Combine(root,path),file,true);
+        }
+    }
+
+    [Fact]
+    public void ManagerUpgradesAndRollsBackItsOwnCheckoutUsingTheProjectReceipt()
+    {
+        var cancellation = TestContext.Current.CancellationToken;
+        var source = Project("Praxis source");
+        CopyDevelopmentSetup(source);
+        Write(source,"Praxis.slnx","<Solution/>");
+        Write(source,"src/Praxis.Engine/Praxis.Engine.csproj","<Project/>");
+        string[] retained = ["framework/payload.md","kits/1.6.2/manifest.json","releases/Setup.txt"];
+        foreach (var path in retained) Write(source,path,"Retained release material.");
+        var before = Snapshot(source);
+        var installed = Pin.Read(Read(source,LockPath))!;
+        Assert.Equal([source],Projects.Discover([lab],cancellation:cancellation).Projects);
+        Assert.Null(manager.Inspect(source).Conflict);
+        Assert.False(manager.Plan(source).CanApply);
+        var upgrade = new Manager(Bundle.Open(NextKit()));
+        var preview = upgrade.Plan(source);
+        Assert.True(preview.CanApply,preview.Issue);
+        upgrade.Apply(preview,cancellation);
+        Assert.StartsWith($"Verified {upgrade.Kit.Version},",Trials.DevelopmentPin.Verify(source));
+        Assert.All(retained,path => Assert.Equal("Retained release material.",Utf8.GetString(Read(source,path)!)));
+        Assert.False(upgrade.Plan(source).CanApply);
+        upgrade.Apply(upgrade.Undo(source),cancellation);
+        Assert.StartsWith($"Verified {installed.FrameworkVersion},",Trials.DevelopmentPin.Verify(source));
+        Assert.Equal(before,Snapshot(source));
+    }
+
+    private static void CopyDevelopmentSetup(string destination)
+    {
+        var source = Repository.Root;
+        var pin = Pin.Read(Read(source,LockPath))!;
+        foreach (var path in pin.Files.Keys.Append(LockPath).Append(ProfilePath).Append("docs/Verification.md"))
+        {
+            var target = Path.Combine(destination,path);
+            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+            File.Copy(Path.Combine(source,path),target);
+        }
+    }
+
+    [Fact]
+    public void KitRebuildIsExactAndCannotOverwriteAChangedRelease()
+    {
+        var root = Repository.Root;
+        var builder = Path.Combine(AppContext.BaseDirectory,"Praxis.Build.dll");
+        var one = Path.Combine(lab,"one");
+        var two = Path.Combine(lab,"two");
+        var history = Run(root,"dotnet",builder,"history","code-review");
+        Assert.Contains("2 files",history);
+        Assert.Contains(manager.Kit.Version,history);
+        Run(root,"dotnet",builder,"verify",manager.Kit.Version);
+        Assert.ThrowsAny<Xunit.Sdk.XunitException>(() => Run(root,"dotnet",builder,"verify",NextRelease));
+        Run(root,"dotnet",builder,"kit",one);
+        Run(root,"dotnet",builder,"kit",two);
+        Assert.Equal(Snapshot(one),Snapshot(two));
+        Assert.Equal(Snapshot(Path.Combine(root,"kits",manager.Kit.Version)),Snapshot(two));
+        Write(one,"guidance/policy.md","Different");
+        var changed = Snapshot(one);
+        Assert.ThrowsAny<Xunit.Sdk.XunitException>(() => Run(root,"dotnet",builder,"kit",one));
+        Assert.Equal(changed,Snapshot(one));
+        Assert.Throws<InvalidDataException>(() => Bundle.Open(Path.Combine(one,"manifest.json")));
+    }
+
+    [Fact]
+    public void PackagePublicationKeepsVerifiedReleaseAcrossRefusalAndExplicitReplacement()
+    {
+        const string version = "1.7.3";
+        const string setup = "PraxisManager-" + version + "-x64.exe";
+        var target = Path.Combine(lab,"releases",version);
+        var builder = Path.Combine(AppContext.BaseDirectory,"Praxis.Build.dll");
+        string[] names = [setup,"LICENSE","YamlDotNet-LICENSE.txt","Praxis-User-Manual.pdf","Praxis-Administrators-Guide.pdf"];
+        string Stage(string folder,string content)
+        {
+            var path = Directory.CreateDirectory(Path.Combine(lab,folder)).FullName;
+            foreach (var name in names) Write(path,name,content);
+            Write(path,"SHA256SUMS.txt",string.Join('\n',names.Select(name => $"{Hash(Read(path,name)!)}  {name}")));
+            return path;
+        }
+
+        var original = Stage("original","First verified build.");
+        Run(lab,"dotnet",builder,"publish-manager",original,target,setup,"false");
+        var before = Snapshot(target);
+        var next = Stage("next","Revised build.");
+        var after = Snapshot(next);
+        Assert.ThrowsAny<Xunit.Sdk.XunitException>(() => Run(lab,"dotnet",builder,"publish-manager",next,target,setup,"false"));
+        Assert.Equal(before,Snapshot(target));
+        using (File.Open(Path.Combine(target,"SHA256SUMS.txt"),FileMode.Open,FileAccess.Read,FileShare.None))
+            Assert.ThrowsAny<Xunit.Sdk.XunitException>(() => Run(lab,"dotnet",builder,"publish-manager",next,target,setup,"true"));
+        Assert.Equal(before,Snapshot(target));
+        Run(lab,"dotnet",builder,"publish-manager",next,target,setup,"true");
+        Assert.Equal(after,Snapshot(target));
+        var retained = Directory.GetDirectories(Path.GetDirectoryName(target)!,version+".previous-*").Single();
+        Assert.Equal(before,Snapshot(retained));
+        Assert.ThrowsAny<Xunit.Sdk.XunitException>(() => Run(lab,"dotnet",builder,"clean-manager-work",target,version));
+        Assert.Equal(after,Snapshot(target));
+    }
+
+    [Fact]
+    public void PassiveKitRejectsExecutableOrUnknownSourceAndCyclicModules()
+    {
+        var root = Repository.Root;
+        var builder = Path.Combine(AppContext.BaseDirectory,"Praxis.Build.dll");
+        foreach (var name in Directory.GetFiles(Path.Combine(root,"framework"),"*",SearchOption.AllDirectories))
+            Write(lab,Path.GetRelativePath(root,name),File.ReadAllText(name));
+        var output = Path.Combine(lab,"kit");
+        Run(lab,"dotnet",builder,"kit",output);
+        var original = Snapshot(output);
+        Write(lab,"framework/skills/plan-runner/run.exe","unregistered");
+        void Refused()
+        {
+            Assert.ThrowsAny<Xunit.Sdk.XunitException>(() => Run(lab,"dotnet",builder,"freeze"));
+            Assert.False(Directory.Exists(Path.Combine(lab,"kits")));
+            Assert.Equal(original,Snapshot(output));
+        }
+        Refused();
+        File.Delete(Path.Combine(lab,"framework/skills/plan-runner/run.exe"));
+        var catalog = Decode<Catalog>(Read(lab,"framework/catalog.json")!);
+        catalog.Modules["core"] = catalog.Modules["core"] with { Requires = ["wpf"] };
+        File.WriteAllBytes(Path.Combine(lab,"framework/catalog.json"),Encode(catalog));
+        Refused();
+    }
+}
+
+internal static class Repository
+{
+    public static string Root { get; } = FindRoot();
+    public static Version ManagerVersion { get; } = ReadManagerVersion();
+
+    private static Version ReadManagerVersion()
+    {
+        var properties = XDocument.Load(Path.Combine(Root,"Directory.Build.props"));
+        var version = Version.Parse(properties.Descendants("Version").Single().Value);
+        return new(version.Major,version.Minor,version.Build,0);
+    }
+
+    private static string FindRoot()
+    {
+        for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir != null; dir = dir.Parent)
+            if (File.Exists(Path.Combine(dir.FullName,"Praxis.slnx"))) return dir.FullName;
+        throw new DirectoryNotFoundException("Missing Praxis source.");
+    }
+}

@@ -1,0 +1,312 @@
+{
+  "fileCases": [
+    {
+      "id": "fresh-path",
+      "reservedLocal": false,
+      "base": null,
+      "current": null,
+      "target": "A",
+      "expected": "Add"
+    },
+    {
+      "id": "legacy-path",
+      "reservedLocal": false,
+      "base": null,
+      "current": "L",
+      "target": "A",
+      "expected": "Conflict"
+    },
+    {
+      "id": "legacy-even-if-identical",
+      "reservedLocal": false,
+      "base": null,
+      "current": "A",
+      "target": "A",
+      "expected": "Conflict"
+    },
+    {
+      "id": "repeat-apply",
+      "reservedLocal": false,
+      "base": "A",
+      "current": "A",
+      "target": "A",
+      "expected": "Unchanged"
+    },
+    {
+      "id": "upgrade-clean",
+      "reservedLocal": false,
+      "base": "A",
+      "current": "A",
+      "target": "B",
+      "expected": "Update"
+    },
+    {
+      "id": "local-edit",
+      "reservedLocal": false,
+      "base": "A",
+      "current": "L",
+      "target": "B",
+      "expected": "Conflict"
+    },
+    {
+      "id": "local-edit-without-new-version",
+      "reservedLocal": false,
+      "base": "A",
+      "current": "L",
+      "target": "A",
+      "expected": "Conflict"
+    },
+    {
+      "id": "manual-deletion",
+      "reservedLocal": false,
+      "base": "A",
+      "current": null,
+      "target": "B",
+      "expected": "Conflict"
+    },
+    {
+      "id": "retire-clean",
+      "reservedLocal": false,
+      "base": "A",
+      "current": "A",
+      "target": null,
+      "expected": "Retire"
+    },
+    {
+      "id": "retire-edited",
+      "reservedLocal": false,
+      "base": "A",
+      "current": "L",
+      "target": null,
+      "expected": "Conflict"
+    },
+    {
+      "id": "local-profile",
+      "reservedLocal": true,
+      "base": null,
+      "current": "P",
+      "target": null,
+      "expected": "Preserve"
+    },
+    {
+      "id": "companion-owned-by-project",
+      "reservedLocal": true,
+      "base": null,
+      "current": "C",
+      "target": null,
+      "expected": "Preserve"
+    },
+    {
+      "id": "package-targets-companion",
+      "reservedLocal": true,
+      "base": null,
+      "current": "C",
+      "target": "N",
+      "expected": "InvalidPackage"
+    },
+    {
+      "id": "unknown-user-file",
+      "reservedLocal": false,
+      "base": null,
+      "current": "U",
+      "target": null,
+      "expected": "Preserve"
+    }
+  ],
+  "scopeCases": [
+    {
+      "id": "general-audit",
+      "purpose": "Diagnostic",
+      "conditions": {
+        "generalRequest": true
+      },
+      "expected": {
+        "reviewScope": "Full",
+        "testScope": "Focused",
+        "fullRequirementOutstanding": false
+      }
+    },
+    {
+      "id": "named-change",
+      "purpose": "Diagnostic",
+      "conditions": {
+        "request": "Focused"
+      },
+      "expected": {
+        "reviewScope": "Focused",
+        "testScope": "Focused",
+        "fullRequirementOutstanding": false
+      }
+    },
+    {
+      "id": "new-feature",
+      "purpose": "Implementation",
+      "conditions": {},
+      "expected": {
+        "reviewScope": "Focused",
+        "testScope": "Focused",
+        "fullRequirementOutstanding": false
+      }
+    },
+    {
+      "id": "shared-helper",
+      "purpose": "Implementation",
+      "conditions": {
+        "allTestsNeeded": true
+      },
+      "expected": {
+        "reviewScope": "Focused",
+        "testScope": "Full",
+        "fullRequirementOutstanding": false
+      }
+    },
+    {
+      "id": "test-selection-uncertain",
+      "purpose": "Implementation",
+      "conditions": {
+        "uncertainTestSelection": true
+      },
+      "expected": {
+        "reviewScope": "Focused",
+        "testScope": "Full",
+        "fullRequirementOutstanding": false
+      }
+    },
+    {
+      "id": "user-full",
+      "purpose": "Implementation",
+      "conditions": {
+        "request": "Full"
+      },
+      "expected": {
+        "reviewScope": "Full",
+        "testScope": "Focused",
+        "fullRequirementOutstanding": false
+      }
+    },
+    {
+      "id": "stage-policy",
+      "purpose": "Implementation",
+      "conditions": {
+        "stageRequiresFull": true
+      },
+      "expected": {
+        "reviewScope": "Full",
+        "testScope": "Focused",
+        "fullRequirementOutstanding": false
+      }
+    },
+    {
+      "id": "cross-project-but-bounded",
+      "purpose": "Implementation",
+      "conditions": {
+        "touchesMultipleProjects": true
+      },
+      "expected": {
+        "reviewScope": "Focused",
+        "testScope": "Focused",
+        "fullRequirementOutstanding": false
+      }
+    },
+    {
+      "id": "fundamental-change",
+      "purpose": "Implementation",
+      "conditions": {
+        "unboundedImpact": true,
+        "allTestsNeeded": true
+      },
+      "expected": {
+        "reviewScope": "Full",
+        "testScope": "Full",
+        "fullRequirementOutstanding": false
+      }
+    },
+    {
+      "id": "correction-after-rejection",
+      "purpose": "Correction",
+      "conditions": {
+        "previousFullRejected": true
+      },
+      "expected": {
+        "reviewScope": "Focused",
+        "testScope": "Focused",
+        "fullRequirementOutstanding": false
+      }
+    },
+    {
+      "id": "correction-with-release-rule",
+      "purpose": "Correction",
+      "conditions": {
+        "previousFullRejected": true,
+        "finalRequiresFull": true
+      },
+      "expected": {
+        "reviewScope": "Focused",
+        "testScope": "Focused",
+        "fullRequirementOutstanding": false
+      }
+    },
+    {
+      "id": "routine-closure",
+      "purpose": "Final",
+      "conditions": {},
+      "expected": {
+        "reviewScope": "Focused",
+        "testScope": "Focused",
+        "fullRequirementOutstanding": false
+      }
+    },
+    {
+      "id": "valid-retained-coverage",
+      "purpose": "Final",
+      "conditions": {
+        "previousFullRejected": true,
+        "retainedEvidenceValidated": true,
+        "allTestsNeeded": true
+      },
+      "expected": {
+        "reviewScope": "Focused",
+        "testScope": "Full",
+        "fullRequirementOutstanding": false
+      }
+    },
+    {
+      "id": "full-required-on-final-revision",
+      "purpose": "Final",
+      "conditions": {
+        "finalRequiresFull": true,
+        "allTestsNeeded": true
+      },
+      "expected": {
+        "reviewScope": "Full",
+        "testScope": "Full",
+        "fullRequirementOutstanding": false
+      }
+    },
+    {
+      "id": "explicit-bound",
+      "purpose": "Final",
+      "conditions": {
+        "request": "Focused",
+        "finalRequiresFull": true
+      },
+      "expected": {
+        "reviewScope": "Focused",
+        "testScope": "Focused",
+        "fullRequirementOutstanding": true
+      }
+    },
+    {
+      "id": "systemic-defect-at-closure",
+      "purpose": "Final",
+      "conditions": {
+        "unboundedImpact": true
+      },
+      "expected": {
+        "reviewScope": "Full",
+        "testScope": "Focused",
+        "fullRequirementOutstanding": false
+      }
+    }
+  ]
+}

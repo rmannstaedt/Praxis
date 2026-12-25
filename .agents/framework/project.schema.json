@@ -4,7 +4,7 @@
   "required": [
     "schemaVersion",
     "modules",
-    "verificationAdapter",
+    "verificationGuide",
     "interactiveTests",
     "independentReview"
   ],
@@ -20,9 +20,9 @@
         "pattern": "^[a-z][a-z-]*$"
       }
     },
-    "verificationAdapter": {
+    "verificationGuide": {
       "type": "string",
-      "pattern": "^tools/project/[A-Za-z0-9_-]+\\.ps1$"
+      "pattern": "^docs/[A-Za-z0-9_-]+\\.md$"
     },
     "interactiveTests": {
       "enum": [

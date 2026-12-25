@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <UseWPF>true</UseWPF>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="Microsoft.CodeAnalysis" HintPath="$(MSBuildBinPath)/Roslyn/bincore/Microsoft.CodeAnalysis.dll" />
+    <Reference Include="Microsoft.CodeAnalysis.CSharp" HintPath="$(MSBuildBinPath)/Roslyn/bincore/Microsoft.CodeAnalysis.CSharp.dll" />
+    <!-- Pin the async interfaces dependency of xunit.v3.common to the current compatible version. -->
+    <PackageReference Include="Microsoft.Bcl.AsyncInterfaces" Version="11.0.1" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
+    <PackageReference Include="xunit.v3.mtp-off" Version="4.0.4" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="4.0.2" PrivateAssets="all" />
+    <ProjectReference Include="../../src/Praxis.Manager/Praxis.Manager.csproj" />
+    <ProjectReference Include="../Praxis.Trials/Praxis.Trials.csproj" />
+    <ProjectReference Include="../../build/Praxis.Build/Praxis.Build.csproj" />
+    <None Include="../fixtures/Pilot.json" Link="Cases.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../docs/contracts/example-lock.json" Link="example-lock.json" CopyToOutputDirectory="PreserveNewest" />
+
+  </ItemGroup>
+</Project>

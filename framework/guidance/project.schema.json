@@ -1,0 +1,43 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "modules",
+    "verificationGuide",
+    "interactiveTests",
+    "independentReview"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "modules": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z][a-z-]*$"
+      }
+    },
+    "verificationGuide": {
+      "type": "string",
+      "pattern": "^docs/[A-Za-z0-9_-]+\\.md$"
+    },
+    "interactiveTests": {
+      "enum": [
+        "explicit",
+        "disabled"
+      ]
+    },
+    "independentReview": {
+      "enum": [
+        "requiredForImplementation",
+        "requiredForAll"
+      ]
+    },
+    "finalRequiresFull": {
+      "type": "boolean"
+    }
+  }
+}

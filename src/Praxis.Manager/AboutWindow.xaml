@@ -1,0 +1,30 @@
+<Window x:Class="Praxis.Desktop.AboutWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Title="About Praxis Manager" WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
+    Width="520" MinWidth="450" SizeToContent="Height">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+        <Border Background="#122C40" Padding="24,16">
+            <TextBlock Text="Praxis Manager" Foreground="White" FontSize="24" FontWeight="SemiBold"/>
+        </Border>
+        <StackPanel Grid.Row="1" Margin="24,16">
+            <TextBlock x:Name="Versions" TextWrapping="Wrap"/>
+            <TextBlock Text="Designed and developed by Franz Ruben Mannstaedt" Margin="0,12,0,0" TextWrapping="Wrap"/>
+            <TextBlock Text="© 2026 Franz Ruben Mannstaedt" Margin="0,3,0,0"/>
+            <TextBlock Text="https://github.com/rmannstaedt/Praxis" Foreground="{StaticResource Muted}" Margin="0,3,0,0"/>
+            <TextBlock Margin="0,12,0,0">
+                <Hyperlink x:Name="ViewLicense" Click="ViewLicenseClick" Foreground="{StaticResource Teal}"
+                           ToolTip="Read the Praxis licenses and the third-party notice.">View license</Hyperlink>
+            </TextBlock>
+        </StackPanel>
+        <Border Grid.Row="2" Background="White" BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0" Padding="24,10">
+            <Button Content="_Close" HorizontalAlignment="Right" IsCancel="True" IsDefault="True"
+                    ToolTip="Close About and return to Projects."/>
+        </Border>
+    </Grid>
+</Window>
