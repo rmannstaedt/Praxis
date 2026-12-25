@@ -12,6 +12,10 @@ The authoritative [catalogue](../framework/catalog.json) describes the release, 
 
 The Microsoft desktop application embeds the complete selected release. Codex receives entries under `.agents/skills`. Claude Code uses `.claude/skills` and a routing rule. Shared documents live under `.agents/framework`. Manager writes the receipt last. The installed files include Markdown, notices and passive schema data. The build tool, catalogue, tests and application remain outside adopting projects.
 
+The [framework license](../framework/LICENSE) is an authoring input and travels with the kit. The Manager's [distribution terms](../LICENSE) ship with the application. Updating either set of terms follows its own release process.
+
+Use the ordinary Projects row to review and apply an update to the Praxis development checkout. The project receipt identifies the skills used for development. The verification command checks that receipt, the installed files and the development declaration. Rollback restores the previous receipt with its files. The archive used to build the installer remains a separate input.
+
 ## Domain Analysis in 1.6.2
 
 Eight skills are in core, including [Domain Analysis](../framework/skills/domain-analysis/SKILL.md). UI Review is added by UI or WPF. Consult the domain record before substantial design or refactoring and whenever business rules change. Start with terminology, boundaries, examples and ownership. Adopt tactical patterns only where the domain warrants them. The project owns its domain record and all local companions. See [the module table](../framework/guidance/start.md#supporting-modules).

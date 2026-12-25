@@ -19,8 +19,8 @@ switch (args)
         ClientTrial.Interrupt(root,client);
         break;
 
-    case ["setup"]:
-        SetupTrial.Run(root);
+    case ["setup"] or ["setup","--files-only"]:
+        SetupTrial.Run(root,launch: args.Length == 1);
         break;
 
     case ["recover"]:

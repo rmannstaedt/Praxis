@@ -103,16 +103,19 @@ internal sealed class ClientTrial(string lab,string codex,string claude)
         .Where(f => !f.StartsWith(Path.Combine(Project,".git") + "\\",StringComparison.OrdinalIgnoreCase))
         .Order(StringComparer.Ordinal).Select(f => f+" "+Hash(File.ReadAllBytes(f))).ToArray();
 
-    private void Verify(string? client,string[] files)
+    private void Verify(string client,string[] files) => Verify([client],files);
+
+    private void Verify(string[] clients,string[] files)
     {
         var status = engine.Inspect(Project);
-        Require(status.Integration == client && status is { Recovery:false,Conflict:null,Issue:null },"Unexpected project state.");
+        Require(status.InstalledTools.SequenceEqual(clients) && status is { Recovery:false,Conflict:null,Issue:null },"Unexpected project state.");
         var first = Codex();
         var second = Claude();
-        Require(first.SequenceEqual(client == "codex" ? Expected : []) && second.SequenceEqual(client == "claude-code" ? Expected : []),
+        Require(first.SequenceEqual(clients.Contains(CodingTools.Codex) ? Expected : []) &&
+                second.SequenceEqual(clients.Contains(CodingTools.ClaudeCode) ? Expected : []),
             $"Inventory mismatch. Codex {first.Length}, Claude Code {second.Length}.");
         Require(Snapshot().SequenceEqual(files),"Client files changed.");
-        Console.WriteLine($"PASS {client ?? "uninstalled"} · Codex {first.Length}, Claude Code {second.Length}, matching bytes");
+        Console.WriteLine($"PASS {(clients.Length == 0 ? "uninstalled" : string.Join(" + ",clients))} · Codex {first.Length}, Claude Code {second.Length}, matching bytes");
     }
 
     internal static void Interrupt(string project,string client)
@@ -166,7 +169,16 @@ internal sealed class ClientTrial(string lab,string codex,string claude)
         Verify("codex",first);
         engine.Apply(engine.Undo(Project));
         Verify("claude-code",second);
+        string[] both = [CodingTools.Codex,CodingTools.ClaudeCode];
+        engine.Apply(engine.ChangeTools(Project,both));
+        Verify(both,Snapshot());
+        engine.Apply(engine.Undo(Project));
+        Verify("claude-code",second);
         engine.Apply(engine.Uninstall(Project));
-        Verify(null,before);
+        Verify([],before);
+        engine.Apply(engine.Plan(Project,["wpf"],both));
+        Verify(both,Snapshot());
+        engine.Apply(engine.Uninstall(Project));
+        Verify([],before);
     }
 }

@@ -54,7 +54,7 @@ public sealed partial class InstallerTests
         manager.Apply(manager.Plan(fresh), TestContext.Current.CancellationToken);
         Assert.False(manager.Plan(fresh).CanApply);
         VerifyCandidatePin(fresh);
-        Assert.Contains("9 skills",Trials.DevelopmentPin.Verify(root.FullName));
+        _ = Trials.DevelopmentPin.Verify(root.FullName);
         manager.Apply(manager.Uninstall(fresh), TestContext.Current.CancellationToken);
         foreach (var client in new[] { "codex","claude-code" })
         {

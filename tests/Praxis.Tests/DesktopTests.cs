@@ -1,8 +1,11 @@
 using Praxis.Engine;
 using Praxis.Desktop;
 using System.IO;
+using System.Text.Json;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Documents;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
@@ -27,6 +30,7 @@ public sealed class DesktopTests
                     Source = new Uri("/Praxis.Manager;component/Theme.xaml",UriKind.Relative)
                 });
                 SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext());
+                static MainWindow Open(WorkspaceStore settings) => new(settings,() => [..CodingTools.Supported]);
                 var manager = new Manager(Bundle.BuiltIn);
                 var names = new[]{"Audio catalogue","Client portal","Document tools","Library service","Notes","Photo archive","Studio"};
                 foreach (var name in names)
@@ -40,10 +44,25 @@ public sealed class DesktopTests
                 manager.Apply(manager.Plan(conflict));
                 File.AppendAllText(Path.Combine(conflict,".agents/framework/start.md"),"local");
                 var store = new WorkspaceStore(Path.Combine(lab,"Settings"));
-                var initial = new MainWindow(store);
+                var initial = Open(store);
                 Await(initial.StartAsync());
-                Assert.Equal("v1.6.2",initial.Edition.Text);
+                Assert.Equal("v1.7.3",initial.Edition.Text);
                 Assert.Equal("1.6.2",initial.Release.Text);
+                Assert.Equal(new[] {"_Coding tools…","_About","_User manual","Administrator's _guide"},
+                    initial.SettingsButton.ContextMenu.Items.OfType<MenuItem>().Select(item => (string)item.Header));
+                var about = new AboutWindow();
+                Assert.Contains("Version 1.7.3",about.Versions.Text);
+                Assert.Contains("Included framework 1.6.2",about.Versions.Text);
+                Assert.Equal("View license",Assert.IsType<Run>(Assert.Single(about.ViewLicense.Inlines)).Text);
+                var licenses = new LicenseWindow();
+                Assert.Equal(File.ReadAllText(Path.Combine(AppContext.BaseDirectory,"LICENSE")),licenses.PraxisLicense.Text);
+                Assert.Contains("Praxis Professional License 1.0",licenses.PraxisLicense.Text);
+                Assert.Equal(File.ReadAllText(Path.Combine(AppContext.BaseDirectory,"YamlDotNet-LICENSE.txt")),licenses.YamlLicense.Text);
+                Assert.True(licenses.PraxisLicense.IsReadOnly && licenses.YamlLicense.IsReadOnly);
+                foreach (var filename in new[] {ManagerDocuments.UserManual,ManagerDocuments.AdministratorsGuide})
+                    Assert.Equal("%PDF-"u8.ToArray(),File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory,filename))[..5]);
+                Render(about,520,280,"about");
+                Render(licenses,680,540,"licenses");
                 Assert.Empty(initial.Rows.Items);
                 Assert.False(initial.Review.IsEnabled);
                 Assert.False(File.Exists(store.Location));
@@ -56,7 +75,7 @@ public sealed class DesktopTests
                 Assert.Contains("folder",initial.Notice.Text);
                 Assert.Equal(names.Length,initial.Rows.Items.Count);
                 Assert.Equal(saved,File.ReadAllBytes(store.Location));
-                var window = new MainWindow(new WorkspaceStore(Path.Combine(lab,"Settings")));
+                var window = Open(new WorkspaceStore(Path.Combine(lab,"Settings")));
                 Await(window.StartAsync());
                 Assert.Equal(names.Length,window.Rows.Items.Count);
                 var rows = window.Rows.Items.Cast<ProjectRow>().ToArray();
@@ -79,6 +98,20 @@ public sealed class DesktopTests
                 wpf.RaiseEvent(new RoutedEventArgs(CheckBox.ClickEvent));
                 Assert.Contains("dotnet",rows[1].ActiveModules);
                 Assert.Contains("ui",rows[1].ActiveModules);
+                var moduleOptions = window.ModuleList.Children.OfType<CheckBox>().ToDictionary(box => (string)box.Tag);
+                Assert.Equal(manager.Kit.Options.Length + 1,moduleOptions.Count);
+                Assert.All(moduleOptions.Values,box =>
+                {
+                    var description = Assert.IsType<TextBlock>(box.ToolTip);
+                    Assert.False(string.IsNullOrWhiteSpace(description.Text));
+                    Assert.Equal(description.Text,AutomationProperties.GetHelpText(box));
+                    Assert.True(ToolTipService.GetShowOnDisabled(box));
+                });
+                Assert.False(moduleOptions["core"].IsEnabled);
+                Assert.False(moduleOptions["ui"].IsEnabled);
+                Assert.Contains("usability, accessibility",AutomationProperties.GetHelpText(moduleOptions["ui"]));
+                Assert.Contains("Automatically includes .NET and UI review",AutomationProperties.GetHelpText(moduleOptions["wpf"]));
+                Assert.Contains("background jobs",AutomationProperties.GetHelpText(moduleOptions["services"]));
                 Assert.True(window.Review.IsEnabled);
                 rows[2].Checked = true;
                 window.Rows.SelectedIndex = 2;
@@ -135,7 +168,7 @@ public sealed class DesktopTests
                 Assert.Equal(7,window.Rows.Items.Count);
                 Assert.DoesNotContain(window.Rows.Items.Cast<ProjectRow>(),r => r.Root == project);
                 Assert.Equal(pin,File.ReadAllBytes(Path.Combine(project,".agents/framework.lock.json")));
-                var again = new MainWindow(new WorkspaceStore(Path.GetDirectoryName(store.Location)!));
+                var again = Open(new WorkspaceStore(Path.GetDirectoryName(store.Location)!));
                 Await(again.StartAsync());
                 Assert.Equal(7,again.Rows.Items.Count);
                 Assert.Single(again.Rows.Items.Cast<ProjectRow>(),r => r.Root == manual);
@@ -218,7 +251,7 @@ public sealed class DesktopTests
                 Assert.Contains("Unapplied module edits",again.RemovalNotice(manual));
                 Assert.False(again.ConfirmClose(() => false)); // Only the deferred edit can trigger this warning.
                 Assert.True(again.ConfirmClose(() => true));
-                var offline = new MainWindow(new WorkspaceStore(Path.GetDirectoryName(store.Location)!));
+                var offline = Open(new WorkspaceStore(Path.GetDirectoryName(store.Location)!));
                 Await(offline.StartAsync());
                 Assert.Contains("Saved project unavailable",Assert.IsType<string>(offline.Notice.ToolTip));
                 Directory.Move(manual + " unavailable",manual);
@@ -267,11 +300,11 @@ public sealed class DesktopTests
                 Assert.Equal("Move to Claude Code",showMove.Confirm.Content);
                 Render(showMove,870,640,"move");
                 manager.Apply(move.Preview!);
-                var switched = new MainWindow(new WorkspaceStore(Path.Combine(lab,"Settings")));
+                var switched = Open(new WorkspaceStore(Path.Combine(lab,"Settings")));
                 Await(switched.StartAsync());
                 var claude = switched.Rows.Items.Cast<ProjectRow>().Single(r => r.Root == project);
                 switched.Rows.SelectedItem = claude;
-                Assert.Equal("Claude Code  ·  Anthropic",switched.Managed.Text);
+                Assert.Equal("Claude Code",switched.Managed.Text);
                 Assert.Equal("Move to Codex…",switched.MoveIntegration.Content);
                 Assert.Contains("Roll back to Codex",switched.Previous.Text);
                 Assert.Contains("Claude Code",ReviewItem.Prepare(manager,claude,Operation.Uninstall).Detail);
@@ -309,7 +342,7 @@ public sealed class DesktopTests
                 var kept = switched.Rows.Items.Cast<ProjectRow>().Single(r => r.Root == manual);
                 Assert.True(kept.Checked);
                 Assert.Equal(["sqlite"],kept.Options);
-                var separate = new MainWindow(new WorkspaceStore(Path.Combine(lab,"Separate")));
+                var separate = Open(new WorkspaceStore(Path.Combine(lab,"Separate")));
                 Await(separate.StartAsync());
                 Await(separate.SaveChoicesAsync(WorkspaceSettings.Empty with { Projects = [manual,project] }));
                 separate.Rows.Items.Cast<ProjectRow>().Single(r => r.Root == manual).SetOptions(["sqlite"]);
@@ -325,7 +358,7 @@ public sealed class DesktopTests
                 {
                     var manifest = kitLab.NextKit();
                     var kit = Bundle.Open(manifest);
-                    var local = new MainWindow(new WorkspaceStore(Path.Combine(lab,"Settings")));
+                    var local = Open(new WorkspaceStore(Path.Combine(lab,"Settings")));
                     Await(local.StartAsync());
                     Await(local.ImportAsync(manifest,new string('0',64)));
                     Assert.Equal(Bundle.BuiltIn.Version,local.Release.Text);
@@ -340,7 +373,7 @@ public sealed class DesktopTests
                     var settingsBytes = File.ReadAllBytes(store.Location);
                     var installedHash = imported.Inspect(project).LockHash;
                     File.Move(manifest,manifest+".offline");
-                    var afterRestart = new MainWindow(new WorkspaceStore(Path.Combine(lab,"Settings")));
+                    var afterRestart = Open(new WorkspaceStore(Path.Combine(lab,"Settings")));
                     Await(afterRestart.StartAsync());
                     Assert.Equal(Bundle.BuiltIn.Version,afterRestart.Release.Text);
                     Await(afterRestart.SelectKitAsync(registration));
@@ -375,8 +408,143 @@ public sealed class DesktopTests
                     Assert.Throws<InvalidDataException>(() => registration.Open());
                     Assert.Equal(kit.Version,manager.Inspect(project).Version);
                 }
+                var discoveryRoot = Path.Combine(lab,"Discovery");
+                var discovered = Directory.CreateDirectory(Path.Combine(discoveryRoot,"Scratch editor")).FullName;
+                File.WriteAllText(Path.Combine(discovered,"Editor.csproj"),"<Project><PropertyGroup><UseWPF>true</UseWPF></PropertyGroup></Project>");
+                File.WriteAllText(Path.Combine(discovered,"Save.cs"),"File.Replace(staged, destination, backup);");
+                Directory.CreateDirectory(Path.Combine(discovered,".codex"));
+                File.WriteAllText(Path.Combine(discovered,".codex","config.toml"),"model = \"configured-model\"");
+                var discoveryStore = new WorkspaceStore(Path.Combine(lab,"Discovery settings"));
+                var discovery = Open(discoveryStore);
+                Await(discovery.StartAsync());
+                Await(discovery.SaveChoicesAsync(WorkspaceSettings.Empty with
+                {
+                    Folders = [discoveryRoot],
+                    Projects = [manual],
+                    CodingTools = new(CodingTools.ClaudeCode,[CodingTools.Codex,CodingTools.ClaudeCode]),
+                    LegacyModelNotes = JsonSerializer.SerializeToElement(new { codex = "previous reminder" })
+                }));
+                Assert.Equal(CodingTools.ClaudeCode,discoveryStore.Load().CodingTools.Default);
+                var settingsWindow = new CodingSettingsWindow(discoveryStore.Load(),[..CodingTools.Supported]);
+                Render(settingsWindow,560,420,"coding-settings");
+                var suggestion = discovery.Rows.Items.Cast<ProjectRow>().Single(r => r.Root == discovered);
+                Assert.Equal([CodingTools.ClaudeCode],suggestion.Tools);
+                Assert.Contains("configured-model",suggestion.ConfiguredModelText);
+                Assert.DoesNotContain("previous reminder",suggestion.ConfiguredModelText);
+                Assert.Contains("durable-files",suggestion.Options);
+                Assert.Contains("wpf",suggestion.Options);
+                Assert.False(suggestion.HasEdits);
+                suggestion.SetTools(CodingTools.Supported);
+                var combined = ReviewItem.Prepare(manager,suggestion,Operation.Update);
+                Assert.True(combined.Ready,combined.Detail);
+                Assert.Equal(CodingTools.Supported,combined.Preview!.TargetTools);
+                Assert.Equal("Codex\nClaude Code",suggestion.ToolPickerText);
+                CheckToolPicker(discovery,suggestion);
+                Render(discovery,1190,720,"project-picker-multiple");
+                string[] available = [CodingTools.Codex];
+                var localSettings = new CodingSettingsWindow(discoveryStore.Load(),available);
+                Assert.Equal(Visibility.Visible,localSettings.EnableCodex.Visibility);
+                Assert.Equal(Visibility.Collapsed,localSettings.EnableClaude.Visibility);
+                Assert.Equal(CodingTools.Codex,localSettings.DefaultTool.SelectedValue);
+                var unchanged = localSettings.ReadChoices();
+                Assert.Equal(CodingTools.ClaudeCode,unchanged.CodingTools.Default);
+                Assert.Equal("previous reminder",unchanged.LegacyModelNotes?.GetProperty("codex").GetString());
+                var filtered = new MainWindow(discoveryStore,() => available);
+                Await(filtered.StartAsync());
+                var filteredRow = filtered.Rows.Items.Cast<ProjectRow>().Single(r => r.Root == discovered);
+                Assert.Equal([CodingTools.Codex],filteredRow.ToolChoices);
+                Assert.Equal("Codex",filteredRow.ToolPickerText);
+                Assert.InRange(CheckToolPicker(filtered,filteredRow).ActualWidth,1,90);
+                Render(filtered,1190,720,"project-picker-codex");
+                filteredRow.Checked = true;
+                available = [CodingTools.ClaudeCode];
+                Await(filtered.ScanAsync());
+                filteredRow = filtered.Rows.Items.Cast<ProjectRow>().Single(r => r.Root == discovered);
+                Assert.Equal([CodingTools.ClaudeCode],filteredRow.Tools);
+                Assert.False(filteredRow.Checked);
+                Assert.Contains("Available coding tools or preferences changed",Assert.IsType<string>(filtered.Notice.ToolTip));
+                available = [];
+                Await(filtered.ScanAsync());
+                filteredRow = filtered.Rows.Items.Cast<ProjectRow>().Single(r => r.Root == discovered);
+                Assert.Empty(filteredRow.ToolChoices);
+                Assert.Empty(filteredRow.Tools);
+                Assert.False(filteredRow.CanChooseTools);
+                Assert.False(ReviewItem.Prepare(manager,filteredRow,Operation.Update).Ready);
+                filtered.SelectAll.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                Assert.False(filtered.Review.IsEnabled);
+                var manualWorkspace = WorkspaceSettings.Empty with
+                {
+                    Projects = [discovered],
+                    CodingTools = new(CodingTools.Codex,[])
+                };
+                var manualSettings = new CodingSettingsWindow(manualWorkspace,[]);
+                Assert.Equal(Visibility.Collapsed,manualSettings.EnableClaude.Visibility);
+                manualSettings.ShowKnownTools.IsChecked = true;
+                manualSettings.ShowKnownTools.RaiseEvent(new RoutedEventArgs(CheckBox.ClickEvent));
+                Assert.Equal(Visibility.Visible,manualSettings.EnableClaude.Visibility);
+                Assert.Contains("not detected",Assert.IsType<string>(manualSettings.EnableClaude.Content));
+                Assert.False(manualSettings.EnableClaude.IsChecked);
+                Assert.Empty(manualSettings.ReadChoices().CodingTools.ManualTools);
+                manualSettings.EnableClaude.IsChecked = true;
+                manualSettings.EnableClaude.RaiseEvent(new RoutedEventArgs(CheckBox.ClickEvent));
+                var manualChoices = manualSettings.ReadChoices();
+                Assert.Equal([CodingTools.ClaudeCode],manualChoices.CodingTools.ManualTools);
+                Assert.Equal(CodingTools.ClaudeCode,manualChoices.CodingTools.Default);
+                Render(manualSettings,560,420,"known-tools-settings");
+                var overrideStore = new WorkspaceStore(Path.Combine(lab,"Manual tool settings"));
+                var overrideWindow = new MainWindow(overrideStore,() => []);
+                Await(overrideWindow.StartAsync());
+                Await(overrideWindow.SaveChoicesAsync(manualChoices));
+                var afterOverride = new MainWindow(overrideStore,() => []);
+                Await(afterOverride.StartAsync());
+                var overrideRow = Assert.IsType<ProjectRow>(Assert.Single(afterOverride.Rows.Items));
+                Assert.Equal([CodingTools.ClaudeCode],overrideRow.UndetectedToolChoices);
+                var manualPreview = ReviewItem.Prepare(manager,overrideRow,Operation.Update);
+                Assert.True(manualPreview.Ready,manualPreview.Detail);
+                Assert.Equal([CodingTools.ClaudeCode],manualPreview.Preview!.TargetTools);
+                var removeOverride = new CodingSettingsWindow(overrideStore.Load(),[]);
+                Assert.True(removeOverride.EnableClaude.IsChecked);
+                removeOverride.EnableClaude.IsChecked = false;
+                removeOverride.EnableClaude.RaiseEvent(new RoutedEventArgs(CheckBox.ClickEvent));
+                var withoutOverride = removeOverride.ReadChoices();
+                Assert.Empty(withoutOverride.CodingTools.ManualTools);
+                Assert.Empty(withoutOverride.CodingTools.Enabled);
+                Await(afterOverride.SaveChoicesAsync(withoutOverride));
+                Assert.Empty(Assert.IsType<ProjectRow>(Assert.Single(afterOverride.Rows.Items)).ToolChoices);
+                suggestion.Checked = true;
+                suggestion.SetOptions(["sqlite"]);
+                var previousSettings = discoveryStore.Load();
+                Await(discovery.SaveChoicesAsync(previousSettings with
+                {
+                    CodingTools = new(CodingTools.Codex,[CodingTools.Codex])
+                }));
+                suggestion = discovery.Rows.Items.Cast<ProjectRow>().Single(r => r.Root == discovered);
+                Assert.Equal(["sqlite"],suggestion.Options);
+                Assert.Equal([CodingTools.Codex],suggestion.Tools);
+                Assert.False(suggestion.Checked);
+                Assert.Contains("Previous coding tool choices (Codex + Claude Code)",
+                    Assert.IsType<string>(discovery.Notice.ToolTip));
+                var manuallyAdded = discovery.Rows.Items.Cast<ProjectRow>().Single(r => r.Root == manual);
+                Assert.Contains("manually added project entry",discovery.DescribeRemoval([manuallyAdded,suggestion]));
+                Assert.Contains("Skipped keeps a reference note",discovery.DescribeRemoval([suggestion]));
+                Assert.Equal("Remove",discovery.RemoveProjects.Content);
+                Assert.Contains("checked projects",Assert.IsType<string>(discovery.RemoveProjects.ToolTip));
+                Await(discovery.RemoveProjectsAsync([manual,discovered]));
+                Assert.Contains("Previous module choices (sqlite) are for reference only.",Assert.IsType<string>(discovery.Notice.ToolTip));
+                Assert.True(discovery.ConfirmClose(() => false));
+                var reopened = Open(discoveryStore);
+                Await(reopened.StartAsync());
+                Assert.Empty(reopened.Rows.Items);
+                Await(reopened.ScanAsync());
+                Assert.Empty(reopened.Rows.Items);
+                Await(reopened.ScanAsync(rediscover:true));
+                Assert.Equal(discovered,Assert.IsType<ProjectRow>(Assert.Single(reopened.Rows.Items)).Root);
+                Assert.Equal([manual],discoveryStore.Load().Excluded);
+                Await(reopened.AddProjectsAsync([manual]));
+                Assert.Equal(2,reopened.Rows.Items.Count);
+                Assert.Empty(discoveryStore.Load().Excluded);
                 File.WriteAllText(store.Location,"{damaged");
-                var broken = new MainWindow(store);
+                var broken = Open(store);
                 using (File.Open(store.Location,FileMode.Open,FileAccess.ReadWrite,FileShare.None))
                 {
                     Await(broken.StartAsync());
@@ -416,6 +584,19 @@ public sealed class DesktopTests
         task.GetAwaiter().OnCompleted(() => frame.Continue=false);
         Dispatcher.PushFrame(frame);
         task.GetAwaiter().GetResult();
+    }
+
+    private static Button CheckToolPicker(MainWindow window,ProjectRow project)
+    {
+        var grid = (Grid)window.Rows.ItemTemplate.LoadContent();
+        grid.DataContext = project;
+        grid.Measure(new Size(650,double.PositiveInfinity));
+        grid.Arrange(new Rect(0,0,650,grid.DesiredSize.Height));
+        var picker = Assert.IsType<Button>(grid.FindName("ToolPicker"));
+        Assert.Equal(4,Grid.GetColumn(picker));
+        var top = picker.TranslatePoint(new Point(),grid).Y;
+        Assert.InRange(Math.Abs(top - (grid.ActualHeight-picker.ActualHeight)/2),0,1);
+        return picker;
     }
 
     private static void Render(Window window,int width,int height,string name)

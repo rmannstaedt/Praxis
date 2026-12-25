@@ -4,7 +4,7 @@ Praxis Manager is a Windows application for installing and maintaining engineeri
 
 ## Install
 
-On Windows x64 with the .NET 10 Desktop Runtime, run **PraxisManager-1.6.2-x64.exe** in `releases/1.6.2/`. Setup installs for the current Windows user. Open **Praxis Manager**, add a project and review the proposed files before applying. See the [Manager guide](docs/Manager.md).
+On Windows x64 with the .NET 10 Desktop Runtime, run **PraxisManager-1.7.3-x64.exe** in `releases/1.7.3/`. Setup installs for the current Windows user and offers a desktop shortcut. You can launch Manager or open the user manual when setup finishes. Find both PDF guides under **Settings** in Manager. See the [Manager guide](docs/Manager.md).
 
 ## Develop
 
@@ -16,7 +16,7 @@ dotnet test Praxis.slnx -c Release --no-build
 dotnet run --project src/Praxis.Manager -c Release --no-build -- --temporary-session
 ```
 
-To build the installation set, run the following command at the solution root. It places setup, both notices and SHA256SUMS.txt together in `releases/<version>/`. Build output and packaged binaries stay outside Git.
+To build the installation set, run the following command at the solution root. It places setup, both notices, both PDF guides and SHA256SUMS.txt together in `releases/<version>/`. Build output and packaged binaries stay outside Git.
 
 ```text
 dotnet msbuild src/Praxis.Manager/Praxis.Manager.csproj -t:PackageManager -p:Configuration=Release
@@ -35,4 +35,6 @@ dotnet msbuild src/Praxis.Manager/Praxis.Manager.csproj -t:PackageManager -p:Con
 
 Use [Verification](docs/Verification.md) for checks, [Framework development](docs/Shared-Source.md) for kit changes, and [Code quality](docs/Code-Quality.md) for the automated and manual review rules. The [handover](Praxis-Handover.md) records remaining release checks. Older publications are [historical](docs/history/README.md).
 
-[MIT License](LICENSE)
+Original project — Praxis Manager, designed and developed by Franz Ruben Mannstaedt. Copyright © 2026 Franz Ruben Mannstaedt. [Project repository](https://github.com/rmannstaedt/Praxis)
+
+Praxis Manager is available under the [Community and Professional licenses](LICENSE). The released framework kit has its own [MIT notice](kits/1.6.2/LICENSE).

@@ -21,14 +21,15 @@
     <Exec WorkingDirectory="$(PraxisRoot)" Command="dotnet run --project tests/Praxis.Trials -c Release -p:FrameworkVersion=$(FrameworkVersion) -- package &quot;$(FrameworkVersion)&quot;" />
     <Exec Command="dotnet publish &quot;$(MSBuildProjectFullPath)&quot; -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -p:DebugType=None -p:ManagerVersion=$(Version) -p:FrameworkVersion=$(FrameworkVersion) -o &quot;$(PayloadFolder)&quot;" />
     <ItemGroup>
-      <Notices Include="LICENSE;YamlDotNet-LICENSE.txt" />
-      <Unexpected Include="$(PayloadFolder)\**\*" Exclude="$(PayloadFolder)\LICENSE;$(PayloadFolder)\YamlDotNet-LICENSE.txt;$(PayloadFolder)\Praxis.Manager.exe" />
+      <Companions Include="LICENSE;YamlDotNet-LICENSE.txt;Praxis-User-Manual.pdf;Praxis-Administrators-Guide.pdf" />
+      <Expected Include="Praxis.Manager.exe;@(Companions)" />
+      <Unexpected Include="$(PayloadFolder)\**\*" Exclude="@(Expected->'$(PayloadFolder)\%(Identity)')" />
     </ItemGroup>
     <Error Condition="'@(Unexpected)' != ''" Text="Unexpected payload files @(Unexpected)" />
     <MakeDir Directories="$(PackageFolder)" />
     <Exec Command="&quot;$(SetupCompiler)&quot; /Qp /O&quot;$(PackageFolder)&quot; /DPayload=&quot;$(PayloadFolder)&quot; /DManagerVersion=$(Version) $(TrialFlag) &quot;$(MSBuildThisFileDirectory)Praxis.Manager.iss&quot;" />
-    <Copy SourceFiles="@(Notices->'$(PayloadFolder)\%(Identity)')" DestinationFolder="$(PackageFolder)" />
-    <GetFileHash Files="$(PackageFolder)\$(PackageName);@(Notices->'$(PackageFolder)\%(Identity)')" Algorithm="SHA256">
+    <Copy SourceFiles="@(Companions->'$(PayloadFolder)\%(Identity)')" DestinationFolder="$(PackageFolder)" />
+    <GetFileHash Files="$(PackageFolder)\$(PackageName);@(Companions->'$(PackageFolder)\%(Identity)')" Algorithm="SHA256">
       <Output TaskParameter="Items" ItemName="PackageFiles" />
     </GetFileHash>
     <WriteLinesToFile File="$(PackageFolder)\SHA256SUMS.txt" Lines="@(PackageFiles->'%(FileHash)  %(Filename)%(Extension)')" Overwrite="true" />

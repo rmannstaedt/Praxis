@@ -119,16 +119,16 @@ public sealed partial class Manager
         if (before != null && after != null)
             Require(before.ProjectId == after.ProjectId && before.AdoptionId == after.AdoptionId,
                 "History crosses adoption boundaries.");
-        if (before != null && after != null && before.Integration != after.Integration)
+        if (before != null && after != null && !before.ToolIds.SequenceEqual(after.ToolIds))
         {
             Require(journal.Kind is JournalKind.Move or JournalKind.Rollback && journal.PreviousId != null &&
                 before.ManifestId == after.ManifestId && before.FrameworkVersion == after.FrameworkVersion &&
                 before.Requested.SequenceEqual(after.Requested) && before.Modules.SequenceEqual(after.Modules),
                 "A move cannot change the framework, module selection or adoption history.");
-            foreach (var path in before.Package.Integrations.Single().Shared)
+            foreach (var path in before.Package.Integrations[0].Shared)
                 Require(after.Files.GetValueOrDefault(path) == before.Files[path],"A move cannot change shared files.");
             foreach (var image in journal.Images.Where(i => i.Path == LegacySkills.GuidancePath))
-                Require(LegacySkills.TrySwitch(image.Before,before.Integration,after.Integration,out var routed) &&
+                Require(LegacySkills.TrySwitch(image.Before,before.ToolIds,after.ToolIds,out var routed) &&
                     Digest(routed) == Digest(image.After),"Invalid switch of project guidance.");
         }
         if (journal.Kind == JournalKind.Uninstall)
@@ -161,7 +161,7 @@ public sealed partial class Manager
         var allowed = new HashSet<string>(StringComparer.Ordinal);
         if (before != null) allowed.UnionWith(before.Files.Keys);
         if (after != null) allowed.UnionWith(after.Files.Keys);
-        if (before != null && after != null && before.Integration != after.Integration &&
+        if (before != null && after != null && !before.ToolIds.SequenceEqual(after.ToolIds) &&
             journal.Images.Any(i => i.Path == LegacySkills.GuidancePath)) allowed.Add(LegacySkills.GuidancePath);
         allowed.UnionWith(legacy);
         if (legacy.Count != 0) allowed.Add(LegacySkills.GuidancePath);
@@ -201,12 +201,12 @@ public sealed partial class Manager
 
     internal Preview Refresh(Preview preview) => preview.Operation switch
     {
-        Operation.Move => Move(preview.Project,preview.TargetIntegration!),
+        Operation.Move => ChangeTools(preview.Project,preview.TargetTools),
         Operation.Downgrade => Downgrade(preview.Project),
         Operation.Uninstall => Uninstall(preview.Project),
         Operation.Rollback => Undo(preview.Project),
         Operation.Recover => Undo(preview.Project,true),
-        _ => Plan(preview.Project,preview.Requested,Pin.Read(preview.Images[^1].After))
+        _ => Plan(preview.Project,preview.Requested,Pin.Read(preview.Images[^1].After),requestedTools:preview.TargetTools)
     };
 
     static void Check(byte[]? actual, byte[]? expected, string path) =>
@@ -513,9 +513,9 @@ public sealed partial class Manager
                 Apply(plan);
                 string detail = plan.Operation switch
                 {
-                    Operation.Move => $"Moved to {plan.TargetIntegration}. Start a fresh client session.",
-                    Operation.Recover when plan.SwitchesIntegration => $"Recovered {plan.TargetIntegration}. Start a fresh client session.",
-                    Operation.Rollback when plan.SwitchesIntegration => $"Restored {plan.TargetIntegration}. Start a fresh client session.",
+                    Operation.Move => $"Moved to {string.Join(" + ",plan.TargetTools)}. Start a fresh client session.",
+                    Operation.Recover when plan.SwitchesIntegration => $"Recovered {string.Join(" + ",plan.TargetTools)}. Start a fresh client session.",
+                    Operation.Rollback when plan.SwitchesIntegration => $"Restored {string.Join(" + ",plan.TargetTools)}. Start a fresh client session.",
                     Operation.Recover => "Recovered the state before the interruption.",
                     Operation.Uninstall => "Praxis uninstalled. Original project files restored.",
                     Operation.Rollback when plan.LegacyFileCount > 0 => "Restored the original engineering skills and guidance.",

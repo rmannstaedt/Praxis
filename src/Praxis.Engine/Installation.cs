@@ -75,15 +75,19 @@ internal sealed record Package(int SchemaVersion, string FrameworkVersion, strin
 
     internal void ValidateActivation()
     {
-        Require(SchemaVersion == 1 && Integrations.Length == 1,"Expected one supported integration.");
-        var adapter = Resolve(Integrations[0].Id,"project-skills","shared-guidance");
-        Require(Encode(adapter).SequenceEqual(Encode(AdapterLayout.Describe(adapter.Id,Files.Keys))),"Unsupported integration contract.");
+        Require(SchemaVersion == 1 && ToolIds().SequenceEqual(CodingTools.Normalize(ToolIds())),
+            "Expected supported coding tool integrations in canonical order.");
+        ValidateOwnership();
+        foreach (var adapter in Integrations)
+            Require(Encode(adapter).SequenceEqual(Encode(AdapterLayout.Describe(adapter.Id,Files.Keys))),"Unsupported integration contract.");
     }
+
+    internal string[] ToolIds() => Integrations.Select(a => a.Id).ToArray();
 }
 
 internal sealed record Pin(int SchemaVersion, Guid ProjectId, Guid AdoptionId, Package Package)
 {
-    internal string Integration => Package.Integrations.Single().Id;
+    internal string[] ToolIds => Package.ToolIds();
     internal string FrameworkVersion => Package.FrameworkVersion;
     internal string ManifestId => Package.ManifestId;
     internal string[] Requested => Package.Requested;
@@ -103,9 +107,10 @@ internal sealed record Pin(int SchemaVersion, Guid ProjectId, Guid AdoptionId, P
             pin.Requested.SequenceEqual(pin.Requested.Distinct().Order(StringComparer.Ordinal)) &&
             Bundle.BuiltIn.ResolveModules(pin.Requested).SequenceEqual(pin.Modules),"Unsupported version or module lock.");
         pin.Package.ValidateActivation();
-        var owners = Bundle.Baseline.Files
-            .Where(entry => entry.Module != null && pin.Modules.Contains(entry.Module)).Select(entry => AdapterLayout.Destination(entry.Path!,pin.Integration));
-        if (pin.Integration == "claude-code")
+        var tools = pin.ToolIds;
+        var owners = Bundle.Baseline.Files.Where(entry => entry.Module != null && pin.Modules.Contains(entry.Module))
+            .SelectMany(entry => tools.Select(tool => AdapterLayout.Destination(entry.Path!,tool)));
+        if (tools.Contains(CodingTools.ClaudeCode))
         {
             owners = owners.Append(AdapterLayout.Rule);
             Require(pin.Files.GetValueOrDefault(AdapterLayout.Rule) == Hash(AdapterLayout.RuleBytes),"Unknown Claude guidance.");
@@ -113,7 +118,7 @@ internal sealed record Pin(int SchemaVersion, Guid ProjectId, Guid AdoptionId, P
         Require(pin.Files.Keys.ToHashSet(StringComparer.Ordinal).SetEquals(owners) && pin.Files.Values.All(IsHash),
             "The project lock has missing or unrecognised files.");
         if (pin.FrameworkVersion == Bundle.BuiltIn.Version)
-            Require(Encode(pin.Package).SequenceEqual(Encode(AdapterLayout.For(Bundle.BuiltIn,pin.Requested,pin.Integration).Package)),
+            Require(Encode(pin.Package).SequenceEqual(Encode(AdapterLayout.For(Bundle.BuiltIn,pin.Requested,tools).Package)),
                 "The installed lock differs from the bundled version.");
         return pin;
     }

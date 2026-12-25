@@ -402,7 +402,7 @@ public sealed partial class InstallerTests : IDisposable
     public void IncludedReleaseMatchesVerifiedKitAndPilotRules()
     {
         Assert.Equal("1.6.2",manager.Kit.Version);
-        Assert.Equal(new Version(1,6,2,0),typeof(Bundle).Assembly.GetName().Version);
+        Assert.Equal(new Version(1,8,0,0),typeof(Bundle).Assembly.GetName().Version);
         Assert.Equal("CDB7F0B9BC0B2D3136039EFA21C63BFA43A57C20A91E789E37AE2FF177D88FF5",manager.Kit.Id);
         Assert.Equal(24,manager.Kit.Files.Count);
         using var json = JsonDocument.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory,"Cases.json")));
@@ -417,7 +417,7 @@ public sealed partial class InstallerTests : IDisposable
     }
 
     [Fact]
-    public void DiscoveryStopsAtProjectsAndSkipsFrameworkAndDuplicates()
+    public void DiscoveryStopsAtProjectsAndSkipsDuplicateCheckouts()
     {
         var a = Project("Area/A");
         var b = Project("B");
@@ -427,7 +427,7 @@ public sealed partial class InstallerTests : IDisposable
         Write(lab,"node_modules/left/package.json","");
         var before = Snapshot(lab);
         var scan = Projects.Discover([lab,lab,a], cancellation: TestContext.Current.CancellationToken);
-        Assert.Equal([a,b],scan.Projects);
+        Assert.Equal([a,b,Path.Combine(lab,"Praxis")],scan.Projects);
         Assert.Equal(before,Snapshot(lab));
     }
 

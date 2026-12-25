@@ -7,11 +7,17 @@ namespace Praxis.Desktop;
 internal sealed record WorkspaceSettings(int SchemaVersion,string[] Folders,string[] Projects,string[] Excluded)
 {
     public KitRegistration[] Kits { get; init; } = [];
+    public CodingToolPreferences CodingTools { get; init; } = CodingToolPreferences.Initial;
+    // Keep previously saved reminder text when rewriting an older preferences file.
+    [JsonPropertyName("models"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public JsonElement? LegacyModelNotes { get; init; }
     internal static WorkspaceSettings Empty => new(1,[],[],[]);
 
     internal WorkspaceSettings Validate()
     {
         if (SchemaVersion != 1) throw new InvalidDataException("This version of Manager cannot read the saved preferences.");
+        if (CodingTools == null) throw new InvalidDataException("Missing coding tool preferences.");
+        CodingTools.Validate();
         foreach (var list in new[] { Folders, Projects, Excluded })
         {
             if (list == null || list.Any(p => string.IsNullOrWhiteSpace(p) ||

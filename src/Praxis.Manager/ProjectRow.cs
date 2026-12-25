@@ -14,14 +14,31 @@ internal sealed class ProjectRow : INotifyPropertyChanged
     public string Installed => Info.Version ?? (Info.Issue != null || Info.Recovery
         ? "Unknown" : "Not installed");
     public string Detected { get; }
-    internal static string Client(string? id) => id switch
-    {
-        "codex" => "Codex", "claude-code" => "Claude Code", _ => "Unknown"
-    };
-    public string Destination => Info.Integration == "codex" ? "claude-code" : "codex";
-    public string Managed => Info.Integration == "claude-code" ? "Claude Code  ·  Anthropic" : Info.Integration == "codex" ? "Codex  ·  OpenAI" :
+    internal static string Client(string? id) => CodingTools.Name(id);
+    internal static string ToolNames(IEnumerable<string> tools) => string.Join(" + ",tools.Select(Client));
+    public string Destination => Info.Integration == CodingTools.Codex ? CodingTools.ClaudeCode : CodingTools.Codex;
+    public string Managed => Info.InstalledTools.Length > 0 ? ToolNames(Info.InstalledTools) :
         Info.Issue != null || Info.Recovery ? "Managed integration unknown" : "No active Praxis integration";
     public string EvidenceText { get; }
+    public string ConfiguredModelText { get; }
+    public ModuleEvidence[] Suggestions { get; }
+    internal string[] ToolChoices { get; }
+    internal string[] UndetectedToolChoices { get; }
+    public string[] Tools { get; private set; }
+    private readonly string[] initialTools;
+    private readonly string[] initialOptions;
+    public string ToolSelection => ToolNames(Tools);
+    public string ToolPickerText
+    {
+        get
+        {
+            var visible = Tools.Intersect(ToolChoices).Select(Client).ToArray();
+            return visible.Length > 0 ? string.Join("\n",visible) : ToolChoices.Length > 0 ? "Choose" : "—";
+        }
+    }
+    public string ToolSelectionHint => ToolChoices.Length == 0 ? "Enable a coding tool in Settings." :
+        !CanChooseTools ? "Review the project status before changing coding tools." :
+        HasToolEdits ? $"Review coding tool changes for {Name}." : $"Choose coding tools for {Name}.";
     public string[] Options { get; private set; }
     public string[] ActiveModules { get; private set; } = [];
     public string Status { get; private set; } = "";
@@ -29,7 +46,11 @@ internal sealed class ProjectRow : INotifyPropertyChanged
     public string Tint { get; private set; } = "";
     public string Tone { get; private set; } = "";
     public bool IsUpdate { get; private set; }
-    public bool HasModuleEdits => !Options.Order(StringComparer.Ordinal).SequenceEqual(Info.Modules.Order(StringComparer.Ordinal));
+    public bool HasModuleEdits => !Options.Order(StringComparer.Ordinal).SequenceEqual(initialOptions.Order(StringComparer.Ordinal));
+    public bool HasToolEdits => !Tools.SequenceEqual(initialTools);
+    public bool HasEdits => HasModuleEdits || HasToolEdits;
+    public bool CanChooseTools => ToolChoices.Length > 0 && Selectable && Info.Conflict == null &&
+        (Info.Version == null || Info.CanUninstall && Info.Selection == ReleaseSelection.Same);
     public bool CanEdit => !Info.Configured && !Info.Recovery && Info.Issue == null && Info.Selection != ReleaseSelection.Newer;
     public bool Selectable => !Info.Recovery && Info.Issue == null && Info.CheckoutToken != null;
     bool check;
@@ -41,14 +62,16 @@ internal sealed class ProjectRow : INotifyPropertyChanged
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
-    public ProjectRow(Manager manager, string folder)
+    public ProjectRow(Manager manager,string folder,CodingToolPreferences? preferences = null,CancellationToken token = default,
+        IReadOnlyCollection<string>? detectedTools = null)
     {
         this.manager = manager;
+        detectedTools ??= CodingTools.Supported;
         Info = manager.Inspect(folder);
         Evidence = EnvironmentDetection.Inspect(Info.Root);
         var detected = Evidence.Environments.Select(m => m.Integration).ToList();
-        if (Info.Integration != null && !detected.Contains(Client(Info.Integration)))
-            detected.Insert(0,Client(Info.Integration));
+        foreach (var tool in Info.InstalledTools)
+            if (!detected.Contains(Client(tool))) detected.Add(Client(tool));
         Detected = detected.Count > 0 ? string.Join(" + ",detected) :
             Evidence.SharedGuidance.Length > 0 ? "Shared only" : "Unknown";
         var lines = new List<string>
@@ -62,11 +85,38 @@ internal sealed class ProjectRow : INotifyPropertyChanged
         foreach (var model in Evidence.Models) lines.Add($"Configured model  —  {model.Name} · {model.Path}");
         lines.Add(Evidence.Models.Length == 0 ? "Model unknown. File markers cannot identify a live session." :
             "The live session’s model is unknown. Settings can be overridden.");
+        var localModels = Evidence.Models.Select(model =>
+            (Tool: model.Path.StartsWith(".codex/",StringComparison.Ordinal) ? CodingTools.Codex : CodingTools.ClaudeCode, model.Name));
+        ConfiguredModelText = string.Join(" · ",localModels.Where(model => detectedTools.Contains(model.Tool))
+            .Select(model => $"{Client(model.Tool)}: {model.Name}"));
+        Suggestions = Info.Version == null && !Info.Configured && !Info.Recovery && Info.Issue == null
+            ? ModuleDetection.Inspect(Info.Root,token).Where(item => manager.Kit.Options.Contains(item.Module)).ToArray() : [];
+        foreach (var evidence in Suggestions) lines.Add($"Suggested {evidence.Module} — {evidence.Signal} in {evidence.Path}");
         lines.Add($"Selected release  —  {manager.Kit.Version}");
         if (manager.Kit.Version != Bundle.BuiltIn.Version)
             lines.Add($"Included release  —  {Bundle.BuiltIn.Version}");
         EvidenceText = string.Join("\n",lines);
-        Options = Info.Modules;
+        initialOptions = Options = Suggestions.Length > 0 ? Suggestions.Select(s => s.Module).ToArray() : Info.Modules;
+        preferences ??= CodingToolPreferences.Initial;
+        UndetectedToolChoices = preferences.ManualTools.Except(detectedTools).ToArray();
+        ToolChoices = CodingTools.Supported.Where(id => UndetectedToolChoices.Contains(id) ||
+            (detectedTools.Contains(id) && (preferences.Enabled.Contains(id) || Info.InstalledTools.Contains(id)))).ToArray();
+        var fallback = preferences.LocalDefault(ToolChoices);
+        initialTools = Tools = Info.InstalledTools.Length > 0 ? Info.InstalledTools : fallback == null ? [] : [fallback];
+        Refresh();
+    }
+
+    public void SetTools(IEnumerable<string> tools)
+    {
+        if (!CanChooseTools) return;
+        Tools = CodingTools.Normalize(tools);
+        Refresh();
+    }
+
+    internal void ResetChoices()
+    {
+        Options = initialOptions;
+        Tools = initialTools;
         Refresh();
     }
 
@@ -114,8 +164,9 @@ internal sealed class ProjectRow : INotifyPropertyChanged
                     bool changed = !Options.Where(name => name != "core").Order(StringComparer.Ordinal).SequenceEqual(Info.InstalledRequests);
                     HasPendingModuleChange = !fresh && !IsUpdate && changed;
                     Status = fresh ? "Unmanaged" : IsUpdate ? "Update available" :
-                        HasPendingModuleChange ? "Module change" : "Current";
+                        HasToolEdits ? "Tool change" : HasPendingModuleChange ? "Module change" : "Current";
                     Message = fresh ? "Review first installation to check for existing engineering skills and local conflicts." :
+                        HasToolEdits ? "Review the changes to the installed coding tools." :
                         !IsUpdate && !changed ? "The installed files match the selected release and modules." :
                         "Review the proposed files and module choices before applying changes.";
                     Tone = fresh ? "#365773" : "#076C60";

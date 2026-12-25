@@ -43,8 +43,9 @@
         </Border>
         <TextBlock Grid.Row="3" Margin="0,12,0,0" TextWrapping="Wrap" FontSize="13" Foreground="{StaticResource Muted}" x:Name="Footer"/>
         <StackPanel Grid.Row="4" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
-            <Button Content="Cancel" IsCancel="True" Padding="22,8"/>
-            <Button x:Name="Confirm" Style="{StaticResource Primary}" Margin="12,0,0,0" Click="ConfirmClick"/>
+            <Button Content="Cancel" IsCancel="True" Padding="22,8" ToolTip="Close this preview and keep the project files as they are."/>
+            <Button x:Name="Confirm" Style="{StaticResource Primary}" Margin="12,0,0,0" Click="ConfirmClick"
+                ToolTip="Apply the reviewed file changes to the ready projects."/>
         </StackPanel>
     </Grid>
 </Window>

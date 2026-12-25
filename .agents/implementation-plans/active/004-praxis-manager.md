@@ -394,3 +394,88 @@ An initial .NET invocation could not read the registry in the sandbox. The retry
 Built with `installer/setup/Build-Manager.ps1`. The file version is 1.5.0.0 for setup and Manager. Windows pads the setup product version with spaces. The first setup trial overlapped the test host and could not replace a loaded assembly. After the tests ended, `installer/setup/Test-ManagerSetup.ps1` passed in isolation, including launch, upgrade, repair, removal and reinstall. The application hash matched the production payload and both disposable project histories were unchanged. The local package is `artifacts/Manager/1.5.0/PraxisManager-1.5.0-x64.exe` with SHA-256 `E18EE9A882388591FEE13A3B8C92C713D71A2456DB21B78B626EF65E5E6A36F9`.
 
 **Next.** Ruben will verify installation before any merge to `master`. The isolated trial disabled Windows registration. Verify Start and Settings on a disposable profile and continue the [Stage 6 checks](#stage-6--verify-the-packaged-manager-and-document-it) when authorised. Keep the existing publications identified with their earlier installer pending that refresh. No commit, merge, tag or publication.
+
+### Manager 1.6.3 setup and help
+
+**25 December 2026 · Development branch.** The current local package is PraxisManager-1.6.3-x64.exe under releases/1.6.3. Manager targets the x64 .NET 10 Desktop Runtime and includes the verified framework 1.6.2. The package adds the optional desktop shortcut, optional launch and user-manual actions on the final setup page, and a Settings menu with About and two offline PDF guides. About displays both complete license notices.
+
+The initial independent Focused review found that a desktop link could be mistaken for an installer-owned link based on its target alone. M163-01 is resolved by requiring an installation receipt and checking the desktop link's signature, target, working folder and arguments together. Tests preserved an unrecorded same-target desktop link during upgrade and a customized same-target replacement during uninstall. The correction review verified inputs BA1A25CF85265FF1C3E1D843C430F7BE67C30A0664FAC3FF53111F9133E00964 and reported no blockers.
+
+The corrected Release suite passed all 445 distinct cases, 222 in the integration move group and 223 in the other group, with zero skips. Seven focused tests on the clean correction passed. The isolated file-only trial upgraded 1.6.2, repaired guides, verified both shortcut paths and protected locked or unrelated files. The preceding live isolated trial verified the desktop task, both final-page choices, launch and PDF opening, the Settings menu and both license tabs. The shortcut ownership correction leaves those launch and menu paths intact. Desktop control then stopped.
+
+The final setup SHA-256 is 6D819B6C1D03CBDF5B72E7C060EDAB6A5F6363C5A7F9698938B1725ECCAFDF1B. The production and corrected isolated package inputs contained the same Manager executable. Both PDFs were rendered and checked before packaging. The previous installer retained its recorded checksum. Logs, review exports and PDF rendering checks are under Manager 1.6.3 in the workstation recovery folder.
+
+Ruben’s normal 1.6.3 upgrade and release acceptance remain separate. Use the [current Manager guide](../../../docs/Manager.md).
+
+### Manager 1.7.0 project choices and in-place setup
+
+Manager remembers enabled coding tools, the default tool and separate model preferences. Project rows can select Codex, Claude Code or both. The engine installs their separate entry points with shared guidance and preserves rollback. New projects without a declaration receive module suggestions from bounded, read-only local evidence. The Projects toolbar includes Remove with warnings for saved configuration and unapplied choices. Removed projects remain hidden until manually added or found on explicit Rescan. Manager buttons describe their effects in tooltips.
+
+Production setup retains the per-user Praxis.Manager application identity and reuses the registered standard directory and uninstaller. Windows inspection found one existing 1.6.2 entry at the standard location. The isolated file-only trial replaced 1.6.2 with 1.7.0, reused the uninstaller, verified shortcuts and PDFs, and passed repair, reinstall, conflict and removal checks with registration disabled.
+
+The independent Focused review resolved M170-01 (lost tool draft after disabling a tool) and M170-02 (restoring a disabled installed tool). It verified final inputs 8B38C7F90F5375F2685ED2A3EBB664D92EA960A4554331596AE6A87B2456D223. The full run passed 448 of 449 with one test still expecting the Manager assembly version to be 1.6.3. Updating that expected value to 1.7.0 passed the exact test on rerun, with zero skipped cases and no application or package input change. The reviewer verified that the follow-up difference was this test assertion and confirmed the kit identity assertions. The build retained eight advisory cyclomatic complexity warnings.
+
+Both native tools found nine skills each in the same project during initial adoption and after adding a second tool. Single-tool discovery, recovery, rollback and restoration matched the expected files. The trial's directory cleanup needed a separate retry. No model prompts were sent. The development pin verified as framework 1.6.2, 20 files and nine skills. The updated PDF pages were rendered and the local package's checksums verified.
+
+The local installer is releases/1.7.0/PraxisManager-1.7.0-x64.exe, SHA-256 A2C1F71588D530B639ADC83FA281245ECF461C4F6AFD10C11E4CA436B6236691. Logs, the two test receipts and reviewed inputs are under Coding tools and discovery in the workstation recovery folder. The 1.6.2 and 1.6.3 installers retained their recorded checksums.
+
+**Next.** User acceptance of the normal Windows upgrade and its Installed apps registration remains open. Use the [current Manager guide](../../../docs/Manager.md).
+
+### Manager 1.7.1 coding tools, module evidence and close warnings
+
+Manager shows detected Codex and Claude Code installations in Settings and the project picker. The Coding tools column follows Status. The control is centered vertically and displays selected tools on separate lines. Existing routes for unavailable tools remain visible in the installation detail and change preview. When a rescan changes the effective tools on a checked project, Manager clears that check and reports the reason. Saving a model preference preserves a temporarily unavailable default.
+
+The 1.7.0 module scan chose its first 200 candidates before searching their contents. Inspection of AegisSync reproduced the omission because its job store was absent from that list. 1.7.1 reads eligible project manifests and source without fixed file-count, directory-depth or per-file sampling cutoffs. The scan skips linked paths, nested Git repositories and common generated directories, and checks for cancellation while walking and reading. The corrected scanner found Durable files in the actual AegisSync checkout. A separate regression covers over 200 source files, deeper folders and persistence evidence late in a file.
+
+Reference notes in Skipped caused an unnecessary warning when the user closed Manager after removing a project. Manager now prompts only when actual tool or module edits remain active or on hold. The reference notes describe earlier choices without directing the user to apply them. Review is disabled when selected projects have no tool target.
+
+The independent Focused review approved delivery inputs 6C71131B54F94485F0B00F43838FE31908E9905584E8C887815335BDAA0B41B1 after resolving tool fallback and preference preservation findings. All 25 affected tests passed, including the offscreen WPF checks. The host detection found Codex and no Claude Code. The isolated file lifecycle passed, and a separate isolated upgrade from 1.7.0 to 1.7.1 used the same folder and one uninstaller. Windows registration remained disabled during those trials.
+
+The local installer is releases/1.7.1/PraxisManager-1.7.1-x64.exe, SHA-256 5F65D180E5BF7456F199FDA5B5E1CE3AA86CF60EA18FA6B656C4D33C8FA4268F. The updated PDF guides and license notices are included. The evidence folder is Manager 1.7.1 in the workstation recovery archive.
+
+**Next.** Ruben can test the normal upgrade and check the Projects view with his saved workspace. The workstation upgrade and publication remain separate from this build.
+
+### Manager 1.7.2 module help and coding tool settings
+
+Each module row has a hover description and matching accessibility help. Disabled rows retain that help. Dependency text comes from the selected kit, including UI review and .NET for WPF and Database for SQLite or SQL Server.
+
+Settings offers Show all known tools for custom, testing or planned installations. Enabling an undetected tool explicitly and saving makes it available in Projects, marked as undetected. The override survives restart and can be cleared. The Model preferences section and its hover reminders were retired. Manager continues to show model evidence from project files, and older saved reminder text survives preference writes.
+
+Independent Focused review approved final inputs 8B4DA0B21909AF450E342FC9035B45B01446FDE63304866A9023E88E7FF6EC67. All 25 affected tests passed, including the offscreen WPF checks and the manual-tool save, restart and removal workflow. The isolated file lifecycle passed. An additional silent upgrade from 1.7.1 to 1.7.2 used one folder and one uninstaller with Windows registration disabled.
+
+The local installer is releases/1.7.2/PraxisManager-1.7.2-x64.exe, SHA-256 0730D9E1B8903F40BA42F9E3658425A6B67DCCED07DC816141FA7A21671F0847. The updated PDF guides and license notices are included. Evidence is under Manager 1.7.2 in the workstation recovery archive.
+
+**Next.** Ruben can run the standard upgrade and check the module tooltips and coding tool settings in his workspace.
+
+
+### Superseded Manager 1.8.0 self-management and licensing candidate
+
+Workspace discovery includes the Praxis source checkout. Manager uses the normal review, update and rollback workflow for its development skills. The Framework authoring, archived kits and installer release folders are protected project targets. The development verifier checks the Manager receipt, the installed file bytes and the project declaration. A disposable checkout upgraded and rolled back its development skills while preserving the release folders. Read-only inspection verified the real checkout at Framework 1.6.2 with 20 managed files and nine skills.
+
+Manager uses Praxis Community and Professional licenses based on the AegisSync terms. Professional deployment scope belongs to the accepted order. The bundled Framework 1.6.2 remains under MIT and matches the archived kit. Setup displays the Manager terms and installs the notices and the refreshed PDF guides. Settings → About shows the version, author, copyright and an offline View license link.
+
+Independent Focused review approved the 196 inputs recorded by 77244B52631FAC11D9B74B4414FFC133D88CD9673FC4A8F0F746993823033B75. All 452 regression cases passed, including the offscreen WPF checks. The isolated file lifecycle passed, including the upgrade from 1.6.2, and the isolated 1.7.2 to 1.8.0 upgrade reused one directory and one uninstaller. Windows registration was disabled throughout the trials. The PDFs were extracted and rendered. The build had nine advisory complexity warnings and zero errors.
+
+The local installer is releases/1.8.0/PraxisManager-1.8.0-x64.exe, SHA-256 7D7CEB2C2F3CC3336828118E472F3A0BC1995261653A57F5EC76F2AAC0979DF8. Its five published file checksums were verified locally. Evidence is under Manager 1.8.0 in the workstation recovery archive.
+
+**Next.** Ruben can run the standard upgrade, rescan his workspace and open About from Settings. Workstation installation, Windows registration and user acceptance remain open.
+
+### Manager 1.7.3 version correction
+
+Ruben chose 1.7.3 for this release. The Manager assembly, installer and two manuals use 1.7.3. Framework 1.6.2, its development receipt, the terms and application behaviour match the reviewed candidate.
+
+Independent Focused review approved the version correction for the 196 inputs recorded by B49E02A38EE009D358C59C2C653492AFE2B6387E63A71AAE87FADBD44BB782EB. Seven affected tests passed, including the offscreen About dialog and the release and kit checks. The isolated setup lifecycle passed. In a separate silent trial, 1.7.3 replaced both 1.7.2 and the draft 1.8.0 in the same folder with one uninstaller and the expected documents. These trials disabled Windows registration. The two updated PDFs were extracted and rendered. The 452-case run remains evidence for the original candidate whose application logic matches this version.
+
+The local installer is releases/1.7.3/PraxisManager-1.7.3-x64.exe, SHA-256 667C4C21DD5CF173F43FB2D6A66CC14E9E7A275DF83F3AD2811125870C8EC796. Its five listed checksums were verified after copying. The obsolete 1.8.0 installer set was moved intact into its recovery archive. The current evidence is under Manager 1.7.3 in that archive.
+
+**Next.** Ruben can run the standard 1.7.3 upgrade. Normal Windows installation, registration and user acceptance remain open.
+
+### Manager 1.7.3 license notice correction
+
+Ruben asked to omit the historical MIT appendix from the Manager terms. The setup page and About viewer now show the Community and Professional terms with a pointer to the bundled kit's license. The archived and embedded Framework 1.6.2 MIT notice and the separate YamlDotNet notice match their prior bytes.
+
+Independent Focused review approved the 196 inputs recorded by EB4E2090462B61163293DB8E3EA8677FAEB8818C05196264FE2F351DC5F2D903. Three affected test cases passed, including the offscreen About dialog and the exact kit rebuild. The isolated setup lifecycle and a separate replacement of the earlier 1.7.3 installation both passed with registration disabled. The replacement verified the exact installed Manager license and reused one uninstaller.
+
+The refreshed installer is releases/1.7.3/PraxisManager-1.7.3-x64.exe, SHA-256 A33170F959F5BC06EA7D1D8FBF7FD008769C21F2BA510979D8328EE31121A90A. All five listed file checksums were verified. The previous installer set is preserved intact in Manager 1.7.3 license correction in the workstation recovery archive.
+
+**Next.** Ruben can use the refreshed setup for the normal installation or to replace an earlier 1.7.3 installation. Windows registration and user acceptance remain open.

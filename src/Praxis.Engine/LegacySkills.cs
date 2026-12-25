@@ -150,7 +150,7 @@ internal sealed class LegacySkills
     internal static bool IsProjectCompanion(string path) =>
         path.EndsWith("/references/project-guidance.md",StringComparison.OrdinalIgnoreCase);
 
-    internal static byte[] WithRouting(byte[]? original,string integration = "codex")
+    internal static byte[] WithRouting(byte[]? original,params string[] tools)
     {
         const string section = """
 
@@ -159,7 +159,11 @@ internal sealed class LegacySkills
             For engineering workflows supplied by Praxis, use the installed entry points under `.agents/skills/`. This takes precedence over older routes to the archived copies of those workflows. Start with [.agents/framework/start.md](.agents/framework/start.md). Continue to apply this project's standards, project-specific companion guidance and verification controls.
 
             """;
-        var route = integration == "claude-code"
+        var route = tools.Length > 1
+            ? section.Replace("the installed entry points under `.agents/skills/`.",
+                "the installed entry points for the current tool. Codex uses `.agents/skills/`. Claude Code uses `.claude/skills/`.",
+                StringComparison.Ordinal)
+            : tools.Contains(CodingTools.ClaudeCode)
             ? section.Replace("For engineering workflows supplied by Praxis,",
                 "Praxis is enabled only in Claude Code. Other clients must not load the Praxis workflows. In Claude Code,",
                 StringComparison.Ordinal).Replace(".agents/skills/",".claude/skills/",StringComparison.Ordinal)
@@ -170,10 +174,10 @@ internal sealed class LegacySkills
 
     // Switch only the unique, exact section. The bytes surrounding it, including
     // additions since the last move, belong to the project in either direction.
-    internal static bool TrySwitch(byte[]? active,string from,string to,out byte[]? result)
+    internal static bool TrySwitch(byte[]? active,string[] from,string[] to,out byte[]? result)
     {
         result = active;
-        if (active == null || from == to) return false;
+        if (active == null || from.SequenceEqual(to)) return false;
         const string heading = "## Praxis engineering workflows";
         var text = Utf8.GetString(active);
         if (text.IndexOf(heading,StringComparison.Ordinal) != text.LastIndexOf(heading,StringComparison.Ordinal)) return false;
@@ -199,9 +203,9 @@ internal sealed class LegacySkills
             foreach (var prefix in new[] { "", "\r\n" })
             {
                 var bytes = Utf8.GetBytes(prefix);
-                var owned = WithRouting(bytes,from.Integration).AsSpan(bytes.Length);
+                var owned = WithRouting(bytes,from.ToolIds).AsSpan(bytes.Length);
                 if (step.After.AsSpan().IndexOf(owned) >= 0 && active.AsSpan().IndexOf(owned) >= 0)
-                    return TrySwitch(active,from.Integration,to.Integration,out restored);
+                    return TrySwitch(active,from.ToolIds,to.ToolIds,out restored);
             }
             return false;
         }
@@ -230,14 +234,14 @@ internal sealed class LegacySkills
         return true;
     }
 
-    private static bool ValidRestoration(byte[]? active,byte[]? original,string integration)
+    private static bool ValidRestoration(byte[]? active,byte[]? original,string[] tools)
     {
         if (active == null) return false;
-        if (Digest(active) == Digest(WithRouting(original,integration))) return true;
+        if (Digest(active) == Digest(WithRouting(original,tools))) return true;
         foreach (var prefix in new[] { "", "\r\n" })
         {
             var bytes = Utf8.GetBytes(prefix);
-            if (TryRestoreGuidance(new(GuidancePath,bytes,WithRouting(bytes,integration)),active,out var result) &&
+            if (TryRestoreGuidance(new(GuidancePath,bytes,WithRouting(bytes,tools)),active,out var result) &&
                 Digest(result) == Digest(original)) return true;
         }
         return false;
@@ -277,8 +281,9 @@ internal sealed class LegacySkills
         Require(images.ContainsKey(GuidancePath), "Missing adoption routing history.");
         var guidance = images[GuidancePath];
         var active = priorIsOriginal ? guidance.After : guidance.Before;
-        Require(priorIsOriginal ? Digest(active) == Digest(WithRouting(Original(guidance))) :
-            ValidRestoration(active,Original(guidance),Pin.Read(journal.Images[^1].Before)!.Integration),"Adoption routing differs from the original guidance.");
+        var tools = Pin.Read(priorIsOriginal ? journal.Images[^1].After : journal.Images[^1].Before)!.ToolIds;
+        Require(priorIsOriginal ? Digest(active) == Digest(WithRouting(Original(guidance),tools)) :
+            ValidRestoration(active,Original(guidance),tools),"Adoption routing differs from the original guidance.");
         return allowed;
     }
 }

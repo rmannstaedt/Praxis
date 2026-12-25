@@ -23,7 +23,8 @@ internal static class IntegrationRoutes
         IEnumerable<string> Paths(Pin? pin) => pin?.Files.Keys.AsEnumerable() ?? [];
         var names = Paths(before).Union(Paths(after)).Where(p => p.EndsWith("/SKILL.md",StringComparison.Ordinal))
             .Select(p => p.Split('/')[2]).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var claude = before?.Integration == "claude-code" || after?.Integration == "claude-code";
+        var claude = before?.ToolIds.Contains(CodingTools.ClaudeCode) == true ||
+            after?.ToolIds.Contains(CodingTools.ClaudeCode) == true;
         // A preview authorises both publication and restoration. Only references
         // valid on both sides are safe to freeze into a managed transition.
         var changing = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -386,7 +387,8 @@ internal static class IntegrationRoutes
 
         static string OutsideSection(string text)
         {
-            foreach (var binding in new[]{"codex","claude-code"})
+            string[][] routes = [[CodingTools.Codex],[CodingTools.ClaudeCode],[.. CodingTools.Supported]];
+            foreach (var binding in routes)
             foreach (var prefix in new[]{"","\r\n"})
             {
                 var bytes = Utf8.GetBytes(prefix);

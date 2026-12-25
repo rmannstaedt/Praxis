@@ -39,31 +39,45 @@ internal sealed record AdapterLayout(Package Package, IReadOnlyDictionary<string
 
     internal static Adapter Describe(string id,IEnumerable<string> paths)
     {
-        Require(id is "codex" or "claude-code","Unsupported integration.");
-        bool Entry(string path) => id == "codex" ? path.StartsWith(CodexPrefix,StringComparison.Ordinal)
-            : path == Rule || path.StartsWith(ClaudePrefix,StringComparison.Ordinal);
+        Require(CodingTools.IsSupported(id),"Unsupported integration.");
+        static string? Owner(string path) => path.StartsWith(CodexPrefix,StringComparison.Ordinal) ? CodingTools.Codex :
+            path == Rule || path.StartsWith(ClaudePrefix,StringComparison.Ordinal) ? CodingTools.ClaudeCode : null;
         return new(id,"1.0.0",["project-skills","shared-guidance"],
-            paths.Where(Entry).Order(StringComparer.Ordinal).ToArray(),
-            paths.Where(p => !Entry(p)).Order(StringComparer.Ordinal).ToArray());
+            paths.Where(p => Owner(p) == id).Order(StringComparer.Ordinal).ToArray(),
+            paths.Where(p => Owner(p) == null).Order(StringComparer.Ordinal).ToArray());
     }
 
-    internal static AdapterLayout For(Bundle kit,string[] requested,string id)
+    internal static AdapterLayout For(Bundle kit,string[] requested,params string[] tools)
     {
+        var selected = CodingTools.Normalize(tools);
         var canonical = Package.Select(kit,requested);
-        return id switch
+        if (selected.Length == 1)
+            return selected[0] == CodingTools.Codex ? Codex(kit,canonical) : Claude(kit,canonical);
+
+        var contents = new Dictionary<string,byte[]>(Codex(kit,canonical).Contents,StringComparer.Ordinal);
+        var files = new ManagedFiles(canonical.Files);
+        var claude = Claude(kit,canonical);
+        foreach (var (path,bytes) in claude.Contents)
         {
-            "codex" => Codex(kit,canonical),
-            "claude-code" => Claude(kit,canonical),
-            _ => throw new InvalidDataException("Unsupported integration.")
-        };
+            if (contents.TryGetValue(path,out var shared))
+                Require(shared.AsSpan().SequenceEqual(bytes),$"Coding tools require different bytes at {path}.");
+            else
+            {
+                contents.Add(path,bytes);
+                files.Add(path,claude.Package.Files[path]);
+            }
+        }
+        var package = canonical with { Files = files, Integrations = selected.Select(id => Describe(id,files.Keys)).ToArray() };
+        package.ValidateActivation();
+        return new(package,contents);
     }
 
-    internal static AdapterLayout Prepare(Bundle kit, Package current, string destination)
+    internal static AdapterLayout Prepare(Bundle kit, Package current, params string[] destination)
     {
         current.ValidateActivation();
-        var source = current.Integrations.Single();
-        Require(source.Id != destination, "Already using that integration.");
-        Require(Encode(current).SequenceEqual(Encode(For(kit,current.Requested,source.Id).Package)),
+        var source = current.Integrations.Select(a => a.Id).ToArray();
+        Require(!source.SequenceEqual(CodingTools.Normalize(destination)), "Already using that integration.");
+        Require(Encode(current).SequenceEqual(Encode(For(kit,current.Requested,source).Package)),
             "A move requires the exact installed release and adapter. Choose its verified kit first.");
         return For(kit,current.Requested,destination);
     }

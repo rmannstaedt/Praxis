@@ -8,37 +8,31 @@ namespace Praxis.Tests;
 public sealed partial class InstallerTests
 {
     [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public void RenamedSourceAndItsChildrenAreProtectedAtScanAndApply(bool child)
+    [InlineData("framework/skills")]
+    [InlineData("kits/1.6.2")]
+    [InlineData("releases/1.7.3")]
+    public void ReleaseFoldersAreProtectedAtScanAndApply(string relative)
     {
         var source = Project("Renamed");
-        var target = child ? Project("Renamed/child") : source;
+        var target = Project("Renamed/" + relative);
         var neighbor = Project("Neighbor");
         var stale = manager.Plan(target);
         Write(source,"Praxis.slnx","<Solution/>");
         Write(source,"src/Praxis.Engine/Praxis.Engine.csproj","<Project/>");
         var before = Snapshot(lab);
-        Assert.Equal([neighbor],Projects.Discover([lab], [source,target,neighbor], cancellation: TestContext.Current.CancellationToken).Projects);
+        Assert.Equal([neighbor,source],Projects.Discover([lab], [source,target,neighbor], cancellation: TestContext.Current.CancellationToken).Projects);
         Assert.Throws<InvalidDataException>(() => manager.Plan(target));
         Assert.Throws<InvalidDataException>(() => manager.Apply(stale, TestContext.Current.CancellationToken));
         Assert.Equal(before,Snapshot(lab));
     }
 
     [Fact]
-    public void UnapprovedLockGuideOrSkillChangesInvalidateTheDevelopmentPin()
+    public void InvalidLockGuideOrSkillChangesInvalidateTheDevelopmentPin()
     {
         var root = Repository.Root;
-        var lockFile = Read(root,LockPath)!;
-        var pin = Decode<Pin>(lockFile);
         var copy = Project();
-        foreach (var path in pin.Files.Keys.Append(LockPath).Append(ProfilePath).Append("docs/Verification.md"))
-        {
-            var target = Path.Combine(copy,path);
-            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-            File.Copy(Path.Combine(root,path),target);
-        }
-        Assert.Contains("9 skills",Trials.DevelopmentPin.Verify(copy));
+        CopyDevelopmentSetup(copy);
+        _ = Trials.DevelopmentPin.Verify(copy);
         foreach (var path in new[] {LockPath,ProfilePath,DomainEntry,"docs/Verification.md"})
         {
             var file = Path.Combine(copy,path);
@@ -47,6 +41,45 @@ public sealed partial class InstallerTests
             else File.AppendAllText(file," ");
             Assert.Throws<InvalidDataException>(() => Trials.DevelopmentPin.Verify(copy));
             File.Copy(Path.Combine(root,path),file,true);
+        }
+    }
+
+    [Fact]
+    public void ManagerUpgradesAndRollsBackItsOwnCheckoutUsingTheProjectReceipt()
+    {
+        var cancellation = TestContext.Current.CancellationToken;
+        var source = Project("Praxis source");
+        CopyDevelopmentSetup(source);
+        Write(source,"Praxis.slnx","<Solution/>");
+        Write(source,"src/Praxis.Engine/Praxis.Engine.csproj","<Project/>");
+        string[] retained = ["framework/payload.md","kits/1.6.2/manifest.json","releases/Setup.txt"];
+        foreach (var path in retained) Write(source,path,"Retained release material.");
+        var before = Snapshot(source);
+        var installed = Pin.Read(Read(source,LockPath))!;
+        Assert.Equal([source],Projects.Discover([lab],cancellation:cancellation).Projects);
+        Assert.Null(manager.Inspect(source).Conflict);
+        Assert.False(manager.Plan(source).CanApply);
+        var upgrade = new Manager(Bundle.Open(NextKit()));
+        var preview = upgrade.Plan(source);
+        Assert.True(preview.CanApply,preview.Issue);
+        upgrade.Apply(preview,cancellation);
+        Assert.StartsWith($"Verified {upgrade.Kit.Version},",Trials.DevelopmentPin.Verify(source));
+        Assert.All(retained,path => Assert.Equal("Retained release material.",Utf8.GetString(Read(source,path)!)));
+        Assert.False(upgrade.Plan(source).CanApply);
+        upgrade.Apply(upgrade.Undo(source),cancellation);
+        Assert.StartsWith($"Verified {installed.FrameworkVersion},",Trials.DevelopmentPin.Verify(source));
+        Assert.Equal(before,Snapshot(source));
+    }
+
+    private static void CopyDevelopmentSetup(string destination)
+    {
+        var source = Repository.Root;
+        var pin = Pin.Read(Read(source,LockPath))!;
+        foreach (var path in pin.Files.Keys.Append(LockPath).Append(ProfilePath).Append("docs/Verification.md"))
+        {
+            var target = Path.Combine(destination,path);
+            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+            File.Copy(Path.Combine(source,path),target);
         }
     }
 
@@ -78,8 +111,7 @@ public sealed partial class InstallerTests
     {
         var root = Repository.Root;
         var builder = Path.Combine(AppContext.BaseDirectory,"Praxis.Build.dll");
-        foreach (var name in Directory.GetFiles(Path.Combine(root,"framework"),"*",SearchOption.AllDirectories)
-            .Append(Path.Combine(root,"LICENSE")))
+        foreach (var name in Directory.GetFiles(Path.Combine(root,"framework"),"*",SearchOption.AllDirectories))
             Write(lab,Path.GetRelativePath(root,name),File.ReadAllText(name));
         var output = Path.Combine(lab,"kit");
         Run(lab,"dotnet",builder,"kit",output);

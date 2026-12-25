@@ -12,13 +12,21 @@ public static class Projects
         "bin","obj","node_modules","packages","artifacts","target","dist","Praxis-Lab","vendor"
     };
 
-    // A project supplied explicitly or remembered from a previous scan can be a
-    // descendant of this checkout. Repeat this guard when planning each write.
-    internal static bool IsFramework(string path)
+    private static readonly HashSet<string> ReleaseFolders = new(StringComparer.OrdinalIgnoreCase)
     {
-        for (var folder = new DirectoryInfo(path); folder != null; folder = folder.Parent)
-            if (File.Exists(Path.Combine(folder.FullName,"Praxis.slnx")) &&
-                File.Exists(Path.Combine(folder.FullName,"src","Praxis.Engine","Praxis.Engine.csproj")))
+        "framework","kits","releases"
+    };
+
+    internal const string ProtectedRelease = "Praxis release and authoring folders are protected. Select the project root instead.";
+
+    // The source checkout is a project. Its release material cannot be enrolled
+    // as a separate project, even through an explicit or previously saved path.
+    internal static bool IsProtectedReleasePath(string path)
+    {
+        for (var folder = new DirectoryInfo(path); folder.Parent is { } parent; folder = parent)
+            if (ReleaseFolders.Contains(folder.Name) &&
+                File.Exists(Path.Combine(parent.FullName,"Praxis.slnx")) &&
+                File.Exists(Path.Combine(parent.FullName,"src","Praxis.Engine","Praxis.Engine.csproj")))
                 return true;
         return false;
     }
@@ -86,6 +94,11 @@ public static class Projects
             try
             {
                 var path = Storage.Root(directory);
+                if (IsProtectedReleasePath(path))
+                {
+                    if (depth == 0) skipped.Add($"{path} — {ProtectedRelease}");
+                    return;
+                }
                 if (!manual && visited.TryGetValue(path,out var priorDepth) && priorDepth <= depth) return;
                 visited[path] = depth;
                 var dir = new DirectoryInfo(path);
@@ -93,7 +106,7 @@ public static class Projects
                 {
                     for (var parent = dir; parent != null; parent = parent.Parent)
                     {
-                        if (parent.Name.StartsWith('.') || Ignore.Contains(parent.Name) || IsFramework(parent.FullName) ||
+                        if (parent.Name.StartsWith('.') || Ignore.Contains(parent.Name) ||
                             (parent == dir && parent.Attributes.HasFlag(FileAttributes.Hidden)))
                         {
                             skipped.Add($"{path} — outside the supported project locations.");
@@ -101,7 +114,6 @@ public static class Projects
                         }
                     }
                 }
-                if (IsFramework(path)) return;
                 if (manual || HasGitMarker(path) || File.Exists(Path.Combine(path,Storage.LockPath)) ||
                     File.Exists(Path.Combine(path,Storage.ProfilePath)) ||
                     File.Exists(Path.Combine(path,".agents/framework/catalog.json")) || HasProjectFile(dir) ||

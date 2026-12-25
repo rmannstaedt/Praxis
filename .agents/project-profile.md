@@ -4,7 +4,7 @@ This solution contains the Windows Manager, its project engine, a C# framework b
 
 ## Use the approved skills
 
-Run `dotnet run --project tests/Praxis.Trials -c Release -- pin` before using the installed workflows. The check binds the [lock](framework.lock.json) to an approved SHA-256, verifies every managed byte and checks the [declaration](framework.json) and verification guide. Report failures before relying on affected workflows.
+Run `dotnet run --project tests/Praxis.Trials -c Release -- pin` before using the installed workflows. The check validates the [project receipt](framework.lock.json), verifies every managed byte and checks the [declaration](framework.json) and verification guide. Report failures before relying on affected workflows.
 
 The development pin is 1.6.2 with durable files and WPF, including .NET and UI. It supplies [nine local skills](skills/) and [shared guidance](framework/start.md). The [authoring sources](../framework/) and [archived kit](../kits/) remain separate copies. New framework work must leave the development pin unchanged until its replacement is authorised.
 
@@ -14,4 +14,4 @@ Use [the project verification guide](../docs/Verification.md) and [code quality 
 
 ## Replacing or restoring this pin
 
-Verify the new kit independently, rehearse a disposable installation, an unchanged repeat and rollback. After approval, transfer only the selected managed paths from the verified release, retaining local project instructions and companions. Reconcile retired paths explicitly. Update the profile, lock, expected lock digest in [DevelopmentPin](../tests/Praxis.Trials/DevelopmentPin.cs), verification and instructions as one change. The source checkout is excluded from Manager operations, including nested projects. For recovery, restore the complete approved development set and corresponding verifier from the same revision. Never mix a new lock with old skills.
+Verify the new kit independently and rehearse an installation, unchanged repeat and rollback in a disposable checkout. When Ruben authorises the update, select this checkout in Praxis Manager, review the file decisions and apply the verified kit. The project receipt and managed files advance together. Run the pin check and review their Git changes together before recording the approved state. Use Manager rollback for a change with local history, or restore the complete managed set and receipt from the same approved Git revision. The authoring, kit archive and installer release folders are protected from project installation.

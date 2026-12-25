@@ -73,11 +73,10 @@ internal sealed class KitBuilder
         if (!owners.Keys.ToHashSet(StringComparer.Ordinal).SetEquals(paths))
             throw new InvalidDataException("Incomplete or unexpected framework files: " +
                 string.Join(", ",owners.Keys.Except(paths).Concat(paths.Except(owners.Keys))));
-        owners.Add("LICENSE",("core",".agents/framework/LICENSE"));
         var entries = new List<Entry>();
         foreach (var (source,(module,destination)) in owners.OrderBy(p => p.Key,StringComparer.Ordinal))
         {
-            var bytes = Text(Path.Combine(source == "LICENSE" ? root : folder,source));
+            var bytes = Text(Path.Combine(folder,source));
             if (source.EndsWith("/SKILL.md",StringComparison.Ordinal))
             {
                 var name = source.Split('/')[1];
@@ -97,6 +96,7 @@ internal sealed class KitBuilder
     {
         var owners = new Dictionary<string,(string?,string?)>(StringComparer.Ordinal)
         {
+            ["LICENSE"] = ("core",".agents/framework/LICENSE"),
             ["catalog.json"] = (null,null),
             ["skills/code-review/references/code-review-checks.md"] = ("core",".agents/skills/code-review/references/code-review-checks.md")
         };

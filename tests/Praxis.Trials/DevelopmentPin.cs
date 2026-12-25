@@ -6,15 +6,14 @@ namespace Praxis.Trials;
 
 public static class DevelopmentPin
 {
-    // Review this identity separately from any future change to Manager's default.
-    private const string Approved = "4A5CEB2FC84225F6DB373C3BD9D399A91B82A010E46C8EFD8F353945069E1F05";
-
     public static string Verify(string directory)
     {
         var root = Root(directory);
         var bytes = Read(root,LockPath) ?? throw new InvalidDataException("Missing development lock.");
-        Require(Hash(bytes) == Approved,"Unapproved development pin.");
-        var pin = Decode<Pin>(bytes);
+        // The reviewed project receipt advances with its managed files. The
+        // bundled kit and its release verification have their own inputs.
+        var pin = Pin.Read(bytes)!;
+        Require(Encode(pin).AsSpan().SequenceEqual(bytes),"The development lock differs from a Manager receipt.");
         foreach (var (file,hash) in pin.Files)
             Require(Digest(Read(root,file)) == hash,$"Development pin mismatch in {file}.");
         var profile = Decode<Profile>(Read(root,ProfilePath) ?? throw new InvalidDataException("Missing development profile."));

@@ -12,6 +12,7 @@ namespace Praxis.Desktop;
 public partial class MainWindow : Window
 {
     private readonly WorkspaceStore? store;
+    private readonly Func<string[]> detectTools;
     private WorkspaceSettings settings = WorkspaceSettings.Empty;
     private Manager manager = new(Bundle.BuiltIn);
     private ProjectRow[] projects = [];
@@ -30,9 +31,10 @@ public partial class MainWindow : Window
     public MainWindow() : this(Environment.GetCommandLineArgs().Contains("--temporary-session")
         ? null : WorkspaceStore.ForUser()) { }
 
-    internal MainWindow(WorkspaceStore? preferences)
+    internal MainWindow(WorkspaceStore? preferences,Func<string[]>? detectTools = null)
     {
         store = preferences;
+        this.detectTools = detectTools ?? CodingToolDetection.Inspect;
         InitializeComponent();
         Style = (Style)FindResource(typeof(Window));
         Height = Math.Min(Height,SystemParameters.WorkArea.Height - 24);
@@ -40,6 +42,41 @@ public partial class MainWindow : Window
         Edition.Text = $"v{typeof(MainWindow).Assembly.GetName().Version!.ToString(3)}" +
             (store == null ? "   ·   Temporary session" : "");
         Loaded += async (_,_) => await StartAsync();
+    }
+
+    private void SettingsClick(object sender,RoutedEventArgs e)
+    {
+        SettingsButton.ContextMenu.PlacementTarget = SettingsButton;
+        SettingsButton.ContextMenu.IsOpen = true;
+    }
+
+    private void AboutClick(object sender,RoutedEventArgs e) => new AboutWindow { Owner = this }.ShowDialog();
+
+    private async void CodingToolsSettingsClick(object sender,RoutedEventArgs e)
+    {
+        var editor = new CodingSettingsWindow(settings,detectTools()) { Owner = this };
+        if (editor.ShowDialog() == true) await SaveChoicesAsync(editor.Settings);
+    }
+
+    private void UserManualClick(object sender,RoutedEventArgs e) =>
+        OpenGuide("User manual",ManagerDocuments.UserManual);
+
+    private void AdministratorsGuideClick(object sender,RoutedEventArgs e) =>
+        OpenGuide("Administrator's guide",ManagerDocuments.AdministratorsGuide);
+
+    private void OpenGuide(string title,string filename)
+    {
+        try { ManagerDocuments.OpenGuide(filename); }
+        catch (FileNotFoundException)
+        {
+            MessageBox.Show(this,"The PDF is missing. Run Praxis Manager setup again to restore it.",
+                title,MessageBoxButton.OK,MessageBoxImage.Warning);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or Win32Exception or InvalidOperationException)
+        {
+            MessageBox.Show(this,"Windows could not open the PDF. Check that you have a default PDF viewer and access to the installation folder.",
+                title,MessageBoxButton.OK,MessageBoxImage.Warning);
+        }
     }
 
     internal Task StartAsync() => RunAsync("Reading workspace choices…",async () =>
@@ -119,10 +156,10 @@ public partial class MainWindow : Window
             if (backup != null) Notice.Text = $"Preferences reset. Previous file saved at {backup}";
         });
 
-    private bool HasChoices => detachedEdits.Count != 0 || deferred.Count != 0 || projects.Any(r => r.Checked || r.HasModuleEdits);
+    private bool HasChoices => deferred.Count != 0 || projects.Any(r => r.Checked || r.HasEdits);
 
     private bool ConfirmSwitch() => !HasChoices || MessageBox.Show(this,
-        "Changing releases clears project selections and unconfirmed module edits, including choices on hold. Continue?",
+        "Changing releases clears project selections and unconfirmed tool or module edits, including choices on hold. Continue?",
         "Change release",MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No) == MessageBoxResult.Yes;
 
     private async void RetryClick(object sender,RoutedEventArgs e)
@@ -159,15 +196,15 @@ public partial class MainWindow : Window
     }
 
     internal bool ConfirmClose(Func<bool> confirm) =>
-        (detachedEdits.Count == 0 && !projects.Concat(deferred.Values).Any(p => p.HasModuleEdits)) || confirm();
+        !projects.Concat(deferred.Values).Any(p => p.HasEdits) || confirm();
 
     private void ClosingWindow(object? sender, CancelEventArgs e)
     {
         if (!busy)
         {
             e.Cancel = !ConfirmClose(() => MessageBox.Show(this,
-                "Closing Manager will discard unapplied module edits, including saved notes for changed, removed or unavailable projects. Close anyway?",
-                "Discard module edits?",MessageBoxButton.YesNo,MessageBoxImage.Warning,MessageBoxResult.No) == MessageBoxResult.Yes);
+                "Closing Manager will clear your pending coding tool or module choices for this session. Close anyway?",
+                "Discard pending choices?",MessageBoxButton.YesNo,MessageBoxImage.Warning,MessageBoxResult.No) == MessageBoxResult.Yes);
             return;
         }
         e.Cancel = true;
@@ -175,7 +212,7 @@ public partial class MainWindow : Window
         else Notice.Text = "Please wait for the current operation to finish.";
     }
 
-    internal Task ScanAsync() => RunAsync("Reading projects…",() => LoadAsync(manager));
+    internal Task ScanAsync(bool rediscover = false) => RunAsync("Reading projects…",() => LoadAsync(manager,rediscover:rediscover));
     internal Task RefreshAfterApplyAsync(IEnumerable<Outcome>? results = null)
     {
         // Only confirmed, successful targets consumed or explicitly discarded their edits.
@@ -183,18 +220,18 @@ public partial class MainWindow : Window
         {
             if (!result.Succeeded) continue;
             var prior = projects.FirstOrDefault(p => p.Root.Equals(result.Project,StringComparison.OrdinalIgnoreCase));
-            prior?.SetOptions(prior.Info.Modules);
+            prior?.ResetChoices();
         }
         return LoadAsync(manager,cancellable:false);
     }
     internal void CancelScan() => scanCancellation?.Cancel();
 
-    private async Task LoadAsync(Manager next,bool preserve = true,bool cancellable = true)
+    private async Task LoadAsync(Manager next,bool preserve = true,bool cancellable = true,bool rediscover = false)
     {
         using var source = new CancellationTokenSource();
         scanCancellation = cancellable ? source : null;
         ScanOverlay.Visibility = cancellable ? Visibility.Visible : Visibility.Collapsed;
-        try { await ReadProjectsAsync(next,preserve,source.Token); }
+        try { await ReadProjectsAsync(next,preserve,rediscover,source.Token); }
         finally
         {
             scanCancellation = null;
@@ -205,7 +242,7 @@ public partial class MainWindow : Window
     private sealed record ProjectScan(List<ProjectRow> Rows,List<string> Errors,
         Dictionary<string,string> Observed,Dictionary<string,ProjectRow> Held);
 
-    private static ProjectScan ScanProjects(Manager next,WorkspaceSettings settings,bool preserve,
+    private static ProjectScan ScanProjects(Manager next,WorkspaceSettings settings,bool preserve,string[] detectedTools,
         Dictionary<string,ProjectRow> old,Dictionary<string,string> lastSeen,CancellationToken token)
     {
         var results = Projects.Discover(settings.Folders,settings.Projects,settings.Excluded,token);
@@ -216,7 +253,7 @@ public partial class MainWindow : Window
             try
             {
                 token.ThrowIfCancellationRequested();
-                var row = new ProjectRow(next,root);
+                var row = new ProjectRow(next,root,settings.CodingTools,token,detectedTools);
                 errors.AddRange(row.Evidence.Warnings.Select(warning => $"{root} — {warning}"));
                 if (preserve && row.Selectable && old.TryGetValue(root,out var prior) &&
                     prior.Info.CheckoutToken != null && prior.Info.CheckoutToken == row.Info.CheckoutToken &&
@@ -224,6 +261,17 @@ public partial class MainWindow : Window
                 {
                     row.Checked = prior.Checked;
                     if (prior.HasModuleEdits) row.SetOptions(prior.Options);
+                    if (prior.HasToolEdits)
+                    {
+                        if (row.CanChooseTools && prior.Tools.All(tool =>
+                            row.ToolChoices.Contains(tool) || row.Info.InstalledTools.Contains(tool)))
+                            row.SetTools(prior.Tools);
+                    }
+                    if (prior.Checked && !prior.Tools.SequenceEqual(row.Tools))
+                    {
+                        row.Checked = false;
+                        errors.Add($"{root} — Available coding tools or preferences changed. Review the current selection before checking the project again.");
+                    }
                 }
                 rows.Add(row);
             }
@@ -244,7 +292,7 @@ public partial class MainWindow : Window
             if (observed.ContainsKey(path) || settings.Excluded.Contains(path,StringComparer.OrdinalIgnoreCase)) continue;
             bool manual = settings.Projects.Contains(path,StringComparer.OrdinalIgnoreCase);
             bool edited = preserve && old.TryGetValue(path,out var saved) &&
-                (saved.Checked || saved.HasModuleEdits);
+                (saved.Checked || saved.HasEdits);
             if (!manual && !(settings.Folders.Any(p => Under(path,p)) &&
                 (edited || unavailable.Any(p => Under(path,p))))) continue;
             if (lastSeen.TryGetValue(path,out var observation))
@@ -262,9 +310,9 @@ public partial class MainWindow : Window
             foreach (var prior in old.Values)
             {
                 if (prior.Info.CheckoutToken == null || !observed.ContainsKey(prior.Root) || ready.Contains(prior.Root) ||
-                    (!prior.Checked && !prior.HasModuleEdits)) continue;
+                    (!prior.Checked && !prior.HasEdits)) continue;
                 held.Add(prior.Root,prior);
-                errors.Add($"{prior.Root} — Selections and module edits are on hold until a rescan confirms the same checkout and settings.");
+                errors.Add($"{prior.Root} — Selections and edits are on hold until a rescan confirms the same checkout and settings.");
             }
         }
         return new(rows,errors,observed,held);
@@ -273,27 +321,20 @@ public partial class MainWindow : Window
             path.StartsWith(parent + Path.DirectorySeparatorChar,StringComparison.OrdinalIgnoreCase);
     }
 
-    private async Task ReadProjectsAsync(Manager next,bool preserve,CancellationToken token)
+    private async Task ReadProjectsAsync(Manager next,bool preserve,bool rediscover,CancellationToken token)
     {
         string? active = (Rows.SelectedItem as ProjectRow)?.Root;
         var old = projects.ToDictionary(p => p.Root,StringComparer.OrdinalIgnoreCase);
         foreach (var pair in deferred) old[pair.Key] = pair.Value;
-        var scan = await Task.Run(() => ScanProjects(next,settings,preserve,old,lastSeen,token),token);
+        bool includeRemoved = rediscover && settings.Excluded.Length > 0 && PreferenceWarning.Visibility != Visibility.Visible;
+        var scope = includeRemoved ? settings with { Excluded = [] } : settings;
+        var scan = await Task.Run(() => ScanProjects(next,scope,preserve,detectTools(),old,lastSeen,token),token);
         token.ThrowIfCancellationRequested();
+        if (includeRemoved && !RestoreRediscoveredRows(scan.Rows)) return;
         stale = false;
         Recover.IsEnabled = Downgrade.IsEnabled = Uninstall.IsEnabled = true;
-        if (!preserve) detachedEdits.Clear();
-        else
-        {
-            var activeEdits = scan.Rows.Where(r => r.HasModuleEdits).Select(r => r.Root)
-                .ToHashSet(StringComparer.OrdinalIgnoreCase);
-            foreach (var prior in old.Values)
-            {
-                if (!prior.HasModuleEdits || scan.Held.ContainsKey(prior.Root) || activeEdits.Contains(prior.Root)) continue;
-                string requested = prior.Options.Length == 0 ? "Core only" : string.Join(", ",prior.Options);
-                detachedEdits.Add($"{prior.Root} — Project changed or left the list. Previous module choices ({requested}) are for reference only. Review the current project before reselecting them.");
-            }
-        }
+        if (preserve) RecordDetachedEdits(scan,old.Values);
+        else detachedEdits.Clear();
         scan.Errors.AddRange(detachedEdits);
         deferred = scan.Held;
         lastSeen = scan.Observed;
@@ -313,11 +354,47 @@ public partial class MainWindow : Window
         Folders.ToolTip = roots.Length == 0 ? Folders.Text : string.Join("\n",roots);
         Locations.IsEnabled = roots.Length + settings.Excluded.Length > 0;
         Filter(active);
-        Notice.Text = detachedEdits.Count > 0 ? "Module edits were set aside. Open Skipped to review previous choices." :
+        Notice.Text = detachedEdits.Count > 0 ? "Open Skipped for reference notes about earlier choices." :
             skipped.Length > 0 ? "Scan incomplete. Open Skipped to review unavailable or excluded locations." :
             roots.Length == 0 ? "Scanning is read-only. You can review each project before making changes." :
             "Check projects to include them. Select a row to inspect the detected guidance and installed version.";
         Notice.ToolTip = skipped.Length == 0 ? null : string.Join("\n",skipped);
+    }
+
+    private void RecordDetachedEdits(ProjectScan scan,IEnumerable<ProjectRow> previous)
+    {
+        var current = scan.Rows.ToDictionary(row => row.Root,StringComparer.OrdinalIgnoreCase);
+        foreach (var prior in previous)
+        {
+            if (!prior.HasEdits || scan.Held.ContainsKey(prior.Root)) continue;
+            current.TryGetValue(prior.Root,out var row);
+            var choices = new List<string>();
+            if (prior.HasModuleEdits && (row?.HasModuleEdits != true || !prior.Options.SequenceEqual(row.Options)))
+            {
+                string requested = prior.Options.Length == 0 ? "Core only" : string.Join(", ",prior.Options);
+                choices.Add($"module choices ({requested})");
+            }
+            if (prior.HasToolEdits && (row?.HasToolEdits != true || !prior.Tools.SequenceEqual(row.Tools)))
+                choices.Add($"coding tool choices ({prior.ToolSelection})");
+            if (choices.Count == 0) continue;
+            detachedEdits.Add($"{prior.Root} — Previous {string.Join(" and ",choices)} are for reference only.");
+        }
+    }
+
+    private bool RestoreRediscoveredRows(IEnumerable<ProjectRow> rows)
+    {
+        var remaining = settings.Excluded.Except(rows.Select(r => r.Root),StringComparer.OrdinalIgnoreCase).ToArray();
+        if (remaining.Length == settings.Excluded.Length) return true;
+        var saved = settings with { Excluded = remaining };
+        try { store?.Save(saved); }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            PreferenceIssue(error,false);
+            Notice.Text = "Removed projects could not be restored. Reload workspace choices and try again.";
+            return false;
+        }
+        settings = saved;
+        return true;
     }
 
     private void Filter(string? active = null)
@@ -343,9 +420,10 @@ public partial class MainWindow : Window
         var hidden = selected.Count(p => !Rows.Items.Contains(p));
         Selection.Text = $"{selected.Length} of {projects.Length} selected" + (hidden > 0 ? $"   ·   {hidden} outside filter" : "");
         if (deferred.Count > 0) Selection.Text += $"   ·   {deferred.Count} on hold";
-        Review.IsEnabled = !stale && selected.Length > 0;
+        Review.IsEnabled = !stale && selected.Any(p => p.Tools.Length > 0);
         Undo.IsEnabled = !stale && selected.Any(p => p.Info.UndoVersion != null);
         SelectUpdates.IsEnabled = Rows.Items.Cast<ProjectRow>().Any(p => p.IsUpdate);
+        RemoveProjects.IsEnabled = RemovalTargets().Length > 0;
     }
 
     private void UpdateDetails()
@@ -365,8 +443,8 @@ public partial class MainWindow : Window
         {
             null => "No matching local rollback point.",
             "Not installed" => "Roll back to remove the last installation.",
-            _ when row.Info.UndoIntegration != null && row.Info.UndoIntegration != row.Info.Integration =>
-                $"Roll back to {ProjectRow.Client(row.Info.UndoIntegration)} {row.Info.UndoVersion}.",
+            _ when row.Info.UndoTools.Length > 0 && !row.Info.UndoTools.SequenceEqual(row.Info.InstalledTools) =>
+                $"Roll back to {ProjectRow.ToolNames(row.Info.UndoTools)} with framework {row.Info.UndoVersion}.",
             var version when version == row.Info.Version => "Rollback restores the previous modules.",
             var version => $"Roll back to {version}."
         };
@@ -377,9 +455,10 @@ public partial class MainWindow : Window
             ? Visibility.Visible : Visibility.Collapsed;
         Downgrade.Visibility = row.Info.Selection == ReleaseSelection.Newer && row.Info.Conflict == null
             ? Visibility.Visible : Visibility.Collapsed;
-        MoveIntegration.Visibility = row.Info.Integration != null && row.Info.CanUninstall
+        MoveIntegration.Visibility = (row.HasToolEdits || row.Info.Integration != null &&
+            row.ToolChoices.Contains(row.Destination)) && row.Info.CanUninstall
             ? Visibility.Visible : Visibility.Collapsed;
-        MoveIntegration.Content = $"Move to {ProjectRow.Client(row.Destination)}…";
+        MoveIntegration.Content = row.HasToolEdits ? "Review coding tool changes…" : $"Move to {ProjectRow.Client(row.Destination)}…";
         MoveHint.Text = row.Info.Selection != ReleaseSelection.Same ? $"To move, choose the installed {row.Info.Version} bundle." :
             row.Info.Conflict != null ? "Resolve the conflict before moving." :
             row.HasPendingModuleChange ? "Apply or revert module changes before moving." : "";
@@ -393,24 +472,25 @@ public partial class MainWindow : Window
 
     private void ShowModules(ProjectRow row)
     {
-        ModuleHint.Text = row.Info.Configured ? "Managed by this project's framework.json." :
-            "For this project only. Required modules are included automatically.";
+        ModuleHint.Text = row.Info.Configured ? "Guidance selected in this project's framework.json." :
+            row.Suggestions.Length > 0 ? "Suggested from project files. Open Project and tool evidence for the reasons, then adjust as needed." :
+            "Choose engineering guidance for this project. Required modules are included automatically.";
         var active = row.ActiveModules;
         foreach (var name in new[] {"core"}.Concat(manager.Kit.Options))
         {
             var implied = name == "core" || (active.Contains(name) && !row.Options.Contains(name));
-            string title = name switch
-            {
-                "core" => "Core workflows", "ui" => "UI review", "dotnet" => ".NET", "wpf" => "WPF",
-                "sqlserver" => "SQL Server", "sqlite" => "SQLite", "durable-files" => "Durable files",
-                "services" => "Services", _ => "Database"
-            };
+            var (title,description) = DescribeModule(name);
+            var dependencies = manager.Kit.ResolveModules([name]).Where(id => id != name && id != "core")
+                .Select(id => DescribeModule(id).Title).ToArray();
+            if (dependencies.Length > 0) description += $" Automatically includes {string.Join(" and ",dependencies)}.";
             var box = new CheckBox
             {
                 Content = implied ? title + "   ·   required" : title, IsChecked = implied || row.Options.Contains(name),
                 IsEnabled = row.CanEdit && !implied, Margin = new Thickness(0,3,0,3), MinHeight = 19,
-                Tag = name
+                Tag = name, ToolTip = new TextBlock { Text = description, TextWrapping = TextWrapping.Wrap, MaxWidth = 320 }
             };
+            ToolTipService.SetShowOnDisabled(box,true);
+            AutomationProperties.SetHelpText(box,description);
             box.Click += (_,_) =>
             {
                 row.SetOptions((box.IsChecked == true ? row.Options.Append(name) : row.Options.Where(o => o != name)).ToArray());
@@ -421,6 +501,20 @@ public partial class MainWindow : Window
             ModuleList.Children.Add(box);
         }
     }
+
+    private static (string Title,string Description) DescribeModule(string name) => name switch
+    {
+        "core" => ("Core workflows","Always included. Covers domain analysis, planning, architecture and code review, refactoring, documentation and handovers."),
+        "database" => ("Database","Choose for projects that use a database. Covers queries, schemas and migrations, transactions, concurrency and recovery."),
+        "dotnet" => (".NET","Choose for .NET projects. Covers SDK and package choices, async code, resource lifetimes, build and test checks."),
+        "durable-files" => ("Durable files","Choose when the project saves files that must survive interruptions, such as settings, job records or exports. Covers safe writes, backups and recovery."),
+        "services" => ("Services","Choose for APIs, hosted services or background jobs. Covers job ownership, timeouts, retries, cancellation and recovery after interruption."),
+        "sqlite" => ("SQLite","Choose for SQLite. Covers foreign keys, journal settings, write contention and consistent backups."),
+        "sqlserver" => ("SQL Server","Choose for SQL Server. Covers generated SQL, collation, permissions, concurrent updates, migrations and restore."),
+        "ui" => ("UI review","Choose for any user interface. Covers usability, accessibility, keyboard navigation, validation and feedback across UI frameworks."),
+        "wpf" => ("WPF","Choose for Windows Presentation Foundation projects. Covers XAML, data binding, MVVM, the UI thread and WPF automation."),
+        _ => (name,"Engineering guidance supplied by the selected framework.")
+    };
 
     private void BundleClick(object sender,RoutedEventArgs e)
     {
@@ -473,6 +567,7 @@ public partial class MainWindow : Window
         var digest = new TextBox { Padding = new Thickness(8), MaxLength = 100 };
         AutomationProperties.SetName(digest,"Expected manifest SHA-256");
         var confirm = new Button { Content = "Verify and remember", IsDefault = true, IsEnabled = false,
+            ToolTip = "Check the manifest checksum and remember the verified release location.",
             HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0,14,0,0) };
         digest.TextChanged += (_,_) => confirm.IsEnabled = digest.Text.Trim().Length == 64 && digest.Text.Trim().All(char.IsAsciiHexDigit);
         var panel = new StackPanel { Margin = new Thickness(22) };
@@ -537,27 +632,88 @@ public partial class MainWindow : Window
         });
     }
 
-    internal Task RemoveProjectAsync(string path) => SaveChoicesAsync(settings with
+    internal Task RemoveProjectAsync(string path) => RemoveProjectsAsync([path]);
+
+    internal Task RemoveProjectsAsync(string[] paths) => SaveChoicesAsync(settings with
     {
-        Projects = settings.Projects.Except([path],StringComparer.OrdinalIgnoreCase).ToArray(),
-        Excluded = settings.Excluded.Union([path],StringComparer.OrdinalIgnoreCase).ToArray()
+        Projects = settings.Projects.Except(paths,StringComparer.OrdinalIgnoreCase).ToArray(),
+        Excluded = settings.Excluded.Union(paths,StringComparer.OrdinalIgnoreCase).ToArray()
     });
 
     internal string RemovalNotice(string path)
     {
         var prefix = Path.TrimEndingDirectorySeparator(path) + Path.DirectorySeparatorChar;
-        return projects.Concat(deferred.Values).Any(r => r.HasModuleEdits &&
+        return projects.Concat(deferred.Values).Any(r => r.HasEdits &&
             (r.Root.Equals(path,StringComparison.OrdinalIgnoreCase) || r.Root.StartsWith(prefix,StringComparison.OrdinalIgnoreCase)))
-            ? "\n\nUnapplied module edits for projects leaving the list will be set aside in Skipped for this session. Cancel to keep them active."
+            ? "\n\nUnapplied module edits or coding tool choices will be set aside in Skipped for this session. Cancel to keep them active."
             : "";
+    }
+
+    private ProjectRow[] RemovalTargets()
+    {
+        var checkedRows = Rows.Items.Cast<ProjectRow>().Where(row => row.Checked).ToArray();
+        return checkedRows.Length > 0 ? checkedRows : Rows.SelectedItem is ProjectRow row ? [row] : [];
+    }
+
+    internal string DescribeRemoval(IReadOnlyCollection<ProjectRow> rows)
+    {
+        var paths = string.Join("\n",rows.Take(6).Select(row => row.Root));
+        if (rows.Count > 6) paths += $"\n… and {rows.Count-6} more.";
+        int manual = rows.Count(row => settings.Projects.Contains(row.Root,StringComparer.OrdinalIgnoreCase));
+        int declarations = rows.Count(row => row.Info.Configured);
+        int installed = rows.Count(row => row.Info.Version != null);
+        var warning = new List<string>();
+        if (manual != 0) warning.Add($"This removes {manual} manually added project {(manual == 1 ? "entry" : "entries")} from the saved list.");
+        if (declarations != 0) warning.Add($"{declarations} {(declarations == 1 ? "project has its own Praxis declaration" : "projects have their own Praxis declarations")}.");
+        if (installed != 0) warning.Add($"{installed} {(installed == 1 ? "project has an installed Praxis configuration" : "projects have installed Praxis configurations")}.");
+        if (rows.Any(row => row.HasEdits))
+            warning.Add("Pending tool or module choices will be cleared. Skipped keeps a reference note for this session.");
+        return $"Remove these projects from the view?\n\n{paths}\n\n" +
+            (warning.Count == 0 ? "" : string.Join("\n",warning) + "\n\n") +
+            "Project files, saved project configuration and history stay in place. Add a project again manually or use Rescan to rediscover it.";
     }
 
     private async void RemoveClick(object sender,RoutedEventArgs e)
     {
-        if (Rows.SelectedItem is ProjectRow row && MessageBox.Show(this,
-            $"Remove {row.Root} from the list? Its files and history stay in place. Add it again with Add project." + RemovalNotice(row.Root),
-            "Remove from list",MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No) == MessageBoxResult.Yes)
-            await RemoveProjectAsync(row.Root);
+        var rows = RemovalTargets();
+        if (rows.Length == 0) return;
+        if (MessageBox.Show(this,DescribeRemoval(rows),"Remove projects",MessageBoxButton.YesNo,
+            MessageBoxImage.Question,MessageBoxResult.No) == MessageBoxResult.Yes)
+            await RemoveProjectsAsync(rows.Select(row => row.Root).ToArray());
+    }
+
+    private void CodingToolChoiceClick(object sender,RoutedEventArgs e)
+    {
+        var button = (Button)sender;
+        if (button.DataContext is not ProjectRow row || !row.CanChooseTools) return;
+        Rows.SelectedItem = row;
+        var menu = new ContextMenu { PlacementTarget = button, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
+        foreach (var tool in row.ToolChoices)
+        {
+            var item = new MenuItem
+            {
+                Header = CodingTools.Name(tool) + (row.UndetectedToolChoices.Contains(tool) ? " (not detected)" : ""),
+                IsCheckable = true, StaysOpenOnClick = true, IsChecked = row.Tools.Contains(tool),
+                ToolTip = "Choose whether Praxis should install guidance for this coding tool."
+            };
+            item.Click += (_,_) =>
+            {
+                var choices = item.IsChecked ? row.Tools.Append(tool).Distinct().ToArray() : row.Tools.Where(id => id != tool).ToArray();
+                if (choices.Length == 0)
+                {
+                    item.IsChecked = true;
+                    Notice.Text = "Choose at least one coding tool.";
+                    return;
+                }
+                row.SetTools(choices);
+                row.Checked = true;
+                UpdateDetails();
+                UpdateCount();
+                Notice.Text = "Coding tool selection updated for this project.";
+            };
+            menu.Items.Add(item);
+        }
+        menu.IsOpen = true;
     }
 
     private void LocationsClick(object sender,RoutedEventArgs e)
@@ -588,7 +744,7 @@ public partial class MainWindow : Window
         menu.IsOpen = true;
     }
 
-    private void ReportClick(object sender,RoutedEventArgs e) => ShowReport("Skipped locations and module edits",skipped);
+    private void ReportClick(object sender,RoutedEventArgs e) => ShowReport("Project scan notes",skipped);
 
     private void ShowReport(string title,IEnumerable<string> lines)
     {
@@ -597,6 +753,7 @@ public partial class MainWindow : Window
         AutomationProperties.SetName(report,title);
         var panel = new DockPanel { Margin = new Thickness(16) };
         var close = new Button { Content = "Close", IsCancel = true, HorizontalAlignment = HorizontalAlignment.Right,
+            ToolTip = "Close this report and return to the project list.",
             Margin = new Thickness(0,12,0,0) };
         DockPanel.SetDock(close,Dock.Bottom);
         panel.Children.Add(close);
@@ -611,9 +768,13 @@ public partial class MainWindow : Window
         Notice.Text = "Cancelling after the current read…";
     }
 
-    private async void RefreshClick(object sender,RoutedEventArgs e) => await ScanAsync();
+    private async void RefreshClick(object sender,RoutedEventArgs e) => await ScanAsync(rediscover:true);
     private void SearchChanged(object sender,TextChangedEventArgs e) => Filter();
-    private void RowChanged(object sender,SelectionChangedEventArgs e) => UpdateDetails();
+    private void RowChanged(object sender,SelectionChangedEventArgs e)
+    {
+        UpdateDetails();
+        RemoveProjects.IsEnabled = RemovalTargets().Length > 0;
+    }
     private void SelectClick(object sender,RoutedEventArgs e)
     {
         foreach (ProjectRow row in Rows.Items) row.Checked = row.Selectable;
