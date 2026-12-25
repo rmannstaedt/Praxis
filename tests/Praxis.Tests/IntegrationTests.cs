@@ -28,7 +28,7 @@ public sealed partial class InstallerTests
         var path = MixedTools();
         Write(path,ProfilePath,ProfileText);
         var original = Snapshot(path);
-        manager.Apply(manager.Plan(path));
+        manager.Apply(manager.Plan(path), TestContext.Current.CancellationToken);
         var codex = Snapshot(path);
         var pin = InstalledPin(path);
         var move = manager.Move(path,"claude-code");
@@ -36,7 +36,7 @@ public sealed partial class InstallerTests
         Assert.Equal(Operation.Move,move.Operation);
         Assert.Equal("codex",move.SourceIntegration);
         Assert.Equal("claude-code",move.TargetIntegration);
-        manager.Apply(move);
+        manager.Apply(move, TestContext.Current.CancellationToken);
         var claude = Snapshot(path);
         var now = InstalledPin(path);
         Assert.Equal(pin.ProjectId,now.ProjectId);
@@ -53,14 +53,14 @@ public sealed partial class InstallerTests
         Assert.Equal("Preserve local standards.\r\n",Utf8.GetString(Read(path,"CLAUDE.md")!));
         Assert.Equal("Local requirements.",Utf8.GetString(Read(path,Companion)!));
         Assert.Equal("Independent control.",Utf8.GetString(Read(path,"docs/Verify.md")!));
-        manager.Apply(manager.Move(path,"codex"));
+        manager.Apply(manager.Move(path,"codex"), TestContext.Current.CancellationToken);
         Assert.Equal(codex,Snapshot(path));
         var fresh = new Manager(Bundle.BuiltIn);
-        fresh.Apply(fresh.Undo(path));
+        fresh.Apply(fresh.Undo(path), TestContext.Current.CancellationToken);
         Assert.Equal(claude,Snapshot(path));
-        fresh.Apply(fresh.Undo(path));
+        fresh.Apply(fresh.Undo(path), TestContext.Current.CancellationToken);
         Assert.Equal(codex,Snapshot(path));
-        fresh.Apply(fresh.Uninstall(path));
+        fresh.Apply(fresh.Uninstall(path), TestContext.Current.CancellationToken);
         Assert.Equal(original,Snapshot(path));
     }
 
@@ -72,19 +72,19 @@ public sealed partial class InstallerTests
         var path = legacy ? MixedTools() : Project();
         if (!legacy) Write(path,"AGENTS.md","Keep this.");
         var original = Snapshot(path);
-        manager.Apply(manager.Plan(path,["wpf"]));
+        manager.Apply(manager.Plan(path,["wpf"]), TestContext.Current.CancellationToken);
         var newest = new Manager(Bundle.Open(NextKit(version:LaterRelease)));
-        newest.Apply(newest.Plan(path));
+        newest.Apply(newest.Plan(path), TestContext.Current.CancellationToken);
         var middle = new Manager(Bundle.Open(NextKit()));
-        middle.Apply(middle.Downgrade(path));
+        middle.Apply(middle.Downgrade(path), TestContext.Current.CancellationToken);
         Assert.Throws<InvalidDataException>(() => manager.Move(path,"claude-code"));
         var move = middle.Move(path,"claude-code");
-        middle.Apply(move);
+        middle.Apply(move, TestContext.Current.CancellationToken);
         Assert.Equal(NextRelease,manager.Inspect(path).Version);
         Assert.Equal("claude-code",manager.Inspect(path).Integration);
         Assert.Contains("Updated plan-runner",Utf8.GetString(Read(path,ClaudeRunner)!));
         var fresh = new Manager(Bundle.BuiltIn);
-        fresh.Apply(fresh.Uninstall(path));
+        fresh.Apply(fresh.Uninstall(path), TestContext.Current.CancellationToken);
         Assert.Equal(original,Snapshot(path));
     }
 
@@ -93,27 +93,27 @@ public sealed partial class InstallerTests
     {
         var path = MixedTools();
         var original = Snapshot(path);
-        manager.Apply(manager.Plan(path,["wpf"]));
-        manager.Apply(manager.Move(path,"claude-code"));
+        manager.Apply(manager.Plan(path,["wpf"]), TestContext.Current.CancellationToken);
+        manager.Apply(manager.Move(path,"claude-code"), TestContext.Current.CancellationToken);
         var baseline = Snapshot(path);
         var newer = new Manager(Bundle.Open(NextKit()));
-        newer.Apply(newer.Plan(path));
+        newer.Apply(newer.Plan(path), TestContext.Current.CancellationToken);
         Assert.Equal("claude-code",newer.Inspect(path).Integration);
         Assert.Null(Read(path,Runner));
         Assert.Contains("Updated plan-runner",Utf8.GetString(Read(path,ClaudeRunner)!));
-        manager.Apply(manager.Downgrade(path));
+        manager.Apply(manager.Downgrade(path), TestContext.Current.CancellationToken);
         Assert.Equal(baseline,Snapshot(path));
-        manager.Apply(manager.Plan(path,["services"]));
+        manager.Apply(manager.Plan(path,["services"]), TestContext.Current.CancellationToken);
         Assert.Null(Read(path,".claude/skills/ui-review/SKILL.md"));
-        manager.Apply(manager.Undo(path));
+        manager.Apply(manager.Undo(path), TestContext.Current.CancellationToken);
         Assert.Equal(baseline,Snapshot(path));
         File.AppendAllText(Path.Combine(path,"AGENTS.md"),"Later change.");
         File.AppendAllText(Path.Combine(path,"CLAUDE.md"),"Later rule.");
-        manager.Apply(manager.Undo(path));
-        manager.Apply(manager.Undo(path));
-        manager.Apply(manager.Undo(path));
+        manager.Apply(manager.Undo(path), TestContext.Current.CancellationToken);
+        manager.Apply(manager.Undo(path), TestContext.Current.CancellationToken);
+        manager.Apply(manager.Undo(path), TestContext.Current.CancellationToken);
         Assert.NotNull(Read(path,Runner));
-        manager.Apply(manager.Uninstall(path));
+        manager.Apply(manager.Uninstall(path), TestContext.Current.CancellationToken);
         Assert.Equal("Keep verification controls.\r\nLater change.",Utf8.GetString(Read(path,"AGENTS.md")!));
         Assert.Equal("Preserve local standards.\r\nLater rule.",Utf8.GetString(Read(path,"CLAUDE.md")!));
         Assert.Equal(original.Length,Snapshot(path).Length);
@@ -125,13 +125,13 @@ public sealed partial class InstallerTests
     public void MoveIntegrationRefusesOccupiedDestination(string entry)
     {
         var path = MixedTools();
-        manager.Apply(manager.Plan(path));
+        manager.Apply(manager.Plan(path), TestContext.Current.CancellationToken);
         Write(path,entry,"User-owned");
         var before = Snapshot(lab);
         var move = manager.Move(path,"claude-code");
         Assert.True(move.Blocked);
         Assert.Contains(move.Changes,x => x.Path == entry && x.Kind == Change.Conflict);
-        Assert.Throws<InvalidDataException>(() => manager.Apply(move));
+        Assert.Throws<InvalidDataException>(() => manager.Apply(move, TestContext.Current.CancellationToken));
         Assert.Equal(before,Snapshot(lab));
     }
 
@@ -147,7 +147,7 @@ public sealed partial class InstallerTests
     public void MoveIntegrationRefusesAmbiguousRouting(string conflicting)
     {
         var path = MixedTools();
-        manager.Apply(manager.Plan(path));
+        manager.Apply(manager.Plan(path), TestContext.Current.CancellationToken);
         Write(path,conflicting,conflicting=="CLAUDE.md" ? "Use @.agents/skills/plan-runner/SKILL.md" : LegacyEntry("plan-runner"));
         var before = Snapshot(lab);
         Assert.Throws<InvalidDataException>(() => manager.Move(path,"claude-code"));
@@ -160,8 +160,8 @@ public sealed partial class InstallerTests
         var path = MixedTools();
         Write(path,ProfilePath,ProfileText);
         var other = MixedTools("Another");
-        manager.Apply(manager.Plan(path));
-        manager.Apply(manager.Plan(other));
+        manager.Apply(manager.Plan(path), TestContext.Current.CancellationToken);
+        manager.Apply(manager.Plan(other), TestContext.Current.CancellationToken);
         Assert.Throws<InvalidDataException>(() => manager.Move(path,"unsupported"));
         Assert.Throws<InvalidDataException>(() => manager.Move(path,"codex"));
         var first = manager.Move(path,"claude-code");
@@ -171,7 +171,7 @@ public sealed partial class InstallerTests
             var bytes = Read(path,file)!;
             File.AppendAllText(Path.Combine(path,file),"Edited.");
             var before = Snapshot(lab);
-            Assert.Throws<InvalidDataException>(() => manager.Apply(first));
+            Assert.Throws<InvalidDataException>(() => manager.Apply(first, TestContext.Current.CancellationToken));
             Assert.Equal(before,Snapshot(lab));
             File.WriteAllBytes(Path.Combine(path,file),bytes);
         }
@@ -183,24 +183,24 @@ public sealed partial class InstallerTests
     public void MoveIntegrationChecksDestinationBeforeRetiringSourceAndPreservesConcurrentEdit()
     {
         var path = MixedTools();
-        manager.Apply(manager.Plan(path));
+        manager.Apply(manager.Plan(path), TestContext.Current.CancellationToken);
         var before = Snapshot(path);
         var move = manager.Move(path,"claude-code");
         bool observed = false;
-        Assert.Throws<IOException>(() => manager.Execute(move,(phase,index) =>
+        Assert.Throws<IOException>(() => manager.Execute(move, (phase,index) =>
         {
             if (phase != "published" || move.Changes[index].Path != ClaudeRunner) return;
             Assert.NotNull(Read(path,Runner));
             observed = true;
             Write(path,ClaudeRunner,"External edit");
-        }));
+        }, TestContext.Current.CancellationToken));
         Assert.True(observed);
         Assert.NotNull(Read(path,Runner));
         Assert.Equal("External edit",Utf8.GetString(Read(path,ClaudeRunner)!));
         Assert.True(manager.Inspect(path).Recovery);
         Assert.True(manager.Undo(path,true).Blocked);
         File.WriteAllBytes(Path.Combine(path,ClaudeRunner),move.Images.Single(i=>i.Path == ClaudeRunner).After!);
-        manager.Apply(manager.Undo(path,true));
+        manager.Apply(manager.Undo(path,true), TestContext.Current.CancellationToken);
         Assert.Equal(before,Snapshot(path));
     }
 
@@ -208,12 +208,12 @@ public sealed partial class InstallerTests
     public void MoveIntegrationRechecksCompetingCommandsOnRollback()
     {
         var path = MixedTools();
-        manager.Apply(manager.Plan(path));
-        manager.Apply(manager.Move(path,"claude-code"));
+        manager.Apply(manager.Plan(path), TestContext.Current.CancellationToken);
+        manager.Apply(manager.Move(path,"claude-code"), TestContext.Current.CancellationToken);
         var rollback = manager.Undo(path);
         Write(path,".codex/skills/renamed/SKILL.md",LegacyEntry("plan-runner"));
         var before = Snapshot(lab);
-        Assert.Throws<InvalidDataException>(() => manager.Apply(rollback));
+        Assert.Throws<InvalidDataException>(() => manager.Apply(rollback, TestContext.Current.CancellationToken));
         Assert.Throws<InvalidDataException>(() => manager.Move(path,"codex"));
         Assert.Equal(before,Snapshot(lab));
     }
@@ -222,11 +222,11 @@ public sealed partial class InstallerTests
     public void MoveIntegrationReturnedCheckoutHasNoGhostClaudeSkillMarker()
     {
         var path = Project();
-        manager.Apply(manager.Plan(path));
+        manager.Apply(manager.Plan(path), TestContext.Current.CancellationToken);
         var before = Snapshot(path);
-        manager.Apply(manager.Move(path,"claude-code"));
+        manager.Apply(manager.Move(path,"claude-code"), TestContext.Current.CancellationToken);
         Assert.Equal("Claude Code",new ProjectRow(manager,path).Detected);
-        manager.Apply(manager.Move(path,"codex"));
+        manager.Apply(manager.Move(path,"codex"), TestContext.Current.CancellationToken);
         Assert.Equal(before,Snapshot(path));
         Assert.Equal("Codex",new ProjectRow(manager,path).Detected);
         Assert.Null(Read(path,"AGENTS.md"));
@@ -237,8 +237,8 @@ public sealed partial class InstallerTests
     public void MoveIntegrationRollbackRejectsAnEditedOwnedSection()
     {
         var path = MixedTools();
-        manager.Apply(manager.Plan(path));
-        manager.Apply(manager.Move(path,"claude-code"));
+        manager.Apply(manager.Plan(path), TestContext.Current.CancellationToken);
+        manager.Apply(manager.Move(path,"claude-code"), TestContext.Current.CancellationToken);
         Write(path,"AGENTS.md",Utf8.GetString(Read(path,"AGENTS.md")!).Replace("\r\n","\n"));
         Assert.True(manager.Undo(path).Blocked);
         Assert.True(manager.Uninstall(path).Blocked);
@@ -282,20 +282,20 @@ public sealed partial class InstallerTests
     {
         var path = MixedTools();
         Write(path,ProfilePath,ProfileText);
-        manager.Apply(manager.Plan(path));
-        if (reverse) manager.Apply(manager.Move(path,"claude-code"));
+        manager.Apply(manager.Plan(path), TestContext.Current.CancellationToken);
+        if (reverse) manager.Apply(manager.Move(path,"claude-code"), TestContext.Current.CancellationToken);
         var before = Snapshot(path);
         var move = manager.Move(path,reverse ? "codex" : "claude-code");
-        Assert.Throws<InterruptedWrite>(() => manager.Execute(move,(phase,index) =>
+        Assert.Throws<InterruptedWrite>(() => manager.Execute(move, (phase,index) =>
         {
             if (phase == "published" && move.Changes[index].Kind == Change.Retire) throw new InterruptedWrite();
-        }));
+        }, TestContext.Current.CancellationToken));
         var fresh = new Manager(Bundle.BuiltIn);
         var stale = fresh.Undo(path,true);
         var original = Read(path,change);
         Write(path,change,LegacyEntry("plan-runner"));
         var rejected = Snapshot(lab);
-        Assert.Throws<InvalidDataException>(() => fresh.Apply(stale));
+        Assert.Throws<InvalidDataException>(() => fresh.Apply(stale, TestContext.Current.CancellationToken));
         Assert.Equal(rejected,Snapshot(lab));
         Assert.True(fresh.Inspect(path).Recovery);
         if (original == null)
@@ -304,7 +304,7 @@ public sealed partial class InstallerTests
             File.Delete(Path.Combine(path,change));
         }
         else File.WriteAllBytes(Path.Combine(path,change),original);
-        fresh.Apply(fresh.Undo(path,true));
+        fresh.Apply(fresh.Undo(path,true), TestContext.Current.CancellationToken);
         Assert.Equal(before,Snapshot(path));
     }
 
@@ -315,16 +315,16 @@ public sealed partial class InstallerTests
     public void MoveIntegrationCannotPublishAfterALateEdit(bool reverse,bool rollback)
     {
         var path = MixedTools();
-        manager.Apply(manager.Plan(path));
-        if (reverse) manager.Apply(manager.Move(path,"claude-code"));
+        manager.Apply(manager.Plan(path), TestContext.Current.CancellationToken);
+        if (reverse) manager.Apply(manager.Move(path,"claude-code"), TestContext.Current.CancellationToken);
         var move = rollback ? manager.Undo(path) : manager.Move(path,reverse ? "codex" : "claude-code");
         var affected = rollback ? ClaudeRunner : reverse ? Runner : ClaudeRunner;
-        var error = Record.Exception(() => manager.Execute(move,(phase,index) =>
+        var error = Record.Exception(() => manager.Execute(move, (phase,index) =>
         {
             if (move.Changes[index].Path != LockPath) return;
             if (phase == "parked") Write(path,affected,"Late edit");
             if (phase == "published") throw new InterruptedWrite();
-        }));
+        }, TestContext.Current.CancellationToken));
         Assert.IsType<IOException>(error);
         Assert.Null(Read(path,LockPath));
         Assert.True(manager.Inspect(path).Recovery);
@@ -336,38 +336,38 @@ public sealed partial class InstallerTests
     {
         var root = Project();
         var child = Directory.CreateDirectory(Path.Combine(root,"src","nested")).FullName;
-        manager.Apply(manager.Plan(child));
-        manager.Apply(manager.Move(child,"claude-code"));
+        manager.Apply(manager.Plan(child), TestContext.Current.CancellationToken);
+        manager.Apply(manager.Move(child,"claude-code"), TestContext.Current.CancellationToken);
         var preview = manager.Move(child,"codex");
         Write(root,".agents/skills/renamed/SKILL.md",LegacyEntry("plan-runner"));
         var before = Snapshot(lab);
-        Assert.Throws<InvalidDataException>(() => manager.Apply(preview));
+        Assert.Throws<InvalidDataException>(() => manager.Apply(preview, TestContext.Current.CancellationToken));
         Assert.Throws<InvalidDataException>(() => manager.Undo(child));
         Assert.Equal(before,Snapshot(lab));
         var independent = Project("Test project/independent");
-        manager.Apply(manager.Plan(independent));
-        manager.Apply(manager.Move(independent,"claude-code"));
-        manager.Apply(manager.Move(independent,"codex"));
+        manager.Apply(manager.Plan(independent), TestContext.Current.CancellationToken);
+        manager.Apply(manager.Move(independent,"claude-code"), TestContext.Current.CancellationToken);
+        manager.Apply(manager.Move(independent,"codex"), TestContext.Current.CancellationToken);
     }
 
     [Fact]
     public void MoveIntegrationRecoveryDoesNotActivateAnOverrideAddedDuringRestore()
     {
         var path = MixedTools();
-        manager.Apply(manager.Plan(path));
+        manager.Apply(manager.Plan(path), TestContext.Current.CancellationToken);
         var before = Snapshot(path);
         var move = manager.Move(path,"claude-code");
         InterruptAtLock(move);
         var recovery = manager.Undo(path,true);
-        Assert.Throws<InvalidDataException>(() => manager.Execute(recovery,(phase,_) =>
+        Assert.Throws<InvalidDataException>(() => manager.Execute(recovery, (phase,_) =>
         {
             if (phase == "recovery-start") Write(path,"AGENTS.override.md","Local instructions");
-        }));
+        }, TestContext.Current.CancellationToken));
         Assert.True(manager.Inspect(path).Recovery);
         Assert.Null(Read(path,LockPath));
         Assert.True(manager.Undo(path,true).Blocked);
         File.Delete(Path.Combine(path,"AGENTS.override.md"));
-        manager.Apply(manager.Undo(path,true));
+        manager.Apply(manager.Undo(path,true), TestContext.Current.CancellationToken);
         Assert.Equal(before,Snapshot(path));
     }
     [Theory]
@@ -377,28 +377,28 @@ public sealed partial class InstallerTests
     {
         var path = MixedTools();
         var original = Read(path,"AGENTS.md")!;
-        manager.Apply(manager.Plan(path));
-        if (claude) manager.Apply(manager.Move(path,"claude-code"));
+        manager.Apply(manager.Plan(path), TestContext.Current.CancellationToken);
+        if (claude) manager.Apply(manager.Move(path,"claude-code"), TestContext.Current.CancellationToken);
         File.AppendAllText(Path.Combine(path,"AGENTS.md"),"Extra local line");
         var intact = Read(path,"AGENTS.md")!;
         var next = new Manager(Bundle.Open(NextKit()));
         var preview = next.Plan(path);
         Assert.True(preview.CanApply);
         var other = Project("Other checkout");
-        manager.Apply(manager.Plan(other));
-        if (claude) manager.Apply(manager.Move(other,"claude-code"));
+        manager.Apply(manager.Plan(other), TestContext.Current.CancellationToken);
+        if (claude) manager.Apply(manager.Move(other,"claude-code"), TestContext.Current.CancellationToken);
         File.WriteAllBytes(Path.Combine(path,"AGENTS.md"),original);
         var before = Snapshot(lab);
         Assert.Equal("Conflict",new ProjectRow(manager,path).Status);
         Assert.False(new ProjectRow(next,path).IsUpdate);
-        Assert.Throws<InvalidDataException>(() => next.Apply(preview));
+        Assert.Throws<InvalidDataException>(() => next.Apply(preview, TestContext.Current.CancellationToken));
         Assert.Throws<InvalidDataException>(() => next.Plan(path));
         Assert.Throws<InvalidDataException>(() => manager.Plan(path,["sqlite"]));
         Assert.True(new ProjectRow(next,other).IsUpdate);
         Assert.Equal(before,Snapshot(lab));
         File.WriteAllBytes(Path.Combine(path,"AGENTS.md"),intact);
-        next.Apply(next.Plan(path));
-        next.Apply(next.Plan(other));
+        next.Apply(next.Plan(path), TestContext.Current.CancellationToken);
+        next.Apply(next.Plan(other), TestContext.Current.CancellationToken);
         Assert.Equal(intact,Read(path,"AGENTS.md"));
         Assert.Null(Read(other,"AGENTS.md"));
     }
@@ -410,13 +410,13 @@ public sealed partial class InstallerTests
     {
         var path = MixedTools();
         Write(path,".claude/rules/personal.md","# Local coding conventions");
-        manager.Apply(manager.Plan(path));
+        manager.Apply(manager.Plan(path), TestContext.Current.CancellationToken);
         var forward = manager.Move(path,"claude-code");
         string duplicate = ".claude/rules/old.md";
         Write(path,duplicate,Utf8.GetString(AdapterLayout.RuleBytes).ReplaceLineEndings(newline));
-        Assert.Throws<InvalidDataException>(() => manager.Apply(forward));
+        Assert.Throws<InvalidDataException>(() => manager.Apply(forward, TestContext.Current.CancellationToken));
         File.Delete(Path.Combine(path,duplicate));
-        manager.Apply(forward);
+        manager.Apply(forward, TestContext.Current.CancellationToken);
         Write(path,duplicate,Utf8.GetString(Read(path,ClaudeRule)!).ReplaceLineEndings(newline));
         var before = Snapshot(lab);
         Assert.Throws<InvalidDataException>(() => manager.Move(path,"codex"));
@@ -430,24 +430,24 @@ public sealed partial class InstallerTests
     public void MoveIntegrationChecksAutomaticRecoveryAndNestedBoundaries(bool nested)
     {
         var path = MixedTools();
-        manager.Apply(manager.Plan(path));
+        manager.Apply(manager.Plan(path), TestContext.Current.CancellationToken);
         var before = Snapshot(path);
         var move = manager.Move(path,"claude-code");
         var external = nested ? ".agents/framework/.git" : ".codex/skills/another/SKILL.md";
         bool changed = false;
-        Assert.Throws<IOException>(() => manager.Execute(move,(phase,index) =>
+        Assert.Throws<IOException>(() => manager.Execute(move, (phase,index) =>
         {
             if (changed || phase != "published" || move.Changes[index].Kind != Change.Retire) return;
             changed = true;
             Write(path,external,LegacyEntry("plan-runner"));
-        }));
+        }, TestContext.Current.CancellationToken));
         Assert.True(changed);
         Assert.Null(Read(path,LockPath));
         Assert.True(manager.Inspect(path).Recovery);
         Assert.True(manager.Undo(path,true).Blocked);
         Assert.Equal(LegacyEntry("plan-runner"),Utf8.GetString(Read(path,external)!));
         File.Delete(Path.Combine(path,external));
-        manager.Apply(manager.Undo(path,true));
+        manager.Apply(manager.Undo(path,true), TestContext.Current.CancellationToken);
         Assert.Equal(before,Snapshot(path));
     }
 
@@ -457,26 +457,26 @@ public sealed partial class InstallerTests
     public void MoveIntegrationRollbackExplainsHistoryEvenWhenAnotherKitIsSelected(bool modulesOnly)
     {
         var path = Project();
-        manager.Apply(manager.Plan(path,["sqlite"]));
+        manager.Apply(manager.Plan(path,["sqlite"]), TestContext.Current.CancellationToken);
         if (!modulesOnly)
         {
             var c = new Manager(Bundle.Open(NextKit(version:LaterRelease)));
-            c.Apply(c.Plan(path));
+            c.Apply(c.Plan(path), TestContext.Current.CancellationToken);
         }
         var previous = InstalledPin(path);
         var before = Snapshot(path);
-        if (modulesOnly) manager.Apply(manager.Plan(path,["wpf"]));
+        if (modulesOnly) manager.Apply(manager.Plan(path,["wpf"]), TestContext.Current.CancellationToken);
         else
         {
             var b = new Manager(Bundle.Open(NextKit()));
-            b.Apply(b.Downgrade(path));
+            b.Apply(b.Downgrade(path), TestContext.Current.CancellationToken);
         }
         var rollback = ReviewItem.Prepare(manager,new ProjectRow(manager,path),Operation.Rollback);
         Assert.True(rollback.Ready,rollback.Detail);
         Assert.Contains("previous Codex installation of Praxis " + previous.FrameworkVersion,rollback.Detail);
         Assert.Contains("sqlite",rollback.Detail);
         Assert.DoesNotContain("selected release",rollback.Detail);
-        manager.Apply(rollback.Preview!);
+        manager.Apply(rollback.Preview!, TestContext.Current.CancellationToken);
         Assert.Equal(before,Snapshot(path));
     }
 
@@ -487,9 +487,9 @@ public sealed partial class InstallerTests
     {
         var claude = Project("Claude");
         var codex = Project("Codex");
-        manager.Apply(manager.Plan(claude));
-        manager.Apply(manager.Move(claude,"claude-code"));
-        manager.Apply(manager.Plan(codex));
+        manager.Apply(manager.Plan(claude), TestContext.Current.CancellationToken);
+        manager.Apply(manager.Move(claude,"claude-code"), TestContext.Current.CancellationToken);
+        manager.Apply(manager.Plan(codex), TestContext.Current.CancellationToken);
         var manifest = NextKit();
         var data = Decode<Manifest>(File.ReadAllBytes(manifest));
         var entry = data.Files.Single(e => e.Path == Runner);
@@ -506,7 +506,7 @@ public sealed partial class InstallerTests
         Assert.True(new ProjectRow(next,codex).IsUpdate);
         Assert.Equal(!unsupported,new ProjectRow(next,claude).IsUpdate);
         Assert.Equal(before,Snapshot(lab));
-        next.Apply(next.Plan(codex));
+        next.Apply(next.Plan(codex), TestContext.Current.CancellationToken);
         if (unsupported)
         {
             Assert.Throws<InvalidDataException>(() => next.Plan(claude));
@@ -514,8 +514,8 @@ public sealed partial class InstallerTests
             Assert.Equal("codex",manager.Inspect(codex).Integration);
             return;
         }
-        next.Apply(next.Plan(claude));
-        next.Apply(next.Move(codex,"claude-code"));
+        next.Apply(next.Plan(claude), TestContext.Current.CancellationToken);
+        next.Apply(next.Move(codex,"claude-code"), TestContext.Current.CancellationToken);
         foreach (var root in new[]{ claude,codex })
         {
             var runner = Utf8.GetString(Read(root,ClaudeRunner)!);
@@ -533,16 +533,16 @@ public sealed partial class InstallerTests
         var first = manager.Plan(child);
         Write(root,inherited,LegacyEntry("plan-runner"));
         var before = Snapshot(lab);
-        Assert.Throws<InvalidDataException>(() => manager.Apply(first));
+        Assert.Throws<InvalidDataException>(() => manager.Apply(first, TestContext.Current.CancellationToken));
         Assert.Throws<InvalidDataException>(() => manager.Plan(child));
         Assert.Equal(before,Snapshot(lab));
         File.Delete(Path.Combine(root,inherited));
-        manager.Apply(manager.Plan(child));
-        manager.Apply(manager.Plan(child,["sqlite"]));
+        manager.Apply(manager.Plan(child), TestContext.Current.CancellationToken);
+        manager.Apply(manager.Plan(child,["sqlite"]), TestContext.Current.CancellationToken);
         var back = manager.Undo(child);
         Write(root,inherited,LegacyEntry("plan-runner"));
         Assert.NotNull(manager.Inspect(child).Conflict);
-        Assert.Throws<InvalidDataException>(() => manager.Apply(back));
+        Assert.Throws<InvalidDataException>(() => manager.Apply(back, TestContext.Current.CancellationToken));
         Assert.Throws<InvalidDataException>(() => manager.Plan(child,["wpf"]));
     }
 
@@ -556,8 +556,8 @@ public sealed partial class InstallerTests
     public void MoveIntegrationManagedRecoveryRejectsLateConflict(bool claude,bool uninstall,bool guidance)
     {
         var path = MixedTools();
-        manager.Apply(manager.Plan(path));
-        if (claude) manager.Apply(manager.Move(path,"claude-code"));
+        manager.Apply(manager.Plan(path), TestContext.Current.CancellationToken);
+        if (claude) manager.Apply(manager.Move(path,"claude-code"), TestContext.Current.CancellationToken);
         var before = Snapshot(path);
         var operation = uninstall ? manager.Uninstall(path) : manager.Plan(path,["sqlite"]);
         InterruptAtLock(operation);
@@ -568,12 +568,12 @@ public sealed partial class InstallerTests
         var saved = Read(path,conflict);
         Write(path,conflict,LegacyEntry("plan-runner"));
         var changed = Snapshot(lab);
-        Assert.Throws<InvalidDataException>(() => fresh.Apply(recovery));
+        Assert.Throws<InvalidDataException>(() => fresh.Apply(recovery, TestContext.Current.CancellationToken));
         Assert.True(fresh.Undo(path,true).Blocked);
         Assert.Equal(changed,Snapshot(lab));
         if (saved == null) File.Delete(Path.Combine(path,conflict));
         else File.WriteAllBytes(Path.Combine(path,conflict),saved);
-        fresh.Apply(fresh.Undo(path,true));
+        fresh.Apply(fresh.Undo(path,true), TestContext.Current.CancellationToken);
         Assert.Equal(before,Snapshot(path));
     }
 
@@ -593,22 +593,22 @@ public sealed partial class InstallerTests
         data.Files[Array.IndexOf(data.Files,entry)] = entry with { Sha256 = Hash(File.ReadAllBytes(source)) };
         File.WriteAllBytes(manifest,Encode(data));
         var next = new Manager(Bundle.Open(manifest));
-        manager.Apply(manager.Plan(path));
-        manager.Apply(manager.Move(path,"claude-code"));
+        manager.Apply(manager.Plan(path), TestContext.Current.CancellationToken);
+        manager.Apply(manager.Move(path,"claude-code"), TestContext.Current.CancellationToken);
         var before = Snapshot(path);
         Assert.False(new ProjectRow(next,path).IsUpdate);
         Assert.Throws<InvalidDataException>(() => next.Plan(path));
         Assert.Equal(before,Snapshot(path));
-        manager.Apply(manager.Move(path,"codex"));
-        next.Apply(next.Plan(path));
+        manager.Apply(manager.Move(path,"codex"), TestContext.Current.CancellationToken);
+        next.Apply(next.Plan(path), TestContext.Current.CancellationToken);
         Assert.Throws<InvalidDataException>(() => next.Move(path,"claude-code"));
     }
     [Fact]
     public void MoveIntegrationDetectsCopiedClaudeRuleOutsideManagedSection()
     {
         var path = MixedTools();
-        manager.Apply(manager.Plan(path));
-        manager.Apply(manager.Move(path,"claude-code"));
+        manager.Apply(manager.Plan(path), TestContext.Current.CancellationToken);
+        manager.Apply(manager.Move(path,"claude-code"), TestContext.Current.CancellationToken);
         File.AppendAllText(Path.Combine(path,"AGENTS.md"),Utf8.GetString(Read(path,ClaudeRule)!));
         var before = Snapshot(lab);
         Assert.Throws<InvalidDataException>(() => manager.Move(path,"codex"));
@@ -619,7 +619,7 @@ public sealed partial class InstallerTests
     public void MoveIntegrationNeverTreatsAnUnownedRoutingSectionAsItsOwn()
     {
         var path = Project();
-        manager.Apply(manager.Plan(path));
+        manager.Apply(manager.Plan(path), TestContext.Current.CancellationToken);
         File.WriteAllBytes(Path.Combine(path,"AGENTS.md"),LegacySkills.WithRouting(null));
         var before = Snapshot(lab);
         Assert.Throws<InvalidDataException>(() => manager.Move(path,"claude-code"));
@@ -636,17 +636,17 @@ public sealed partial class InstallerTests
         var first = childFirst ? child : parent;
         var other = childFirst ? parent : child;
         var stale = manager.Plan(other);
-        manager.Apply(manager.Plan(first));
+        manager.Apply(manager.Plan(first), TestContext.Current.CancellationToken);
         var before = Snapshot(lab);
         Assert.Throws<InvalidDataException>(() => manager.Plan(other));
-        Assert.Throws<InvalidDataException>(() => manager.Apply(stale));
+        Assert.Throws<InvalidDataException>(() => manager.Apply(stale, TestContext.Current.CancellationToken));
         Assert.Equal(before,Snapshot(lab));
-        manager.Apply(manager.Undo(first));
+        manager.Apply(manager.Undo(first), TestContext.Current.CancellationToken);
         var independent = Project("Test project/independent");
-        manager.Apply(manager.Plan(independent));
-        manager.Apply(manager.Plan(parent));
+        manager.Apply(manager.Plan(independent), TestContext.Current.CancellationToken);
+        manager.Apply(manager.Plan(parent), TestContext.Current.CancellationToken);
         Assert.Null(manager.Inspect(independent).Conflict);
-        manager.Apply(manager.Move(parent,"claude-code"));
+        manager.Apply(manager.Move(parent,"claude-code"), TestContext.Current.CancellationToken);
     }
     [Fact]
     public void MoveIntegrationNestedCodexCannotInheritManagedClaudeParent()
@@ -654,16 +654,16 @@ public sealed partial class InstallerTests
         var parent = Project();
         var child = Directory.CreateDirectory(Path.Combine(parent,"src","nested")).FullName;
         var stale = manager.Plan(child);
-        manager.Apply(manager.Plan(parent));
-        manager.Apply(manager.Move(parent,"claude-code"));
+        manager.Apply(manager.Plan(parent), TestContext.Current.CancellationToken);
+        manager.Apply(manager.Move(parent,"claude-code"), TestContext.Current.CancellationToken);
         Assert.Null(Read(parent,"AGENTS.md"));
         var before = Snapshot(lab);
-        Assert.Throws<InvalidDataException>(() => manager.Apply(stale));
+        Assert.Throws<InvalidDataException>(() => manager.Apply(stale, TestContext.Current.CancellationToken));
         Assert.Throws<InvalidDataException>(() => manager.Plan(child));
         Assert.Equal(before,Snapshot(lab));
         var independent = Project("Test project/separate");
-        manager.Apply(manager.Plan(independent));
-        manager.Apply(manager.Undo(parent));
+        manager.Apply(manager.Plan(independent), TestContext.Current.CancellationToken);
+        manager.Apply(manager.Undo(parent), TestContext.Current.CancellationToken);
         Assert.Null(manager.Inspect(independent).Conflict);
     }
 
@@ -677,8 +677,8 @@ public sealed partial class InstallerTests
         var path = MixedTools();
         Write(path,ProfilePath,ProfileText);
         const string adapter = "docs/Verify.md";
-        manager.Apply(manager.Plan(path));
-        if (claude) manager.Apply(manager.Move(path,"claude-code"));
+        manager.Apply(manager.Plan(path), TestContext.Current.CancellationToken);
+        if (claude) manager.Apply(manager.Move(path,"claude-code"), TestContext.Current.CancellationToken);
         var before = Snapshot(path);
         var removal = manager.Uninstall(path);
         InterruptAtLock(removal);
@@ -686,17 +686,17 @@ public sealed partial class InstallerTests
         var stale = fresh.Undo(path,true);
         var original = Read(path,adapter)!;
         if (!afterStart) File.Delete(Path.Combine(path,adapter));
-        Assert.Throws<InvalidDataException>(() => fresh.Execute(stale,(phase,_) =>
+        Assert.Throws<InvalidDataException>(() => fresh.Execute(stale, (phase,_) =>
         {
             if (afterStart && phase == "recovery-start") File.Delete(Path.Combine(path,adapter));
-        }));
+        }, TestContext.Current.CancellationToken));
         Assert.Null(Read(path,adapter));
         Assert.True(fresh.Inspect(path).Recovery);
         var missing = fresh.Undo(path,true);
         Assert.True(missing.CanApply,missing.Issue);
         File.WriteAllBytes(Path.Combine(path,adapter),original);
-        Assert.Throws<InvalidDataException>(() => fresh.Apply(missing));
-        fresh.Apply(fresh.Undo(path,true));
+        Assert.Throws<InvalidDataException>(() => fresh.Apply(missing, TestContext.Current.CancellationToken));
+        fresh.Apply(fresh.Undo(path,true), TestContext.Current.CancellationToken);
         Assert.Equal(before,Snapshot(path));
     }
     [Theory]
@@ -705,20 +705,20 @@ public sealed partial class InstallerTests
     public void MoveIntegrationRemovalMustBeRecoverableBeforeStarting(bool rollback)
     {
         var path = MixedTools();
-        manager.Apply(manager.Plan(path));
+        manager.Apply(manager.Plan(path), TestContext.Current.CancellationToken);
         var active = Read(path,"AGENTS.md")!;
         File.AppendAllText(Path.Combine(path,"AGENTS.md"),"Use .agents/skills/plan-runner/SKILL.md");
         var before = Snapshot(lab);
         Preview Removal() => rollback ? manager.Undo(path) : manager.Uninstall(path);
         var refused = Removal();
         Assert.True(refused.Blocked);
-        Assert.Throws<InvalidDataException>(() => manager.Apply(refused));
+        Assert.Throws<InvalidDataException>(() => manager.Apply(refused, TestContext.Current.CancellationToken));
         Assert.Equal(before,Snapshot(lab));
         File.WriteAllBytes(Path.Combine(path,"AGENTS.md"),active);
         var ready = Snapshot(path);
         var removal = Removal();
         InterruptAtLock(removal);
-        manager.Apply(manager.Undo(path,true));
+        manager.Apply(manager.Undo(path,true), TestContext.Current.CancellationToken);
         Assert.Equal(ready,Snapshot(path));
     }
 
@@ -731,7 +731,7 @@ public sealed partial class InstallerTests
         var child = Directory.CreateDirectory(Path.Combine(parent,"src","component")).FullName;
         var active = childFirst ? child : parent;
         var other = childFirst ? parent : child;
-        manager.Apply(manager.Plan(active));
+        manager.Apply(manager.Plan(active), TestContext.Current.CancellationToken);
         var before = Snapshot(active);
         var uninstall = manager.Uninstall(active);
         InterruptAtLock(uninstall);
@@ -739,13 +739,13 @@ public sealed partial class InstallerTests
         Assert.Null(Read(active,Policy));
         Assert.Throws<InvalidDataException>(() => manager.Plan(other));
         var independent = Project("Test project/separate");
-        manager.Apply(manager.Plan(independent));
-        manager.Apply(manager.Undo(independent));
-        manager.Apply(manager.Undo(active,true));
+        manager.Apply(manager.Plan(independent), TestContext.Current.CancellationToken);
+        manager.Apply(manager.Undo(independent), TestContext.Current.CancellationToken);
+        manager.Apply(manager.Undo(active,true), TestContext.Current.CancellationToken);
         if (childFirst) Assert.Equal(before,Snapshot(active));
         Assert.Null(manager.Inspect(active).Conflict);
-        manager.Apply(manager.Uninstall(active));
-        manager.Apply(manager.Plan(other));
+        manager.Apply(manager.Uninstall(active), TestContext.Current.CancellationToken);
+        manager.Apply(manager.Plan(other), TestContext.Current.CancellationToken);
     }
 
     [Theory]
@@ -757,26 +757,26 @@ public sealed partial class InstallerTests
         Write(path,".agents/skills/old-plan/SKILL.md",LegacyEntry("plan-runner"));
         Write(path,".claude/skills/old-plan/SKILL.md",LegacyEntry("old-plan"));
         var original = Snapshot(path);
-        manager.Apply(manager.Plan(path));
-        manager.Apply(manager.Move(path,"claude-code"));
+        manager.Apply(manager.Plan(path), TestContext.Current.CancellationToken);
+        manager.Apply(manager.Move(path,"claude-code"), TestContext.Current.CancellationToken);
         var before = Snapshot(path);
         var removal = manager.Uninstall(path);
-        var error = Record.Exception(() => manager.Execute(removal,(phase,index) =>
+        var error = Record.Exception(() => manager.Execute(removal, (phase,index) =>
         {
             if (phase == "published" && removal.Changes[index].Path == LockPath)
             {
                 if (automatic) throw new InvalidDataException("Simulated late failure");
                 throw new InterruptedWrite();
             }
-        }));
+        }, TestContext.Current.CancellationToken));
         if (automatic) Assert.IsType<InvalidDataException>(error);
         else
         {
             Assert.IsType<InterruptedWrite>(error);
-            manager.Apply(manager.Undo(path,true));
+            manager.Apply(manager.Undo(path,true), TestContext.Current.CancellationToken);
         }
         Assert.Equal(before,Snapshot(path));
-        manager.Apply(manager.Uninstall(path));
+        manager.Apply(manager.Uninstall(path), TestContext.Current.CancellationToken);
         Assert.Equal(original,Snapshot(path));
     }
 
@@ -788,8 +788,8 @@ public sealed partial class InstallerTests
     public void MoveIntegrationRefusesRetirementLinkedFromLocalGuidance(bool reverse,string file,string link)
     {
         var path = MixedTools();
-        manager.Apply(manager.Plan(path));
-        if (reverse) manager.Apply(manager.Move(path,"claude-code"));
+        manager.Apply(manager.Plan(path), TestContext.Current.CancellationToken);
+        if (reverse) manager.Apply(manager.Move(path,"claude-code"), TestContext.Current.CancellationToken);
         var target = reverse ? "codex" : "claude-code";
         var reference = file == Companion ? $"Read [checks]({link} \"Details\")" : $"Read [checks](<{link}#details>)";
         Write(path,file,reference);
@@ -798,7 +798,7 @@ public sealed partial class InstallerTests
         if (reverse) Assert.Throws<InvalidDataException>(() => manager.Undo(path));
         Assert.Equal(before,Snapshot(lab));
         Write(path,file,"Read [design](design.md)");
-        manager.Apply(manager.Move(path,target));
+        manager.Apply(manager.Move(path,target), TestContext.Current.CancellationToken);
         Assert.Equal("Read [design](design.md)",Utf8.GetString(Read(path,file)!));
     }
     [Theory]
@@ -807,8 +807,8 @@ public sealed partial class InstallerTests
     public void MoveIntegrationDetectsCopiedRulesInRequiredReaders(string reader)
     {
         var path = MixedTools();
-        manager.Apply(manager.Plan(path));
-        manager.Apply(manager.Move(path,"claude-code"));
+        manager.Apply(manager.Plan(path), TestContext.Current.CancellationToken);
+        manager.Apply(manager.Move(path,"claude-code"), TestContext.Current.CancellationToken);
         File.AppendAllText(Path.Combine(path,reader),"\n" + Utf8.GetString(AdapterLayout.RuleBytes));
         var before = Snapshot(lab);
         Assert.Contains(reader,Assert.Throws<InvalidDataException>(() => manager.Move(path,"codex")).Message);
@@ -823,14 +823,14 @@ public sealed partial class InstallerTests
         var parent = Project();
         var child = Directory.CreateDirectory(Path.Combine(parent,"src","App")).FullName;
         new DirectoryInfo(Path.Combine(parent,"src")).Attributes |= FileAttributes.Hidden;
-        Assert.Single(Projects.Discover([], [child]).Projects);
+        Assert.Single(Projects.Discover([], [child], cancellation: TestContext.Current.CancellationToken).Projects);
         var results = manager.ApplyBatch([manager.Plan(child),manager.Plan(parent)]);
         Assert.True(results[0].Succeeded);
         Assert.False(results[1].Succeeded);
         Assert.Null(manager.Inspect(child).Conflict);
         Assert.Throws<InvalidDataException>(() => manager.Plan(parent));
-        manager.Apply(manager.Undo(child));
-        manager.Apply(manager.Plan(parent));
+        manager.Apply(manager.Undo(child), TestContext.Current.CancellationToken);
+        manager.Apply(manager.Plan(parent), TestContext.Current.CancellationToken);
         Assert.Throws<InvalidDataException>(() => manager.Plan(child));
     }
     [Theory]
@@ -841,8 +841,8 @@ public sealed partial class InstallerTests
     public void MoveIntegrationRequiresReversibleLinksBeforeConfirmation(bool reverse,bool frozen)
     {
         var path = MixedTools();
-        manager.Apply(manager.Plan(path));
-        if (reverse) manager.Apply(manager.Move(path,"claude-code"));
+        manager.Apply(manager.Plan(path), TestContext.Current.CancellationToken);
+        if (reverse) manager.Apply(manager.Move(path,"claude-code"), TestContext.Current.CancellationToken);
         var file = frozen ? "AGENTS.md" : ".agents/project-profile.md";
         var destination = reverse ? "codex" : "claude-code";
         var route = reverse ? ".agents/skills/./code-review/references/code-review-checks.md" :
@@ -857,12 +857,12 @@ public sealed partial class InstallerTests
         File.WriteAllBytes(Path.Combine(path,file),initial);
         var ready = Snapshot(path);
         var move = manager.Move(path,destination);
-        Assert.Throws<InterruptedWrite>(() => manager.Execute(move,(phase,index) =>
+        Assert.Throws<InterruptedWrite>(() => manager.Execute(move, (phase,index) =>
         {
             if (frozen ? phase == "published" && move.Changes[index].Path == LockPath :
                 phase == "before" && index == 0) throw new InterruptedWrite();
-        }));
-        manager.Apply(manager.Undo(path,true));
+        }, TestContext.Current.CancellationToken));
+        manager.Apply(manager.Undo(path,true), TestContext.Current.CancellationToken);
         Assert.Equal(ready,Snapshot(path));
     }
     [Theory]
@@ -872,8 +872,8 @@ public sealed partial class InstallerTests
     public void MoveIntegrationOrphanedClaudeProjectionRefusesAdoption(bool skills,bool rule)
     {
         var source = Project();
-        manager.Apply(manager.Plan(source));
-        manager.Apply(manager.Move(source,"claude-code"));
+        manager.Apply(manager.Plan(source), TestContext.Current.CancellationToken);
+        manager.Apply(manager.Move(source,"claude-code"), TestContext.Current.CancellationToken);
         var copy = Project("Partial checkout");
         foreach (var file in InstalledPin(source).Files.Keys)
         {
@@ -884,7 +884,7 @@ public sealed partial class InstallerTests
         Assert.Contains("lock",manager.Inspect(copy).Issue);
         var plan = manager.Plan(copy);
         Assert.True(plan.Blocked);
-        Assert.Throws<InvalidDataException>(() => manager.Apply(plan));
+        Assert.Throws<InvalidDataException>(() => manager.Apply(plan, TestContext.Current.CancellationToken));
         Assert.False(ReviewItem.Prepare(manager,new ProjectRow(manager,copy),Operation.Update).Ready);
         Assert.Equal(snapshot,Snapshot(lab));
     }
@@ -931,8 +931,8 @@ public sealed partial class InstallerTests
     {
         var text = GeneratedUi(claude);
         var path = Project();
-        manager.Apply(manager.Plan(path,[]));
-        manager.Apply(manager.Move(path,"claude-code"));
+        manager.Apply(manager.Plan(path,[]), TestContext.Current.CancellationToken);
+        manager.Apply(manager.Move(path,"claude-code"), TestContext.Current.CancellationToken);
         var move = manager.Move(path,"codex");
         var undo = manager.Undo(path);
         Write(path,copy,text);
@@ -940,14 +940,14 @@ public sealed partial class InstallerTests
         Assert.NotNull(manager.Inspect(path).Conflict);
         Assert.Throws<InvalidDataException>(() => manager.Move(path,"codex"));
         Assert.Throws<InvalidDataException>(() => manager.Undo(path));
-        Assert.Throws<InvalidDataException>(() => manager.Apply(move));
-        Assert.Throws<InvalidDataException>(() => manager.Apply(undo));
+        Assert.Throws<InvalidDataException>(() => manager.Apply(move, TestContext.Current.CancellationToken));
+        Assert.Throws<InvalidDataException>(() => manager.Apply(undo, TestContext.Current.CancellationToken));
         Assert.True(manager.Uninstall(path).Blocked);
         Assert.Equal(snapshot,Snapshot(lab));
 
         // An independent workflow for an unselected module is still project-owned.
         Write(path,copy,LegacyEntry("ui-review"));
-        manager.Apply(manager.Move(path,"codex"));
+        manager.Apply(manager.Move(path,"codex"), TestContext.Current.CancellationToken);
         Assert.Null(manager.Inspect(path).Conflict);
         Assert.Equal(LegacyEntry("ui-review"),Utf8.GetString(Read(path,copy)!));
     }
@@ -959,15 +959,15 @@ public sealed partial class InstallerTests
     {
         var text = GeneratedUi(true);
         var path = Project();
-        manager.Apply(manager.Plan(path,[]));
+        manager.Apply(manager.Plan(path,[]), TestContext.Current.CancellationToken);
         var before = Snapshot(path);
         var move = manager.Move(path,"claude-code");
-        var error = Record.Exception(() => manager.Execute(move,(phase,index) =>
+        var error = Record.Exception(() => manager.Execute(move, (phase,index) =>
         {
             if (phase != "published" || move.Changes[index].Path != LockPath) return;
             if (automatic) Write(path,ClaudeUi,text);
             else throw new InterruptedWrite();
-        }));
+        }, TestContext.Current.CancellationToken));
         var fresh = new Manager(Bundle.BuiltIn);
         if (automatic) Assert.IsType<IOException>(error);
         else
@@ -975,13 +975,13 @@ public sealed partial class InstallerTests
             Assert.IsType<InterruptedWrite>(error);
             var stale = fresh.Undo(path,true);
             Write(path,ClaudeUi,text);
-            Assert.Throws<InvalidDataException>(() => fresh.Apply(stale));
+            Assert.Throws<InvalidDataException>(() => fresh.Apply(stale, TestContext.Current.CancellationToken));
         }
         Assert.True(fresh.Inspect(path).Recovery);
         Assert.True(fresh.Undo(path,true).Blocked);
         Assert.Equal(text,Utf8.GetString(Read(path,ClaudeUi)!));
         File.Delete(Path.Combine(path,ClaudeUi));
-        fresh.Apply(fresh.Undo(path,true));
+        fresh.Apply(fresh.Undo(path,true), TestContext.Current.CancellationToken);
         Assert.Null(fresh.Inspect(path).Conflict);
         Assert.Equal(before,Snapshot(path));
     }
@@ -1016,14 +1016,14 @@ public sealed partial class InstallerTests
     public void MoveIntegrationMustBeRestorableBeforeRemoval(bool rollback,bool claude)
     {
         var path = Project();
-        manager.Apply(manager.Plan(path));
-        if (claude) manager.Apply(manager.Move(path,"claude-code"));
+        manager.Apply(manager.Plan(path), TestContext.Current.CancellationToken);
+        if (claude) manager.Apply(manager.Move(path,"claude-code"), TestContext.Current.CancellationToken);
         Preview Remove() => rollback ? manager.Undo(path) : manager.Uninstall(path);
         var stale = Remove();
         Write(path,"lib/.praxis-history/saved","Keep intact.");
         var before = Snapshot(lab);
         Assert.Contains("private history",Assert.Throws<IOException>(() => Remove()).Message);
-        Assert.Throws<IOException>(() => manager.Apply(stale));
+        Assert.Throws<IOException>(() => manager.Apply(stale, TestContext.Current.CancellationToken));
         Assert.Equal(before,Snapshot(lab));
     }
 
@@ -1041,7 +1041,7 @@ public sealed partial class InstallerTests
         Assert.Contains(alias,row.Info.Issue);
         Assert.True(manager.Plan(path).Blocked);
         Write(path,alias,"Ordinary project instructions.");
-        manager.Apply(manager.Plan(path));
+        manager.Apply(manager.Plan(path), TestContext.Current.CancellationToken);
         var before = Snapshot(path);
         Write(path,alias,Utf8.GetString(AdapterLayout.RuleBytes));
         Assert.Contains(alias,manager.Inspect(path).Conflict);
@@ -1063,7 +1063,7 @@ public sealed partial class InstallerTests
         Assert.Contains(alias,manager.Inspect(path).Issue);
         Assert.True(manager.Plan(path,[]).Blocked);
         Write(path,alias,LegacyEntry("ui-review"));
-        manager.Apply(manager.Plan(path,[]));
+        manager.Apply(manager.Plan(path,[]), TestContext.Current.CancellationToken);
         var remove = manager.Uninstall(path);
         var undo = manager.Undo(path);
         Write(path,alias,copy);
@@ -1071,12 +1071,12 @@ public sealed partial class InstallerTests
         Assert.Contains(alias,manager.Inspect(path).Conflict);
         Assert.True(manager.Undo(path).Blocked);
         Assert.True(manager.Uninstall(path).Blocked);
-        Assert.Throws<InvalidDataException>(() => manager.Apply(undo));
-        Assert.Throws<InvalidDataException>(() => manager.Apply(remove));
+        Assert.Throws<InvalidDataException>(() => manager.Apply(undo, TestContext.Current.CancellationToken));
+        Assert.Throws<InvalidDataException>(() => manager.Apply(remove, TestContext.Current.CancellationToken));
         Assert.Throws<InvalidDataException>(() => manager.Move(path,"claude-code"));
         Assert.Equal(before,Snapshot(lab));
         Write(path,alias,LegacyEntry("ui-review"));
-        manager.Apply(manager.Uninstall(path));
+        manager.Apply(manager.Uninstall(path), TestContext.Current.CancellationToken);
         Assert.Equal(LegacyEntry("ui-review"),Utf8.GetString(Read(path,alias)!));
     }
 
@@ -1087,7 +1087,7 @@ public sealed partial class InstallerTests
     {
         var path = Project();
         var copy = GeneratedUi(false);
-        manager.Apply(manager.Plan(path,[]));
+        manager.Apply(manager.Plan(path,[]), TestContext.Current.CancellationToken);
         var before = Snapshot(path);
         var change = remove ? manager.Uninstall(path) : manager.Plan(path,["sqlite"]);
         InterruptAtLock(change);
@@ -1096,11 +1096,11 @@ public sealed partial class InstallerTests
         Write(path,ClaudeUi,copy);
         var original = Snapshot(lab);
         Assert.True(fresh.Undo(path,true).Blocked);
-        Assert.Throws<InvalidDataException>(() => fresh.Apply(preview));
+        Assert.Throws<InvalidDataException>(() => fresh.Apply(preview, TestContext.Current.CancellationToken));
         Assert.True(fresh.Inspect(path).Recovery);
         Assert.Equal(original,Snapshot(lab));
         File.Delete(Path.Combine(path,ClaudeUi));
-        fresh.Apply(fresh.Undo(path,true));
+        fresh.Apply(fresh.Undo(path,true), TestContext.Current.CancellationToken);
         Assert.Equal(before,Snapshot(path));
     }
 
@@ -1116,15 +1116,15 @@ public sealed partial class InstallerTests
         var copy = Utf8.GetString(LegacySkills.WithRouting(null,binding)).ReplaceLineEndings("\r\n");
         Write(root,path,"Independent instructions.");
         var original = Snapshot(root);
-        manager.Apply(manager.Plan(root));
+        manager.Apply(manager.Plan(root), TestContext.Current.CancellationToken);
         var active = Snapshot(root);
         var update = manager.Plan(root,["sqlite"]);
         var remove = manager.Uninstall(root);
         Write(root,path,"Keep this." + copy);
         var before = Snapshot(lab);
         Assert.Contains(path,manager.Inspect(root).Conflict);
-        Assert.Throws<InvalidDataException>(() => manager.Apply(update));
-        Assert.Throws<InvalidDataException>(() => manager.Apply(remove));
+        Assert.Throws<InvalidDataException>(() => manager.Apply(update, TestContext.Current.CancellationToken));
+        Assert.Throws<InvalidDataException>(() => manager.Apply(remove, TestContext.Current.CancellationToken));
         Assert.True(manager.Uninstall(root).Blocked);
         Assert.True(manager.Undo(root).Blocked);
         Assert.Throws<InvalidDataException>(() => manager.Move(root,"claude-code"));
@@ -1135,16 +1135,16 @@ public sealed partial class InstallerTests
         var recovery = fresh.Undo(root,true);
         Write(root,path,copy);
         var pending = Snapshot(lab);
-        Assert.Throws<InvalidDataException>(() => fresh.Apply(recovery));
+        Assert.Throws<InvalidDataException>(() => fresh.Apply(recovery, TestContext.Current.CancellationToken));
         Assert.Equal(pending,Snapshot(lab));
         Assert.True(fresh.Undo(root,true).Blocked);
         Assert.True(fresh.Inspect(root).Recovery);
         Write(root,path,"Independent instructions.");
-        fresh.Apply(fresh.Undo(root,true));
+        fresh.Apply(fresh.Undo(root,true), TestContext.Current.CancellationToken);
         Assert.Equal(active,Snapshot(root));
-        fresh.Apply(fresh.Move(root,"claude-code"));
-        fresh.Apply(fresh.Undo(root));
-        fresh.Apply(fresh.Uninstall(root));
+        fresh.Apply(fresh.Move(root,"claude-code"), TestContext.Current.CancellationToken);
+        fresh.Apply(fresh.Undo(root), TestContext.Current.CancellationToken);
+        fresh.Apply(fresh.Uninstall(root), TestContext.Current.CancellationToken);
         Assert.Equal(original,Snapshot(root));
         Write(root,path,copy);
         Assert.Contains(path,fresh.Inspect(root).Issue);
@@ -1190,20 +1190,20 @@ public sealed partial class InstallerTests
     public void MoveIntegrationRequiresReversibleLocalImports(bool reverse,string file,string import)
     {
         var path = MixedTools();
-        manager.Apply(manager.Plan(path));
-        if (reverse) manager.Apply(manager.Move(path,"claude-code"));
+        manager.Apply(manager.Plan(path), TestContext.Current.CancellationToken);
+        if (reverse) manager.Apply(manager.Move(path,"claude-code"), TestContext.Current.CancellationToken);
         var client = reverse ? "codex" : "claude-code";
         var move = manager.Move(path,client);
         Write(path,file,import + "\nKeep unrelated guidance.\n");
         var before = Snapshot(lab);
         Assert.Throws<InvalidDataException>(() => manager.Move(path,client));
         if (reverse) Assert.Throws<InvalidDataException>(() => manager.Undo(path));
-        Assert.Throws<InvalidDataException>(() => manager.Apply(move));
+        Assert.Throws<InvalidDataException>(() => manager.Apply(move, TestContext.Current.CancellationToken));
         Assert.Equal(before,Snapshot(lab));
         const string personal = "Read [these rules]:\n\n@personal.md\nPreserve hello@example.org\n";
         CheckRecoveryReference(path,client,path,file,personal,import);
-        manager.Apply(manager.Move(path,client));
-        manager.Apply(manager.Undo(path));
+        manager.Apply(manager.Move(path,client), TestContext.Current.CancellationToken);
+        manager.Apply(manager.Undo(path), TestContext.Current.CancellationToken);
         Assert.Equal(personal,Utf8.GetString(Read(path,file)!));
     }
 
@@ -1260,7 +1260,7 @@ public sealed partial class InstallerTests
     public void MoveIntegrationRequiresCompleteCodexLayout(string token,string substitute)
     {
         var path = Project();
-        manager.Apply(manager.Plan(path));
+        manager.Apply(manager.Plan(path), TestContext.Current.CancellationToken);
         var manifest = NextKit();
         var data = Decode<Manifest>(File.ReadAllBytes(manifest));
         var entry = data.Files.Single(e => e.Path == Runner);
@@ -1302,31 +1302,31 @@ public sealed partial class InstallerTests
         var root = Project();
         var local = folder.StartsWith('#') ? folder + "/" : $"src/{folder}/";
         var child = Path.TrimEndingDirectorySeparator(Directory.CreateDirectory(Path.Combine(root,local)).FullName);
-        manager.Apply(manager.Plan(child));
-        if (reverse) manager.Apply(manager.Move(child,"claude-code"));
+        manager.Apply(manager.Plan(child), TestContext.Current.CancellationToken);
+        if (reverse) manager.Apply(manager.Move(child,"claude-code"), TestContext.Current.CancellationToken);
         var client = reverse ? "codex" : "claude-code";
         var move = manager.Move(child,client);
         Write(root,path,pointing);
         var before = Snapshot(lab);
         Assert.Throws<InvalidDataException>(() => manager.Move(child,client));
         if (reverse) Assert.Throws<InvalidDataException>(() => manager.Undo(child));
-        Assert.Throws<InvalidDataException>(() => manager.Apply(move));
+        Assert.Throws<InvalidDataException>(() => manager.Apply(move, TestContext.Current.CancellationToken));
         Assert.Equal(before,Snapshot(lab));
         var encoded = local.Replace("(","&lpar;").Replace(")","&rpar;");
         var unrelated = pointing.Replace(local,"other/").Replace(encoded,"other/").Replace("/./","/");
         CheckRecoveryReference(child,client,root,path,unrelated,pointing);
         var original = Snapshot(child);
         var fresh = new Manager(Bundle.BuiltIn);
-        fresh.Apply(fresh.Move(child,client));
-        fresh.Apply(fresh.Undo(child));
+        fresh.Apply(fresh.Move(child,client), TestContext.Current.CancellationToken);
+        fresh.Apply(fresh.Undo(child), TestContext.Current.CancellationToken);
         Assert.Equal(original,Snapshot(child));
         Assert.Equal(unrelated,Utf8.GetString(Read(root,path)!));
 
         var independent = Project("Test project/separate");
         Write(root,path,pointing.Replace(local,"separate/").Replace(encoded,"separate/"));
-        manager.Apply(manager.Plan(independent));
-        manager.Apply(manager.Move(independent,"claude-code"));
-        manager.Apply(manager.Move(independent,"codex"));
+        manager.Apply(manager.Plan(independent), TestContext.Current.CancellationToken);
+        manager.Apply(manager.Move(independent,"claude-code"), TestContext.Current.CancellationToken);
+        manager.Apply(manager.Move(independent,"codex"), TestContext.Current.CancellationToken);
     }
 
     [Theory]
@@ -1351,7 +1351,7 @@ public sealed partial class InstallerTests
     {
         var root = Project();
         var child = Directory.CreateDirectory(Path.Combine(root,"src",folder)).FullName;
-        manager.Apply(manager.Plan(child));
+        manager.Apply(manager.Plan(child), TestContext.Current.CancellationToken);
         Write(root,".agents/project-profile.md",reference);
         var before = Snapshot(lab);
         Assert.Throws<InvalidDataException>(() => manager.Move(child,"claude-code"));
@@ -1363,22 +1363,22 @@ public sealed partial class InstallerTests
         const string companion = ".agents/skills/ui-review/references/project-guidance.md";
         const string shared = "[Standards](../../../framework/standards.md)";
         var root = MixedTools();
-        manager.Apply(manager.Plan(root,["wpf"]));
+        manager.Apply(manager.Plan(root,["wpf"]), TestContext.Current.CancellationToken);
         Write(root,companion,"[Checklist](../../code-review/references/code-review-checks.md)");
-        manager.Apply(manager.Plan(root,[]));
+        manager.Apply(manager.Plan(root,[]), TestContext.Current.CancellationToken);
         Assert.Null(Read(root,CodexUi));
         var before = Snapshot(lab);
         Assert.Contains(companion,Assert.Throws<InvalidDataException>(() => manager.Move(root,"claude-code")).Message);
         Assert.Equal(before,Snapshot(lab));
         Write(root,companion,shared);
         var reconciled = Snapshot(root);
-        manager.Apply(manager.Move(root,"claude-code"));
-        manager.Apply(manager.Plan(root,["wpf"]));
+        manager.Apply(manager.Move(root,"claude-code"), TestContext.Current.CancellationToken);
+        manager.Apply(manager.Plan(root,["wpf"]), TestContext.Current.CancellationToken);
         Assert.NotNull(Read(root,ClaudeUi));
         Assert.NotNull(Read(root,".agents/framework/standards.md"));
         Assert.Equal(shared,Utf8.GetString(Read(root,companion)!));
-        manager.Apply(manager.Undo(root));
-        manager.Apply(manager.Undo(root));
+        manager.Apply(manager.Undo(root), TestContext.Current.CancellationToken);
+        manager.Apply(manager.Undo(root), TestContext.Current.CancellationToken);
         Assert.Equal(reconciled,Snapshot(root));
     }
 
@@ -1387,7 +1387,7 @@ public sealed partial class InstallerTests
     {
         const string file = ".claude/commands/translation.md";
         var root = MixedTools();
-        manager.Apply(manager.Plan(root));
+        manager.Apply(manager.Plan(root), TestContext.Current.CancellationToken);
         Write(root,file,"[Local](../../Beta&hopf;/instructions.md)");
         var before = Snapshot(lab);
         var error = Assert.Throws<InvalidDataException>(() => manager.Move(root,"claude-code"));
@@ -1396,8 +1396,8 @@ public sealed partial class InstallerTests
         Assert.Equal(before,Snapshot(lab));
         Write(root,file,"[Local](../../Beta%F0%9D%95%99/instructions.md) [Other](https://example.org/&hopf;)");
         var reconciled = Snapshot(root);
-        manager.Apply(manager.Move(root,"claude-code"));
-        manager.Apply(manager.Undo(root));
+        manager.Apply(manager.Move(root,"claude-code"), TestContext.Current.CancellationToken);
+        manager.Apply(manager.Undo(root), TestContext.Current.CancellationToken);
         Assert.Equal(reconciled,Snapshot(root));
     }
     [Theory]
@@ -1409,8 +1409,8 @@ public sealed partial class InstallerTests
     {
         var path = MixedTools();
         Write(path,"AGENTS.md",original);
-        manager.Apply(manager.Plan(path));
-        if (reverse) manager.Apply(manager.Move(path,"claude-code"));
+        manager.Apply(manager.Plan(path), TestContext.Current.CancellationToken);
+        if (reverse) manager.Apply(manager.Move(path,"claude-code"), TestContext.Current.CancellationToken);
         var client = reverse ? "codex" : "claude-code";
         var move = manager.Move(path,client);
         var file = Path.Combine(path,"AGENTS.md");
@@ -1420,14 +1420,14 @@ public sealed partial class InstallerTests
         var before = Snapshot(lab);
         Assert.Contains("AGENTS.md",Assert.Throws<InvalidDataException>(() => manager.Move(path,client)).Message);
         if (reverse) Assert.Throws<InvalidDataException>(() => manager.Undo(path));
-        Assert.Throws<InvalidDataException>(() => manager.Apply(move));
+        Assert.Throws<InvalidDataException>(() => manager.Apply(move, TestContext.Current.CancellationToken));
         Assert.Equal(before,Snapshot(lab));
         Write(path,"AGENTS.md",active + "@local.md\n");
         var safe = Snapshot(path);
-        manager.Apply(manager.Move(path,client));
-        manager.Apply(manager.Undo(path));
+        manager.Apply(manager.Move(path,client), TestContext.Current.CancellationToken);
+        manager.Apply(manager.Undo(path), TestContext.Current.CancellationToken);
         Assert.Equal(safe,Snapshot(path));
-        manager.Apply(manager.Uninstall(path));
+        manager.Apply(manager.Uninstall(path), TestContext.Current.CancellationToken);
         Assert.Equal(original + (original.Contains('\r') ? "\r\n" : "\n") + "@local.md\n",File.ReadAllText(file));
     }
     [Theory]
@@ -1446,7 +1446,7 @@ public sealed partial class InstallerTests
         var path = Project();
         const string safe = "[Local](personal.md)";
         Write(path,reader,safe);
-        manager.Apply(manager.Plan(path,[]));
+        manager.Apply(manager.Plan(path,[]), TestContext.Current.CancellationToken);
         var original = Snapshot(path);
         var change = manager.Plan(path,["wpf"]);
         InterruptAtLock(change);
@@ -1459,17 +1459,17 @@ public sealed partial class InstallerTests
         var refused = fresh.Undo(path,true);
         Assert.True(refused.Blocked);
         Assert.Contains(reader,refused.Issue);
-        Assert.Throws<InvalidDataException>(() => fresh.Apply(preview));
+        Assert.Throws<InvalidDataException>(() => fresh.Apply(preview, TestContext.Current.CancellationToken));
         Assert.Equal(pending,Snapshot(lab));
         Write(path,reader,safe);
-        fresh.Apply(fresh.Undo(path,true));
+        fresh.Apply(fresh.Undo(path,true), TestContext.Current.CancellationToken);
         Assert.Equal(original,Snapshot(path));
-        fresh.Apply(fresh.Plan(path,["wpf"]));
+        fresh.Apply(fresh.Plan(path,["wpf"]), TestContext.Current.CancellationToken);
         Write(path,reader,usesUi);
         Assert.Throws<InvalidDataException>(() => fresh.Plan(path,[]));
         Assert.Throws<InvalidDataException>(() => fresh.Undo(path));
         Write(path,reader,safe);
-        fresh.Apply(fresh.Undo(path));
+        fresh.Apply(fresh.Undo(path), TestContext.Current.CancellationToken);
         Assert.Equal(original,Snapshot(path));
     }
     [Theory]
@@ -1491,7 +1491,7 @@ public sealed partial class InstallerTests
         var install = manager.Plan(path);
         Assert.DoesNotContain(install.Changes,c => c.Path == companion);
         Assert.Equal(2,install.LegacyFileCount);
-        manager.Apply(install);
+        manager.Apply(install, TestContext.Current.CancellationToken);
         Assert.Null(Read(path,entry));
         Assert.Null(Read(path,$"{legacy}/references/ordinary.md"));
         Assert.Equal("Local policy.",Utf8.GetString(Read(path,companion)!));
@@ -1500,16 +1500,16 @@ public sealed partial class InstallerTests
         Write(path,companion,$"[Runner]({relative})");
         Assert.Contains(companion,Assert.Throws<InvalidDataException>(() => manager.Move(path,"claude-code")).Message);
         Write(path,companion,"Local policy.");
-        manager.Apply(manager.Move(path,"claude-code"));
+        manager.Apply(manager.Move(path,"claude-code"), TestContext.Current.CancellationToken);
         Assert.Equal("Local policy.",Utf8.GetString(Read(path,companion)!));
-        manager.Apply(manager.Undo(path));
+        manager.Apply(manager.Undo(path), TestContext.Current.CancellationToken);
         Assert.Equal(active,Snapshot(path));
-        manager.Apply(manager.Undo(path));
+        manager.Apply(manager.Undo(path), TestContext.Current.CancellationToken);
         Assert.Equal(original,Snapshot(path));
-        manager.Apply(manager.Plan(path));
-        manager.Apply(manager.Move(path,"claude-code"));
+        manager.Apply(manager.Plan(path), TestContext.Current.CancellationToken);
+        manager.Apply(manager.Move(path,"claude-code"), TestContext.Current.CancellationToken);
         Write(path,companion,"Updated local policy.");
-        new Manager(Bundle.BuiltIn).Apply(manager.Uninstall(path));
+        new Manager(Bundle.BuiltIn).Apply(manager.Uninstall(path), TestContext.Current.CancellationToken);
         Assert.Equal("Updated local policy.",Utf8.GetString(Read(path,companion)!));
         Write(path,companion,"Local policy.");
         Assert.Equal(original,Snapshot(path));
@@ -1528,9 +1528,9 @@ public sealed partial class InstallerTests
         Write(path,file,"Personal notes.");
         Write(path,file.Replace("references/project-guidance.md","SKILL.md"),LegacyEntry("creative"));
         Write(path,"CLAUDE.md","@" + file);
-        manager.Apply(manager.Plan(path));
+        manager.Apply(manager.Plan(path), TestContext.Current.CancellationToken);
         var active = Snapshot(path);
-        manager.Apply(manager.Move(path,"claude-code"));
+        manager.Apply(manager.Move(path,"claude-code"), TestContext.Current.CancellationToken);
         var rule = Utf8.GetString(Read(path,ClaudeRule)!);
         var prior = manager.Undo(path);
         var back = manager.Move(path,"codex");
@@ -1539,12 +1539,12 @@ public sealed partial class InstallerTests
         Assert.Contains(file,manager.Inspect(path).Conflict);
         Assert.Throws<InvalidDataException>(() => manager.Move(path,"codex"));
         Assert.Throws<InvalidDataException>(() => manager.Undo(path));
-        Assert.Throws<InvalidDataException>(() => manager.Apply(back));
-        Assert.Throws<InvalidDataException>(() => manager.Apply(prior));
+        Assert.Throws<InvalidDataException>(() => manager.Apply(back, TestContext.Current.CancellationToken));
+        Assert.Throws<InvalidDataException>(() => manager.Apply(prior, TestContext.Current.CancellationToken));
         Assert.True(manager.Uninstall(path).Blocked);
         Assert.Equal(conflict,Snapshot(lab));
         Write(path,file,"Personal notes.");
-        manager.Apply(manager.Undo(path));
+        manager.Apply(manager.Undo(path), TestContext.Current.CancellationToken);
         Assert.Equal(active,Snapshot(path));
         var move = manager.Move(path,"claude-code");
         InterruptAtLock(move);
@@ -1553,10 +1553,10 @@ public sealed partial class InstallerTests
         Write(path,file,rule);
         var pending = Snapshot(lab);
         Assert.True(fresh.Undo(path,true).Blocked);
-        Assert.Throws<InvalidDataException>(() => fresh.Apply(preview));
+        Assert.Throws<InvalidDataException>(() => fresh.Apply(preview, TestContext.Current.CancellationToken));
         Assert.Equal(pending,Snapshot(lab));
         Write(path,file,"Personal notes.");
-        fresh.Apply(fresh.Undo(path,true));
+        fresh.Apply(fresh.Undo(path,true), TestContext.Current.CancellationToken);
         Assert.Null(fresh.Inspect(path).Conflict);
         Assert.Equal(active,Snapshot(path));
     }
@@ -1587,11 +1587,11 @@ public sealed partial class InstallerTests
         var problem = Assert.Throws<InvalidDataException>(() => manager.Plan(path));
         Assert.Contains(reader,problem.Message);
         Assert.Contains(support,problem.Message);
-        Assert.Throws<InvalidDataException>(() => manager.Apply(preview));
+        Assert.Throws<InvalidDataException>(() => manager.Apply(preview, TestContext.Current.CancellationToken));
         Assert.Equal(before,Snapshot(lab));
         Write(path,reader,safe);
         var original = Snapshot(path);
-        manager.Apply(manager.Plan(path));
+        manager.Apply(manager.Plan(path), TestContext.Current.CancellationToken);
         Assert.Null(Read(path,support));
         var active = Snapshot(path);
         var removal = uninstall ? manager.Uninstall(path) : manager.Undo(path);
@@ -1601,12 +1601,12 @@ public sealed partial class InstallerTests
         Write(path,reader,reference);
         var pending = Snapshot(lab);
         Assert.True(fresh.Undo(path,true).Blocked);
-        Assert.Throws<InvalidDataException>(() => fresh.Apply(recover));
+        Assert.Throws<InvalidDataException>(() => fresh.Apply(recover, TestContext.Current.CancellationToken));
         Assert.Equal(pending,Snapshot(lab));
         Write(path,reader,safe);
-        fresh.Apply(fresh.Undo(path,true));
+        fresh.Apply(fresh.Undo(path,true), TestContext.Current.CancellationToken);
         Assert.Equal(active,Snapshot(path));
-        fresh.Apply(uninstall ? fresh.Uninstall(path) : fresh.Undo(path));
+        fresh.Apply(uninstall ? fresh.Uninstall(path) : fresh.Undo(path), TestContext.Current.CancellationToken);
         Assert.Equal(original,Snapshot(path));
     }
 
@@ -1618,10 +1618,10 @@ public sealed partial class InstallerTests
         Write(path,".agents/skills/plan-runner/references/ordinary.md","Old checklist");
         Write(path,".agents/skills/plan-runner/references/project-guidance.md","[Runner](../SKILL.md)");
         var original = Snapshot(path);
-        manager.Apply(manager.Plan(path));
+        manager.Apply(manager.Plan(path), TestContext.Current.CancellationToken);
         Assert.NotNull(Read(path,Runner));
         Assert.Null(Read(path,".agents/skills/plan-runner/references/ordinary.md"));
-        manager.Apply(manager.Undo(path));
+        manager.Apply(manager.Undo(path), TestContext.Current.CancellationToken);
         Assert.Equal(original,Snapshot(path));
     }
     [Theory]
@@ -1648,9 +1648,9 @@ public sealed partial class InstallerTests
         Write(path,reader,"Personal instructions");
         Write(path,".agents/project-profile.md","[New kit](framework/start.md)");
         var original = Snapshot(path);
-        manager.Apply(manager.Plan(path));
+        manager.Apply(manager.Plan(path), TestContext.Current.CancellationToken);
         Assert.Null(Read(path,support));
-        manager.Apply(manager.Undo(path));
+        manager.Apply(manager.Undo(path), TestContext.Current.CancellationToken);
         Assert.Equal(original,Snapshot(path));
     }
 }

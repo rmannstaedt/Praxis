@@ -16,15 +16,15 @@ public sealed partial class InstallerTests
         var path = Project();
         const string guidance = ".agents/skills/architecture-review/references/project-guidance.md";
         Write(path,guidance,"Project decision");
-        manager.Apply(manager.Plan(path));
-        if (client == "claude-code") manager.Apply(manager.Move(path,client));
+        manager.Apply(manager.Plan(path), TestContext.Current.CancellationToken);
+        if (client == "claude-code") manager.Apply(manager.Move(path,client), TestContext.Current.CancellationToken);
         var before = Snapshot(path);
         var next = new Manager(Bundle.Open(NextKit(architectureOnly:true)));
-        next.Apply(next.Plan(path));
+        next.Apply(next.Plan(path), TestContext.Current.CancellationToken);
         var entry = AdapterLayout.Destination(".agents/skills/architecture-review/SKILL.md",client);
         Assert.Contains("Trace one shared decision.",Utf8.GetString(Read(path,entry)!));
         Assert.Equal("Project decision",Utf8.GetString(Read(path,guidance)!));
-        manager.Apply(manager.Undo(path));
+        manager.Apply(manager.Undo(path), TestContext.Current.CancellationToken);
         Assert.Equal(before,Snapshot(path));
     }
 
@@ -45,25 +45,25 @@ public sealed partial class InstallerTests
         var registration = KitRegistration.Verify(Bundle.Open(future),Hash(File.ReadAllBytes(future)));
         var next = new Manager(registration.Open());
         var control = Project("Untouched");
-        manager.Apply(manager.Plan(control));
+        manager.Apply(manager.Plan(control), TestContext.Current.CancellationToken);
         var held = Snapshot(control);
         var fresh = Project("Fresh");
         Write(fresh,ProfilePath,File.ReadAllText(Path.Combine(root.FullName,ProfilePath)));
         Assert.Throws<InvalidDataException>(() => manager.Plan(fresh));
         Write(fresh,TrialAdapter,File.ReadAllText(Path.Combine(root.FullName,TrialAdapter)));
-        manager.Apply(manager.Plan(fresh));
+        manager.Apply(manager.Plan(fresh), TestContext.Current.CancellationToken);
         Assert.False(manager.Plan(fresh).CanApply);
         VerifyCandidatePin(fresh);
         Assert.Contains("9 skills",Trials.DevelopmentPin.Verify(root.FullName));
-        manager.Apply(manager.Uninstall(fresh));
+        manager.Apply(manager.Uninstall(fresh), TestContext.Current.CancellationToken);
         foreach (var client in new[] { "codex","claude-code" })
         {
             var path = MixedTools(client);
             Write(path,DomainRecord,"Confirmed decision");
             Write(path,DomainCompanion,"Use the project glossary.");
             var original = Snapshot(path);
-            manager.Apply(manager.Plan(path,["wpf","durable-files"]));
-            if (client == "claude-code") manager.Apply(manager.Move(path,client));
+            manager.Apply(manager.Plan(path,["wpf","durable-files"]), TestContext.Current.CancellationToken);
+            if (client == "claude-code") manager.Apply(manager.Move(path,client), TestContext.Current.CancellationToken);
             var before = Snapshot(path);
             var pin = InstalledPin(path);
             var preview = next.Plan(path);
@@ -72,13 +72,13 @@ public sealed partial class InstallerTests
             var bytes = Read(path,active)!;
             Write(path,active,"local change");
             Assert.True(next.Plan(path).Blocked);
-            Assert.Throws<InvalidDataException>(() => next.Apply(preview));
+            Assert.Throws<InvalidDataException>(() => next.Apply(preview, TestContext.Current.CancellationToken));
             File.WriteAllBytes(Path.Combine(path,active),bytes);
             InterruptAtLock(next.Plan(path),next);
             var restarted = new Manager(registration.Open());
-            restarted.Apply(restarted.Undo(path,true));
+            restarted.Apply(restarted.Undo(path,true), TestContext.Current.CancellationToken);
             Assert.Equal(before,Snapshot(path));
-            restarted.Apply(restarted.Plan(path));
+            restarted.Apply(restarted.Plan(path), TestContext.Current.CancellationToken);
             Assert.False(restarted.Plan(path).CanApply);
             var updated = InstalledPin(path);
             Assert.Equal(NextRelease,updated.FrameworkVersion);
@@ -94,14 +94,14 @@ public sealed partial class InstallerTests
             var checklist = AdapterLayout.Destination(".agents/skills/code-review/references/code-review-checks.md",client);
             Assert.Contains("Duplicated knowledge",Utf8.GetString(Read(path,checklist)!));
             var upgraded = Snapshot(path);
-            manager.Apply(manager.Downgrade(path));
+            manager.Apply(manager.Downgrade(path), TestContext.Current.CancellationToken);
             Assert.Equal(before,Snapshot(path));
             Assert.Contains("name: domain-analysis",Utf8.GetString(Read(path,domain)!));
             Assert.Throws<InvalidDataException>(() => manager.Downgrade(path));
             Assert.Equal(pin.ManifestId,InstalledPin(path).ManifestId);
-            manager.Apply(manager.Undo(path));
+            manager.Apply(manager.Undo(path), TestContext.Current.CancellationToken);
             Assert.Equal(upgraded,Snapshot(path));
-            manager.Apply(manager.Uninstall(path));
+            manager.Apply(manager.Uninstall(path), TestContext.Current.CancellationToken);
             Assert.Equal(original,Snapshot(path));
         }
         Assert.Equal(held,Snapshot(control));
@@ -137,7 +137,7 @@ public sealed partial class InstallerTests
         var alias = $".agents/skills/{folder}/SKILL.md";
         var original = LegacyEntry("code-review");
         Write(path,former,original);
-        manager.Apply(manager.Plan(path));
+        manager.Apply(manager.Plan(path), TestContext.Current.CancellationToken);
         // Model a previously archived alias at an inactive destination
         // without relaxing the name checks on new adoptions.
         var journal = JournalAt(JournalPath(path));
@@ -146,8 +146,8 @@ public sealed partial class InstallerTests
             LegacyPaths = [alias],
             Images = journal.Images.Select(i => i.Path == former ? i with { Path = alias } : i).ToArray()
         });
-        if (scenario == "Claude") manager.Apply(manager.Move(path,"claude-code"));
-        if (scenario != "Codex") next.Apply(next.Plan(path,["ui"]));
+        if (scenario == "Claude") manager.Apply(manager.Move(path,"claude-code"), TestContext.Current.CancellationToken);
+        if (scenario != "Codex") next.Apply(next.Plan(path,["ui"]), TestContext.Current.CancellationToken);
         if (scenario != "Exact")
         {
             var before = Snapshot(path);
@@ -156,7 +156,7 @@ public sealed partial class InstallerTests
             Assert.Contains("Ambiguous restoration",error.Message);
             Assert.Equal(before,Snapshot(path));
         }
-        next.Apply(next.Uninstall(path));
+        next.Apply(next.Uninstall(path), TestContext.Current.CancellationToken);
         Assert.Equal(original,Utf8.GetString(Read(path,alias)!));
     }
 
@@ -168,21 +168,21 @@ public sealed partial class InstallerTests
         var before = Snapshot(local);
         var conflict = manager.Plan(local);
         Assert.True(conflict.Blocked);
-        Assert.Throws<InvalidDataException>(() => manager.Apply(conflict));
+        Assert.Throws<InvalidDataException>(() => manager.Apply(conflict, TestContext.Current.CancellationToken));
         Assert.Equal(before,Snapshot(local));
 
         var path = Project("Domain knowledge");
         Write(path,".agents/project-profile.md","Domain-aware. See [domain](../docs/domain/Domain.md).");
         Write(path,DomainRecord,"First decision");
-        manager.Apply(manager.Plan(path));
+        manager.Apply(manager.Plan(path), TestContext.Current.CancellationToken);
         Assert.Contains(DomainEntry,InstalledPin(path).Files.Keys);
         Assert.DoesNotContain(".agents/skills/ui-review/SKILL.md",InstalledPin(path).Files.Keys);
         Write(path,DomainRecord,"Revised decision");
-        manager.Apply(manager.Move(path,"claude-code"));
-        manager.Apply(manager.Plan(path,["ui"]));
-        manager.Apply(manager.Undo(path));
+        manager.Apply(manager.Move(path,"claude-code"), TestContext.Current.CancellationToken);
+        manager.Apply(manager.Plan(path,["ui"]), TestContext.Current.CancellationToken);
+        manager.Apply(manager.Undo(path), TestContext.Current.CancellationToken);
         Assert.Equal("Revised decision",Utf8.GetString(Read(path,DomainRecord)!));
-        manager.Apply(manager.Uninstall(path));
+        manager.Apply(manager.Uninstall(path), TestContext.Current.CancellationToken);
         Assert.Equal("Revised decision",Utf8.GetString(Read(path,DomainRecord)!));
     }
 

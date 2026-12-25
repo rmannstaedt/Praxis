@@ -32,13 +32,13 @@ public sealed partial class InstallerTests
     {
         var path = MixedAdoption();
         var original = Snapshot(path);
-        manager.Apply(manager.Plan(path));
+        manager.Apply(manager.Plan(path), TestContext.Current.CancellationToken);
         Assert.Null(Read(path,Former));
         Assert.Null(Read(path,Flat));
         Assert.Equal(manager.Kit.Files[Runner],Read(path,Runner));
-        if (modules) manager.Apply(manager.Plan(path,["wpf"]));
+        if (modules) manager.Apply(manager.Plan(path,["wpf"]), TestContext.Current.CancellationToken);
         var newest = new Manager(Bundle.Open(NextKit(version:LaterRelease)));
-        newest.Apply(newest.Plan(path));
+        newest.Apply(newest.Plan(path), TestContext.Current.CancellationToken);
         var atC = Snapshot(path);
         var middle = new Manager(Bundle.Open(NextKit()));
         Assert.Throws<InvalidDataException>(() => middle.Plan(path));
@@ -47,10 +47,10 @@ public sealed partial class InstallerTests
         Assert.Equal(Operation.Downgrade,downgrade.Operation);
         Assert.Equal(modules,downgrade.Modules.Contains("wpf"));
         Assert.Equal(atC,Snapshot(path));
-        middle.Apply(downgrade);
+        middle.Apply(downgrade, TestContext.Current.CancellationToken);
         Assert.Equal(NextRelease,manager.Inspect(path).Version);
         Assert.Equal(LaterRelease,manager.Inspect(path).UndoVersion);
-        manager.Apply(manager.Undo(path));
+        manager.Apply(manager.Undo(path), TestContext.Current.CancellationToken);
         Assert.Equal(atC,Snapshot(path));
         var restarted = new Manager(Bundle.BuiltIn);
         Assert.True(restarted.Inspect(path).CanUninstall);
@@ -58,12 +58,12 @@ public sealed partial class InstallerTests
         Assert.Equal(Operation.Uninstall,removal.Operation);
         Assert.Contains(removal.Changes,x => x.Path == Former && x.Kind == Change.Restore);
         Assert.Equal(atC,Snapshot(path));
-        restarted.Apply(removal);
+        restarted.Apply(removal, TestContext.Current.CancellationToken);
         Assert.Equal(original,Snapshot(path));
         Assert.Null(manager.Inspect(path).Version);
         Assert.Throws<IOException>(() => manager.Undo(path));
-        manager.Apply(manager.Plan(path));
-        manager.Apply(manager.Undo(path));
+        manager.Apply(manager.Plan(path), TestContext.Current.CancellationToken);
+        manager.Apply(manager.Undo(path), TestContext.Current.CancellationToken);
         Assert.Equal(original,Snapshot(path));
     }
 
@@ -71,13 +71,13 @@ public sealed partial class InstallerTests
     public void FullLifecycleRefusesPartialHistoryAndStaleOrReoccupiedDestinations()
     {
         var path = MixedAdoption();
-        manager.Apply(manager.Plan(path));
+        manager.Apply(manager.Plan(path), TestContext.Current.CancellationToken);
         var next = new Manager(Bundle.Open(NextKit()));
-        next.Apply(next.Plan(path));
+        next.Apply(next.Plan(path), TestContext.Current.CancellationToken);
         var stale = manager.Uninstall(path);
         Write(path,Flat,LegacyEntry("other"));
         var changed = Snapshot(path);
-        Assert.Throws<InvalidDataException>(() => manager.Apply(stale));
+        Assert.Throws<InvalidDataException>(() => manager.Apply(stale, TestContext.Current.CancellationToken));
         Assert.Contains(manager.Uninstall(path).Changes,c => c.Path == Flat && c.Kind == Change.Conflict);
         Assert.Equal(changed,Snapshot(path));
         var archive = Directory.GetFiles(Manager.History(path),"archive-*.json").Single();
@@ -92,7 +92,7 @@ public sealed partial class InstallerTests
     public void FullLifecyclePreservesSeparateGuidanceEditsAndBlocksAmbiguousRouting(bool uninstall)
     {
         var path = MixedAdoption();
-        manager.Apply(manager.Plan(path));
+        manager.Apply(manager.Plan(path), TestContext.Current.CancellationToken);
         var installed = Utf8.GetString(Read(path,"AGENTS.md")!);
         Preview Remove() => uninstall ? manager.Uninstall(path) : manager.Undo(path);
         Write(path,"AGENTS.md",installed + installed);
@@ -100,7 +100,7 @@ public sealed partial class InstallerTests
         Write(path,"AGENTS.md",installed.Replace("Praxis engineering","Changed"));
         Assert.True(Remove().Blocked);
         Write(path,"AGENTS.md","New note.\r\n"+installed+"Keep this too.");
-        manager.Apply(Remove());
+        manager.Apply(Remove(), TestContext.Current.CancellationToken);
         Assert.Equal("New note.\r\nKeep verification controls.\r\nKeep this too.",Utf8.GetString(Read(path,"AGENTS.md")!));
         Assert.Null(manager.Inspect(path).Issue);
     }
@@ -116,8 +116,8 @@ public sealed partial class InstallerTests
         Write(path,Flat,LegacyEntry("architecture-review"));
         var other = Project("Second");
         var next = new Manager(Bundle.Open(NextKit()));
-        next.Apply(next.Plan(path));
-        next.Apply(next.Plan(other));
+        next.Apply(next.Plan(path), TestContext.Current.CancellationToken);
+        next.Apply(next.Plan(other), TestContext.Current.CancellationToken);
         var first = Snapshot(path);
         var second = Snapshot(other);
         Assert.Throws<InvalidDataException>(() => manager.ApplyBatch([manager.Downgrade(path),manager.Downgrade(other)]));
@@ -143,9 +143,9 @@ public sealed partial class InstallerTests
             foreach (var point in new[] {"parked","published"})
             {
                 var path = MixedTools($"{operation} {index} {point}");
-                if (operation != "adopt") manager.Apply(manager.Plan(path));
-                if (operation is "downgrade" or "undo" or "uninstall") latest.Apply(latest.Plan(path,["ui"]));
-                if (operation is "toCodex" or "undoMove") manager.Apply(manager.Move(path,"claude-code"));
+                if (operation != "adopt") manager.Apply(manager.Plan(path), TestContext.Current.CancellationToken);
+                if (operation is "downgrade" or "undo" or "uninstall") latest.Apply(latest.Plan(path,["ui"]), TestContext.Current.CancellationToken);
+                if (operation is "toCodex" or "undoMove") manager.Apply(manager.Move(path,"claude-code"), TestContext.Current.CancellationToken);
                 var (engine,preview) = operation switch
                 {
                     "adopt" => (manager,manager.Plan(path)),
@@ -162,10 +162,10 @@ public sealed partial class InstallerTests
                 length = exhaustive ? writes.Length : 1;
                 var file = writes[exhaustive ? index : point == "parked" ? writes.Length - 1 : 0].Path;
                 cases.Add(path,Snapshot(path));
-                Assert.Throws<InterruptedWrite>(() => engine.Execute(preview,(step,i) =>
+                Assert.Throws<InterruptedWrite>(() => engine.Execute(preview, (step,i) =>
                 {
                     if (point == step && preview.Changes[i].Path == file) throw new InterruptedWrite();
-                }));
+                }, TestContext.Current.CancellationToken));
                 Assert.True(manager.Inspect(path).Recovery);
                 var presentation = ReviewItem.Prepare(manager,new ProjectRow(manager,path),Operation.Recover);
                 Assert.True(presentation.Ready,presentation.Detail);
@@ -197,9 +197,9 @@ public sealed partial class InstallerTests
     public void FullLifecycleChecksBackupWithoutActivatingItOrTrustingAnotherClone()
     {
         var path = MixedAdoption();
-        manager.Apply(manager.Plan(path));
+        manager.Apply(manager.Plan(path), TestContext.Current.CancellationToken);
         var latest = new Manager(Bundle.Open(NextKit()));
-        latest.Apply(latest.Plan(path));
+        latest.Apply(latest.Plan(path), TestContext.Current.CancellationToken);
         var history = Manager.History(path);
         var backup = Path.Combine(lab,"Backup");
         Directory.Move(history,backup);
@@ -220,7 +220,7 @@ public sealed partial class InstallerTests
         Assert.Equal(original,Snapshot(lab));
         Directory.Move(backup,history);
         Assert.True(manager.Inspect(path).CanUninstall);
-        manager.Apply(manager.Uninstall(path));
+        manager.Apply(manager.Uninstall(path), TestContext.Current.CancellationToken);
         Assert.Null(manager.Inspect(path).Version);
         Assert.NotNull(manager.Inspect(other).Version);
     }
@@ -234,10 +234,10 @@ public sealed partial class InstallerTests
         Write(path,renamed,LegacyEntry("code-review"));
         Write(path,personal,LegacyEntry("meeting-notes"));
         var original = Snapshot(path);
-        manager.Apply(manager.Plan(path));
+        manager.Apply(manager.Plan(path), TestContext.Current.CancellationToken);
         Assert.Null(Read(path,renamed));
         Assert.NotNull(Read(path,personal));
-        manager.Apply(manager.Uninstall(path));
+        manager.Apply(manager.Uninstall(path), TestContext.Current.CancellationToken);
         Assert.Equal(original,Snapshot(path));
         Write(path,".ai/skills/notes/reference.md",LegacyEntry("code-review"));
         Assert.Throws<InvalidDataException>(() => manager.Plan(path));
@@ -248,7 +248,7 @@ public sealed partial class InstallerTests
     {
         var path = Project();
         var latest = new Manager(Bundle.Open(NextKit(version:LaterRelease)));
-        latest.Apply(latest.Plan(path,["services"]));
+        latest.Apply(latest.Plan(path,["services"]), TestContext.Current.CancellationToken);
         var original = Snapshot(path);
         var middle = new Manager(Bundle.Open(NextKit(true)));
         Assert.Throws<InvalidDataException>(() => middle.Downgrade(path));
@@ -257,7 +257,7 @@ public sealed partial class InstallerTests
         var down = complete.Downgrade(path);
         File.AppendAllText(file," ");
         Assert.Throws<InvalidDataException>(() => complete.Downgrade(path));
-        Assert.Throws<InvalidDataException>(() => complete.Apply(down));
+        Assert.Throws<InvalidDataException>(() => complete.Apply(down, TestContext.Current.CancellationToken));
         Assert.Equal(original,Snapshot(path));
     }
 
@@ -282,23 +282,23 @@ public sealed partial class InstallerTests
         var path = Project();
         Write(path,ProfilePath,ProfileText);
         Write(path,"docs/Verify.md","original");
-        manager.Apply(manager.Plan(path));
+        manager.Apply(manager.Plan(path), TestContext.Current.CancellationToken);
         var selected = new ProjectRow(manager,path);
         var plan = uninstall ? manager.Uninstall(path) : manager.Undo(path);
         Write(path,"docs/Verify.md","changed");
         var before = Snapshot(lab);
-        Assert.Throws<InvalidDataException>(() => manager.Apply(plan));
+        Assert.Throws<InvalidDataException>(() => manager.Apply(plan, TestContext.Current.CancellationToken));
         Assert.False(ReviewItem.Prepare(manager,selected,uninstall ? Operation.Uninstall : Operation.Rollback).Ready);
         Assert.Equal(before,Snapshot(lab));
         Write(path,"docs/Verify.md","original");
         Write(path,ProfilePath,ProfileText.Replace("explicit","disabled"));
         Assert.False(ReviewItem.Prepare(manager,selected,uninstall ? Operation.Uninstall : Operation.Rollback).Ready);
         Write(path,ProfilePath,ProfileText);
-        Assert.Throws<InvalidDataException>(() => manager.Execute(plan,(phase,index) =>
+        Assert.Throws<InvalidDataException>(() => manager.Execute(plan, (phase,index) =>
         {
             if (phase == "published" && index == plan.Changes.Length-1)
                 Write(path,"docs/Verify.md","keep external edit");
-        }));
+        }, TestContext.Current.CancellationToken));
         Assert.NotNull(Read(path,LockPath));
         Assert.Equal("keep external edit",Utf8.GetString(Read(path,"docs/Verify.md")!));
     }
@@ -307,19 +307,19 @@ public sealed partial class InstallerTests
     public void FullLifecycleRecoveryWithholdsLockUntilFilesAreBack()
     {
         var path = MixedAdoption();
-        manager.Apply(manager.Plan(path));
+        manager.Apply(manager.Plan(path), TestContext.Current.CancellationToken);
         var original = Snapshot(path);
         var removal = manager.Uninstall(path);
         InterruptAtLock(removal);
         var backup = Directory.GetFiles(Manager.History(path),"*-" + Hash(Utf8.GetBytes(Policy)) + ".old").Single();
         using (File.Open(backup,FileMode.Open,FileAccess.Read,FileShare.Read))
         {
-            Assert.Throws<IOException>(() => manager.Apply(manager.Undo(path,true)));
+            Assert.Throws<IOException>(() => manager.Apply(manager.Undo(path,true), TestContext.Current.CancellationToken));
             Assert.True(manager.Inspect(path).Recovery);
             Assert.Null(Read(path,LockPath));
         }
         var fresh = new Manager(Bundle.BuiltIn);
-        fresh.Apply(fresh.Undo(path,true));
+        fresh.Apply(fresh.Undo(path,true), TestContext.Current.CancellationToken);
         Assert.Equal(original,Snapshot(path));
         Assert.False(fresh.Inspect(path).Recovery);
     }
@@ -337,10 +337,10 @@ public sealed partial class InstallerTests
         var path = Project();
         Write(path,Runner,LegacyEntry("plan-runner"));
         if (initial != null) Write(path,"AGENTS.md",initial);
-        manager.Apply(manager.Plan(path));
+        manager.Apply(manager.Plan(path), TestContext.Current.CancellationToken);
         const string extra = "## Local rules\nRun verification.";
         File.AppendAllText(Path.Combine(path,"AGENTS.md"),extra);
-        manager.Apply(uninstall ? manager.Uninstall(path) : manager.Undo(path));
+        manager.Apply(uninstall ? manager.Uninstall(path) : manager.Undo(path), TestContext.Current.CancellationToken);
         var separator = initial == null || initial.EndsWith('\n') ? "" : initial.Contains("\r\n") ? "\r\n" : "\n";
         Assert.Equal(initial + separator + extra,Utf8.GetString(Read(path,"AGENTS.md")!));
         Assert.Null(manager.Inspect(path).Issue);
@@ -350,14 +350,14 @@ public sealed partial class InstallerTests
     public void FullLifecyclePreviewNamesRecoveryTargetModules()
     {
         var path = Project();
-        manager.Apply(manager.Plan(path,["wpf"]));
+        manager.Apply(manager.Plan(path,["wpf"]), TestContext.Current.CancellationToken);
         var update = manager.Plan(path,["services"]);
         InterruptAtLock(update);
         var recovery = ReviewItem.Prepare(manager,new ProjectRow(manager,path),Operation.Recover);
         Assert.True(recovery.Ready,recovery.Detail);
         Assert.Contains("Requested modules   wpf",recovery.Detail);
         Assert.Contains("Resolved modules   core, dotnet, ui, wpf",recovery.Detail);
-        manager.Apply(recovery.Preview!);
+        manager.Apply(recovery.Preview!, TestContext.Current.CancellationToken);
         Assert.Equal(["wpf"],manager.Inspect(path).Modules);
     }
 
@@ -367,22 +367,22 @@ public sealed partial class InstallerTests
     public void FullLifecycleInterruptedRecoveryRestartsBeforePublishingLock(string stop)
     {
         var path = MixedAdoption();
-        manager.Apply(manager.Plan(path));
+        manager.Apply(manager.Plan(path), TestContext.Current.CancellationToken);
         var original = Snapshot(path);
         var next = new Manager(Bundle.Open(NextKit()));
         var plan = next.Plan(path);
-        Assert.Throws<InterruptedWrite>(() => next.Execute(plan,(phase,index) =>
+        Assert.Throws<InterruptedWrite>(() => next.Execute(plan, (phase,index) =>
         {
             if (phase == "published" && index == plan.Changes.Length-1) throw new InterruptedWrite();
-        }));
-        Assert.Throws<InterruptedWrite>(() => manager.Execute(manager.Undo(path,true),(phase,index) =>
+        }, TestContext.Current.CancellationToken));
+        Assert.Throws<InterruptedWrite>(() => manager.Execute(manager.Undo(path,true), (phase,index) =>
         {
             if (phase == stop) throw new InterruptedWrite();
-        }));
+        }, TestContext.Current.CancellationToken));
         Assert.True(manager.Inspect(path).Recovery);
         Assert.Null(Read(path,LockPath));
         var restarted = new Manager(Bundle.BuiltIn);
-        restarted.Apply(restarted.Undo(path,true));
+        restarted.Apply(restarted.Undo(path,true), TestContext.Current.CancellationToken);
         Assert.Equal(original,Snapshot(path));
         Assert.False(restarted.Inspect(path).Recovery);
     }
@@ -391,23 +391,23 @@ public sealed partial class InstallerTests
     public void FullLifecycleVerifiesRestoredBytesBeforeClearingPending()
     {
         var path = MixedAdoption();
-        manager.Apply(manager.Plan(path));
+        manager.Apply(manager.Plan(path), TestContext.Current.CancellationToken);
         var plan = manager.Uninstall(path);
-        Assert.Throws<InterruptedWrite>(() => manager.Execute(plan,(phase,index) =>
+        Assert.Throws<InterruptedWrite>(() => manager.Execute(plan, (phase,index) =>
         {
             if (phase == "published" && index == plan.Changes.Length-1) throw new InterruptedWrite();
-        }));
+        }, TestContext.Current.CancellationToken));
         var recovery = manager.Undo(path,true);
-        Assert.Throws<InvalidDataException>(() => manager.Execute(recovery,(phase,index) =>
+        Assert.Throws<InvalidDataException>(() => manager.Execute(recovery, (phase,index) =>
         {
             if (phase == "restored" && recovery.Changes[index].Path == Policy) Write(path,Policy,"keep this edit");
-        }));
+        }, TestContext.Current.CancellationToken));
         Assert.Equal("keep this edit",Utf8.GetString(Read(path,Policy)!));
         Assert.True(manager.Inspect(path).Recovery);
         Assert.Null(Read(path,LockPath));
         Assert.True(manager.Undo(path,true).Blocked);
         File.WriteAllBytes(Path.Combine(path,Policy),manager.Kit.Files[Policy]);
-        manager.Apply(manager.Undo(path,true));
+        manager.Apply(manager.Undo(path,true), TestContext.Current.CancellationToken);
         Assert.NotNull(Read(path,LockPath));
         Assert.False(manager.Inspect(path).Recovery);
     }
@@ -428,11 +428,11 @@ public sealed partial class InstallerTests
         var original = Snapshot(path);
         var plan = manager.Plan(path);
         Assert.Contains(plan.Changes,x => x.Path == flat && x.Kind == Change.Archive);
-        manager.Apply(plan);
+        manager.Apply(plan, TestContext.Current.CancellationToken);
         Assert.Null(Read(path,flat));
         Assert.NotNull(Read(path,root + "/SKILL.md"));
         Assert.NotNull(Read(path,root + "/notes.md"));
-        manager.Apply(manager.Uninstall(path));
+        manager.Apply(manager.Uninstall(path), TestContext.Current.CancellationToken);
         Assert.Equal(original,Snapshot(path));
     }
 
@@ -444,7 +444,7 @@ public sealed partial class InstallerTests
     public void FullLifecycleRecoveryAcceptsReturnedOriginalMarker(bool removal,bool interruptedAgain)
     {
         var path = MixedAdoption();
-        manager.Apply(manager.Plan(path));
+        manager.Apply(manager.Plan(path), TestContext.Current.CancellationToken);
         var original = Snapshot(path);
         var prior = Read(path,LockPath)!;
         var change = removal ? manager.Uninstall(path) : manager.Plan(path,["wpf"]);
@@ -455,15 +455,15 @@ public sealed partial class InstallerTests
         Assert.True(recovery.CanApply);
         if (interruptedAgain)
         {
-            Assert.Throws<InterruptedWrite>(() => fresh.Execute(recovery,(phase,_) =>
+            Assert.Throws<InterruptedWrite>(() => fresh.Execute(recovery, (phase,_) =>
             {
                 if (phase == "recovery-start") throw new InterruptedWrite();
-            }));
+            }, TestContext.Current.CancellationToken));
             Assert.Null(Read(path,LockPath));
             fresh = new Manager(Bundle.BuiltIn);
             recovery = fresh.Undo(path,true);
         }
-        fresh.Apply(recovery);
+        fresh.Apply(recovery, TestContext.Current.CancellationToken);
         Assert.False(fresh.Inspect(path).Recovery);
         Assert.Equal(original,Snapshot(path));
     }
@@ -474,7 +474,7 @@ public sealed partial class InstallerTests
     public void FullLifecycleRecoveryRejectsDivergentMarkerCopies(string suffix)
     {
         var path = Project();
-        manager.Apply(manager.Plan(path));
+        manager.Apply(manager.Plan(path), TestContext.Current.CancellationToken);
         var prior = Read(path,LockPath)!;
         var change = manager.Plan(path,["wpf"]);
         InterruptAtLock(change);

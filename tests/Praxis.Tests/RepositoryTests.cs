@@ -19,9 +19,9 @@ public sealed partial class InstallerTests
         Write(source,"Praxis.slnx","<Solution/>");
         Write(source,"src/Praxis.Engine/Praxis.Engine.csproj","<Project/>");
         var before = Snapshot(lab);
-        Assert.Equal([neighbor],Projects.Discover([lab],[source,target,neighbor]).Projects);
+        Assert.Equal([neighbor],Projects.Discover([lab], [source,target,neighbor], cancellation: TestContext.Current.CancellationToken).Projects);
         Assert.Throws<InvalidDataException>(() => manager.Plan(target));
-        Assert.Throws<InvalidDataException>(() => manager.Apply(stale));
+        Assert.Throws<InvalidDataException>(() => manager.Apply(stale, TestContext.Current.CancellationToken));
         Assert.Equal(before,Snapshot(lab));
     }
 

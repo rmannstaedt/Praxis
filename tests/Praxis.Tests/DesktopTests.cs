@@ -170,10 +170,10 @@ public sealed class DesktopTests
                 var pending = again.Rows.Items.Cast<ProjectRow>().Single(r => r.Name == names[2]);
                 pending.Checked = true;
                 pending.SetOptions(["wpf"]);
-                Assert.Throws<InterruptedWrite>(() => manager.Execute(manager.Plan(pending.Root),(step,index) =>
+                Assert.Throws<InterruptedWrite>(() => manager.Execute(manager.Plan(pending.Root), (step,index) =>
                 {
                     if (step == "published" && index == 1) throw new InterruptedWrite();
-                }));
+                }, TestContext.Current.CancellationToken));
                 Await(again.ScanAsync());
                 var interrupted = again.Rows.Items.Cast<ProjectRow>().Single(r => r.Root == pending.Root);
                 Assert.True(interrupted.Info.Recovery);

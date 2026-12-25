@@ -22,14 +22,14 @@ public sealed partial class InstallerTests
         Write(lab,"System/Cargo.toml","");
         Write(lab,"Web/package.json","{}");
         var before = Snapshot(lab);
-        var scan = Projects.Discover([lab,top,skipped,lab],[top,nested,unknown,unknown,Path.Combine(lab,"Praxis-Lab","ignored")]);
+        var scan = Projects.Discover([lab,top,skipped,lab], [top,nested,unknown,unknown,Path.Combine(lab,"Praxis-Lab","ignored")], cancellation: TestContext.Current.CancellationToken);
         Assert.Equal(6,scan.Projects.Length);
         Assert.Equal(2,scan.Projects.Count(p => Path.GetFileName(p) == "Common"));
         Assert.Contains(nested,scan.Projects);
         Assert.Contains(unknown,scan.Projects);
         Assert.Contains(scan.Skipped,p => p.Contains(skipped));
         Assert.Contains(scan.Skipped,p => p.Contains("Praxis-Lab"));
-        Assert.DoesNotContain(top,Projects.Discover([lab],[nested],[top]).Projects);
+        Assert.DoesNotContain(top,Projects.Discover([lab], [nested], [top], TestContext.Current.CancellationToken).Projects);
         Assert.Throws<OperationCanceledException>(() => Projects.Discover([lab],cancellation:new CancellationToken(true)));
         Assert.Equal(before,Snapshot(lab));
     }
@@ -59,11 +59,11 @@ public sealed partial class InstallerTests
         Assert.Contains("Anthropic",mixed.EvidenceText);
         Assert.Contains("Model unknown",mixed.EvidenceText);
         Assert.Equal(before,Snapshot(lab));
-        manager.Apply(manager.Plan(path));
+        manager.Apply(manager.Plan(path), TestContext.Current.CancellationToken);
         var installed = new ProjectRow(manager,path);
         Assert.Equal("codex",installed.Info.Integration);
         Assert.Equal("Codex + Claude Code",installed.Detected);
-        manager.Apply(manager.Undo(path));
+        manager.Apply(manager.Undo(path), TestContext.Current.CancellationToken);
         Assert.Equal(before.Where(f => !f.StartsWith(".praxis-history")),Snapshot(lab).Where(f => !f.StartsWith(".praxis-history")));
     }
 
@@ -72,10 +72,10 @@ public sealed partial class InstallerTests
     {
         var path = Project();
         var next = new Manager(Bundle.Open(NextKit()));
-        manager.Apply(manager.Plan(path));
+        manager.Apply(manager.Plan(path), TestContext.Current.CancellationToken);
         var row = new ProjectRow(next,path);
         Assert.True(row.IsUpdate);
-        next.Apply(next.Plan(path));
+        next.Apply(next.Plan(path), TestContext.Current.CancellationToken);
         var before = Snapshot(lab);
         var current = new ProjectRow(manager,path);
         Assert.Equal(next.Kit.Version,current.Installed);
@@ -91,14 +91,14 @@ public sealed partial class InstallerTests
     {
         var path = Project("Readable");
         var blocked = Project("Busy");
-        manager.Apply(manager.Plan(blocked));
+        manager.Apply(manager.Plan(blocked), TestContext.Current.CancellationToken);
         var absent = Enumerable.Range('D',23).Select(c => $"{(char)c}:\\").Except(
             DriveInfo.GetDrives().Select(d => d.Name),StringComparer.OrdinalIgnoreCase).FirstOrDefault();
         var missing = absent == null ? Path.Combine(lab,"absent") : Path.Combine(absent,Guid.NewGuid().ToString("N"));
         var before = Snapshot(lab);
         using (File.Open(Path.Combine(blocked,LockPath),FileMode.Open,FileAccess.Read,FileShare.None))
         {
-            var scan = Projects.Discover([missing,lab]);
+            var scan = Projects.Discover([missing,lab], cancellation: TestContext.Current.CancellationToken);
             Assert.Contains(scan.Skipped,item => item.Contains(missing));
             Assert.Contains(path,scan.Projects);
             Assert.Contains(blocked,scan.Projects);
@@ -117,48 +117,48 @@ public sealed partial class InstallerTests
     public void InventoryRediscoverPendingRemovalWithoutAProjectMarker(bool uninstall)
     {
         var path = Directory.CreateDirectory(Path.Combine(lab,"Plain")).FullName;
-        manager.Apply(manager.Plan(path));
-        if (uninstall) manager.Apply(manager.Move(path,"claude-code"));
+        manager.Apply(manager.Plan(path), TestContext.Current.CancellationToken);
+        if (uninstall) manager.Apply(manager.Move(path,"claude-code"), TestContext.Current.CancellationToken);
         var before = Snapshot(path);
         var removal = uninstall ? manager.Uninstall(path) : manager.Undo(path);
-        Assert.Throws<InterruptedWrite>(() => manager.Execute(removal,(phase,index) =>
+        Assert.Throws<InterruptedWrite>(() => manager.Execute(removal, (phase,index) =>
         {
             if (phase == "parked" && removal.Changes[index].Path == LockPath) throw new InterruptedWrite();
-        }));
+        }, TestContext.Current.CancellationToken));
         Assert.Null(Read(path,LockPath));
         Assert.Null(Read(path,Policy));
         var pending = Snapshot(lab);
         var fresh = new Manager(Bundle.BuiltIn);
         foreach (var scan in new[]{ path,lab })
         {
-            var root = Assert.Single(Projects.Discover([scan]).Projects);
+            var root = Assert.Single(Projects.Discover([scan], cancellation: TestContext.Current.CancellationToken).Projects);
             var row = new ProjectRow(fresh,root);
             Assert.Equal("Interrupted",row.Status);
             Assert.True(ReviewItem.Prepare(fresh,row,Operation.Recover).Ready);
             Assert.Equal(pending,Snapshot(lab));
         }
-        fresh.Apply(fresh.Undo(path,true));
+        fresh.Apply(fresh.Undo(path,true), TestContext.Current.CancellationToken);
         Assert.Equal(before,Snapshot(path));
-        fresh.Apply(fresh.Uninstall(path));
-        Assert.Empty(Projects.Discover([lab]).Projects);
+        fresh.Apply(fresh.Uninstall(path), TestContext.Current.CancellationToken);
+        Assert.Empty(Projects.Discover([lab], cancellation: TestContext.Current.CancellationToken).Projects);
     }
 
     [Fact]
     public void InventoryUsesExplicitRootAndReportsPendingRecoveryBeforeInstall()
     {
         var path = Directory.CreateDirectory(Path.Combine(lab,"Unrecognised")).FullName;
-        Assert.Throws<InterruptedWrite>(() => manager.Execute(manager.Plan(path),(phase,index) =>
+        Assert.Throws<InterruptedWrite>(() => manager.Execute(manager.Plan(path), (phase,index) =>
         {
             if (phase == "published" && index == 2) throw new InterruptedWrite();
-        }));
+        }, TestContext.Current.CancellationToken));
         var before = Snapshot(lab);
-        Assert.Single(Projects.Discover([lab],[path]).Projects);
+        Assert.Single(Projects.Discover([lab], [path], cancellation: TestContext.Current.CancellationToken).Projects);
         var row = new ProjectRow(manager,path);
         Assert.Equal("Interrupted",row.Status);
         Assert.True(ReviewItem.Prepare(manager,row,Operation.Recover).Ready);
         Assert.False(ReviewItem.Prepare(manager,row,Operation.Update).Ready);
         Assert.Equal(before,Snapshot(lab));
-        manager.Apply(manager.Undo(path,true));
+        manager.Apply(manager.Undo(path,true), TestContext.Current.CancellationToken);
     }
 
     [System.Runtime.InteropServices.DllImport("kernel32.dll",CharSet=System.Runtime.InteropServices.CharSet.Unicode,
@@ -176,11 +176,11 @@ public sealed partial class InstallerTests
         using (var held = CreateFileW(busy,1,0,IntPtr.Zero,3,0x02000000,IntPtr.Zero))
         {
             Assert.False(held.IsInvalid);
-            var partial = Projects.Discover([lab]);
+            var partial = Projects.Discover([lab], cancellation: TestContext.Current.CancellationToken);
             Assert.Equal([path],partial.Projects);
             Assert.Contains(partial.Skipped,item => item.Contains(busy));
         }
-        var fresh = Projects.Discover([lab]);
+        var fresh = Projects.Discover([lab], cancellation: TestContext.Current.CancellationToken);
         Assert.Empty(fresh.Skipped);
         Assert.Equal([busy,path],fresh.Projects);
         Assert.Equal(before,Snapshot(lab));
@@ -216,11 +216,11 @@ public sealed partial class InstallerTests
         var linked = Path.Combine(area,"Work trees","Common");
         Run(main,"git","-c","core.hooksPath=NUL","worktree","add","--orphan","-b","other",linked);
         var outside = Directory.CreateDirectory(Path.Combine(lab,"Separate","Custom")).FullName;
-        manager.Apply(manager.Plan(main));
+        manager.Apply(manager.Plan(main), TestContext.Current.CancellationToken);
         Write(linked,".claude/CLAUDE.md","local rules");
         Write(outside,"AGENTS.md","shared");
         var before = Snapshot(lab);
-        var result = Projects.Discover([area,main,linked],[outside,linked]);
+        var result = Projects.Discover([area,main,linked], [outside,linked], cancellation: TestContext.Current.CancellationToken);
         Assert.Empty(result.Skipped);
         Assert.Equal(3,result.Projects.Length);
         var rows = result.Projects.Select(root => new ProjectRow(manager,root)).ToDictionary(row => row.Root);
@@ -236,7 +236,7 @@ public sealed partial class InstallerTests
     public void MissingPinWithResidualFilesCannotAppearClean()
     {
         var path = Project();
-        manager.Apply(manager.Plan(path));
+        manager.Apply(manager.Plan(path), TestContext.Current.CancellationToken);
         var pin = Read(path,LockPath)!;
         File.Delete(Path.Combine(path,LockPath));
         var before = Snapshot(lab);
@@ -247,7 +247,7 @@ public sealed partial class InstallerTests
         Assert.False(ReviewItem.Prepare(manager,row,Operation.Update).Ready);
         Assert.Equal(before,Snapshot(lab));
         File.WriteAllBytes(Path.Combine(path,LockPath),pin);
-        manager.Apply(manager.Undo(path));
+        manager.Apply(manager.Undo(path), TestContext.Current.CancellationToken);
         Assert.Equal("Not installed",new ProjectRow(manager,path).Installed);
         Write(path,Runner,LegacyEntry("plan-runner"));
         Assert.True(ReviewItem.Prepare(manager,new ProjectRow(manager,path),Operation.Update).Ready);
@@ -260,10 +260,10 @@ public sealed partial class InstallerTests
         var other = Project("Separate");
         Write(path,".codex/config.toml","model='local'");
         Write(other,"settings.json","{}");
-        Assert.Throws<InterruptedWrite>(() => manager.Execute(manager.Plan(path),(phase,index) =>
+        Assert.Throws<InterruptedWrite>(() => manager.Execute(manager.Plan(path), (phase,index) =>
         {
             if (phase == "published" && index == 1) throw new InterruptedWrite();
-        }));
+        }, TestContext.Current.CancellationToken));
         Junction.Create(Path.Combine(path,".claude"),other);
         try
         {
@@ -274,7 +274,7 @@ public sealed partial class InstallerTests
             Assert.Contains(".claude",row.EvidenceText);
             var recovery = ReviewItem.Prepare(manager,row,Operation.Recover);
             Assert.True(recovery.Ready,recovery.Detail);
-            manager.Apply(recovery.Preview!);
+            manager.Apply(recovery.Preview!, TestContext.Current.CancellationToken);
             Assert.Equal(before,Snapshot(other));
             Assert.False(manager.Inspect(path).Recovery);
         }
@@ -291,7 +291,7 @@ public sealed partial class InstallerTests
         foreach (var project in new[] {path,other})
         {
             Write(project,"docs/Verify.md","unused");
-            manager.Apply(manager.Plan(project));
+            manager.Apply(manager.Plan(project), TestContext.Current.CancellationToken);
         }
         var next = new Manager(Bundle.Open(NextKit(true)));
         var rows = new[] {new ProjectRow(next,path),new ProjectRow(next,other)};

@@ -194,3 +194,7 @@ Ruben authorised repository cleanup, PowerShell retirement, replacement of the d
 - Real Windows registration, Ruben’s installation trial and release approval remain open under [Plan 004](004-praxis-manager.md). The separate trial on an image without either shell remains open. No publication or merge was authorised.
 
 **Resume** — For installation acceptance use [the current Manager guide](../../../docs/Manager.md). Before further feature work reconcile B–E with the current C# kit, engine and desktop workflows. The reusable library, user-defined profiles and project-owned providers still need design implementation and integrated verification. Reuse the current checks in F and G, preserving the approved checkout and earlier evidence. Agent Teams remains separate for version 2.
+
+### NuGet maintenance follow-up
+
+**25 December 2026 · Completed.** Ruben authorised replacing deprecated xUnit v2 and checking the other NuGet dependencies. The solution remains on .NET 10. The full 445-case Release suite, clean Debug and Release quality checks, dependency audits and independent Focused review passed. The [verification record](../../../docs/Verification-1.6.2.md#nuget-maintenance) identifies the actual proposal and evidence. The existing installer and Windows acceptance status are unchanged.
