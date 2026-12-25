@@ -9,6 +9,37 @@ namespace Praxis.Tests;
 public sealed partial class InstallerTests
 {
     [Theory]
+    [InlineData("changed")]
+    [InlineData("missing")]
+    [InlineData("additional")]
+    public void KitHistoryRefusesAChangedArchivedSkillDirectory(string difference)
+    {
+        var source = Path.Combine(Repository.Root,"kits");
+        var copy = Path.Combine(lab,"kits");
+        foreach (var file in Directory.EnumerateFiles(source,"*",SearchOption.AllDirectories))
+        {
+            var target = Path.Combine(copy,Path.GetRelativePath(source,file));
+            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+            File.Copy(file,target);
+        }
+        var builder = Path.Combine(AppContext.BaseDirectory,"Praxis.Build.dll");
+        var intact = Run(lab,"dotnet",builder,"history","code-review");
+        Assert.Contains("2 files",intact);
+        var skill = Path.Combine(copy,manager.Kit.Version,"skills","code-review");
+        var checklist = Path.Combine(skill,"references","code-review-checks.md");
+        var extra = Path.Combine(skill,"references","extra.md");
+        var bytes = File.ReadAllBytes(checklist);
+        if (difference == "changed") File.AppendAllText(checklist,"Fixture change.");
+        else if (difference == "missing") File.Delete(checklist);
+        else File.WriteAllText(extra,"Unindexed supporting file.");
+        var error = Assert.ThrowsAny<Xunit.Sdk.XunitException>(() => Run(lab,"dotnet",builder,"history","code-review"));
+        Assert.Contains(difference == "changed" ? "Different contents" : "Different file inventory",error.Message);
+        File.Delete(extra);
+        File.WriteAllBytes(checklist,bytes);
+        Assert.Equal(intact,Run(lab,"dotnet",builder,"history","code-review"));
+    }
+
+    [Theory]
     [InlineData("framework/skills")]
     [InlineData("kits/1.6.2")]
     [InlineData("releases/1.7.3")]

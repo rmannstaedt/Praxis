@@ -21,30 +21,42 @@ public static class EnvironmentDetection
             ".claude/settings.local.json",".claude/skills",".claude/agents"])
     ];
 
-    public static ProjectEvidence Inspect(string folder,IEnumerable<EnvironmentMarker>? additional = null)
+    public static ProjectEvidence Inspect(string folder,IEnumerable<EnvironmentMarker>? additional = null,
+        CancellationToken cancellation = default)
     {
+        cancellation.ThrowIfCancellationRequested();
         var root = Root(folder);
         var matches = new List<EnvironmentMatch>();
         var warnings = new List<string>();
         var ids = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var marker in Known.Concat(additional ?? []))
         {
+            cancellation.ThrowIfCancellationRequested();
             Require(ids.Add(marker.Integration) && !string.IsNullOrWhiteSpace(marker.Integration) &&
                 !string.IsNullOrWhiteSpace(marker.Provider),"Ambiguous detector.");
             var paths = marker.Paths.Where(Present).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
             if (paths.Length > 0) matches.Add(new(marker.Integration,marker.Provider,paths));
         }
         List<string> files = [];
-        try { files.AddRange(new DirectoryInfo(root).EnumerateFiles().Where(Projects.IsProjectFile).Select(f => f.Name)); }
+        try
+        {
+            foreach (var file in new DirectoryInfo(root).EnumerateFiles())
+            {
+                cancellation.ThrowIfCancellationRequested();
+                if (Projects.IsProjectFile(file)) files.Add(file.Name);
+            }
+        }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { warnings.Add(e.Message); }
         if (Projects.HasGitMarker(root)) files.Add(".git");
-        return new(files.Order(StringComparer.OrdinalIgnoreCase).ToArray(),matches.ToArray(),
-            new[] { "AGENTS.md",".agents/skills",ProfilePath }.Where(Present).ToArray(),
-            matches.SelectMany(match => match.Evidence).Distinct().Select(path => Model(root,path)).OfType<ModelSetting>().ToArray(),
-            warnings.Distinct().ToArray());
+        var shared = new[] { "AGENTS.md",".agents/skills",ProfilePath }.Where(Present).ToArray();
+        var models = matches.SelectMany(match => match.Evidence).Distinct().Select(path => Model(root,path,cancellation))
+            .OfType<ModelSetting>().ToArray();
+        cancellation.ThrowIfCancellationRequested();
+        return new(files.Order(StringComparer.OrdinalIgnoreCase).ToArray(),matches.ToArray(),shared,models,warnings.Distinct().ToArray());
 
         bool Present(string relative)
         {
+            cancellation.ThrowIfCancellationRequested();
             string location;
             try { location = Resolve(root,relative); }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
@@ -59,15 +71,14 @@ public static class EnvironmentDetection
                 try
                 {
                     if (!Directory.Exists(location)) return false;
-                    if (relative != ".claude/skills")
-                        return Directory.EnumerateFiles(location,"*.md",new EnumerationOptions
-                        {
-                            RecurseSubdirectories = true, IgnoreInaccessible = false,
-                            AttributesToSkip = FileAttributes.ReparsePoint
-                        }).Any();
-                    return new DirectoryInfo(location).EnumerateDirectories()
-                        .Any(d => !d.Attributes.HasFlag(FileAttributes.ReparsePoint) &&
-                            File.Exists(Resolve(root,relative + "/" + d.Name + "/SKILL.md")));
+                    if (relative != ".claude/skills") return ContainsMarkdown(location,cancellation);
+                    foreach (var skill in new DirectoryInfo(location).EnumerateDirectories())
+                    {
+                        cancellation.ThrowIfCancellationRequested();
+                        if (!skill.Attributes.HasFlag(FileAttributes.ReparsePoint) &&
+                            File.Exists(Resolve(root,relative + "/" + skill.Name + "/SKILL.md"))) return true;
+                    }
+                    return false;
                 }
                 catch (Exception e) when (e is IOException or UnauthorizedAccessException)
                 {
@@ -86,8 +97,27 @@ public static class EnvironmentDetection
         }
     }
 
-    private static ModelSetting? Model(string root,string relative)
+    private static bool ContainsMarkdown(string path,CancellationToken cancellation)
     {
+        var pending = new Stack<DirectoryInfo>();
+        pending.Push(new(path));
+        while (pending.TryPop(out var folder))
+        {
+            cancellation.ThrowIfCancellationRequested();
+            foreach (var entry in folder.EnumerateFileSystemInfos())
+            {
+                cancellation.ThrowIfCancellationRequested();
+                if (entry.Attributes.HasFlag(FileAttributes.ReparsePoint)) continue;
+                if (entry is DirectoryInfo directory) pending.Push(directory);
+                else if (entry.Extension.Equals(".md",StringComparison.OrdinalIgnoreCase)) return true;
+            }
+        }
+        return false;
+    }
+
+    private static ModelSetting? Model(string root,string relative,CancellationToken cancellation)
+    {
+        cancellation.ThrowIfCancellationRequested();
         if (relative is not (".codex/config.toml" or ".claude/settings.json" or ".claude/settings.local.json")) return null;
         try
         {
@@ -95,6 +125,7 @@ public static class EnvironmentDetection
             if (stream.Length is 0 or > 65536) return null;
             var bytes = new byte[stream.Length];
             stream.ReadExactly(bytes);
+            cancellation.ThrowIfCancellationRequested();
             var text = Utf8.GetString(bytes).TrimStart('\uFEFF');
             string? name = null;
             if (relative.EndsWith(".toml"))

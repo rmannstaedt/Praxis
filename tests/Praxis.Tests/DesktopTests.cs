@@ -562,6 +562,8 @@ public sealed class DesktopTests
                 Assert.Equal(Visibility.Collapsed,broken.PreferenceWarning.Visibility);
                 Assert.Equal("{damaged",File.ReadAllText(Directory.GetFiles(Path.GetDirectoryName(store.Location)!,"*.bak").Single()));
                 Assert.True(File.Exists(Path.Combine(project,".agents/framework.lock.json")));
+                VerifyBatchAndFailedRefresh(lab,manager);
+                VerifyModuleScanWarnings(lab);
                 app.Shutdown();
             }
             catch(Exception e) { error=e; }
@@ -576,6 +578,114 @@ public sealed class DesktopTests
         thread.Start();
         Assert.True(thread.Join(TimeSpan.FromSeconds(45)));
         Assert.Null(error);
+    }
+
+    private static void VerifyBatchAndFailedRefresh(string lab,Manager manager)
+    {
+        string Create(string name)
+        {
+            var path = Directory.CreateDirectory(Path.Combine(lab,"Review corrections",name)).FullName;
+            File.WriteAllText(Path.Combine(path,"Fixture.slnx"),"<Solution/>");
+            return path;
+        }
+        var installed = Create("Installed");
+        var second = Create("Second installed");
+        var fresh = Create("Fresh");
+        var conflicted = Create("Will change after preview");
+        manager.Apply(manager.Plan(installed));
+        manager.Apply(manager.Plan(second));
+        bool failScan = false;
+        var window = new MainWindow(null,() => failScan
+            ? throw new IOException("Controlled inventory failure.") : [..CodingTools.Supported]);
+        Await(window.SaveChoicesAsync(WorkspaceSettings.Empty with { Projects = [installed,second,fresh,conflicted] }));
+        ProjectRow Row(string path) => window.Rows.Items.Cast<ProjectRow>().Single(r => r.Root == path);
+        var firstMove = Row(installed);
+        firstMove.SetTools([CodingTools.Codex,CodingTools.ClaudeCode]);
+        var secondMove = Row(second);
+        secondMove.SetTools([CodingTools.ClaudeCode]);
+        var pairOfMoves = ReviewItem.PrepareSelection(manager,[firstMove,secondMove],Operation.Update);
+        Assert.All(pairOfMoves,item =>
+        {
+            Assert.False(item.Ready);
+            Assert.Contains("individually",item.Detail);
+        });
+        secondMove.ResetChoices();
+        var oneMove = Assert.Single(ReviewItem.PrepareSelection(manager,[firstMove],Operation.Update));
+        Assert.True(oneMove.Ready,oneMove.Detail);
+        Assert.Equal(Operation.Move,oneMove.Preview!.Operation);
+        Assert.True(oneMove.Preview.RequiresIndividualReview);
+
+        var installs = ReviewItem.PrepareSelection(manager,[Row(fresh),Row(conflicted)],Operation.Update);
+        Assert.All(installs,item => Assert.True(item.Ready,item.Detail));
+        var mixed = ReviewItem.PrepareSelection(manager,[firstMove,Row(fresh),Row(conflicted)],Operation.Update);
+        Assert.False(mixed[0].Ready);
+        Assert.Contains("individually",mixed[0].Detail);
+        Assert.Equal(2,mixed.Count(item => item.Ready));
+        Assert.Equal([CodingTools.Codex,CodingTools.ClaudeCode],firstMove.Tools);
+        foreach (var row in new[] { firstMove,Row(fresh),Row(conflicted) }) row.Checked = true;
+        window.Search.Text = " ";
+        Assert.True(window.Review.IsEnabled);
+
+        File.WriteAllText(Path.Combine(conflicted,"AGENTS.override.md"),"Project-owned override added after review.");
+        var results = manager.ApplyBatch(mixed.Where(item => item.Ready).Select(item => item.Preview!).ToArray());
+        Assert.True(results[0].Succeeded,results[0].Detail);
+        Assert.False(results[1].Succeeded);
+        failScan = true;
+        string[] report = [];
+        Await(window.PresentApplyResultsAsync(results,mixed,(_,lines) => report = lines.ToArray()));
+        Assert.Contains("1 completed",window.Notice.Text);
+        Assert.Contains("1 failed",window.Notice.Text);
+        Assert.Contains("1 skipped",window.Notice.Text);
+        Assert.Contains("Rescan to enable changes",window.Notice.Text);
+        Assert.Contains(report,line => line.Contains(fresh) && line.Contains(results[0].Detail));
+        Assert.Contains(report,line => line.Contains(conflicted) && line.Contains(results[1].Detail));
+        Assert.Contains(report,line => line.Contains(installed) && line.Contains("individually"));
+        Assert.Contains(report,line => line.Contains("Controlled inventory failure."));
+        Assert.False(window.Review.IsEnabled);
+        Assert.Null(Row(fresh).Info.Version);
+        Assert.Equal(manager.Kit.Version,manager.Inspect(fresh).Version);
+
+        failScan = false;
+        Await(window.ScanAsync());
+        Assert.Equal(manager.Kit.Version,Row(fresh).Info.Version);
+        Assert.True(window.Review.IsEnabled);
+        Assert.Equal([CodingTools.Codex,CodingTools.ClaudeCode],Row(installed).Tools);
+        var move = Assert.Single(ReviewItem.PrepareSelection(manager,[Row(installed)],Operation.Update));
+        var moved = manager.ApplyBatch([move.Preview!]);
+        Assert.True(Assert.Single(moved).Succeeded);
+        Assert.Equal([CodingTools.Codex,CodingTools.ClaudeCode],manager.Inspect(installed).InstalledTools);
+        Await(window.RefreshAfterApplyAsync(moved));
+        Assert.True(window.ConfirmClose(() => false));
+        window.Close();
+    }
+
+    private static void VerifyModuleScanWarnings(string lab)
+    {
+        var path = Directory.CreateDirectory(Path.Combine(lab,"Incomplete module scan")).FullName;
+        var xml = Path.Combine(path,"Fixture.csproj");
+        var source = Path.Combine(path,"JobStore.cs");
+        File.WriteAllText(xml,"<Project>");
+        File.WriteAllText(source,"File.WriteAllText(\"jobs.json\", \"[]\");");
+        var window = new MainWindow(null,() => [CodingTools.Codex]);
+        using (File.Open(source,FileMode.Open,FileAccess.Read,FileShare.None))
+        {
+            Await(window.SaveChoicesAsync(WorkspaceSettings.Empty with { Projects = [path] }));
+            var row = Assert.IsType<ProjectRow>(Assert.Single(window.Rows.Items));
+            Assert.Contains("dotnet",row.Options);
+            Assert.DoesNotContain("durable-files",row.Options);
+            Assert.Contains("Module scan skipped JobStore.cs",row.EvidenceText);
+            Assert.Contains("Module scan skipped Fixture.csproj",row.EvidenceText);
+            Assert.Equal(Visibility.Visible,window.ErrorsButton.Visibility);
+            Assert.Contains("JobStore.cs",Assert.IsType<string>(window.Notice.ToolTip));
+        }
+        File.WriteAllText(xml,"<Project/>");
+        Await(window.ScanAsync());
+        var rescanned = Assert.IsType<ProjectRow>(Assert.Single(window.Rows.Items));
+        Assert.Contains("durable-files",rescanned.Options);
+        Assert.Empty(rescanned.Evidence.Warnings);
+        Assert.Equal(Visibility.Collapsed,window.ErrorsButton.Visibility);
+        Assert.True(window.ConfirmClose(() => false));
+        window.Close();
     }
 
     private static void Await(Task task)

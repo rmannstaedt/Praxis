@@ -1,8 +1,8 @@
 # Praxis handover
 
-**Development branch · Manager 1.7.3 with framework 1.6.2**
+**Development branch · Manager 1.7.4 with framework 1.6.2**
 
-Open [Praxis.slnx](Praxis.slnx). The application is [Praxis.Manager](src/Praxis.Manager/) and the file management engine is [Praxis.Engine](src/Praxis.Engine/). Start with [the Manager guide](docs/Manager.md), [verification commands](docs/Verification.md) and the [project profile](.agents/project-profile.md). The local Windows setup is `releases/1.7.3/PraxisManager-1.7.3-x64.exe`.
+Open [Praxis.slnx](Praxis.slnx). The application is [Praxis.Manager](src/Praxis.Manager/) and the file management engine is [Praxis.Engine](src/Praxis.Engine/). Start with [the Manager guide](docs/Manager.md), [verification commands](docs/Verification.md) and the [project profile](.agents/project-profile.md). The local Windows setup is `releases/1.7.4/PraxisManager-1.7.4-x64.exe`.
 
 The application installs passive project guidance and the selected skills. UI or WPF supplies UI Review in addition to the eight core workflows. The development checkout uses all nine. Compiler inputs and the verified release are independent of any previous pilot, lab, external skills pack or historical artifact directory.
 

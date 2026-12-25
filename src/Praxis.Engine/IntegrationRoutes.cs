@@ -12,8 +12,10 @@ internal static class IntegrationRoutes
 
     // Bind unowned project controls to the preview without storing their contents.
     // The managed paths themselves have separate, exact journal images.
-    internal static string Inspect(string root,IEnumerable<Image> images,bool managedGuidance,Pin? inventory = null)
+    internal static string Inspect(string root,IEnumerable<Image> images,bool managedGuidance,Pin? inventory = null,
+        CancellationToken cancellation = default)
     {
+        cancellation.ThrowIfCancellationRequested();
         var owned = images.Select(i => i.Path).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var marker = inventory == null ? images.Single(i => i.Path == LockPath) : null;
         var before = inventory ?? Pin.Read(marker!.Before);
@@ -48,12 +50,13 @@ internal static class IntegrationRoutes
                 if (onlyInArchive) changing.Add(image.Path);
             }
         }
-        var scope = new Scope(names,claude,changing,root);
+        var scope = new Scope(names,claude,changing,root,cancellation);
         var proofs = new List<string> { InspectDirectory(root,images,owned,scope,managedGuidance) };
         var ancestors = new List<string>();
         var repository = new DirectoryInfo(root);
         while (repository != null && !Projects.HasGitMarker(repository.FullName))
         {
+            cancellation.ThrowIfCancellationRequested();
             repository = repository.Parent;
             if (repository != null) ancestors.Add(repository.FullName);
         }
@@ -62,12 +65,14 @@ internal static class IntegrationRoutes
             var pending = Checkout.PendingInScope(repository.FullName);
             foreach (var ancestor in ancestors)
             {
+                cancellation.ThrowIfCancellationRequested();
                 Require(!Projects.HasInstallation(ancestor) && !pending(ancestor),
                     $"Praxis has an enclosing installation or pending change in this Git repository. Check {ancestor}.");
                 proofs.Add(InspectDirectory(ancestor,images,new(StringComparer.OrdinalIgnoreCase),scope,false));
             }
             if (inventory == null) Projects.CheckNestedInstallations(root,pending);
         }
+        cancellation.ThrowIfCancellationRequested();
         return Hash(Encode(proofs));
     }
 
@@ -76,26 +81,31 @@ internal static class IntegrationRoutes
 
     // The same discovery rules serve inventory, both halves of a move and recovery.
     // In particular, names of unselected modules cannot identify copied Praxis files.
-    internal static string? OrphanedClaudeEntry(string root)
+    internal static string? OrphanedClaudeEntry(string root,CancellationToken cancellation = default)
     {
         foreach (var path in ClaudeGuidance)
-            if (File.Exists(Path.Combine(root,path)) && Read(root,path) is { } bytes && AdapterLayout.IsGenerated(bytes))
+        {
+            cancellation.ThrowIfCancellationRequested();
+            if (File.Exists(Path.Combine(root,path)) && ReadCancellable(root,path,cancellation) is { } bytes && AdapterLayout.IsGenerated(bytes))
                 return path;
+        }
         if (!Directory.Exists(Path.Combine(root,".claude"))) return null;
         foreach (var folder in ClaudeFolders)
-        foreach (var path in Entries(root,folder,false))
-            if (Read(root,path) is { } bytes && AdapterLayout.IsGenerated(bytes)) return path;
+        foreach (var path in Entries(root,folder,false,cancellation))
+            if (ReadCancellable(root,path,cancellation) is { } bytes && AdapterLayout.IsGenerated(bytes)) return path;
         return null;
     }
 
-    private static IEnumerable<string> Entries(string root,string folder,bool claude)
+    internal static IEnumerable<string> Entries(string root,string folder,bool claude,CancellationToken cancellation)
     {
+        cancellation.ThrowIfCancellationRequested();
         var location = Resolve(root,folder);
         if (!Directory.Exists(location)) yield break;
         var pending = new Stack<DirectoryInfo>();
         pending.Push(new(location));
         while (pending.TryPop(out var directory))
         {
+            cancellation.ThrowIfCancellationRequested();
             if (Projects.HasGitMarker(directory.FullName))
             {
                 Require(!claude,$"Cannot verify nested skill repository {folder}.");
@@ -103,6 +113,7 @@ internal static class IntegrationRoutes
             }
             foreach (var item in directory.EnumerateFileSystemInfos())
             {
+                cancellation.ThrowIfCancellationRequested();
                 var path = Path.GetRelativePath(root,item.FullName).Replace('\\','/');
                 Require(!item.Attributes.HasFlag(FileAttributes.ReparsePoint),$"Cannot verify linked entry {path}.");
                 if (item is DirectoryInfo subdirectory)
@@ -116,18 +127,20 @@ internal static class IntegrationRoutes
                     yield return path;
             }
         }
+        cancellation.ThrowIfCancellationRequested();
     }
 
     // Extract direct Markdown destinations, definitions and @ imports. Keep
     // balanced parentheses and escaped punctuation inside a bare destination.
     // These are names to compare only. Never open a referenced document.
-    private static IEnumerable<(int Start,int End,bool Import)> Destinations(string text)
+    private static IEnumerable<(int Start,int End,bool Import)> Destinations(string text,CancellationToken cancellation)
     {
         // Match only the opening markers. Whitespace between a definition
         // and its target can also introduce a separate @ import, and the (
         // of a Markdown link can begin a parenthesised import.
         foreach (Match match in Regex.Matches(text,@"\][(:]|@",RegexOptions.NonBacktracking))
         {
+            cancellation.ThrowIfCancellationRequested();
             int start = match.Index + match.Length;
             bool import = text[match.Index] == '@';
             if (import)
@@ -151,6 +164,7 @@ internal static class IntegrationRoutes
             int depth = 0, end = start;
             for (; end < text.Length; end++)
             {
+                if (end % 4096 == 0) cancellation.ThrowIfCancellationRequested();
                 char c = text[end];
                 if (c is '\r' or '\n') break;
                 if (c == '\\' && end+1 < text.Length && text[end+1] is '(' or ')' or ' ' or '<' or '>')
@@ -223,7 +237,8 @@ internal static class IntegrationRoutes
         }
     }
 
-    private sealed record Scope(HashSet<string> Names,bool Claude,HashSet<string> Changing,string ProjectRoot);
+    private sealed record Scope(HashSet<string> Names,bool Claude,HashSet<string> Changing,string ProjectRoot,
+        CancellationToken Cancellation);
 
     private static string CheckLinks(Scope scope,string root,string path,string text)
     {
@@ -237,7 +252,7 @@ internal static class IntegrationRoutes
         text = text.TrimStart('\uFEFF');
         var prose = new System.Text.StringBuilder();
         int copied = 0;
-        foreach (var (start,end,import) in Destinations(text))
+        foreach (var (start,end,import) in Destinations(text,scope.Cancellation))
         {
             bool sibling = false;
             foreach (var file in LocalNames(text[start..end],guidance,changing.Count != 0,import))
@@ -261,9 +276,9 @@ internal static class IntegrationRoutes
 
     private static string InspectDirectory(string root,IEnumerable<Image> images,HashSet<string> owned,Scope scope,bool managedGuidance)
     {
-        var (names,claude,changing,_) = scope;
+        var (names,claude,changing,_,cancellation) = scope;
         var observations = new SortedDictionary<string,string?>(StringComparer.Ordinal);
-        if (!claude && OrphanedClaudeEntry(root) is { } orphan)
+        if (!claude && OrphanedClaudeEntry(root,cancellation) is { } orphan)
             throw new InvalidDataException($"Reconcile the remaining Praxis Claude Code file at {orphan}.");
         string[] controls = ["AGENTS.override.md","AGENTS.md",".agents/project-profile.md"];
         // A Codex-only module change can also retire a file used by a Claude
@@ -272,6 +287,7 @@ internal static class IntegrationRoutes
         bool inspectBoth = claude || changing.Count != 0;
         foreach (var path in inspectBoth ? controls.Concat(ClaudeGuidance) : controls)
         {
+            cancellation.ThrowIfCancellationRequested();
             if (owned.Contains(path))
             {
                 if (path == LegacySkills.GuidancePath)
@@ -316,7 +332,8 @@ internal static class IntegrationRoutes
         // before any client-specific checks, including during recovery.
         var folders = LegacySkills.Locations;
         foreach (var folder in inspectBoth ? folders.Concat(ClaudeFolders) : folders)
-        foreach (var path in Entries(root,folder,claude && (folder is ".agents/skills" or ".codex/skills" || ClaudeFolders.Contains(folder))))
+        foreach (var path in Entries(root,folder,
+            claude && (folder is ".agents/skills" or ".codex/skills" || ClaudeFolders.Contains(folder)),cancellation))
         {
             if (owned.Contains(path) || observations.ContainsKey(path)) continue;
             if (folder is not (".claude/rules" or ".claude/commands") && LegacySkills.IsProjectCompanion(path))
@@ -353,7 +370,7 @@ internal static class IntegrationRoutes
         {
             Require(!Projects.InsideNestedRepository(root,Path.GetDirectoryName(Resolve(root,path))!),
                 $"The integration would cross a nested checkout at {path}.");
-            var bytes = Read(root,path);
+            var bytes = ReadCancellable(root,path,cancellation);
             observations[path] = Digest(bytes);
             return bytes;
         }

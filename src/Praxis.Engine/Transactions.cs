@@ -234,8 +234,15 @@ public sealed partial class Manager
         }
     }
 
+    /// <summary>Revalidates the confirmed preview under a writer reservation, then applies it.</summary>
+    /// <remarks>A failed write can leave a pending transaction if the original files cannot be restored.
+    /// Review recovery before trying another change to that project.</remarks>
     public void Apply(Preview preview) => Execute(preview);
 
+    /// <inheritdoc cref="Apply(Preview)"/>
+    /// <param name="preview">The confirmed preview for this checkout.</param>
+    /// <param name="cancellation">Cancels before publication, including while waiting for the writer.
+    /// Once publication starts, it runs to completion or attempts restoration on failure.</param>
     public void Apply(Preview preview,CancellationToken cancellation) => Execute(preview,null,cancellation);
 
     private Preview ConfirmReady(Preview preview)
@@ -526,9 +533,13 @@ public sealed partial class Manager
         }
     }
 
+    /// <summary>Applies confirmed previews independently and returns one outcome per project in input order.</summary>
+    /// <remarks>Each project must appear once. Multi-project batches support installation, update and rollback.
+    /// Previews that require individual review must be submitted alone. An invalid batch is refused before writing.
+    /// A failed project can require recovery and does not undo successful changes in other projects.</remarks>
     public Outcome[] ApplyBatch(IReadOnlyList<Preview> plans)
     {
-        Require(plans.Count <= 1 || plans.All(p => p.Operation is Operation.Install or Operation.Update or Operation.Rollback),
+        Require(plans.Count <= 1 || plans.All(p => !p.RequiresIndividualReview),
             "Use an individual preview for this operation.");
         Require(plans.Select(p => p.Project).Distinct(StringComparer.OrdinalIgnoreCase).Count() == plans.Count,
             "The same project was selected twice.");

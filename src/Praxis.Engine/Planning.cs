@@ -47,6 +47,8 @@ public sealed class Preview
     public string? Target { get; }
     public ImmutableArray<string> Modules { get; }
     public Operation Operation { get; }
+    /// <summary>Indicates that this operation must be reviewed and applied to one project at a time.</summary>
+    public bool RequiresIndividualReview => Operation is not (Operation.Install or Operation.Update or Operation.Rollback);
     public ImmutableArray<FileChange> Changes { get; }
     public string Id { get; }
     public string? Issue { get; }
@@ -124,26 +126,28 @@ public sealed partial class Manager(Bundle kit)
         return p;
     }
 
-    static string? ProfileIdentity(string root, byte[]? bytes, Profile? profile,bool allowMissingGuide = false)
+    static string? ProfileIdentity(string root, byte[]? bytes, Profile? profile,bool allowMissingGuide = false,
+        CancellationToken cancellation = default)
     {
         if (profile == null) return null;
-        var guide = Read(root,profile.VerificationGuide);
+        var guide = ReadCancellable(root,profile.VerificationGuide,cancellation);
         Require(allowMissingGuide || guide != null,$"Missing verification guide {profile.VerificationGuide}.");
         return Hash(Encode(new { declaration = Digest(bytes), guide = Digest(guide) }));
     }
 
     // A deliberate reset can restore the original files while keeping local history.
     // Residual framework metadata or still-installed bytes are a different case.
-    private static string? MissingLockIssue(string root,Journal? latest)
+    private static string? MissingLockIssue(string root,Journal? latest,CancellationToken cancellation = default)
     {
         const string message = "Praxis files remain without an installation lock. Reconcile this checkout before adoption.";
-        if (IntegrationRoutes.OrphanedClaudeEntry(root) is { } path)
+        if (IntegrationRoutes.OrphanedClaudeEntry(root,cancellation) is { } path)
             return $"{message} Check {path}.";
-        if (Read(root,".agents/framework/catalog.json") != null || Read(root,".agents/framework/start.md") != null)
+        if (ReadCancellable(root,".agents/framework/catalog.json",cancellation) != null ||
+            ReadCancellable(root,".agents/framework/start.md",cancellation) != null)
             return message;
         if (latest?.Images[^1].After != null && latest.Images.Any(i =>
             i.After != null && i.Path != LockPath && Digest(i.Before) != Digest(i.After) &&
-            Digest(Read(root,i.Path)) == Digest(i.After))) return message;
+            Digest(ReadCancellable(root,i.Path,cancellation)) == Digest(i.After))) return message;
         return null;
     }
 
@@ -166,7 +170,7 @@ public sealed partial class Manager(Bundle kit)
                 CheckoutToken:checkout.Token) { LockHash = Digest(lockBytes) };
             var declaration = ReadCancellable(root,ProfilePath,cancellation);
             profile = ReadProfile(declaration);
-            var profileHash = ProfileIdentity(root,declaration,profile);
+            var profileHash = ProfileIdentity(root,declaration,profile,cancellation:cancellation);
             var latest = ReadJournal(root,"previous.json",observed:checkout,cancellation:cancellation);
             var previous = UndoJournal(root,lockBytes,out var adoption,observed:checkout,cancellation:cancellation,latest:latest);
             string? undo = null;
@@ -190,20 +194,25 @@ public sealed partial class Manager(Bundle kit)
             var selected = profile?.Modules ?? Defaults(pin);
             var info = new ProjectInfo(root,pin?.FrameworkVersion,selected,profile != null,undo,false,null,
                 profileHash,warning,checkout.Token);
-            if (pin == null) return info with { Issue = MissingLockIssue(root,latest) };
+            if (pin == null) return info with { Issue = MissingLockIssue(root,latest,cancellation) };
             string? conflict = null;
             var difference = Bundle.CompareVersions(Kit.Version,pin.FrameworkVersion);
             if (difference == 0 && pin.ManifestId != Kit.Id) conflict = "Same version with a different manifest.";
             else if (latest != null && !MatchesInstalledLock(latest,lockBytes))
                 conflict = "Local history belongs to another installation. Reconcile this checkout.";
-            if (adoption?.LegacyPaths != null && !ValidRouting(adoption,pin,Read(root,LegacySkills.GuidancePath)))
+            if (adoption?.LegacyPaths != null &&
+                !ValidRouting(adoption,pin,ReadCancellable(root,LegacySkills.GuidancePath,cancellation)))
             {
                 conflict = warning = RoutingIssue;
                 undo = null;
             }
             if (conflict == null)
             {
-                try { IntegrationRoutes.Inspect(root,pin.Files.Keys.Select(p => new Image(p,null,null)),adoption?.LegacyPaths != null,inventory:pin); }
+                try
+                {
+                    IntegrationRoutes.Inspect(root,pin.Files.Keys.Select(p => new Image(p,null,null)),
+                        adoption?.LegacyPaths != null,inventory:pin,cancellation:cancellation);
+                }
                 catch (InvalidDataException e) { conflict = e.Message; }
             }
             var available = difference == 0 ? AdapterLayout.For(Kit,pin.Requested,pin.ToolIds).Contents : null;
@@ -215,6 +224,7 @@ public sealed partial class Manager(Bundle kit)
                     (available != null && (!available.TryGetValue(file.Key,out var bytes) || Hash(bytes) != file.Value)))
                     conflict = $"The installed file differs from its pin or location. Check {file.Key}.";
             }
+            cancellation.ThrowIfCancellationRequested();
             return info with
             {
                 CanUninstall = adoption?.Kind == JournalKind.Adoption,

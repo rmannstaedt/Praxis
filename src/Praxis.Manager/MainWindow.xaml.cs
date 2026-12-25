@@ -186,9 +186,7 @@ public partial class MainWindow : Window
         try { await work(); }
         catch (OperationCanceledException)
         {
-            stale = true;
-            UpdateCount();
-            MoveIntegration.IsEnabled = Recover.IsEnabled = Downgrade.IsEnabled = Uninstall.IsEnabled = false;
+            MarkProjectListStale();
             Notice.Text = "Scan cancelled. The previous list may be out of date. Rescan to enable changes.";
         }
         catch (Exception e) { Notice.Text = e.Message; }
@@ -213,8 +211,17 @@ public partial class MainWindow : Window
     }
 
     internal Task ScanAsync(bool rediscover = false) => RunAsync("Reading projects…",() => LoadAsync(manager,rediscover:rediscover));
+
+    private void MarkProjectListStale()
+    {
+        stale = true;
+        UpdateCount();
+        MoveIntegration.IsEnabled = Recover.IsEnabled = Downgrade.IsEnabled = Uninstall.IsEnabled = false;
+    }
+
     internal Task RefreshAfterApplyAsync(IEnumerable<Outcome>? results = null)
     {
+        MarkProjectListStale();
         // Only confirmed, successful targets consumed or explicitly discarded their edits.
         foreach (var result in results ?? [])
         {
@@ -825,7 +832,7 @@ public partial class MainWindow : Window
         if (stale) throw new InvalidOperationException("Rescan before making changes.");
         ProjectRow[] chosen = operation is Operation.Move or Operation.Recover or Operation.Downgrade or Operation.Uninstall ? [(ProjectRow)Rows.SelectedItem] :
             projects.Where(p => p.Checked).ToArray();
-        var reviews = await Task.Run(() => chosen.Select(p => ReviewItem.Prepare(manager,p,operation)).ToArray());
+        var reviews = await Task.Run(() => ReviewItem.PrepareSelection(manager,chosen,operation));
         var eligible = reviews.Where(r => r.Ready).Select(r => r.Preview!).ToArray();
         var window = new ReviewWindow(reviews,operation,manager.Kit.Id) { Owner = this };
         if (window.ShowDialog() != true || eligible.Length == 0)
@@ -835,11 +842,28 @@ public partial class MainWindow : Window
         }
         Notice.Text = "Applying reviewed changes…";
         var results = await Task.Run(() => manager.ApplyBatch(eligible));
-        await RefreshAfterApplyAsync(results);
-        var summary = $"{results.Count(r => r.Succeeded)} completed   ·   {results.Count(r => !r.Succeeded)} failed   ·   {chosen.Length-eligible.Length} skipped";
+        await PresentApplyResultsAsync(results,reviews,ShowReport);
+    });
+
+    internal async Task PresentApplyResultsAsync(Outcome[] results,ReviewItem[] reviews,Action<string,IEnumerable<string>> showReport)
+    {
+        string? refreshError = null;
+        try { await RefreshAfterApplyAsync(results); }
+        catch (Exception error)
+        {
+            MarkProjectListStale();
+            refreshError = error.Message;
+        }
+        var summary = $"{results.Count(r => r.Succeeded)} completed   ·   {results.Count(r => !r.Succeeded)} failed   ·   {reviews.Count(r => !r.Ready)} skipped";
         Notice.Text = detachedEdits.Count == 0 ? summary : summary + " · Open Skipped for earlier module choices.";
         var report = results.Select(r => $"{r.Project}\n{r.Detail}")
             .Concat(reviews.Where(r => !r.Ready).Select(r => $"{r.Folder}\nSkipped · {r.Detail}"));
-        ShowReport(summary,report);
-    });
+        if (refreshError != null)
+        {
+            Notice.Text += " · Refresh failed. Rescan to enable changes.";
+            Notice.ToolTip = refreshError;
+            report = report.Append($"The project list could not be refreshed. Rescan to enable changes.\n{refreshError}");
+        }
+        showReport(summary,report);
+    }
 }

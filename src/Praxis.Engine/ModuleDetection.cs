@@ -5,6 +5,7 @@ using System.Xml.Linq;
 namespace Praxis.Engine;
 
 public sealed record ModuleEvidence(string Module,string Path,string Signal);
+public sealed record ModuleScanResult(ModuleEvidence[] Evidence,string[] Warnings);
 
 public static class ModuleDetection
 {
@@ -28,11 +29,15 @@ public static class ModuleDetection
 
     private static Regex Pattern(string text) => new(text,RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.NonBacktracking);
 
-    public static ModuleEvidence[] Inspect(string root,CancellationToken token = default)
+    public static ModuleEvidence[] Inspect(string root,CancellationToken token = default) => Scan(root,token).Evidence;
+
+    /// <summary>Collects module signals and reports eligible files or directories that could not be inspected.</summary>
+    public static ModuleScanResult Scan(string root,CancellationToken token = default)
     {
         root = Storage.Root(root);
         var evidence = new Dictionary<string,(ModuleEvidence Evidence,bool Manifest,string Path)>(StringComparer.Ordinal);
-        foreach (var file in FindFiles(root,token))
+        List<string> warnings = [];
+        foreach (var file in FindFiles(root,Report,token))
         {
             token.ThrowIfCancellationRequested();
             var relative = Path.GetRelativePath(root,file.FullName).Replace(Path.DirectorySeparatorChar,'/');
@@ -42,12 +47,20 @@ public static class ModuleDetection
             if (!Signals.Any(signal => Preferred(signal.Module))) continue;
             string content;
             try { content = ReadText(file.FullName,token); }
-            catch (Exception error) when (error is IOException or UnauthorizedAccessException) { continue; }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+            {
+                Report(file.FullName,error);
+                continue;
+            }
             // XML values are evidence only. Never load MSBuild targets or run a build.
             if (IsManagedProject(file.Name))
             {
                 try { content = XDocument.Parse(content).ToString(SaveOptions.DisableFormatting); }
-                catch (System.Xml.XmlException) { continue; }
+                catch (System.Xml.XmlException error)
+                {
+                    Report(file.FullName,error);
+                    continue;
+                }
             }
             foreach (var (module,signal,pattern) in Signals)
             {
@@ -63,10 +76,14 @@ public static class ModuleDetection
                 if (Preferred(module)) evidence[module] = (new(module,relative,signal),manifest,file.FullName);
             }
         }
-        return evidence.Values.Select(item => item.Evidence).OrderBy(item => item.Module,StringComparer.Ordinal).ToArray();
+        return new(evidence.Values.Select(item => item.Evidence).OrderBy(item => item.Module,StringComparer.Ordinal).ToArray(),
+            warnings.Distinct().Order(StringComparer.OrdinalIgnoreCase).ToArray());
+
+        void Report(string path,Exception error) =>
+            warnings.Add($"Module scan skipped {Path.GetRelativePath(root,path)} — {error.Message}");
     }
 
-    private static IEnumerable<FileInfo> FindFiles(string root,CancellationToken token)
+    private static IEnumerable<FileInfo> FindFiles(string root,Action<string,Exception> report,CancellationToken token)
     {
         var pending = new Stack<DirectoryInfo>();
         pending.Push(new(root));
@@ -79,7 +96,11 @@ public static class ModuleDetection
                 if (!directory.FullName.Equals(root,StringComparison.OrdinalIgnoreCase) && Projects.HasGitMarker(directory.FullName)) continue;
                 entries = directory.EnumerateFileSystemInfos().GetEnumerator();
             }
-            catch (Exception error) when (error is IOException or UnauthorizedAccessException) { continue; }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+            {
+                report(directory.FullName,error);
+                continue;
+            }
             using (entries)
             {
                 while (true)
@@ -90,9 +111,21 @@ public static class ModuleDetection
                     {
                         if (!entries.MoveNext()) break;
                         entry = entries.Current;
+                    }
+                    catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+                    {
+                        report(directory.FullName,error);
+                        break;
+                    }
+                    try
+                    {
                         if (entry.Name.StartsWith('.') || (entry.Attributes & FileAttributes.ReparsePoint) != 0) continue;
                     }
-                    catch (Exception error) when (error is IOException or UnauthorizedAccessException) { break; }
+                    catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+                    {
+                        report(entry.FullName,error);
+                        continue;
+                    }
                     if (entry is DirectoryInfo subdirectory && !Exclude.Contains(entry.Name)) pending.Push(subdirectory);
                     if (entry is FileInfo file && IsCandidate(file)) yield return file;
                 }

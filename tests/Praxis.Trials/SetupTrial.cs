@@ -52,8 +52,9 @@ internal sealed class SetupTrial(string root,string lab,bool launch)
             ArgumentList = {"/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART","/SP-","/LOG="+log}
         };
         if (desktop is bool selected) info.ArgumentList.Add(selected ? "/MERGETASKS=desktopicon" : "/MERGETASKS=!desktopicon");
-        using var process = Process.Start(info)!;
-        Require(process.WaitForExit(60000) && (process.ExitCode == 0) != refused,$"Unexpected setup result. Inspect {log}.");
+        using var process = TrialProcess.Start(info);
+        process.WaitForExit(TimeSpan.FromMinutes(1),$"Setup step {step}. Inspect {log}.");
+        Require((process.Host.ExitCode == 0) != refused,$"Unexpected setup result. Inspect {log}.");
         Require(snapshot.SequenceEqual(Inventory()),"Setup changed a project or history.");
         Console.WriteLine("PASS " + step);
         return log;
@@ -113,12 +114,27 @@ internal sealed class SetupTrial(string root,string lab,bool launch)
             }
             Require(SpinWait.SpinUntil(Loaded,TimeSpan.FromSeconds(18)),"Manager did not reach an empty workspace.");
         }
-        finally
-        {
-            if (!app.HasExited) Require(app.CloseMainWindow() && app.WaitForExit(15000),"Manager did not close.");
-        }
+        finally { CloseTrialManager(app); }
         Require(app.ExitCode == 0 && snapshot.SequenceEqual(Inventory()),"Unexpected application exit or changed projects.");
         Console.WriteLine("PASS launch, empty workspace and exit");
+    }
+
+    internal static void CloseTrialManager(Process app)
+    {
+        try
+        {
+            Require(app.HasExited || app.CloseMainWindow() && app.WaitForExit(TimeSpan.FromSeconds(15)),"Manager did not close normally.");
+        }
+        finally
+        {
+            // This process owns the temporary Manager window. Reap it even when the close check fails.
+            if (!app.HasExited)
+            {
+                try { app.Kill(); }
+                catch (InvalidOperationException) when (app.HasExited) { }
+                if (!app.WaitForExit(TimeSpan.FromSeconds(10))) throw new TimeoutException("The trial Manager did not exit after termination.");
+            }
+        }
     }
 
     private void RefuseCollisions(string version)

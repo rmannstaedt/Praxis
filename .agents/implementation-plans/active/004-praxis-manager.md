@@ -498,3 +498,35 @@ Independent Focused review approved all six corrections on the exact proposal 5D
 The clean Release build retained nine advisory complexity warnings and zero errors. All 456 distinct Release tests passed with zero skipped. Framework 1.6.2 and the development receipt verified. The exact newer-kit round trip and the isolated Windows file lifecycle passed. The isolated production-shaped installer at SHA-256 783229E5F9F1586363019314F92CD57CB564FF42F47764EE729DC0F05E974BC3 was built and its replacement behavior checked in the recovery archive. The evidence folder is Architecture corrections e5afe97.
 
 **Next.** The corrections are ready for a separate release decision. A Manager that supports history format 3 is required to recover or roll back newly recorded format 3 operations. Windows registration and live acceptance remain separate checks.
+
+### Code-review corrections
+
+Ruben authorised all seven corrections from the Full Code Review of 730a344. Correction review was Focused on the named defects and their connected paths. Automated verification used the complete suite because the corrections cross Manager, Engine, build tooling and test process ownership.
+
+| Finding | Disposition and evidence |
+| --- | --- |
+| CR-01 | Resolved. The review dialog and engine use the same individual-operation rule. Mixed previews keep the eligible installs and the excluded tool choices. The offscreen check covers two moves, a single move and a mixed selection. |
+| CR-02 | Resolved. Module evidence reports unreadable files and folders and malformed managed project files. Healthy suggestions survive. Tests exercise blocked enumeration, an exclusively opened source file, and a rescan after clearing both a lock and invalid project XML. |
+| CR-03 | Resolved. Application outcomes and skipped details survive a failed inventory refresh. Stale project actions are disabled until rescan. The mixed result fixture verifies a successful install on disk, a failed peer and an unapplied tool choice. |
+| CR-04 | Resolved. Skill history checks the archived inventory and every recorded file hash before displaying the identity. Tests cover a changed, missing and additional supporting file. |
+| CR-05 | Resolved. The trial launcher joins an owned Windows job before running the command. A timeout keeps the job through descendant shutdown and checks member exits. The trials drain both output streams and bound waits. Fixtures cover each exit order, a held file, input and argument forwarding, and the optional Manager trial's forced cleanup after close refusal. The synthetic close test opens no window. The silent setup lifecycle passed with the final harness. [Windows job semantics](https://learn.microsoft.com/windows/win32/procthread/job-objects) |
+| CR-06 | Resolved. Inventory passes cancellation through route enumeration, file reads, project guides and coding-tool evidence. Tests cancel after entering route and environment enumeration, verify the project bytes, and exercise retained WPF list state on cancellation. |
+| CR-07 | Resolved. The writer API documents revalidation, the cancellation boundary, recovery records and which operations require individual review. |
+
+The first independent recheck of 9DD0B1DF…5C88 cleared six findings and retained CR-05 because a descendant could outlive the launcher. Review of 8A0590B7…669C verified job containment and identified two adjacent cleanup paths to close. The final independent Focused review approved proposal 0592FE6E2935ADA075CD5F4F6D7237541539EB0C05C961B8C06E7F5637812663 and verified its 200 source inputs. Every modified working input matched the reviewed bytes before this execution record was appended. Git checkout line endings account for the differences in 14 otherwise identical, unchanged inputs.
+
+The exact Release build passed with ten advisory complexity warnings and zero errors. The additional diagnostic is in the trial dispatch entry point. The 13 focused tests and all 468 distinct full-suite tests passed with zero skipped. Framework 1.6.2 and the development pin verified. The isolated file-only setup exercised upgrade, repair, reinstall, conflict preservation and uninstall with registration disabled. The installer used the previously built package with identical application inputs. Evidence is under Code corrections 730a344 / Acceptance evidence in the workstation recovery archive.
+
+**Next step.** The source corrections are ready for a separate release decision. Interactive Windows registration, live coding-client inventory and user installation acceptance remain separate checks.
+
+### Manager 1.7.4 local release
+
+Ruben asked to version the seven reviewed corrections as Manager 1.7.4, build an installer and commit the outstanding work on dev. The Manager, setup, handover and installed guides identify 1.7.4. The bundled framework and separately verified development pin are 1.6.2.
+
+Independent Focused review approved proposal 2CB53E1D58EA94E288BA10FD6F5671ED60334F8255A6CB516D5952AB7EE9D915 with 200 source inputs. The Release build and all 18 release-focused tests passed. The earlier 468-case run covers the same correction code. The six PDF pages were rendered, and their extracted text matches the previous guides with the version updated.
+
+The silent isolated lifecycle passed from 1.6.2, including repair, reinstall, conflict preservation and removal. A separate isolated upgrade from 1.7.3 reused the installation directory and its single uninstaller, verified the Start shortcut and app payload, and preserved the project fixture through removal. Windows registration was disabled throughout.
+
+The local installer is releases/1.7.4/PraxisManager-1.7.4-x64.exe. Its SHA-256 is 70BD23773A96D89DD47837DE5A0CD59EA9CD76C73A0880ABC8E646AB724F48CB. All five listed file checksums passed after local publication. The release evidence is under Manager 1.7.4 in the workstation recovery archive.
+
+**Next step.** Ruben can run the standard 1.7.4 upgrade for user acceptance. Windows registration and the merge to master remain separate checks.

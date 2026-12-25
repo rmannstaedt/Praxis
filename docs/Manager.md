@@ -1,8 +1,8 @@
-# Praxis Manager 1.7.3
+# Praxis Manager 1.7.4
 
 The [installation contract](contracts/Installation.md) applies to this version. The earlier packaged RC1 and published documentation describe the original installer. Build to a separate disposable directory for development trials. The installed workflows used to develop Praxis remain on their own approved pin.
 
-Install the x64 .NET 10 Desktop Runtime first. Run **PraxisManager-1.7.3-x64.exe**. Setup creates the Start menu shortcut for the current Windows user and offers a desktop shortcut. The finish page offers to launch Manager and open the user manual. Manager includes framework `1.6.2` and performs discovery, preview, application, rollback and recovery in C#. Projects receive instructions and supporting documents. Their build and test commands remain project-owned.
+Install the x64 .NET 10 Desktop Runtime first. Run **PraxisManager-1.7.4-x64.exe**. Setup creates the Start menu shortcut for the current Windows user and offers a desktop shortcut. The finish page offers to launch Manager and open the user manual. Manager includes framework `1.6.2` and performs discovery, preview, application, rollback and recovery in C#. Projects receive instructions and supporting documents. Their build and test commands remain project-owned.
 
 To upgrade, close Manager and run the new setup from the same Windows account. Setup replaces the existing per-user Manager in its standard installation folder, reusing the Start menu shortcut and the Windows Installed apps entry. Workspace settings and Praxis installations in projects are preserved.
 
@@ -59,11 +59,11 @@ Confirming an adoption archives the old files outside the project, retires their
 
 ## Review and apply
 
-Modules select optional engineering guidance. Core is always included. For a project without a Praxis installation or a project declaration, Manager reads source and project manifests to look for evidence of applicable modules. The scan skips nested Git checkouts, linked paths and common build folders. Expand **Project and tool evidence** to see a file and reason for each suggestion. You can adjust the suggestions before applying. Dependencies are added automatically. Installed choices are retained. Where `.agents/framework.json` exists, it owns selection and names the project's Markdown verification guide.
+Modules select optional engineering guidance. Core is always included. For a project without a Praxis installation or a project declaration, Manager reads source and project manifests to look for evidence of applicable modules. The scan skips nested Git checkouts, linked paths and common build folders. Expand **Project and tool evidence** to see a file and reason for each suggestion. **Skipped** lists eligible inputs that could not be inspected. After resolving a scan warning, rescan to refresh the suggestions. You can adjust the suggestions before applying. Dependencies are added automatically. Installed choices are retained. Where `.agents/framework.json` exists, it owns selection and names the project's Markdown verification guide.
 
 Hover over a module to see what it covers, when to choose it and which other modules it includes. **Services** covers APIs, hosted services and background jobs. **UI review** covers usability and accessibility across UI frameworks. **WPF** adds guidance for XAML, data binding, MVVM and the WPF UI thread, and includes **UI review** and **.NET**.
 
-Choose **Review changes** and inspect the versions and file decisions for each project. Hover over a file for the previous and proposed hashes. A preview is read-only. Cancel to leave all projects untouched. **Apply** changes only the ready projects listed there. Conflicts, incompatible inputs and projects already current are skipped. The result reports successes and failures separately. A failure in one project does not undo a successful update elsewhere.
+Choose **Review changes** and inspect the versions and file decisions for each project. Hover over a file for the previous and proposed hashes. A preview is read-only. Cancel to leave all projects untouched. **Apply** changes only the ready projects listed there. If more than one project is ready, coding-tool changes are set aside for individual review and their choices are retained. Conflicts, incompatible inputs and projects already current are skipped. The result reports successes and failures separately, including when the list cannot refresh. If a refresh fails, rescan to enable further project changes.
 
 The manager rechecks the kit, project location, settings, lock, selected modules and current bytes before writing. It checks each file again before moving it and writes the lock last. Keep the installed managed files and lock together when recording a project revision. A fresh checkout contains the guidance needed by the client. Activation and independent verification are separate project responsibilities.
 

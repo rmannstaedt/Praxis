@@ -175,6 +175,15 @@ internal sealed class KitBuilder
             var entries = kit.Files.Where(f => f.Source.StartsWith($"skills/{skill}/",StringComparison.Ordinal))
                 .OrderBy(f => f.Source,StringComparer.Ordinal).ToArray();
             if (entries.Length == 0) continue;
+            var skillFolder = Path.Combine(folder,"skills",skill);
+            Plain(Path.Combine(folder,"skills"));
+            var actual = Inventory(skillFolder).ToDictionary(file => Path.GetRelativePath(folder,file).Replace('\\','/'),
+                StringComparer.Ordinal);
+            if (!actual.Keys.ToHashSet(StringComparer.Ordinal).SetEquals(entries.Select(file => file.Source)))
+                throw new InvalidDataException($"Different file inventory in {skillFolder}.");
+            foreach (var entry in entries)
+                if (Digest(File.ReadAllBytes(actual[entry.Source])) != entry.Sha256)
+                    throw new InvalidDataException($"Different contents in {Path.Combine(folder,entry.Source)}.");
             var identity = string.Join('\n',entries.Select(f => $"{f.Source}={f.Sha256}"));
             rows.Add($"{release.Version}  {Digest(Utf8.GetBytes(identity))}  {entries.Length} files  {path}");
         }

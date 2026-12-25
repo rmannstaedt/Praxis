@@ -23,6 +23,16 @@ internal record ReviewItem(string Name, string Folder, Preview? Preview, string 
     public bool Expanded => Preview?.Blocked == true;
     public string Header => $"Inspect {Files.Length} file decisions";
 
+    internal static ReviewItem[] PrepareSelection(Manager manager,IEnumerable<ProjectRow> rows,Operation operation)
+    {
+        var reviews = rows.Select(row => Prepare(manager,row,operation)).ToArray();
+        if (reviews.Count(item => item.Ready) <= 1) return reviews;
+        return reviews.Select(item => item.Ready && item.Preview!.RequiresIndividualReview
+            ? new ReviewItem(item.Name,item.Folder,null,
+                "Review this project individually. Your choices are still available in the project row.")
+            : item).ToArray();
+    }
+
     public static ReviewItem Prepare(Manager manager,ProjectRow row,Operation operation)
     {
         if (operation == Operation.Update && row.Tools.Length == 0)

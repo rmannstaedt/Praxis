@@ -21,7 +21,7 @@ internal sealed class ClientTrial(string lab,string codex,string claude)
         dir.Delete(true);
     }
 
-    private Process Start(string file,params string[] args)
+    private TrialProcess Start(string file,params string[] args)
     {
         var home = Directory.CreateDirectory(Path.Combine(lab,Path.GetFileNameWithoutExtension(file))).FullName;
         var info = new ProcessStartInfo(file)
@@ -39,27 +39,35 @@ internal sealed class ClientTrial(string lab,string codex,string claude)
         info.Environment["DISABLE_AUTOUPDATER"] = "1";
         info.Environment["ANTHROPIC_BASE_URL"] = "http://127.0.0.1:1";
         foreach (var arg in args) info.ArgumentList.Add(arg);
-        var process = Process.Start(info)!;
-        process.BeginErrorReadLine();
-        return process;
+        var trial = TrialProcess.Start(info);
+        try
+        {
+            trial.Host.BeginErrorReadLine();
+            return trial;
+        }
+        catch
+        {
+            trial.Dispose();
+            throw;
+        }
     }
 
-    private static void Stop(Process child)
+    private static void Stop(TrialProcess child)
     {
-        child.StandardInput.Close();
-        if (child.WaitForExit(10000)) return;
-        child.Kill(entireProcessTree:true);
-        throw new TimeoutException("Inventory process failed to exit.");
+        child.Host.StandardInput.Close();
+        child.WaitForExit(TimeSpan.FromSeconds(10),"Coding tool inventory shutdown");
     }
 
     private string[] Codex()
     {
-        using var child = Start(codex,"app-server");
+        using var trial = Start(codex,"app-server");
+        var child = trial.Host;
         JsonElement Reply(int id)
         {
+            using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(15));
             for (int i=0;i<100;i++)
             {
-                string? line = child.StandardOutput.ReadLineAsync().WaitAsync(TimeSpan.FromSeconds(15)).GetAwaiter().GetResult();
+                string? line = child.StandardOutput.ReadLineAsync(deadline.Token).AsTask().WaitAsync(deadline.Token).GetAwaiter().GetResult();
                 if (line == null) break;
                 var message = JsonSerializer.Deserialize<JsonElement>(line);
                 if (message.TryGetProperty("id",out var key) && key.GetInt32() == id) return message.GetProperty("result");
@@ -80,17 +88,21 @@ internal sealed class ClientTrial(string lab,string codex,string claude)
             Require(matches.All(s => s.GetProperty("enabled").GetBoolean()),"Disabled project skill.");
             return matches.Select(s => s.GetProperty("name").GetString()!).Order().ToArray();
         }
-        finally { Stop(child); }
+        finally { Stop(trial); }
     }
 
     private string[] Claude()
     {
-        using var child = Start(claude,"--print","--verbose","--input-format","stream-json","--output-format","stream-json",
+        using var trial = Start(claude,"--print","--verbose","--input-format","stream-json","--output-format","stream-json",
             "--no-session-persistence","--strict-mcp-config","--setting-sources","project","--tools","","--permission-mode","dontAsk");
+        var child = trial.Host;
         var output = child.StandardOutput.ReadToEndAsync();
-        child.StandardInput.WriteLine("""{"type":"control_request","request_id":"inventory","request":{"subtype":"initialize","hooks":{}}}""");
-        Stop(child);
-        var result = output.GetAwaiter().GetResult().Split('\n',StringSplitOptions.RemoveEmptyEntries)
+        try
+        {
+            child.StandardInput.WriteLine("""{"type":"control_request","request_id":"inventory","request":{"subtype":"initialize","hooks":{}}}""");
+        }
+        finally { Stop(trial); }
+        var result = output.WaitAsync(TimeSpan.FromSeconds(10)).GetAwaiter().GetResult().Split('\n',StringSplitOptions.RemoveEmptyEntries)
             .Select(s => JsonSerializer.Deserialize<JsonElement>(s)).Single(s => s.GetProperty("type").GetString()=="control_response")
             .GetProperty("response");
         Require(result.GetProperty("subtype").GetString()=="success" && result.GetProperty("request_id").GetString()=="inventory",
@@ -135,12 +147,13 @@ internal sealed class ClientTrial(string lab,string codex,string claude)
 
     private void CrashAndRecover(string client)
     {
-        using var child = Process.Start(new ProcessStartInfo("dotnet")
+        using var child = TrialProcess.Start(new ProcessStartInfo("dotnet")
         {
             WorkingDirectory = Project, UseShellExecute = false, CreateNoWindow = true,
             ArgumentList = { typeof(ClientTrial).Assembly.Location,"interrupt",client }
-        })!;
-        Require(child.WaitForExit(60000) && child.ExitCode == 73 && engine.Inspect(Project).Recovery,"Expected interrupted move.");
+        });
+        child.WaitForExit(TimeSpan.FromMinutes(1),$"Interrupted move trial in {Project}");
+        Require(child.Host.ExitCode == 73 && engine.Inspect(Project).Recovery,"Expected interrupted move.");
         var restarted = new Manager(Bundle.BuiltIn);
         restarted.Apply(restarted.Undo(Project,true));
     }
@@ -151,7 +164,7 @@ internal sealed class ClientTrial(string lab,string codex,string claude)
         using (var git = Start("git","init","--template=","--quiet"))
         {
             Stop(git);
-            Require(git.ExitCode == 0,"Cannot create test project.");
+            Require(git.Host.ExitCode == 0,"Cannot create test project.");
         }
         File.WriteAllText(Path.Combine(Project,"AGENTS.md"),"Keep local checks.");
         var before = Snapshot();

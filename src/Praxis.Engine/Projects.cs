@@ -117,7 +117,7 @@ public static class Projects
                 if (manual || HasGitMarker(path) || File.Exists(Path.Combine(path,Storage.LockPath)) ||
                     File.Exists(Path.Combine(path,Storage.ProfilePath)) ||
                     File.Exists(Path.Combine(path,".agents/framework/catalog.json")) || HasProjectFile(dir) ||
-                    Checkout.HasPending(path) || IntegrationRoutes.OrphanedClaudeEntry(path) != null)
+                    Checkout.HasPending(path) || IntegrationRoutes.OrphanedClaudeEntry(path,cancellation) != null)
                 {
                     if (manual) _ = dir.EnumerateFileSystemInfos().Any();
                     if (!omitted.Contains(path))

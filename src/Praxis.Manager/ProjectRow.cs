@@ -68,7 +68,18 @@ internal sealed class ProjectRow : INotifyPropertyChanged
         this.manager = manager;
         detectedTools ??= CodingTools.Supported;
         Info = manager.InspectForScan(folder,token);
-        Evidence = EnvironmentDetection.Inspect(Info.Root);
+        var inventory = EnvironmentDetection.Inspect(Info.Root,cancellation:token);
+        if (Info.Version == null && !Info.Configured && !Info.Recovery && Info.Issue == null)
+        {
+            var scan = ModuleDetection.Scan(Info.Root,token);
+            Suggestions = scan.Evidence.Where(item => manager.Kit.Options.Contains(item.Module)).ToArray();
+            Evidence = inventory with { Warnings = [..inventory.Warnings,..scan.Warnings] };
+        }
+        else
+        {
+            Suggestions = [];
+            Evidence = inventory;
+        }
         var detected = Evidence.Environments.Select(m => m.Integration).ToList();
         foreach (var tool in Info.InstalledTools)
             if (!detected.Contains(Client(tool))) detected.Add(Client(tool));
@@ -89,8 +100,6 @@ internal sealed class ProjectRow : INotifyPropertyChanged
             (Tool: model.Path.StartsWith(".codex/",StringComparison.Ordinal) ? CodingTools.Codex : CodingTools.ClaudeCode, model.Name));
         ConfiguredModelText = string.Join(" · ",localModels.Where(model => detectedTools.Contains(model.Tool))
             .Select(model => $"{Client(model.Tool)}: {model.Name}"));
-        Suggestions = Info.Version == null && !Info.Configured && !Info.Recovery && Info.Issue == null
-            ? ModuleDetection.Inspect(Info.Root,token).Where(item => manager.Kit.Options.Contains(item.Module)).ToArray() : [];
         foreach (var evidence in Suggestions) lines.Add($"Suggested {evidence.Module} — {evidence.Signal} in {evidence.Path}");
         lines.Add($"Selected release  —  {manager.Kit.Version}");
         if (manager.Kit.Version != Bundle.BuiltIn.Version)

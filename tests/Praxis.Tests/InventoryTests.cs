@@ -1,6 +1,8 @@
 using Praxis.Engine;
 using Praxis.Desktop;
 using System.IO;
+using System.Security.AccessControl;
+using System.Security.Principal;
 using Xunit;
 using static Praxis.Engine.Storage;
 
@@ -8,6 +10,62 @@ namespace Praxis.Tests;
 
 public sealed partial class InstallerTests
 {
+    [Fact]
+    public void ModuleScanReportsUnreadableDirectoryAndKeepsEvidenceFromOtherInputs()
+    {
+        var path = Project();
+        Write(path,"Project.csproj","<Project Sdk=\"Microsoft.NET.Sdk.Web\"/>");
+        Write(path,"Jobs/JobStore.cs","File.WriteAllText(\"jobs.json\", \"[]\");");
+        var jobs = new DirectoryInfo(Path.Combine(path,"Jobs"));
+        using var identity = WindowsIdentity.GetCurrent();
+        const AccessControlSections access = AccessControlSections.Access;
+        var acl = jobs.GetAccessControl(access);
+        var original = acl.GetSecurityDescriptorSddlForm(access);
+        acl.AddAccessRule(new FileSystemAccessRule(identity.User!,FileSystemRights.ListDirectory,AccessControlType.Deny));
+        jobs.SetAccessControl(acl);
+        try
+        {
+            var scan = ModuleDetection.Scan(path,TestContext.Current.CancellationToken);
+            Assert.Contains(scan.Evidence,item => item.Module == "services");
+            Assert.DoesNotContain(scan.Evidence,item => item.Module == "durable-files");
+            Assert.Contains("Module scan skipped Jobs",Assert.Single(scan.Warnings));
+        }
+        finally
+        {
+            acl.SetSecurityDescriptorSddlForm(original,access);
+            jobs.SetAccessControl(acl);
+        }
+        var rescanned = ModuleDetection.Scan(path,TestContext.Current.CancellationToken);
+        Assert.Contains(rescanned.Evidence,item => item.Module == "durable-files");
+        Assert.Empty(rescanned.Warnings);
+    }
+
+    [Fact]
+    public void RouteAndEnvironmentInventoryCanStopAfterInspectionStarts()
+    {
+        var path = Project();
+        Write(path,".claude/commands/one.md","First local command.");
+        Write(path,".claude/commands/group/two.md","Second local command.");
+        Write(path,".example/tool.txt","Local tool marker.");
+        var before = Snapshot(lab);
+        using var routes = new CancellationTokenSource();
+        using var entries = IntegrationRoutes.Entries(path,".claude/commands",true,routes.Token).GetEnumerator();
+        Assert.True(entries.MoveNext());
+        routes.Cancel();
+        Assert.Equal(routes.Token,Assert.Throws<OperationCanceledException>(() => entries.MoveNext()).CancellationToken);
+
+        using var environment = new CancellationTokenSource();
+        IEnumerable<EnvironmentMarker> Markers()
+        {
+            yield return new("Example","Test",[".example/tool.txt"]);
+            environment.Cancel();
+            yield return new("Second","Test",[".example/second.txt"]);
+        }
+        Assert.Equal(environment.Token,Assert.Throws<OperationCanceledException>(() =>
+            EnvironmentDetection.Inspect(path,Markers(),environment.Token)).CancellationToken);
+        Assert.Equal(before,Snapshot(lab));
+    }
+
     [Fact]
     public void InventorySupportsManualRootsOverlapsExclusionsAndCancellation()
     {
@@ -49,10 +107,11 @@ public sealed partial class InstallerTests
         Write(path,"CLAUDE.md","local rules");
         Write(path,".extra/tool.txt","unrecognised");
         var before = Snapshot(lab);
-        var evidence = EnvironmentDetection.Inspect(path,[new("Example","Test",[".extra/tool.txt"])]);
+        var evidence = EnvironmentDetection.Inspect(path,[new("Example","Test",[".extra/tool.txt"])],TestContext.Current.CancellationToken);
         Assert.Equal(["Codex","Claude Code","Example"],evidence.Environments.Select(m => m.Integration));
         Assert.Equal(2,evidence.Environments[1].Evidence.Length);
-        Assert.Throws<InvalidDataException>(() => EnvironmentDetection.Inspect(path,[new("Tool","Test",["../other"])]));
+        Assert.Throws<InvalidDataException>(() => EnvironmentDetection.Inspect(path,[new("Tool","Test",["../other"])],
+            TestContext.Current.CancellationToken));
         var mixed = new ProjectRow(manager,path);
         Assert.Null(mixed.Info.Integration);
         Assert.Contains("OpenAI",mixed.EvidenceText);
@@ -203,9 +262,9 @@ public sealed partial class InstallerTests
         Assert.Equal(before,Snapshot(lab));
         Write(path,".codex/config.toml","model='one'\nmodel='two'");
         Write(path,".claude/settings.json","""{"model":"one","model":"two"}""");
-        Assert.Empty(EnvironmentDetection.Inspect(path).Models);
+        Assert.Empty(EnvironmentDetection.Inspect(path,cancellation:TestContext.Current.CancellationToken).Models);
         Write(path,".codex/config.toml","model='one'\n#" + new string('a',66000));
-        Assert.Empty(EnvironmentDetection.Inspect(path).Models);
+        Assert.Empty(EnvironmentDetection.Inspect(path,cancellation:TestContext.Current.CancellationToken).Models);
     }
 
     [Fact]
