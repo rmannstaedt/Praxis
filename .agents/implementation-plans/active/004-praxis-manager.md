@@ -530,3 +530,15 @@ The silent isolated lifecycle passed from 1.6.2, including repair, reinstall, co
 The local installer is releases/1.7.4/PraxisManager-1.7.4-x64.exe. Its SHA-256 is 70BD23773A96D89DD47837DE5A0CD59EA9CD76C73A0880ABC8E646AB724F48CB. All five listed file checksums passed after local publication. The release evidence is under Manager 1.7.4 in the workstation recovery archive.
 
 **Next step.** Ruben can run the standard 1.7.4 upgrade for user acceptance. Windows registration and the merge to master remain separate checks.
+
+### Manager 1.8.0 local release
+
+Ruben authorised packaging the framework draft workflow as Manager 1.8.0 and committing the outstanding work on `dev`. Manager and both installed guides identify 1.8.0. The bundled framework and independently managed development pin verified at 1.6.2.
+
+Independent Focused review approved the 206-input proposal `9E1F4F5BB7D7C5AFCD18098D94C02DB942294CEA28746792BE5C66E816796E36`. The clean Release build reported zero errors and 11 advisory complexity warnings. Ten draft and offscreen desktop tests plus 11 package and pin tests passed on 1.8.0. The 477-case suite from the draft implementation remains applicable because the approved application, engine, installer code and tests match that run. All eight PDF pages were rendered and the text matches their Markdown sources.
+
+The silent isolated lifecycle passed from 1.6.2, including repair, reinstall, conflict preservation and uninstall. A direct 1.7.4 to 1.8.0 trial reused a single uninstaller and Start shortcut, installed the expected application and guides, and preserved the project fixture through removal. Windows registration was disabled.
+
+The local installer is `releases/1.8.0/PraxisManager-1.8.0-x64.exe`. Its SHA-256 is `A6B747E600D7C3347F012A9BC7487136B906862B3F01BD6636066528FBB86D62`. All five listed file checksums passed after local publication. Evidence is under `D:\Visual Studio\.Praxis-Archive\ee3dc51\Manager 1.8.0 framework drafts`. These plan updates record the checks after the proposal was frozen.
+
+**Next step.** Ruben can use the normal installer and try **Choose bundle → Create draft from …**. For a project test, select the saved framework version and preview it on a disposable project. Interactive Windows acceptance and the merge to master remain separate.

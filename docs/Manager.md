@@ -1,8 +1,8 @@
-# Praxis Manager 1.7.4
+# Praxis Manager 1.8.0
 
 The [installation contract](contracts/Installation.md) applies to this version. The earlier packaged RC1 and published documentation describe the original installer. Build to a separate disposable directory for development trials. The installed workflows used to develop Praxis remain on their own approved pin.
 
-Install the x64 .NET 10 Desktop Runtime first. Run **PraxisManager-1.7.4-x64.exe**. Setup creates the Start menu shortcut for the current Windows user and offers a desktop shortcut. The finish page offers to launch Manager and open the user manual. Manager includes framework `1.6.2` and performs discovery, preview, application, rollback and recovery in C#. Projects receive instructions and supporting documents. Their build and test commands remain project-owned.
+Install the x64 .NET 10 Desktop Runtime first. Run **PraxisManager-1.8.0-x64.exe**. Setup creates the Start menu shortcut for the current Windows user and offers a desktop shortcut. The finish page offers to launch Manager and open the user manual. Manager includes framework `1.6.2` and performs discovery, preview, application, rollback and recovery in C#. Projects receive instructions and supporting documents. Their build and test commands remain project-owned.
 
 To upgrade, close Manager and run the new setup from the same Windows account. Setup replaces the existing per-user Manager in its standard installation folder, reusing the Start menu shortcut and the Windows Installed apps entry. Workspace settings and Praxis installations in projects are preserved.
 
@@ -46,6 +46,14 @@ Choose the active model in the coding tool itself. Manager can show simple top-l
 - The installed version comes from `.agents/framework.lock.json`. An unmanaged project can have existing engineering skills. The first-install preview checks for conflicts at managed destinations. Inventory never plans a deployment just to display a pin.
 
 Manager 1.6.2 accepts the built-in MIT 1.6.2 framework and compatible later 1.x kits. It rejects earlier kits and project locks. The installer reopens each proposed lock before allowing installation. Keep old trials separate from new disposable checkouts.
+
+### Edit a framework in Manager
+
+1. Select the framework under **Choose bundle**, then choose **Create draft from …**. Manager creates a sibling draft for a release in a writable local library. For the included release or a protected source, choose a writable library folder. Use **Resume** or **Open framework draft** to continue later.
+2. Select **Open folder** and edit the Markdown in your usual editor. To add a skill, create `skills/<name>/SKILL.md` with matching `name` and `description` front matter, the same shared guidance link and project companion reference as an existing skill. Keep its extra Markdown inside that skill folder. To remove a skill, remove its folder from the draft and repair any links to it. Reload the files in Manager and choose modules for your skills. Manager remembers module choices with the draft.
+3. Enter a newer framework version and choose **Review version**. Review the added, updated and retired files. **Save as new version** builds a verified copy beside the draft and registers it under **Choose bundle**. Keep the saved folder available. Select it and use **Review changes** when you want to apply it to a project.
+
+The framework source and draft live separately from managed project files. A retired skill appears in the next project preview. Confirmed changes retire the files that match the previous receipt and keep project-owned companions. A local edit at a managed path needs reconciliation. Local releases created this way use the versioned skill inventory format and require a Manager that supports it.
 
 ## Adopt existing engineering skills
 

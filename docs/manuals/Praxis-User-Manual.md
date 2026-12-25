@@ -2,11 +2,11 @@
 
 ## Install and start
 
-Praxis Manager 1.7.4 installs engineering skills and guidance for Codex and Claude Code. The included framework is 1.6.2.
+Praxis Manager 1.8.0 installs engineering skills and guidance for Codex and Claude Code. The included framework is 1.6.2.
 
 ### Install Praxis Manager
 
-- On Windows x64, install the x64 .NET 10 Desktop Runtime if it is missing. Run **PraxisManager-1.7.4-x64.exe** and review the license terms in setup.
+- On Windows x64, install the x64 .NET 10 Desktop Runtime if it is missing. Run **PraxisManager-1.8.0-x64.exe** and review the license terms in setup.
 - Setup always adds **Praxis Manager** to the Start menu for your Windows account. Choose **Create a desktop shortcut** on the Additional Tasks page if you also want a desktop shortcut.
 - On the completed page, choose **Launch Praxis Manager**, **Open the user manual (PDF)**, or both. Select **Finish** to run what you selected.
 
@@ -39,6 +39,15 @@ Select **Review changes**. Check the preview and resolve any conflicts before ch
 ### Update or undo a change
 
 Use **Updates only** to select visible projects that can use a newer release. Choose a verified release first, then preview and apply as you would for a fresh installation. If an operation was interrupted and Manager offers **Preview recovery**, read the recovery plan before applying another change.
+
+## Edit and save a framework version
+
+1. Select the source release under **Choose bundle**, then select **Create draft from …**. Manager creates a draft beside a local release. For the included release or a protected source, choose a writable library. Use **Resume** to return to a draft.
+2. Select **Open folder** to edit the Markdown in your usual editor. To add a skill, create its own folder under `skills` with a `SKILL.md` file. Use an existing skill as a template for the name, description, and guidance references. To retire a skill, remove its folder and update any links to it.
+3. Use **Reload files** and choose a module for each skill. Module choices are saved with the draft.
+4. Enter a newer framework version, choose **Review version**, and check the file changes. **Save as new version** creates a verified release beside the draft and adds it to **Choose bundle**.
+
+Select the new release and use **Review changes** when you are ready to apply it to a project. Check skill retirements and any conflicts in the preview.
 
 ## Recover or remove
 

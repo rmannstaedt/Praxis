@@ -27,7 +27,9 @@ A declaration such as the following uses the project's own `docs/Verification.md
 }
 ```
 
-A fresh project without a declaration can use Manager's module selector. See the [declaration schema](../../framework/guidance/project.schema.json) and [operating guide](../Manager.md) for module selection, adoption and client moves. The embedded catalogue is for Manager. The project needs no copy of it.
+A fresh project without a declaration can use Manager's module selector. See the [declaration schema](../../framework/guidance/project.schema.json) and [operating guide](../Manager.md) for module selection, adoption and client moves. The embedded catalogue is for Manager.
+
+A local release saved from a Manager draft uses manifest format 2. Its catalogue assigns each skill to one of the supported modules. The manifest declares its exact skill, supporting Markdown and guidance inventory. Format 2 treats the complete declared inventory as the release's ownership boundary. The installed package records that manifest as passive data, binds it to the manifest digest, and records the selected layout and file hashes. This lets Manager verify rollback and recovery with the recorded inventory even when the original library folder is unavailable. Format 1 releases and receipts retain their baseline ownership rules.
 
 ## Application and recovery
 

@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using static Praxis.Engine.Storage;
 
 namespace Praxis.Engine;
@@ -16,13 +17,20 @@ internal sealed class ManagedFiles() : SortedDictionary<string,string>(StringCom
 internal sealed record Package(int SchemaVersion, string FrameworkVersion, string ManifestId, Contracts Contracts,
     string[] Requested, string[] Modules, ManagedFiles Files, Adapter[] Integrations)
 {
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Manifest? Inventory { get; init; }
+
     internal static Package Select(Bundle kit, string[] requested)
     {
         var modules = kit.ResolveModules(requested);
         var files = new ManagedFiles();
         foreach (var item in kit.Data.Files.Where(e => e.Module != null && modules.Contains(e.Module)))
             files.Add(item.Path!,item.Sha256);
-        return new(1,kit.Version,kit.Id,Bundle.Supported,requested,modules,files,[AdapterLayout.Describe("codex",files.Keys)]);
+        return new(kit.Data.SchemaVersion,kit.Version,kit.Id,Bundle.Supported,requested,modules,files,
+            [AdapterLayout.Describe("codex",files.Keys)])
+        {
+            Inventory = kit.Data.SchemaVersion == FrameworkInventory.Version ? kit.Data : null
+        };
     }
 
     // Ownership is many-to-one for shared files. Entry points are exclusive to one integration.
@@ -35,7 +43,7 @@ internal sealed record Package(int SchemaVersion, string FrameworkVersion, strin
             "Ambiguous managed paths.");
         foreach (var adapter in Integrations)
         {
-            Require(ids.Add(adapter.Id) && adapter.Entries.Length > 0 &&
+            Require(ids.Add(adapter.Id) && (SchemaVersion == FrameworkInventory.Version || adapter.Entries.Length > 0) &&
                 adapter.Shared.Distinct(StringComparer.OrdinalIgnoreCase).Count() == adapter.Shared.Length,
                 "Ambiguous integration.");
             foreach (var path in adapter.Entries)
@@ -75,7 +83,8 @@ internal sealed record Package(int SchemaVersion, string FrameworkVersion, strin
 
     internal void ValidateActivation()
     {
-        Require(SchemaVersion == 1 && ToolIds().SequenceEqual(CodingTools.Normalize(ToolIds())),
+        Require((SchemaVersion == 1 && Inventory == null || SchemaVersion == FrameworkInventory.Version && Inventory != null) &&
+            ToolIds().SequenceEqual(CodingTools.Normalize(ToolIds())),
             "Expected supported coding tool integrations in canonical order.");
         ValidateOwnership();
         foreach (var adapter in Integrations)
@@ -94,6 +103,9 @@ internal sealed record Pin(int SchemaVersion, Guid ProjectId, Guid AdoptionId, P
     internal string[] Modules => Package.Modules;
     internal SortedDictionary<string,string> Files => Package.Files;
 
+    internal string[] ResolveModules(IEnumerable<string> modules) =>
+        Bundle.ResolveModules(Package.Inventory?.Modules ?? Bundle.Baseline.Modules,modules);
+
     internal static Pin Create(Package package, Pin? previous = null) =>
         new(2,previous?.ProjectId ?? Guid.NewGuid(),previous?.AdoptionId ?? Guid.NewGuid(),package);
 
@@ -102,14 +114,21 @@ internal sealed record Pin(int SchemaVersion, Guid ProjectId, Guid AdoptionId, P
         if (bytes == null) return null;
         var pin = Decode<Pin>(bytes);
         Require(pin.SchemaVersion == 2 && pin.ProjectId != Guid.Empty && pin.AdoptionId != Guid.Empty &&
-            pin.Package.Contracts == Bundle.Supported && Bundle.SupportedVersion(pin.FrameworkVersion) &&
-            IsHash(pin.ManifestId) && !pin.Requested.Contains("core") &&
-            pin.Requested.SequenceEqual(pin.Requested.Distinct().Order(StringComparer.Ordinal)) &&
-            Bundle.ResolveReceiptModules(pin.Requested).SequenceEqual(pin.Modules),"Unsupported version or module lock.");
+            pin.Package.Contracts == Bundle.Supported && Bundle.SupportedVersion(pin.FrameworkVersion) && IsHash(pin.ManifestId),
+            "Unsupported version or module lock.");
         pin.Package.ValidateActivation();
+        var inventory = pin.Package.Inventory;
+        if (inventory != null)
+        {
+            Require(inventory.SchemaVersion == pin.Package.SchemaVersion && inventory.FrameworkVersion == pin.FrameworkVersion &&
+                Hash(FrameworkInventory.EncodeDocument(inventory)) == pin.ManifestId,"The receipt inventory differs from its manifest identity.");
+            Bundle.ValidateManifest(inventory);
+        }
+        Require(!pin.Requested.Contains("core") && pin.Requested.SequenceEqual(pin.Requested.Distinct().Order(StringComparer.Ordinal)) &&
+            pin.ResolveModules(pin.Requested).SequenceEqual(pin.Modules),"Invalid requested or resolved modules in the project lock.");
         var tools = pin.ToolIds;
-        var owners = Bundle.Baseline.Files.Where(entry => entry.Module != null && pin.Modules.Contains(entry.Module))
-            .SelectMany(entry => tools.Select(tool => AdapterLayout.Destination(entry.Path!,tool)));
+        var entries = (inventory ?? Bundle.Baseline).Files.Where(entry => entry.Module != null && pin.Modules.Contains(entry.Module)).ToArray();
+        var owners = entries.SelectMany(entry => tools.Select(tool => AdapterLayout.Destination(entry.Path!,tool)));
         if (tools.Contains(CodingTools.ClaudeCode))
         {
             owners = owners.Append(AdapterLayout.Rule);
@@ -117,6 +136,10 @@ internal sealed record Pin(int SchemaVersion, Guid ProjectId, Guid AdoptionId, P
         }
         Require(pin.Files.Keys.ToHashSet(StringComparer.Ordinal).SetEquals(owners) && pin.Files.Values.All(IsHash),
             "The project lock has missing or unrecognised files.");
+        if (inventory != null)
+            foreach (var entry in entries.Where(item => tools.Contains(CodingTools.Codex) ||
+                !item.Path!.StartsWith(AdapterLayout.CodexPrefix,StringComparison.Ordinal)))
+                Require(pin.Files[entry.Path!] == entry.Sha256,$"The project lock differs from the framework at {entry.Path}.");
         if (Bundle.Embedded(pin.FrameworkVersion) is { } embedded)
             Require(Encode(pin.Package).SequenceEqual(Encode(AdapterLayout.For(embedded,pin.Requested,tools).Package)),
                 "The installed lock differs from the bundled version.");

@@ -2,12 +2,12 @@
 
 ## Deploy the Windows application
 
-This guide covers Praxis Manager 1.7.4 with the included framework 1.6.2. The Windows application installs per user and requires the x64 .NET 10 Desktop Runtime.
+This guide covers Praxis Manager 1.8.0 with the included framework 1.6.2. The Windows application installs per user and requires the x64 .NET 10 Desktop Runtime.
 
 ### Distribute and install
 
 - Keep the installer, SHA256SUMS.txt, the Praxis and YamlDotNet notices, and the two PDF guides together. Compare the installer’s SHA-256 with a checksum obtained from the release owner. The local installer is unsigned.
-- Run **PraxisManager-1.7.4-x64.exe** under the Windows account that will use it. The standard installation is under %LOCALAPPDATA%\Programs\Praxis Manager.
+- Run **PraxisManager-1.8.0-x64.exe** under the Windows account that will use it. The standard installation is under %LOCALAPPDATA%\Programs\Praxis Manager.
 - Setup adds a per-user Start menu shortcut. The desktop shortcut is optional. The completion page offers to launch Manager and open the installed user manual.
 
 ### Upgrade, repair, and remove
@@ -33,6 +33,14 @@ For another approved compatible release, keep the full kit folder on a stable lo
 3. Reopen each selected tool to confirm discovery. Rehearse rollback and project uninstall before repeating the same process on the intended projects.
 
 When both tools are selected, the project has two sets of client entry points and one copy of the shared guidance. For an installed project, apply module changes separately from tool changes. Keep the matching release and the adoption history available.
+
+## Maintain a local framework library
+
+Use **Create draft from …** in **Choose bundle** to edit a copy of a verified release. Manager records choices with the draft. **Save as new version** writes the verified release beside the draft and records its path and manifest identity.
+
+Keep both versions available and exchange the complete saved release folder when distributing a new kit. Releases saved this way require Praxis Manager 1.8.0 or a compatible later version.
+
+Preview updates before retiring skills in managed projects. Manager retires unchanged files owned by the earlier release, preserves project-owned companion guidance, and flags local edits for review.
 
 ## Preserve history and handle failures
 

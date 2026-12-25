@@ -324,7 +324,9 @@ public sealed partial class Manager(Bundle kit)
             if (action == Change.Conflict) conflicts.Add(path);
             if (moving && old.ContainsKey(path) &&
                 Digest(current) != Digest(previous!.Images.Single(i => i.Path == path).After)) conflicts.Add(path);
-            if (!moving && action == Change.Retire)
+            // A complete versioned inventory declares what that release owns. Older
+            // fixed-layout releases require their original explicit retirement rule.
+            if (!moving && action == Change.Retire && Kit.Data.SchemaVersion == 1 && pinned?.Package.Inventory == null)
             {
                 var source = path.StartsWith(AdapterLayout.ClaudePrefix,StringComparison.Ordinal)
                     ? AdapterLayout.CodexPrefix + path[AdapterLayout.ClaudePrefix.Length..] : path;
@@ -353,7 +355,8 @@ public sealed partial class Manager(Bundle kit)
         bool moving = pinned != null && !pinned.ToolIds.SequenceEqual(tools);
         CheckReleaseSelection(pinned,previous,adoption,moving || requireMove,downgrade);
         Require(!requireMove || moving,"Already using that integration.");
-        var legacy = pinned == null ? LegacySkills.Find(root) : new();
+        var editable = Kit.Data.SchemaVersion == FrameworkInventory.Version;
+        var legacy = pinned == null && !editable ? LegacySkills.Find(root) : new();
         IEnumerable<string> requested = profile?.Modules ?? options ?? (downgrade ? pinned!.Requested : Defaults(pinned));
         if (profile == null && legacy.Names.Contains("ui-review"))
             requested = requested.Append("ui");
@@ -369,6 +372,11 @@ public sealed partial class Manager(Bundle kit)
         var package = layout.Package;
         Require(!legacy.Names.Contains("ui-review") || package.Modules.Contains("ui"),
             "The project declaration omits UI review. Resolve the legacy UI workflow before adoption.");
+        if (pinned == null && editable)
+        {
+            var replacements = package.Modules.SelectMany(module => Kit.Data.Modules[module].Skills).ToHashSet(StringComparer.Ordinal);
+            legacy = LegacySkills.Find(root,replacements);
+        }
         var next = Pin.Create(package,pinned ?? proposed);
         // A newly selected entry can collide with an alias archived by an
         // earlier release even when there is no file left in the checkout.
@@ -514,7 +522,7 @@ public sealed partial class Manager(Bundle kit)
         if (!recover && ReadProfile(profileBytes) is { } profile)
         {
             profileHash = ProfileIdentity(root,profileBytes,profile);
-            if (to != null && !Bundle.ResolveReceiptModules(profile.Modules).SequenceEqual(to.Modules))
+            if (to != null && !to.ResolveModules(profile.Modules).SequenceEqual(to.Modules))
                 issue = "The previous installation does not match the modules in .agents/framework.json. Reconcile the project declaration before rolling back.";
         }
         bool switching = applied != null && prior != null && !prior.ToolIds.SequenceEqual(applied.ToolIds);

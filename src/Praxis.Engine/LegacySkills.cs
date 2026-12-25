@@ -19,7 +19,7 @@ internal sealed class LegacySkills
     internal SortedDictionary<string,byte[]> Files { get; } = new(StringComparer.Ordinal);
     internal HashSet<string> Names { get; } = new(StringComparer.Ordinal);
 
-    internal static LegacySkills Find(string root)
+    internal static LegacySkills Find(string root,IReadOnlySet<string>? replacements = null)
     {
         var result = new LegacySkills();
         foreach (var location in Roots)
@@ -30,6 +30,12 @@ internal sealed class LegacySkills
         }
         return result;
 
+        string? ReplacementName(byte[] bytes)
+        {
+            var name = LegacyName(bytes);
+            return name != null && (replacements == null || replacements.Contains(name)) ? name : null;
+        }
+
         void Visit(string directory, string? owner, bool inPackage)
         {
             var entry = Path.Combine(directory,"SKILL.md");
@@ -39,7 +45,7 @@ internal sealed class LegacySkills
                 inPackage = !Roots.Contains(Relative(directory),StringComparer.OrdinalIgnoreCase);
                 var relative = Relative(entry);
                 var bytes = Read(root,relative)!;
-                owner = LegacyName(bytes);
+                owner = ReplacementName(bytes);
                 if (owner != null)
                 {
                     Require(inPackage,
@@ -57,7 +63,7 @@ internal sealed class LegacySkills
                 else if (!inPackage && !IsProjectCompanion(relative) && IsFlatEntry(relative))
                 {
                     var bytes = Read(root,relative)!;
-                    if (LegacyName(bytes) is { } name)
+                    if (ReplacementName(bytes) is { } name)
                     {
                         Require(MatchesFlatEntry(relative,name),
                             $"Ambiguous workflow path and declared name. Reconcile {relative} before adoption.");
@@ -89,10 +95,12 @@ internal sealed class LegacySkills
 
     internal static string? Name(byte[] bytes,bool requireDescription = false)
     {
-        var body = FrontMatter(bytes);
-        var name = body == null ? null : ReadYamlName(body,requireDescription);
+        var name = DeclaredName(bytes,requireDescription);
         return name != null && Engineering.Contains(name) ? name : null;
     }
+
+    internal static string? DeclaredName(byte[] bytes,bool requireDescription = false) =>
+        FrontMatter(bytes) is { } body ? ReadYamlName(body,requireDescription) : null;
 
     // Domain Analysis has no legacy predecessor. A local skill with that name
     // must remain project-owned and surface as a conflict on adoption.

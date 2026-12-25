@@ -316,7 +316,7 @@ internal static class IntegrationRoutes
         }
         // A project companion outlives its optional module. Verify all known
         // companions without reserving inactive names in other clients.
-        foreach (string name in LegacySkills.EngineeringNames)
+        foreach (string name in LegacySkills.EngineeringNames.Union(names,StringComparer.OrdinalIgnoreCase))
         {
             var local = $".agents/skills/{name}/references/project-guidance.md";
             if (Observe(local) is { } content) CheckProjectControl(local,content);
@@ -355,7 +355,7 @@ internal static class IntegrationRoutes
             }
             var identity = Path.GetFileName(path).Equals("SKILL.md",StringComparison.OrdinalIgnoreCase)
                 ? Path.GetFileName(Path.GetDirectoryName(path)!) : Path.GetFileNameWithoutExtension(path);
-            var declared = LegacySkills.Name(bytes);
+            var declared = LegacySkills.DeclaredName(bytes);
             Require(!AdapterLayout.IsGenerated(bytes) && !names.Contains(identity) &&
                 (declared == null || !names.Contains(declared)),
                 $"Resolve the competing skill or command at {path}.");

@@ -564,6 +564,7 @@ public sealed class DesktopTests
                 Assert.True(File.Exists(Path.Combine(project,".agents/framework.lock.json")));
                 VerifyBatchAndFailedRefresh(lab,manager);
                 VerifyModuleScanWarnings(lab);
+                VerifyFrameworkDraftWorkflow(lab);
                 app.Shutdown();
             }
             catch(Exception e) { error=e; }
@@ -686,6 +687,55 @@ public sealed class DesktopTests
         Assert.Equal(Visibility.Collapsed,window.ErrorsButton.Visibility);
         Assert.True(window.ConfirmClose(() => false));
         window.Close();
+    }
+
+    private static void VerifyFrameworkDraftWorkflow(string lab)
+    {
+        var library = Directory.CreateDirectory(Path.Combine(lab,"Framework library")).FullName;
+        var preferences = new WorkspaceStore(Path.Combine(lab,"Framework preferences"));
+        var manager = new MainWindow(preferences,() => [CodingTools.Codex]);
+        Await(manager.StartAsync());
+        var create = manager.CreateFrameworkDraftAsync(library);
+        Await(create);
+        var draft = Assert.IsType<FrameworkDraft>(create.GetAwaiter().GetResult());
+        Assert.Equal(Path.Combine(library,"1.6.2-draft"),draft.Folder);
+        Assert.Equal([draft.Folder],preferences.Load().FrameworkDrafts);
+        Directory.Delete(Path.Combine(draft.Folder,"skills","code-review"),true);
+        InstallerTests.WriteDraftSkill(draft.Folder,"release-sanity");
+        var dialog = new FrameworkDraftWindow(FrameworkDraft.Open(draft.Folder));
+        Await(dialog.ReadAsync());
+        Assert.False(dialog.Save.IsEnabled);
+        Await(dialog.ReviewAsync());
+        Assert.True(dialog.Save.IsEnabled,dialog.Status.Text);
+        Assert.Contains("Add   skills/release-sanity/SKILL.md",dialog.Changes.Items.Cast<string>());
+        Assert.Contains("Retire   skills/code-review/SKILL.md",dialog.Changes.Items.Cast<string>());
+        var newSkill = Assert.Single(dialog.Skills.Items.Cast<object>(),row =>
+            Equals(System.ComponentModel.TypeDescriptor.GetProperties(row)["Name"]!.GetValue(row),"release-sanity"));
+        System.ComponentModel.TypeDescriptor.GetProperties(newSkill)["Module"]!.SetValue(newSkill,"ui");
+        Assert.False(dialog.Save.IsEnabled);
+        dialog.Close();
+        dialog = new FrameworkDraftWindow(FrameworkDraft.Open(draft.Folder));
+        Await(dialog.ReadAsync());
+        Await(dialog.ReviewAsync());
+        Assert.Contains(new DraftSkill("release-sanity","ui"),dialog.Reviewed!.Skills);
+        dialog.VersionInput.Text = "1.6.4";
+        Assert.False(dialog.Save.IsEnabled);
+        dialog.VersionInput.Text = "1.6.3";
+        Await(dialog.ReviewAsync());
+        Render(dialog,760,635,"framework-draft");
+        Await(manager.SaveFrameworkVersionAsync(dialog.Reviewed!));
+        Assert.Contains("Framework 1.6.3 is ready",manager.Notice.Text);
+        Assert.Equal(Bundle.BuiltIn.Version,manager.Release.Text);
+        var restarted = new MainWindow(preferences,() => [CodingTools.Codex]);
+        Await(restarted.StartAsync());
+        var registered = Assert.Single(preferences.Load().Kits);
+        Assert.Equal("1.6.3",registered.Version);
+        Await(restarted.SelectKitAsync(registered));
+        Assert.Equal("1.6.3",restarted.Release.Text);
+        Assert.Empty(restarted.Rows.Items);
+        dialog.Close();
+        manager.Close();
+        restarted.Close();
     }
 
     private static void Await(Task task)

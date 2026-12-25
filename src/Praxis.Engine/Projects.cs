@@ -24,10 +24,17 @@ public static class Projects
     internal static bool IsProtectedReleasePath(string path)
     {
         for (var folder = new DirectoryInfo(path); folder.Parent is { } parent; folder = parent)
+        {
+            if (folder.Name.StartsWith(".praxis-framework-stage-",StringComparison.OrdinalIgnoreCase) ||
+                File.Exists(Path.Combine(folder.FullName,FrameworkInventory.DraftMarker)) ||
+                File.Exists(Path.Combine(folder.FullName,"manifest.json")) && File.Exists(Path.Combine(folder.FullName,"catalog.json")) &&
+                File.Exists(Path.Combine(folder.FullName,"guidance","start.md")))
+                return true;
             if (ReleaseFolders.Contains(folder.Name) &&
                 File.Exists(Path.Combine(parent.FullName,"Praxis.slnx")) &&
                 File.Exists(Path.Combine(parent.FullName,"src","Praxis.Engine","Praxis.Engine.csproj")))
                 return true;
+        }
         return false;
     }
 

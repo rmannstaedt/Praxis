@@ -539,6 +539,11 @@ public partial class MainWindow : Window
                 () => SelectKitAsync(known),$"{known.Manifest}\nSHA-256  {known.Digest}");
         menu.Items.Add(new Separator());
         Action("Import local release…",ImportKitAsync);
+        Action($"Create draft from {manager.Kit.Version}…",CreateDraftClickAsync,
+            "Copy the selected release into an editable framework draft.");
+        Action("Open framework draft…",OpenDraftClickAsync,"Continue editing a draft from its folder.");
+        foreach (var draft in settings.FrameworkDrafts)
+            Action($"Resume {Path.GetFileName(draft)}…",() => ResumeDraftAsync(draft),draft);
         if (settings.Kits.Length != 0)
         {
             menu.Items.Add(new Separator());

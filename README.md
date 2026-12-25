@@ -4,7 +4,7 @@ Praxis Manager is a Windows application for installing and maintaining engineeri
 
 ## Install
 
-On Windows x64 with the .NET 10 Desktop Runtime, run **PraxisManager-1.7.4-x64.exe** in `releases/1.7.4/`. Setup installs for the current Windows user and offers a desktop shortcut. You can launch Manager or open the user manual when setup finishes. Find both PDF guides under **Settings** in Manager. See the [Manager guide](docs/Manager.md).
+On Windows x64 with the .NET 10 Desktop Runtime, run **PraxisManager-1.8.0-x64.exe** in `releases/1.8.0/`. Setup installs for the current Windows user and offers a desktop shortcut. You can launch Manager or open the user manual when setup finishes. Find both PDF guides under **Settings** in Manager. See the [Manager guide](docs/Manager.md).
 
 ## Develop
 

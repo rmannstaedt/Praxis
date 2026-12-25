@@ -20,6 +20,8 @@ public sealed class Bundle
     public string Id { get; }
     public string[] Options => Data.Modules.Keys.Where(m => m != "core").Order(StringComparer.Ordinal).ToArray();
     internal Manifest Data { get; }
+    internal byte[] ManifestBytes { get; }
+    internal Dictionary<string,byte[]> Sources { get; } = new(StringComparer.Ordinal);
     internal Dictionary<string, byte[]> Files { get; } = new(StringComparer.Ordinal);
     internal static readonly Contracts Supported = Contracts.Current;
 
@@ -57,29 +59,33 @@ public sealed class Bundle
         version == DefaultVersion ? BuiltIn :
         version == Baseline.FrameworkVersion ? Original.Value : null;
 
-    private Bundle(string? source,string resourcePrefix = "")
+    private Bundle(string? source,string resourcePrefix = "") : this(source,SourceReader(source,resourcePrefix)) { }
+
+    private static Func<string,byte[]> SourceReader(string? source,string resourcePrefix)
+    {
+        if (source == null) return name => Resource(resourcePrefix + name);
+        Require(Path.GetFileName(source) == "manifest.json", "Choose the kit's manifest.json.");
+        var folder = Root(Path.GetDirectoryName(source)!);
+        return name => Read(folder,name) ?? throw new InvalidDataException($"Missing kit file {name}.");
+    }
+
+    private Bundle(string? source,Func<string,byte[]> load)
     {
         Source = source;
-        var folder = source == null ? null : Root(Path.GetDirectoryName(source)!);
-        if (source != null) Require(Path.GetFileName(source) == "manifest.json", "Choose the kit's manifest.json.");
-        byte[] Load(string name) => folder == null ? Resource(resourcePrefix + name) :
-            Read(folder, name) ?? throw new InvalidDataException($"Missing kit file {name}.");
-        var bytes = Load("manifest.json");
-        Data = Decode<Manifest>(bytes);
-        Id = Hash(bytes);
-        Require(Data.SchemaVersion == 1 && Data.Contracts == Supported &&
-                SupportedVersion(Version), "Unsupported release or contract version.");
-        Require(Data.Retired.Distinct().Count() == Data.Retired.Length &&
-                Data.Retired.All(p => Owners.TryGetValue(p, out var item) && item.Module != "core"),
-                "Invalid retirement or attempted retirement of a core file.");
-        var layout = Baseline;
-        var expected = layout.Files.Where(e => e.Path == null || !Data.Retired.Contains(e.Path))
-            .ToDictionary(e => e.Source);
+        ManifestBytes = load("manifest.json");
+        Data = Decode<Manifest>(ManifestBytes);
+        Id = Hash(ManifestBytes);
+        ValidateManifest(Data);
+        if (Data.SchemaVersion == FrameworkInventory.Version)
+        {
+            Require(ManifestBytes.AsSpan().SequenceEqual(FrameworkInventory.EncodeDocument(Data)),"Expected a canonical framework manifest.");
+            if (source != null)
+                Require(FrameworkInventory.FilesAt(Path.GetDirectoryName(source)!).ToHashSet(StringComparer.Ordinal)
+                    .SetEquals(Data.Files.Select(file => file.Source).Append("manifest.json")),"Unexpected or missing framework files.");
+        }
         foreach (var entry in Data.Files)
         {
-            if (!expected.Remove(entry.Source, out var spec) || entry.Path != spec.Path || entry.Module != spec.Module)
-                throw new InvalidDataException($"Unknown or duplicate ownership in {entry.Source}.");
-            var content = Load(entry.Source);
+            var content = load(entry.Source);
             Require(Hash(content) == entry.Sha256, $"Content differs from the manifest in {entry.Source}.");
             // The kit builder requires canonical UTF-8 for every source. A valid
             // digest alone cannot establish that the referenced guidance is readable.
@@ -92,28 +98,51 @@ public sealed class Bundle
                 Files.Add(entry.Path, content);
             }
             else if (entry.Source == "catalog.json")
-                ValidateCatalogue(layout,content);
+                ValidateCatalogue(content);
+            Sources.Add(entry.Source,content);
         }
-        Require(expected.Count == 0, "Incomplete kit. A missing file needs an explicit retirement.");
         if (EmbeddedId(Version) is { } embedded)
             Require(Id == embedded, "The bundled version has a different identity.");
     }
 
-    private void ValidateCatalogue(Manifest layout,byte[] content)
+    internal static Bundle Assemble(Manifest manifest,IReadOnlyDictionary<string,byte[]> files) =>
+        new(null,name => name == "manifest.json" ? FrameworkInventory.EncodeDocument(manifest) : files[name]);
+
+    internal static void ValidateManifest(Manifest manifest)
     {
-        var catalog = Decode<Catalog>(content);
-        Require(catalog.SchemaVersion == 1 && catalog.Contracts == Supported && catalog.FrameworkVersion == Version &&
-            Encode(catalog.Modules).SequenceEqual(Encode(Data.Modules)), "The module catalogue and manifest disagree.");
-        foreach (var pair in layout.Modules)
+        Require(manifest.SchemaVersion is 1 or FrameworkInventory.Version && manifest.Contracts == Supported &&
+            SupportedVersion(manifest.FrameworkVersion),"Unsupported release or contract version.");
+        if (manifest.SchemaVersion == FrameworkInventory.Version)
         {
-            var owned = layout.Files.Where(e => e.Module == pair.Key).ToArray();
-            var removed = owned.Count(e => Data.Retired.Contains(e.Path!));
-            Require(removed == owned.Length ? !Data.Modules.ContainsKey(pair.Key) :
-                removed == 0 && Data.Modules.TryGetValue(pair.Key, out var def) && Encode(def).SequenceEqual(Encode(pair.Value)),
+            FrameworkInventory.Validate(manifest);
+            return;
+        }
+        Require(manifest.Retired.Distinct().Count() == manifest.Retired.Length &&
+                manifest.Retired.All(path => Owners.TryGetValue(path,out var item) && item.Module != "core"),
+                "Invalid retirement or attempted retirement of a core file.");
+        var expected = Baseline.Files.Where(entry => entry.Path == null || !manifest.Retired.Contains(entry.Path))
+            .ToDictionary(entry => entry.Source,StringComparer.Ordinal);
+        foreach (var entry in manifest.Files)
+            Require(expected.Remove(entry.Source,out var spec) && entry.Path == spec.Path && entry.Module == spec.Module,
+                $"Unknown or duplicate ownership in {entry.Source}.");
+        Require(expected.Count == 0,"Incomplete kit. A missing file needs an explicit retirement.");
+        foreach (var pair in Baseline.Modules)
+        {
+            var owned = Baseline.Files.Where(e => e.Module == pair.Key).ToArray();
+            var removed = owned.Count(e => manifest.Retired.Contains(e.Path!));
+            Require(removed == owned.Length ? !manifest.Modules.ContainsKey(pair.Key) :
+                removed == 0 && manifest.Modules.TryGetValue(pair.Key,out var def) && Encode(def).SequenceEqual(Encode(pair.Value)),
                 $"Incomplete or incompatible module {pair.Key}.");
         }
-        Require(Data.Modules.Keys.All(layout.Modules.ContainsKey), "Unknown technology module.");
-        ResolveModules(Data.Modules.Keys);
+        Require(manifest.Modules.Keys.All(Baseline.Modules.ContainsKey),"Unknown technology module.");
+        ResolveModules(manifest.Modules,manifest.Modules.Keys);
+    }
+
+    private void ValidateCatalogue(byte[] content)
+    {
+        var catalog = Decode<Catalog>(content);
+        Require(catalog.SchemaVersion == Data.SchemaVersion && catalog.Contracts == Supported && catalog.FrameworkVersion == Version &&
+            Encode(catalog.Modules).SequenceEqual(Encode(Data.Modules)), "The module catalogue and manifest disagree.");
     }
 
     private static void ValidateManagedContent(string source,string path,byte[] content,string text)
@@ -121,9 +150,9 @@ public sealed class Bundle
         if (path.EndsWith("/SKILL.md",StringComparison.Ordinal))
         {
             var name = path.Split('/')[2];
-            Require(LegacySkills.Name(content,requireDescription:true) == name,$"The declared skill name does not match {path}.");
+            Require(LegacySkills.DeclaredName(content,requireDescription:true) == name,$"The declared skill name does not match {path}.");
             Require(text.StartsWith($"---\nname: {name}\ndescription: ",StringComparison.Ordinal) &&
-                Regex.IsMatch(text,@"\A---\nname: [a-z-]+\ndescription: [^\s\n][^\n]*\n---\n",RegexOptions.NonBacktracking) &&
+                Regex.IsMatch(text,@"\A---\nname: [a-z][a-z0-9-]*\ndescription: [^\s\n][^\n]*\n---\n",RegexOptions.NonBacktracking) &&
                 Regex.IsMatch(text,@"\]\(\.\./\.\./framework/start\.md(?:#[^)]*)?\)",RegexOptions.NonBacktracking) &&
                 Regex.IsMatch(text,@"(?:^|[\s`(])references/project-guidance\.md(?:$|[\s`)]|\.(?:\s|$))",RegexOptions.NonBacktracking),
                 $"Incomplete skill header or project guidance in {path}.");
@@ -165,10 +194,7 @@ public sealed class Bundle
 
     public string[] ResolveModules(IEnumerable<string> modules) => ResolveModules(Data.Modules,modules);
 
-    internal static string[] ResolveReceiptModules(IEnumerable<string> modules) =>
-        ResolveModules(Baseline.Modules,modules);
-
-    private static string[] ResolveModules(Dictionary<string,Module> catalogue,IEnumerable<string> modules)
+    internal static string[] ResolveModules(Dictionary<string,Module> catalogue,IEnumerable<string> modules)
     {
         var result = new SortedSet<string>(StringComparer.Ordinal);
         void Add(string name)
