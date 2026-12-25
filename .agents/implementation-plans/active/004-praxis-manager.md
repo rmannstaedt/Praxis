@@ -479,3 +479,22 @@ Independent Focused review approved the 196 inputs recorded by EB4E2090462B61163
 The refreshed installer is releases/1.7.3/PraxisManager-1.7.3-x64.exe, SHA-256 A33170F959F5BC06EA7D1D8FBF7FD008769C21F2BA510979D8328EE31121A90A. All five listed file checksums were verified. The previous installer set is preserved intact in Manager 1.7.3 license correction in the workstation recovery archive.
 
 **Next.** Ruben can use the refreshed setup for the normal installation or to replace an earlier 1.7.3 installation. Windows registration and user acceptance remain open.
+
+### Architecture-review corrections
+
+Ruben authorised all six corrections after the Full architecture review of e5afe97. The stale version assertion and the writer's conflict check were addressed first.
+
+| Finding | Disposition and direct evidence |
+| --- | --- |
+| AR-01 | File decisions are immutable. The writer confirms readiness and identity from a fresh preview under reservation before publishing. The blocked-preview test verifies that project bytes are preserved. |
+| AR-02 | The 1.6.2 compatibility baseline is independent of the bundled default. Packaging checks its approved index identity and embedded bytes. A disposable Manager with bundled 1.6.3 inventoried and upgraded a 1.6.2 receipt, then restored the exact original receipt and files. A changed compatibility manifest was refused. |
+| AR-03 | The release test reads the declared version. Engine, Manager, the offscreen window and the generated Win32 manifest agree on 1.7.3. |
+| AR-04 | Installer sets are staged and verified before publication. A normal build refuses to replace a different set at the same version. Explicit replacement retains the previous checksum-matched set. Both success and refusal cleaned their private staging folders in the isolated package test. |
+| AR-05 | History slots and journal files receive a private access check. Publication verifies native identity and bytes on the handle used to apply the project file's permissions. Tests cover destination inheritance, restored ACLs, mismatched file identity and long stage paths. Newly written format 3 history carries access metadata. Format 2 remains readable and mixed rollback passed. Restored legacy originals without recorded access stay private. |
+| AR-06 | Inventory observes cancellation while reading checkout and history state, and reuses the checkout identity within a scan. Module detection streams the candidate list and preserves manifest precedence and full eligible-file coverage. |
+
+Independent Focused review approved all six corrections on the exact proposal 5D4EC485272B3778509D9972E721BD79B30C19C45AC912D6D69A728C3E977254, with 199 source inputs. The prior review findings about staging cleanup, destination permissions, file identity, and long paths were closed on this proposal. Earlier diagnostic runs exposed the effect of running discovery fixtures from a hidden temp root. The final suite used ordinary disposable roots on C: and D:.
+
+The clean Release build retained nine advisory complexity warnings and zero errors. All 456 distinct Release tests passed with zero skipped. Framework 1.6.2 and the development receipt verified. The exact newer-kit round trip and the isolated Windows file lifecycle passed. The isolated production-shaped installer at SHA-256 783229E5F9F1586363019314F92CD57CB564FF42F47764EE729DC0F05E974BC3 was built and its replacement behavior checked in the recovery archive. The evidence folder is Architecture corrections e5afe97.
+
+**Next.** The corrections are ready for a separate release decision. A Manager that supports history format 3 is required to recover or roll back newly recorded format 3 operations. Windows registration and live acceptance remain separate checks.

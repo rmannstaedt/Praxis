@@ -1,6 +1,6 @@
 # Installation contract
 
-Manager 1.6.2 embeds the [1.6.2 manifest](../../kits/1.6.2/manifest.json) and checks each file against the corresponding SHA-256. A changed kit under the included version, an unknown destination, an incomplete module, a missing skill or an incompatible contract is refused. The published kit inventory is the authority for permissible file ownership. Project and framework are independently identified.
+Manager embeds its default kit and retains the [1.6.2 compatibility baseline](../../kits/1.6.2/manifest.json) for receipt and history validation. When the default advances, Manager can still read 1.6.2 receipts and verify their exact package. Each kit file is checked against the manifest SHA-256. A changed kit under an embedded version, an unknown destination, an incomplete module, a missing skill or an incompatible contract is refused. The compatible kit inventory defines permissible file ownership. Project and framework are independently identified.
 
 ## Project content
 
@@ -31,6 +31,8 @@ A fresh project without a declaration can use Manager's module selector. See the
 
 ## Application and recovery
 
-A read-only preview binds the incoming release, the observed checkout, the project declaration and guide, the client routes, and the proposed bytes. The engine rechecks before and after the writer reservation. Changed inputs invalidate the preview. It stages a private journal on the same volume outside the checkout, checks each destination, publishes the project lock last and validates the result. A new copy of the checkout can use its files independently. Reversal of displaced files requires the matching local history.
+A read-only preview binds the incoming release, the observed checkout, the project declaration and guide, the client routes, and the proposed bytes. The engine verifies both the identity and readiness of a fresh preview under the writer reservation. Changed inputs invalidate the preview. It verifies private permissions before staging a journal on the same volume outside the checkout, checks each destination, publishes the project lock last and validates the result. A new copy of the checkout can use its files independently. Reversal of displaced files requires the matching local history.
 
 Recovery validates each before and after image. Unexplained changes block automatic repair. Inspect the reported location before retrying. Keep the project's private transaction records separate from disposable build artifacts and release packages.
+
+History format 3 records project file access rules. Manager continues to read format 2 histories and can follow a chain containing either format. Use a Manager that supports format 3 to recover or roll back an operation recorded in that format.

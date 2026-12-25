@@ -61,6 +61,9 @@ switch (args)
         var included = Bundle.BuiltIn;
         var archive = Bundle.Open(Path.Combine(root,"kits",selectedVersion,"manifest.json"));
         Require(included.Version == selectedVersion && included.Id == archive.Id,"Embedded release differs from the archive.");
+        var compatibility = Bundle.Embedded(Bundle.Baseline.FrameworkVersion)!;
+        var olderArchive = Bundle.Open(Path.Combine(root,"kits",compatibility.Version,"manifest.json"));
+        Require(compatibility.Id == olderArchive.Id,"Embedded compatibility kit differs from the archive.");
         foreach (var id in new[] {"codex","claude-code"})
         foreach (var choices in new[] { Array.Empty<string>(),included.Options })
             _ = AdapterLayout.For(included,choices,id);

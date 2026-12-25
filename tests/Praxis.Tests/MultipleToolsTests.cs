@@ -69,6 +69,7 @@ public sealed partial class InstallerTests
     {
         var path = Project();
         Write(path,"App.csproj","<Project><PropertyGroup><UseWPF>true</UseWPF></PropertyGroup><ItemGroup><PackageReference Include=\"Microsoft.Data.Sqlite\" /></ItemGroup></Project>");
+        Write(path,"Earlier.cs","using Microsoft.Data.Sqlite;");
         Write(path,"Storage/Save.cs","File.Replace(staged, destination, backup);");
         Write(path,"obj/Generated.cs","WebApplication.CreateBuilder(args);");
         Write(path,"Other/.git","gitdir: C:\\separate-git");
@@ -77,6 +78,7 @@ public sealed partial class InstallerTests
         var found = ModuleDetection.Inspect(path,TestContext.Current.CancellationToken);
         Assert.Equal(["dotnet","durable-files","sqlite","wpf"],found.Select(item => item.Module));
         Assert.Contains(found,item => item is { Module: "durable-files", Path: "Storage/Save.cs" });
+        Assert.Contains(found,item => item is { Module: "sqlite", Path: "App.csproj" });
         var modules = Bundle.BuiltIn.ResolveModules(found.Select(item => item.Module));
         Assert.Contains("ui",modules);
         Assert.Contains("database",modules);

@@ -1,6 +1,8 @@
 using Praxis.Engine;
 using Praxis.Desktop;
 using System.IO;
+using System.Security.AccessControl;
+using System.Security.Principal;
 using System.Text.RegularExpressions;
 using Xunit;
 using static Praxis.Engine.Storage;
@@ -14,6 +16,90 @@ public sealed partial class InstallerTests
     static Journal JournalAt(string path) => Decode<Envelope>(File.ReadAllBytes(path)).Transaction;
     static void SaveJournal(string path,Journal journal) =>
         File.WriteAllBytes(path,Encode(new Envelope(Hash(Encode(journal)),journal)));
+
+    [Fact]
+    public void HistoryRejectsSharedAccessBeforeStoringProjectOriginals()
+    {
+        var path = Project(Path.Combine(new string('p',86),"ACL fixture"));
+        Write(path,Runner,LegacyEntry("plan-runner"));
+        var world = new SecurityIdentifier(WellKnownSidType.WorldSid,null);
+        var project = new DirectoryInfo(path);
+        var sharedProject = project.GetAccessControl();
+        sharedProject.AddAccessRule(new FileSystemAccessRule(world,FileSystemRights.ReadAndExecute,
+            InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit,PropagationFlags.None,AccessControlType.Allow));
+        project.SetAccessControl(sharedProject);
+        var originalSkill = new FileInfo(Resolve(path,Runner));
+        using var identity = WindowsIdentity.GetCurrent();
+        var originalAccess = new FileSecurity();
+        originalAccess.SetAccessRuleProtection(true,false);
+        originalAccess.AddAccessRule(new FileSystemAccessRule(identity.User!,FileSystemRights.FullControl,AccessControlType.Allow));
+        originalSkill.SetAccessControl(originalAccess);
+        var recordedAccess = ProjectFileAccess.Read(originalSkill.FullName);
+        var preview = manager.Plan(path);
+        var before = Snapshot(path);
+        var shared = Directory.CreateDirectory(preview.HistoryLocation);
+        var access = shared.GetAccessControl();
+        access.AddAccessRule(new FileSystemAccessRule(world,FileSystemRights.ReadAndExecute,
+            InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit,PropagationFlags.None,AccessControlType.Allow));
+        shared.SetAccessControl(access);
+
+        var error = Assert.Throws<InvalidDataException>(() => manager.Apply(preview,TestContext.Current.CancellationToken));
+        Assert.Contains("Restrict Windows permissions",error.Message);
+        Assert.Empty(shared.EnumerateFileSystemInfos());
+        Assert.Equal(before,Snapshot(path));
+
+        shared.Delete();
+        manager.Apply(manager.Plan(path),TestContext.Current.CancellationToken);
+        Assert.True(new DirectoryInfo(preview.HistoryLocation).GetAccessControl().AreAccessRulesProtected);
+        Assert.DoesNotContain(new FileInfo(JournalPath(path)).GetAccessControl()
+            .GetAccessRules(true,true,typeof(SecurityIdentifier)).OfType<FileSystemAccessRule>(),
+            rule => rule.IdentityReference == world);
+        Assert.Contains(new FileInfo(Resolve(path,LockPath)).GetAccessControl()
+            .GetAccessRules(true,true,typeof(SecurityIdentifier)).OfType<FileSystemAccessRule>(),
+            rule => rule.IdentityReference == world && rule.IsInherited);
+        Assert.Equal(recordedAccess,ProjectFileAccess.Read(originalSkill.FullName));
+        ProjectFileAccess.Apply(originalSkill.FullName,null,Checkout.PayloadFileKey(originalSkill.FullName),
+            File.ReadAllBytes(originalSkill.FullName));
+        var liveAccess = ProjectFileAccess.Read(originalSkill.FullName);
+        Assert.Throws<InvalidDataException>(() => ProjectFileAccess.Apply(originalSkill.FullName,recordedAccess,
+            Checkout.PayloadFileKey(Resolve(path,LockPath)),File.ReadAllBytes(originalSkill.FullName)));
+        Assert.Equal(liveAccess,ProjectFileAccess.Read(originalSkill.FullName));
+        manager.Apply(manager.Uninstall(path),TestContext.Current.CancellationToken);
+        Assert.Equal(before,Snapshot(path));
+        Assert.Equal(recordedAccess,ProjectFileAccess.Read(originalSkill.FullName));
+    }
+
+    [Fact]
+    public void RollbackFollowsVersionTwoHistoryFromAFormatThreeOperation()
+    {
+        var path = Project();
+        Write(path,Runner,LegacyEntry("plan-runner"));
+        var original = Snapshot(path);
+        var cancellation = TestContext.Current.CancellationToken;
+        manager.Apply(manager.Plan(path),cancellation);
+        var installed = Snapshot(path);
+        var adoption = JournalAt(JournalPath(path));
+        SaveJournal(JournalPath(path),adoption with { SchemaVersion = 2,
+            Images = adoption.Images.Select(image => image with { BeforeAccess = null, RestoreAccess = null }).ToArray() });
+        manager.Apply(manager.Plan(path,["wpf"]),cancellation);
+        Assert.Equal(3,JournalAt(JournalPath(path)).SchemaVersion);
+        manager.Apply(manager.Undo(path),cancellation);
+        Assert.Equal(installed,Snapshot(path));
+        manager.Apply(manager.Undo(path),cancellation);
+        Assert.Equal(original,Snapshot(path));
+    }
+
+    [Fact]
+    public void CancelledInventoryPropagatesCancellationWithoutChangingReceiptOrHistory()
+    {
+        var path = Project();
+        manager.Apply(manager.Plan(path),TestContext.Current.CancellationToken);
+        var before = Snapshot(path);
+        var history = Snapshot(Manager.History(path));
+        Assert.Throws<OperationCanceledException>(() => manager.InspectForScan(path,new CancellationToken(true)));
+        Assert.Equal(before,Snapshot(path));
+        Assert.Equal(history,Snapshot(Manager.History(path)));
+    }
 
     [Fact]
     public void UnknownContractsAreRefusedBeforePayloadOrProjectAccess()

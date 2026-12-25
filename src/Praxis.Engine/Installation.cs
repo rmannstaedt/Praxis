@@ -105,7 +105,7 @@ internal sealed record Pin(int SchemaVersion, Guid ProjectId, Guid AdoptionId, P
             pin.Package.Contracts == Bundle.Supported && Bundle.SupportedVersion(pin.FrameworkVersion) &&
             IsHash(pin.ManifestId) && !pin.Requested.Contains("core") &&
             pin.Requested.SequenceEqual(pin.Requested.Distinct().Order(StringComparer.Ordinal)) &&
-            Bundle.BuiltIn.ResolveModules(pin.Requested).SequenceEqual(pin.Modules),"Unsupported version or module lock.");
+            Bundle.ResolveReceiptModules(pin.Requested).SequenceEqual(pin.Modules),"Unsupported version or module lock.");
         pin.Package.ValidateActivation();
         var tools = pin.ToolIds;
         var owners = Bundle.Baseline.Files.Where(entry => entry.Module != null && pin.Modules.Contains(entry.Module))
@@ -117,8 +117,8 @@ internal sealed record Pin(int SchemaVersion, Guid ProjectId, Guid AdoptionId, P
         }
         Require(pin.Files.Keys.ToHashSet(StringComparer.Ordinal).SetEquals(owners) && pin.Files.Values.All(IsHash),
             "The project lock has missing or unrecognised files.");
-        if (pin.FrameworkVersion == Bundle.BuiltIn.Version)
-            Require(Encode(pin.Package).SequenceEqual(Encode(AdapterLayout.For(Bundle.BuiltIn,pin.Requested,tools).Package)),
+        if (Bundle.Embedded(pin.FrameworkVersion) is { } embedded)
+            Require(Encode(pin.Package).SequenceEqual(Encode(AdapterLayout.For(embedded,pin.Requested,tools).Package)),
                 "The installed lock differs from the bundled version.");
         return pin;
     }

@@ -334,7 +334,7 @@ public sealed partial class InstallerTests : IDisposable
         if (rollback) manager.Apply(manager.Plan(folder), TestContext.Current.CancellationToken);
         var original = Snapshot(folder);
         var plan = rollback ? manager.Undo(folder) : manager.Plan(folder);
-        int index = Array.FindIndex(plan.Changes,c => c.Path == retired);
+        int index = Array.FindIndex(plan.Changes.ToArray(),c => c.Path == retired);
         Assert.True(index >= 0);
         Assert.Throws<InterruptedWrite>(() => manager.Execute(plan, (phase,i) =>
         {
@@ -379,6 +379,8 @@ public sealed partial class InstallerTests : IDisposable
         var before = Snapshot(folder);
         var blocked = manager.Plan(folder);
         Assert.Contains(blocked.Changes,c => c.Path == License && c.Kind == Change.Conflict);
+        Assert.True(((IList<FileChange>)blocked.Changes).IsReadOnly);
+        Assert.False(blocked.CanApply);
         Assert.Throws<InvalidDataException>(() => manager.Apply(blocked, TestContext.Current.CancellationToken));
         Assert.Equal(before,Snapshot(folder));
     }
@@ -402,7 +404,8 @@ public sealed partial class InstallerTests : IDisposable
     public void IncludedReleaseMatchesVerifiedKitAndPilotRules()
     {
         Assert.Equal("1.6.2",manager.Kit.Version);
-        Assert.Equal(new Version(1,8,0,0),typeof(Bundle).Assembly.GetName().Version);
+        Assert.Equal(Repository.ManagerVersion,typeof(Bundle).Assembly.GetName().Version);
+        Assert.Equal(Repository.ManagerVersion,typeof(MainWindow).Assembly.GetName().Version);
         Assert.Equal("CDB7F0B9BC0B2D3136039EFA21C63BFA43A57C20A91E789E37AE2FF177D88FF5",manager.Kit.Id);
         Assert.Equal(24,manager.Kit.Files.Count);
         using var json = JsonDocument.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory,"Cases.json")));
@@ -467,7 +470,7 @@ public sealed partial class InstallerTests : IDisposable
         manager.Apply(manager.Plan(folder), TestContext.Current.CancellationToken);
         var next = new Manager(Bundle.Open(NextKit()));
         var update = next.Plan(folder);
-        var entry = Array.FindIndex(update.Changes,change => change.Path == Policy);
+        var entry = Array.FindIndex(update.Changes.ToArray(),change => change.Path == Policy);
         Assert.True(entry > 0);
         Assert.Throws<InterruptedWrite>(() => next.Execute(update, (phase,i) =>
         {

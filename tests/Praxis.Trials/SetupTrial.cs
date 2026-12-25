@@ -72,7 +72,7 @@ internal sealed class SetupTrial(string root,string lab,bool launch)
         if (guides) payloadFiles = [..payloadFiles,"Praxis-User-Manual.pdf","Praxis-Administrators-Guide.pdf"];
         foreach (var name in payloadFiles)
         {
-            var payload = Path.Combine(root,"artifacts","build",version,"app",name);
+            var payload = Path.Combine(root,"artifacts",guides ? "trials" : "build",version,"app",name);
             Require(Hash(File.ReadAllBytes(payload)) == Hash(File.ReadAllBytes(Path.Combine(App,name))),name);
         }
         Require(FileVersionInfo.GetVersionInfo(exe).FileVersion?.Trim() == version+".0","Application version mismatch.");

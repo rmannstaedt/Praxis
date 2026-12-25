@@ -46,12 +46,12 @@ public sealed class DesktopTests
                 var store = new WorkspaceStore(Path.Combine(lab,"Settings"));
                 var initial = Open(store);
                 Await(initial.StartAsync());
-                Assert.Equal("v1.7.3",initial.Edition.Text);
+                Assert.Equal($"v{Repository.ManagerVersion.ToString(3)}",initial.Edition.Text);
                 Assert.Equal("1.6.2",initial.Release.Text);
                 Assert.Equal(new[] {"_Coding tools…","_About","_User manual","Administrator's _guide"},
                     initial.SettingsButton.ContextMenu.Items.OfType<MenuItem>().Select(item => (string)item.Header));
                 var about = new AboutWindow();
-                Assert.Contains("Version 1.7.3",about.Versions.Text);
+                Assert.Contains($"Version {Repository.ManagerVersion.ToString(3)}",about.Versions.Text);
                 Assert.Contains("Included framework 1.6.2",about.Versions.Text);
                 Assert.Equal("View license",Assert.IsType<Run>(Assert.Single(about.ViewLicense.Inlines)).Text);
                 var licenses = new LicenseWindow();

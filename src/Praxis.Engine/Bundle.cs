@@ -1,3 +1,4 @@
+using System.Reflection;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using static Praxis.Engine.Storage;
@@ -9,7 +10,9 @@ internal record Profile(int SchemaVersion, string[] Modules, string Verification
 
 public sealed class Bundle
 {
+    private const string Compatibility = "compatibility/";
     private static readonly Lazy<Bundle> Default = new(() => new Bundle(null));
+    private static readonly Lazy<Bundle> Original = new(() => new Bundle(null,Compatibility));
     public static Bundle BuiltIn => Default.Value;
     public static Bundle Open(string manifestPath) => new(Path.GetFullPath(manifestPath));
     public string? Source { get; }
@@ -31,8 +34,14 @@ public sealed class Bundle
         return Normalize(output.ToArray());
     }
 
-    // Only the reviewed destination and source pairs can become managed files.
-    internal static readonly Manifest Baseline = Decode<Manifest>(Resource("manifest.json"));
+    // The oldest supported ownership contract is independent of the kit offered for new installations.
+    private static readonly byte[] DefaultManifest = Resource("manifest.json");
+    private static readonly string DefaultVersion = Decode<Manifest>(DefaultManifest).FrameworkVersion;
+    private static readonly string CompatibilityVersion = typeof(Bundle).Assembly
+        .GetCustomAttributes<AssemblyMetadataAttribute>().Single(a => a.Key == "FrameworkCompatibilityVersion").Value!;
+    private static readonly byte[] CompatibilityManifest = DefaultVersion == CompatibilityVersion
+        ? DefaultManifest : Resource(Compatibility + "manifest.json");
+    internal static readonly Manifest Baseline = Decode<Manifest>(CompatibilityManifest);
     internal static readonly Dictionary<string,Entry> Owners = Baseline.Files
         .Where(e => e.Path != null).ToDictionary(e => e.Path!, StringComparer.Ordinal);
 
@@ -40,12 +49,20 @@ public sealed class Bundle
         ValidVersion(version) && version.StartsWith("1.",StringComparison.Ordinal) &&
         CompareVersions(version,Baseline.FrameworkVersion) >= 0;
 
-    private Bundle(string? source)
+    private static string? EmbeddedId(string version) =>
+        version == DefaultVersion ? Hash(DefaultManifest) :
+        version == Baseline.FrameworkVersion ? Hash(CompatibilityManifest) : null;
+
+    internal static Bundle? Embedded(string version) =>
+        version == DefaultVersion ? BuiltIn :
+        version == Baseline.FrameworkVersion ? Original.Value : null;
+
+    private Bundle(string? source,string resourcePrefix = "")
     {
         Source = source;
         var folder = source == null ? null : Root(Path.GetDirectoryName(source)!);
         if (source != null) Require(Path.GetFileName(source) == "manifest.json", "Choose the kit's manifest.json.");
-        byte[] Load(string name) => folder == null ? Resource(name) :
+        byte[] Load(string name) => folder == null ? Resource(resourcePrefix + name) :
             Read(folder, name) ?? throw new InvalidDataException($"Missing kit file {name}.");
         var bytes = Load("manifest.json");
         Data = Decode<Manifest>(bytes);
@@ -78,8 +95,8 @@ public sealed class Bundle
                 ValidateCatalogue(layout,content);
         }
         Require(expected.Count == 0, "Incomplete kit. A missing file needs an explicit retirement.");
-        if (Version == Baseline.FrameworkVersion)
-            Require(Id == Hash(Resource("manifest.json")), "The bundled version has a different identity.");
+        if (EmbeddedId(Version) is { } embedded)
+            Require(Id == embedded, "The bundled version has a different identity.");
     }
 
     private void ValidateCatalogue(Manifest layout,byte[] content)
@@ -146,12 +163,17 @@ public sealed class Bundle
         return label != 0 ? label : int.Parse(x[1]).CompareTo(int.Parse(y[1]));
     }
 
-    public string[] ResolveModules(IEnumerable<string> modules)
+    public string[] ResolveModules(IEnumerable<string> modules) => ResolveModules(Data.Modules,modules);
+
+    internal static string[] ResolveReceiptModules(IEnumerable<string> modules) =>
+        ResolveModules(Baseline.Modules,modules);
+
+    private static string[] ResolveModules(Dictionary<string,Module> catalogue,IEnumerable<string> modules)
     {
         var result = new SortedSet<string>(StringComparer.Ordinal);
         void Add(string name)
         {
-            if (!Data.Modules.TryGetValue(name, out var module)) throw new InvalidDataException($"Unavailable module {name}.");
+            if (!catalogue.TryGetValue(name, out var module)) throw new InvalidDataException($"Unavailable module {name}.");
             if (result.Add(name)) foreach (var dependency in module.Requires) Add(dependency);
         }
         Add("core");

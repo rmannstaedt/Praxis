@@ -7,7 +7,7 @@
     <Product>Praxis Manager</Product>
     <Company>Ruben Mannstaedt</Company>
     <Version Condition="'$(ManagerVersion)' != ''">$(ManagerVersion)</Version>
-    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationManifest>$(BaseIntermediateOutputPath)$(Configuration)/$(TargetFramework)/$(RuntimeIdentifier)/Praxis.Manager.manifest</ApplicationManifest>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../Praxis.Engine/Praxis.Engine.csproj" />
@@ -17,5 +17,12 @@
     <None Include="../../docs/manuals/*.pdf" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest"
           CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
   </ItemGroup>
+  <Target Name="PreparePraxisManifest" BeforeTargets="PrepareForBuild" DependsOnTargets="GetAssemblyVersion">
+    <MakeDir Directories="$([System.IO.Path]::GetDirectoryName('$(ApplicationManifest)'))" />
+    <Copy SourceFiles="app.manifest" DestinationFiles="$(ApplicationManifest)" />
+    <XmlPoke XmlInputPath="$(ApplicationManifest)"
+             Query="/*[local-name()='assembly']/*[local-name()='assemblyIdentity']/@version"
+             Value="$(AssemblyVersion)" />
+  </Target>
   <Import Project="../../setup/Package.targets" />
 </Project>

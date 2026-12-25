@@ -31,15 +31,15 @@ public static class ModuleDetection
     public static ModuleEvidence[] Inspect(string root,CancellationToken token = default)
     {
         root = Storage.Root(root);
-        var evidence = new Dictionary<string,ModuleEvidence>(StringComparer.Ordinal);
-        var candidates = FindFiles(root,token).OrderBy(file => !IsManifest(file.Name))
-            .ThenBy(file => file.FullName,StringComparer.OrdinalIgnoreCase);
-        foreach (var file in candidates)
+        var evidence = new Dictionary<string,(ModuleEvidence Evidence,bool Manifest,string Path)>(StringComparer.Ordinal);
+        foreach (var file in FindFiles(root,token))
         {
             token.ThrowIfCancellationRequested();
             var relative = Path.GetRelativePath(root,file.FullName).Replace(Path.DirectorySeparatorChar,'/');
+            var manifest = IsManifest(file.Name);
             if (IsManagedProject(file.Name))
-                evidence.TryAdd("dotnet",new("dotnet",relative,".NET project file"));
+                Record("dotnet",".NET project file");
+            if (!Signals.Any(signal => Preferred(signal.Module))) continue;
             string content;
             try { content = ReadText(file.FullName,token); }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException) { continue; }
@@ -50,36 +50,54 @@ public static class ModuleDetection
                 catch (System.Xml.XmlException) { continue; }
             }
             foreach (var (module,signal,pattern) in Signals)
-                if (!evidence.ContainsKey(module) && pattern.IsMatch(content))
-                    evidence.Add(module,new(module,relative,signal));
+            {
+                token.ThrowIfCancellationRequested();
+                if (Preferred(module) && pattern.IsMatch(content)) Record(module,signal);
+            }
+
+            bool Preferred(string module) => !evidence.TryGetValue(module,out var prior) ||
+                (manifest != prior.Manifest ? manifest : StringComparer.OrdinalIgnoreCase.Compare(file.FullName,prior.Path) < 0);
+
+            void Record(string module,string signal)
+            {
+                if (Preferred(module)) evidence[module] = (new(module,relative,signal),manifest,file.FullName);
+            }
         }
-        return evidence.Values.OrderBy(item => item.Module,StringComparer.Ordinal).ToArray();
+        return evidence.Values.Select(item => item.Evidence).OrderBy(item => item.Module,StringComparer.Ordinal).ToArray();
     }
 
-    private static FileInfo[] FindFiles(string root,CancellationToken token)
+    private static IEnumerable<FileInfo> FindFiles(string root,CancellationToken token)
     {
-        var pending = new Queue<DirectoryInfo>();
-        pending.Enqueue(new(root));
-        var candidates = new List<FileInfo>();
-        while (pending.TryDequeue(out var directory))
+        var pending = new Stack<DirectoryInfo>();
+        pending.Push(new(root));
+        while (pending.TryPop(out var directory))
         {
             token.ThrowIfCancellationRequested();
+            IEnumerator<FileSystemInfo> entries;
             try
             {
                 if (!directory.FullName.Equals(root,StringComparison.OrdinalIgnoreCase) && Projects.HasGitMarker(directory.FullName)) continue;
-                foreach (var entry in directory.EnumerateFileSystemInfos())
+                entries = directory.EnumerateFileSystemInfos().GetEnumerator();
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException) { continue; }
+            using (entries)
+            {
+                while (true)
                 {
                     token.ThrowIfCancellationRequested();
-                    if (entry.Name.StartsWith('.') || (entry.Attributes & FileAttributes.ReparsePoint) != 0) continue;
-                    if (entry is DirectoryInfo subdirectory && !Exclude.Contains(entry.Name))
-                        pending.Enqueue(subdirectory);
-                    if (entry is FileInfo file && IsCandidate(file))
-                        candidates.Add(file);
+                    FileSystemInfo entry;
+                    try
+                    {
+                        if (!entries.MoveNext()) break;
+                        entry = entries.Current;
+                        if (entry.Name.StartsWith('.') || (entry.Attributes & FileAttributes.ReparsePoint) != 0) continue;
+                    }
+                    catch (Exception error) when (error is IOException or UnauthorizedAccessException) { break; }
+                    if (entry is DirectoryInfo subdirectory && !Exclude.Contains(entry.Name)) pending.Push(subdirectory);
+                    if (entry is FileInfo file && IsCandidate(file)) yield return file;
                 }
             }
-            catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
         }
-        return candidates.ToArray();
     }
 
     private static string ReadText(string path,CancellationToken token)

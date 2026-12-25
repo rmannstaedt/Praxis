@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 using static Praxis.Engine.Storage;
@@ -23,7 +24,9 @@ public record ProjectInfo(string Root, string? Version, string[] Modules, bool C
     public string[] InstalledRequests { get; init; } = [];
 }
 
-internal record Image(string Path, byte[]? Before, byte[]? After);
+internal record Image(string Path, byte[]? Before, byte[]? After,
+    [property:JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? BeforeAccess = null,
+    [property:JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? RestoreAccess = null);
 [JsonConverter(typeof(JsonStringEnumConverter<JournalKind>))]
 internal enum JournalKind { Adoption, Upgrade, Modules, Downgrade, Move, Rollback, Uninstall }
 internal record Journal(int SchemaVersion, string Project, string CheckoutId, string? Revision, string Id, JournalKind Kind,
@@ -42,9 +45,9 @@ public sealed class Preview
     internal string? GuidanceHash { get; }
     internal string? RouteProof { get; }
     public string? Target { get; }
-    public string[] Modules { get; }
+    public ImmutableArray<string> Modules { get; }
     public Operation Operation { get; }
-    public FileChange[] Changes { get; }
+    public ImmutableArray<FileChange> Changes { get; }
     public string Id { get; }
     public string? Issue { get; }
     public int LegacyFileCount => LegacyPaths?.Length ?? 0;
@@ -71,7 +74,7 @@ public sealed class Preview
         Installed = installed;
         Target = target;
         Requested = requested;
-        Modules = modules;
+        Modules = modules.ToImmutableArray();
         Images = images;
         ProfileHash = profileHash;
         Issue = issue;
@@ -86,8 +89,9 @@ public sealed class Preview
             legacyPaths?.Contains(i.Path,StringComparer.Ordinal) == true && operation == Operation.Install ? Change.Archive :
             legacyPaths?.Contains(i.Path,StringComparer.Ordinal) == true && target == null ? Change.Restore :
             i.After == null ? Change.Retire : i.Before == null ? Change.Add : Change.Update,
-            Digest(i.Before), Digest(i.After))).ToArray();
-        Id = Hash(Encode(new { project, checkout, operation, installed, target, requested, modules, Changes, profileHash, sourceId, issue, legacyPaths, routeProof, guidanceHash, SourceTools, TargetTools }));
+            Digest(i.Before), Digest(i.After))).ToImmutableArray();
+        var restoreAccess = images.Where(i => i.RestoreAccess != null).Select(i => new { i.Path,i.RestoreAccess });
+        Id = Hash(Encode(new { project, checkout, operation, installed, target, requested, modules, Changes, profileHash, sourceId, issue, legacyPaths, routeProof, guidanceHash, SourceTools, TargetTools, restoreAccess }));
     }
 }
 
@@ -143,34 +147,42 @@ public sealed partial class Manager(Bundle kit)
         return null;
     }
 
-    public ProjectInfo Inspect(string folder)
+    public ProjectInfo Inspect(string folder) => InspectForScan(folder,CancellationToken.None);
+
+    public ProjectInfo InspectForScan(string folder,CancellationToken cancellation)
     {
+        cancellation.ThrowIfCancellationRequested();
         var root = Root(folder);
         Pin? pin = null;
         Profile? profile = null;
         bool pending = false;
         try
         {
-            var checkout = Checkout.Inspect(root);
-            pending = LoadJournal(root, true) != null;
-            var lockBytes = Read(root,LockPath);
+            var checkout = Checkout.Inspect(root,cancellation);
+            pending = ReadJournal(root,"pending.json",observed:checkout,cancellation:cancellation) != null;
+            var lockBytes = ReadCancellable(root,LockPath,cancellation);
             pin = Pin.Read(lockBytes);
             if (pending) return new(root, pin?.FrameworkVersion, [], false, null, true, null,
                 CheckoutToken:checkout.Token) { LockHash = Digest(lockBytes) };
-            var declaration = Read(root,ProfilePath);
+            var declaration = ReadCancellable(root,ProfilePath,cancellation);
             profile = ReadProfile(declaration);
             var profileHash = ProfileIdentity(root,declaration,profile);
-            var previous = UndoJournal(root,lockBytes,out var adoption);
+            var latest = ReadJournal(root,"previous.json",observed:checkout,cancellation:cancellation);
+            var previous = UndoJournal(root,lockBytes,out var adoption,observed:checkout,cancellation:cancellation,latest:latest);
             string? undo = null;
             var prior = previous == null ? null : Pin.Read(previous.Images[^1].Before);
             string? warning = null;
             if (previous != null)
             {
                 var mismatch = previous.Images.FirstOrDefault(image =>
-                    WithinNestedProject(root,image.Path) ||
-                    (image.Path == LegacySkills.GuidancePath
-                        ? !LegacySkills.ReverseGuidance(image,Read(root,image.Path),pin,prior,out _)
-                        : Digest(Read(root,image.Path)) != Digest(image.After)));
+                {
+                    cancellation.ThrowIfCancellationRequested();
+                    if (WithinNestedProject(root,image.Path)) return true;
+                    var actual = ReadCancellable(root,image.Path,cancellation);
+                    return image.Path == LegacySkills.GuidancePath
+                        ? !LegacySkills.ReverseGuidance(image,actual,pin,prior,out _)
+                        : Digest(actual) != Digest(image.After);
+                });
                 if (mismatch != null)
                     warning = $"Rollback unavailable. Check the exact file bytes and location of {mismatch.Path}.";
                 else undo = prior?.FrameworkVersion ?? "Not installed";
@@ -178,11 +190,11 @@ public sealed partial class Manager(Bundle kit)
             var selected = profile?.Modules ?? Defaults(pin);
             var info = new ProjectInfo(root,pin?.FrameworkVersion,selected,profile != null,undo,false,null,
                 profileHash,warning,checkout.Token);
-            if (pin == null) return info with { Issue = MissingLockIssue(root,LoadJournal(root,false)) };
+            if (pin == null) return info with { Issue = MissingLockIssue(root,latest) };
             string? conflict = null;
             var difference = Bundle.CompareVersions(Kit.Version,pin.FrameworkVersion);
             if (difference == 0 && pin.ManifestId != Kit.Id) conflict = "Same version with a different manifest.";
-            else if (LoadJournal(root,false) is { } history && !MatchesInstalledLock(history,lockBytes))
+            else if (latest != null && !MatchesInstalledLock(latest,lockBytes))
                 conflict = "Local history belongs to another installation. Reconcile this checkout.";
             if (adoption?.LegacyPaths != null && !ValidRouting(adoption,pin,Read(root,LegacySkills.GuidancePath)))
             {
@@ -197,8 +209,9 @@ public sealed partial class Manager(Bundle kit)
             var available = difference == 0 ? AdapterLayout.For(Kit,pin.Requested,pin.ToolIds).Contents : null;
             foreach (var file in pin.Files)
             {
+                cancellation.ThrowIfCancellationRequested();
                 if (conflict != null) break;
-                if (WithinNestedProject(root,file.Key) || TextHash(Read(root,file.Key)) != file.Value ||
+                if (WithinNestedProject(root,file.Key) || TextHash(ReadCancellable(root,file.Key,cancellation)) != file.Value ||
                     (available != null && (!available.TryGetValue(file.Key,out var bytes) || Hash(bytes) != file.Value)))
                     conflict = $"The installed file differs from its pin or location. Check {file.Key}.";
             }
@@ -210,7 +223,7 @@ public sealed partial class Manager(Bundle kit)
                 Selection = difference switch { > 0 => ReleaseSelection.Upgrade, < 0 => ReleaseSelection.Newer, _ => ReleaseSelection.Same }
             };
         }
-        catch (Exception error)
+        catch (Exception error) when (error is not OperationCanceledException)
         {
             return new(root, pin?.FrameworkVersion, [], profile != null, null, pending, error.Message);
         }
@@ -424,6 +437,7 @@ public sealed partial class Manager(Bundle kit)
             var actual = Read(root,path);
             var expected = active.GetValueOrDefault(path)?.After;
             byte[]? target = null;
+            string? restoreAccess = null;
             if (path == LegacySkills.GuidancePath)
             {
                 var originalGuidance = originals[path];
@@ -433,10 +447,14 @@ public sealed partial class Manager(Bundle kit)
             else
             {
                 if (Digest(actual) != Digest(expected)) conflicts.Add(path);
-                if (legacy.Contains(path,StringComparer.Ordinal)) target = originals[path].Before;
+                if (legacy.Contains(path,StringComparer.Ordinal))
+                {
+                    target = originals[path].Before;
+                    restoreAccess = originals[path].BeforeAccess ?? ProjectFileAccess.KeepPrivate;
+                }
             }
             if (WithinNestedProject(root,path)) conflicts.Add(path);
-            images.Add(new(path,actual,target));
+            images.Add(new(path,actual,target,RestoreAccess:restoreAccess));
         }
         var declaration = Read(root,ProfilePath);
         // A removal must be safe to reverse even after its last write. Never
@@ -471,7 +489,11 @@ public sealed partial class Manager(Bundle kit)
                 step.Path == LegacySkills.GuidancePath ? LegacySkills.ReverseGuidance(step,actual,applied,prior,out target) :
                 Digest(actual) == Digest(step.After);
             if (WithinNestedProject(root,step.Path) || !valid) conflicts.Add(step.Path);
-            images.Add(new(step.Path,actual,target));
+            var original = applied != null && prior == null &&
+                journal.LegacyPaths?.Contains(step.Path,StringComparer.Ordinal) == true;
+            var restoreAccess = recover || step.Path == LegacySkills.GuidancePath || target == null ? null :
+                step.BeforeAccess ?? (original ? ProjectFileAccess.KeepPrivate : null);
+            images.Add(new(step.Path,actual,target,RestoreAccess:restoreAccess));
         }
         var from = Pin.Read(images[^1].Before);
         var to = Pin.Read(images[^1].After);
@@ -482,7 +504,7 @@ public sealed partial class Manager(Bundle kit)
         if (!recover && ReadProfile(profileBytes) is { } profile)
         {
             profileHash = ProfileIdentity(root,profileBytes,profile);
-            if (to != null && !Bundle.BuiltIn.ResolveModules(profile.Modules).SequenceEqual(to.Modules))
+            if (to != null && !Bundle.ResolveReceiptModules(profile.Modules).SequenceEqual(to.Modules))
                 issue = "The previous installation does not match the modules in .agents/framework.json. Reconcile the project declaration before rolling back.";
         }
         bool switching = applied != null && prior != null && !prior.ToolIds.SequenceEqual(applied.ToolIds);

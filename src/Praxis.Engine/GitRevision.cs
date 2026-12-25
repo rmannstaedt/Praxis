@@ -5,7 +5,7 @@ namespace Praxis.Engine;
 // Read the local files backend only. Never invoke Git, run hooks or load project configuration.
 internal static class GitRevision
 {
-    internal static string Observe(string marker)
+    internal static string Observe(string marker,CancellationToken cancellation = default)
     {
         string metadata = marker;
         string common = marker;
@@ -37,7 +37,7 @@ internal static class GitRevision
             try { tip = SingleLine(loose); }
             catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException)
             {
-                tip = PackedTip(Resolve(common,"packed-refs"),reference);
+                tip = PackedTip(Resolve(common,"packed-refs"),reference,cancellation);
             }
             // No loose or packed tip is normal for an unborn branch.
             if (tip != null) Require(IsObjectName(tip),"Unsupported Git branch tip.");
@@ -66,12 +66,13 @@ internal static class GitRevision
         return line!;
     }
 
-    private static string? PackedTip(string file,string reference)
+    private static string? PackedTip(string file,string reference,CancellationToken cancellation)
     {
         try
         {
             foreach (var line in File.ReadLines(file))
             {
+                cancellation.ThrowIfCancellationRequested();
                 int space = line.IndexOf(' ');
                 if (space > 0 && line.AsSpan(space + 1).SequenceEqual(reference))
                     return line[..space];

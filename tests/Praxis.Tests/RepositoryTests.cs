@@ -1,5 +1,6 @@
 using Praxis.Engine;
 using System.IO;
+using System.Xml.Linq;
 using Xunit;
 using static Praxis.Engine.Storage;
 
@@ -107,6 +108,40 @@ public sealed partial class InstallerTests
     }
 
     [Fact]
+    public void PackagePublicationKeepsVerifiedReleaseAcrossRefusalAndExplicitReplacement()
+    {
+        const string version = "1.7.3";
+        const string setup = "PraxisManager-" + version + "-x64.exe";
+        var target = Path.Combine(lab,"releases",version);
+        var builder = Path.Combine(AppContext.BaseDirectory,"Praxis.Build.dll");
+        string[] names = [setup,"LICENSE","YamlDotNet-LICENSE.txt","Praxis-User-Manual.pdf","Praxis-Administrators-Guide.pdf"];
+        string Stage(string folder,string content)
+        {
+            var path = Directory.CreateDirectory(Path.Combine(lab,folder)).FullName;
+            foreach (var name in names) Write(path,name,content);
+            Write(path,"SHA256SUMS.txt",string.Join('\n',names.Select(name => $"{Hash(Read(path,name)!)}  {name}")));
+            return path;
+        }
+
+        var original = Stage("original","First verified build.");
+        Run(lab,"dotnet",builder,"publish-manager",original,target,setup,"false");
+        var before = Snapshot(target);
+        var next = Stage("next","Revised build.");
+        var after = Snapshot(next);
+        Assert.ThrowsAny<Xunit.Sdk.XunitException>(() => Run(lab,"dotnet",builder,"publish-manager",next,target,setup,"false"));
+        Assert.Equal(before,Snapshot(target));
+        using (File.Open(Path.Combine(target,"SHA256SUMS.txt"),FileMode.Open,FileAccess.Read,FileShare.None))
+            Assert.ThrowsAny<Xunit.Sdk.XunitException>(() => Run(lab,"dotnet",builder,"publish-manager",next,target,setup,"true"));
+        Assert.Equal(before,Snapshot(target));
+        Run(lab,"dotnet",builder,"publish-manager",next,target,setup,"true");
+        Assert.Equal(after,Snapshot(target));
+        var retained = Directory.GetDirectories(Path.GetDirectoryName(target)!,version+".previous-*").Single();
+        Assert.Equal(before,Snapshot(retained));
+        Assert.ThrowsAny<Xunit.Sdk.XunitException>(() => Run(lab,"dotnet",builder,"clean-manager-work",target,version));
+        Assert.Equal(after,Snapshot(target));
+    }
+
+    [Fact]
     public void PassiveKitRejectsExecutableOrUnknownSourceAndCyclicModules()
     {
         var root = Repository.Root;
@@ -135,6 +170,15 @@ public sealed partial class InstallerTests
 internal static class Repository
 {
     public static string Root { get; } = FindRoot();
+    public static Version ManagerVersion { get; } = ReadManagerVersion();
+
+    private static Version ReadManagerVersion()
+    {
+        var properties = XDocument.Load(Path.Combine(Root,"Directory.Build.props"));
+        var version = Version.Parse(properties.Descendants("Version").Single().Value);
+        return new(version.Major,version.Minor,version.Build,0);
+    }
+
     private static string FindRoot()
     {
         for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir != null; dir = dir.Parent)

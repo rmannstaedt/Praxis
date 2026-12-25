@@ -1,0 +1,133 @@
+using System.Security.Cryptography;
+using System.Text.RegularExpressions;
+
+namespace Praxis.Build;
+
+internal static class ManagerPackage
+{
+    private const string Checksums = "SHA256SUMS.txt";
+    private static readonly string[] Companions =
+        ["LICENSE","YamlDotNet-LICENSE.txt","Praxis-User-Manual.pdf","Praxis-Administrators-Guide.pdf"];
+
+    public static void Publish(string stage,string destination,string setup,bool replace)
+    {
+        stage = Path.TrimEndingDirectorySeparator(Path.GetFullPath(stage));
+        destination = Path.TrimEndingDirectorySeparator(Path.GetFullPath(destination));
+        var match = Regex.Match(setup,@"\A(?:Trial-)?PraxisManager-(\d{1,4}\.\d{1,4}\.\d{1,4})-x64\.exe\z");
+        if (!match.Success || Path.GetFileName(destination) != match.Groups[1].Value ||
+            stage.Equals(destination,StringComparison.OrdinalIgnoreCase) ||
+            Path.GetRelativePath(destination,stage).Split(Path.DirectorySeparatorChar)[0] != "..")
+            throw new InvalidDataException("Expected a staged Praxis installer and its version directory.");
+        var files = new[] { setup }.Concat(Companions).ToArray();
+        bool trial = setup.StartsWith("Trial-",StringComparison.Ordinal);
+        var incoming = Read(stage,files,trial,requireTrialPayload:trial);
+        var parent = Path.GetDirectoryName(destination)!;
+        CheckDirectories(parent);
+        Directory.CreateDirectory(parent);
+        CheckDirectories(parent);
+        var reservation = Path.Combine(parent,$".{Path.GetFileName(destination)}.publish");
+        using var guard = new FileStream(reservation,FileMode.CreateNew,FileAccess.Write,FileShare.None,1,FileOptions.DeleteOnClose);
+        var parked = destination + ".pending-replacement";
+        FinishEarlierReplacement();
+
+        if (!Directory.Exists(destination))
+        {
+            Directory.Move(stage,destination);
+            return;
+        }
+
+        var existing = Read(destination,files,trial);
+        if (existing.SequenceEqual(incoming)) return;
+        if (!replace)
+            throw new IOException("This version already has a verified installer. Choose a new version or explicitly replace this local package.");
+
+        Directory.Move(destination,parked);
+        try { Directory.Move(stage,destination); }
+        catch
+        {
+            if (!Directory.Exists(destination)) Directory.Move(parked,destination);
+            throw;
+        }
+        try { RetainPrevious(); }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            Console.WriteLine($"The corrected installer set was published. The previous verified set is retained at {parked}. {error.Message}");
+        }
+
+        void FinishEarlierReplacement()
+        {
+            if (!Directory.Exists(parked)) return;
+            _ = Read(parked,files,trial);
+            if (!Directory.Exists(destination)) Directory.Move(parked,destination);
+            else
+            {
+                _ = Read(destination,files,trial);
+                RetainPrevious();
+            }
+        }
+
+        void RetainPrevious() => Directory.Move(parked,destination + ".previous-" + Guid.NewGuid().ToString("N"));
+    }
+
+    internal static void CleanWork(string work,string version)
+    {
+        if (!Regex.IsMatch(version,@"\A\d{1,4}\.\d{1,4}\.\d{1,4}\z"))
+            throw new ArgumentException("Expected a numeric Manager version.");
+        var path = Path.TrimEndingDirectorySeparator(Path.GetFullPath(work));
+        var expectedParent = Path.GetFullPath(Path.Combine("artifacts","build",version));
+        if (!string.Equals(Path.GetDirectoryName(path),expectedParent,StringComparison.OrdinalIgnoreCase) ||
+            !Guid.TryParseExact(Path.GetFileName(path),"N",out _))
+            throw new IOException("Refusing to clean outside the package staging directory.");
+        CheckDirectories(path);
+        if (Directory.Exists(path)) Directory.Delete(path,recursive:true);
+    }
+
+    private static string[] Read(string directory,string[] files,bool trial,bool requireTrialPayload = false)
+    {
+        CheckDirectories(directory);
+        var expected = new HashSet<string>(files,StringComparer.Ordinal) { Checksums };
+        var payload = Path.Combine(directory,"app");
+        if (trial && Directory.Exists(payload))
+        {
+            CheckDirectories(payload);
+            var payloadFiles = Companions.Prepend("Praxis.Manager.exe").ToArray();
+            if (!Directory.EnumerateFileSystemEntries(payload).Select(Path.GetFileName).ToHashSet().SetEquals(payloadFiles))
+                throw new InvalidDataException("Unexpected files in the isolated installer payload.");
+            foreach (var name in payloadFiles) PlainFile(Path.Combine(payload,name));
+            foreach (var name in Companions)
+                if (!File.ReadAllBytes(Path.Combine(payload,name)).AsSpan().SequenceEqual(File.ReadAllBytes(Path.Combine(directory,name))))
+                    throw new InvalidDataException($"The isolated payload has different companion bytes at {name}.");
+            expected.Add("app");
+        }
+        else if (requireTrialPayload)
+            throw new InvalidDataException("The isolated installer payload is missing.");
+
+        if (!expected.SetEquals(Directory.EnumerateFileSystemEntries(directory).Select(Path.GetFileName)!))
+            throw new InvalidDataException("Unexpected or missing installer files.");
+        var checksumPath = Path.Combine(directory,Checksums);
+        PlainFile(checksumPath);
+        var actual = files.Select(name =>
+        {
+            var path = Path.Combine(directory,name);
+            PlainFile(path);
+            using var source = File.OpenRead(path);
+            return $"{Convert.ToHexString(SHA256.HashData(source))}  {name}";
+        }).ToArray();
+        if (!actual.SequenceEqual(File.ReadLines(checksumPath)))
+            throw new InvalidDataException("The installer set does not match its checksums.");
+        return actual;
+    }
+
+    private static void CheckDirectories(string directory)
+    {
+        for (var current = new DirectoryInfo(directory); current != null; current = current.Parent)
+            if (current.Exists && current.Attributes.HasFlag(FileAttributes.ReparsePoint))
+                throw new IOException($"Linked packaging directory {current.FullName}.");
+    }
+
+    private static void PlainFile(string path)
+    {
+        if ((File.GetAttributes(path) & (FileAttributes.ReparsePoint | FileAttributes.Directory)) != 0)
+            throw new IOException($"Expected a regular package file at {path}.");
+    }
+}

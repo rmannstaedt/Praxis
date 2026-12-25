@@ -193,6 +193,20 @@ internal sealed class KitBuilder
         return index;
     }
 
+    internal static void VerifyIndexedManifest(string directory,string version)
+    {
+        Plain(directory);
+        var index = ReadIndex(Path.Combine(directory,"index.json"));
+        var release = index.Kits.SingleOrDefault(kit => kit.Version == version)
+            ?? throw new InvalidDataException($"The approved index has no framework {version}.");
+        var folder = Path.Combine(directory,release.Version);
+        Plain(folder);
+        var manifest = Path.Combine(folder,"manifest.json");
+        Plain(manifest);
+        if (Digest(File.ReadAllBytes(manifest)) != release.ManifestId)
+            throw new InvalidDataException($"The framework {version} manifest differs from the approved index.");
+    }
+
     public void Archive(string directory,bool publish)
     {
         if (publish) Directory.CreateDirectory(directory);

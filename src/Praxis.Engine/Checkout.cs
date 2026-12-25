@@ -14,6 +14,13 @@ internal sealed record Checkout(string Id, string History, string? Revision, ulo
     private const string Store = ".praxis-history/v2";
     private static string Slot(FileIdentity directory) => Store + "/" + Hash(Encode(directory));
     internal static string DirectoryKey(string root) => Hash(Encode(Identity(root)));
+    internal static string FileSystemKey(SafeFileHandle file,string path) => Hash(Encode(Identity(file,path)));
+
+    internal static string PayloadFileKey(string path)
+    {
+        using var file = File.OpenHandle(path,FileMode.Open,FileAccess.Read,FileShare.Read);
+        return FileSystemKey(file,path);
+    }
 
     internal static bool HasPending(string root) => PendingInScope(root)(root);
 
@@ -32,8 +39,9 @@ internal sealed record Checkout(string Id, string History, string? Revision, ulo
         };
     }
 
-    internal static Checkout Inspect(string root)
+    internal static Checkout Inspect(string root,CancellationToken cancellation = default)
     {
+        cancellation.ThrowIfCancellationRequested();
         var directory = Identity(root);
         FileIdentity? repository = null;
         string? revision = null;
@@ -45,6 +53,7 @@ internal sealed record Checkout(string Id, string History, string? Revision, ulo
         int firstSafe = 0;
         for (var dir = new DirectoryInfo(root); dir != null; dir = dir.Parent)
         {
+            cancellation.ThrowIfCancellationRequested();
             if (dir.Name.Equals(".praxis-history",StringComparison.OrdinalIgnoreCase))
                 throw new IOException("A project cannot be a private history directory or its descendant.");
             string marker = Path.Combine(dir.FullName,".git");
@@ -52,7 +61,7 @@ internal sealed record Checkout(string Id, string History, string? Revision, ulo
             if (git && repository == null)
             {
                 repository = Identity(marker);
-                revision = GitRevision.Observe(marker);
+                revision = GitRevision.Observe(marker,cancellation);
             }
             if (dir.FullName == root) continue;
             if (Exists(Resolve(dir.FullName,Store)))
@@ -67,6 +76,7 @@ internal sealed record Checkout(string Id, string History, string? Revision, ulo
                 // Its pending journal reserves the same boundary until the transaction finishes.
                 for (int i = ancestors.Count - 1; i >= firstSafe; --i)
                 {
+                    cancellation.ThrowIfCancellationRequested();
                     string pending = Slot(Identity(ancestors[i].FullName)) + "/pending.json";
                     if (!Exists(Resolve(dir.FullName,pending))) continue;
                     firstSafe = i + 1;
@@ -89,6 +99,7 @@ internal sealed record Checkout(string Id, string History, string? Revision, ulo
         // An existing archive directory can itself have become a checkout or mount point.
         for (var dir = new DirectoryInfo(history); dir != null; dir = dir.Parent)
         {
+            cancellation.ThrowIfCancellationRequested();
             if (Exists(dir.FullName) && !dir.Exists)
                 throw new IOException($"Expected a private history directory at {dir.FullName}.");
             if (Exists(Path.Combine(dir.FullName,".git")) || Exists(Path.Combine(dir.FullName,LockPath)) ||
@@ -133,6 +144,11 @@ internal sealed record Checkout(string Id, string History, string? Revision, ulo
         // Metadata-only handle, shared with readers, writers and renames. FILE_ID_INFO is volume-local.
         using var handle = CreateFileW(path,0,FileShare.ReadWrite | FileShare.Delete,IntPtr.Zero,
             FileMode.Open,0x02000000,IntPtr.Zero);
+        return Identity(handle,path);
+    }
+
+    private static FileIdentity Identity(SafeFileHandle handle,string path)
+    {
         if (handle.IsInvalid || !GetFileInformationByHandleEx(handle,18,out var id,24))
             throw new IOException($"Cannot establish checkout identity for {path}.",
                 new Win32Exception(Marshal.GetLastWin32Error()));

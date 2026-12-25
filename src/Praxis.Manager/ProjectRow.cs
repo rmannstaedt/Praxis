@@ -67,7 +67,7 @@ internal sealed class ProjectRow : INotifyPropertyChanged
     {
         this.manager = manager;
         detectedTools ??= CodingTools.Supported;
-        Info = manager.Inspect(folder);
+        Info = manager.InspectForScan(folder,token);
         Evidence = EnvironmentDetection.Inspect(Info.Root);
         var detected = Evidence.Environments.Select(m => m.Integration).ToList();
         foreach (var tool in Info.InstalledTools)

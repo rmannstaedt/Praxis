@@ -76,10 +76,26 @@ internal static class Storage
                               name.StartsWith("LPT",StringComparison.Ordinal)) &&
          "0123456789¹²³".Contains(name[3]));
 
-    public static byte[]? Read(string root, string relative)
+    public static byte[]? Read(string root,string relative) => ReadCancellable(root,relative,CancellationToken.None);
+
+    internal static byte[]? ReadCancellable(string root,string relative,CancellationToken cancellation)
     {
         var path = Resolve(root, relative);
-        try { return File.ReadAllBytes(path); }
+        try
+        {
+            if (!cancellation.CanBeCanceled) return File.ReadAllBytes(path);
+            cancellation.ThrowIfCancellationRequested();
+            using var stream = File.OpenRead(path);
+            var bytes = new byte[stream.Length];
+            for (int offset = 0; offset < bytes.Length;)
+            {
+                cancellation.ThrowIfCancellationRequested();
+                var length = Math.Min(65536,bytes.Length - offset);
+                stream.ReadExactly(bytes.AsSpan(offset,length));
+                offset += length;
+            }
+            return bytes;
+        }
         catch (FileNotFoundException) { return null; }
         catch (DirectoryNotFoundException) { return null; }
     }
