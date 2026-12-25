@@ -1,6 +1,6 @@
 # Praxis 1.6.0 compatibility
 
-This kit revises the shared engineering standards, Code Review, its checklist, Architecture Review and module guidance. Project declarations, companions, module membership, lock and review formats are unchanged. Import a verified local release in Manager 1.5.0. Keep that folder available for later use. A fresh client session reads the new guidance.
+This kit revises all eight skill procedures, the Code Review checklist, shared standards, review guidance and technology modules. Reviewers follow consequences through readers and recovery. Planning, execution, documentation and handoff now carry decisions, verification and outstanding obligations across stages. Project declarations, companions, module membership, lock and review formats are unchanged. Import a verified local release in Manager 1.5.0. Keep that folder available for later use. A fresh client session reads the new guidance.
 
 The project owns its analyzers, thresholds and verification commands. Reviewers report missing measurements and inspect the affected decisions directly. Adoption never installs or executes a project analyser. No project must copy the Praxis development configuration. The project can use its existing rollback history or explicitly preview a downgrade to the included release.
 

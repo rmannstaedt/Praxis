@@ -72,6 +72,7 @@
     <File Path="docs/Source-Comparison.md" />
     <File Path="docs/Pilot-Reconciliation.md" />
     <File Path="docs/Shared-Source.md" />
+    <File Path="docs/Skill-Reconciliation.md" />
   </Folder>
   <Folder Name="/Pilot data/">
     <File Path="docs/Engineering-Framework-Pilot.json" />

@@ -1,23 +1,139 @@
 ---
 name: plan-runner
-description: Execute or resume an authorised implementation plan, verify each stage, handle corrections and record progress.
+description: Execute, continue or resume authorised stages of an existing plan. Use to reconcile progress, resolve decisions, implement and verify changes, correct rejected work and close or pause with evidence.
 ---
 
 # Execute an agreed plan
 
-Start with the [shared guidance](../../framework/start.md) and this skill’s optional `references/project-guidance.md`.
+Start with the [shared guidance](../../framework/start.md). Read this skill’s `references/project-guidance.md` if present and the applicable installed modules. Apply the [review policy](../../framework/policy.md) for scope, evidence, independence and corrections.
 
-## Resume safely
+## Authority and continuation
 
-Locate the requested plan and the latest progress record. Verify status against Git, unfinished edits, actual files and evidence. Reconcile contradictions before depending on a completed step. Confirm the authorised stages, prerequisites, local test restrictions and outstanding decisions. Group known material questions early and record unexpected choices as they arise.
+Use `implementation-plan` or `refactor-planning` to create a plan. Running a plan covers its requested stages, implementation, review, verification, documentation and progress updates within the user's authority. Honour an explicit stage limit, wait, project restriction or approval condition. A plan can describe future work without authorising it. Obtain separate authority for committing, publishing, deploying, using paid services or operating on live data where required.
 
-## Run one stage at a time
+Execute one coherent stage at a time. Treat an informational review checkpoint as work for the agent. Review, verify, record and advance directly while the next authorised stage is ready. Respect a binding stop or an explicit user decision. Never manufacture an approval gate from a generic status field. Continue independent authorised work when a dependency blocks one part.
 
-1. Identify the outcome, invariants, failure case, affected readers, planned checks and rollback point. Record a baseline. Preserve user work and existing enforcement.
-2. Implement the smallest coherent change and demonstrate the agreed outcome. Use the project verification adapter and record actual commands, results, exclusions and evidence. Classify each follow-up as required now, a later release obligation or optional advice.
-3. Apply the [review policy](../../framework/policy.md) for all required disciplines. Submit the real proposal and carry the review history forward. After a block, correct the cause, add or strengthen regression coverage and verify the resulting proposal. Reconcile every prior finding and affected guarantee before checking closure.
-4. Update the plan with the decision, changed files, verification, pending checks, unresolved risks and exact resume point. Continue authorised stages while prerequisites hold. When blocked, name the condition, attempted remedy, remaining independent work and who can resolve it.
+## Select, validate, and resume the plan
 
-## Close or pause
+Use the plan named by the user or identified by the current work. Otherwise use the repository’s active-plan location,
+including any applicable project companion. In a repository with no convention, check `implementation-plans/active/` and
+look for plans marked active elsewhere in the working tree. Select the only applicable plan. When multiple plans are genuinely
+plausible, list their names and ask which one to run. Run multiple plans only with explicit user authorization and clear
+ordering. If no suitable plan exists, explain why and identify `implementation-plan` or `refactor-planning` as appropriate.
 
-Apply the shared completion rule. Refresh affected documents and handoff. If only a subset was authorised, keep the plan active and identify the next stage. When the entire plan is complete, follow the project's filing convention, update references and solution entries, and report the final path. Keep abandonment or replacement explicit. Include final user tests and distinguish outstanding release work. Commit, publish or deploy only with separate authority.
+Read the plan, the files it names, and the relevant code and tests. Consult available project documentation, engineering
+standards, decisions, verification records, and Git changes to establish the current state.
+
+Use the repository's available guidance when an optional reference is missing. Confirm the plan is active, its goal and non-goals are clear, its stages and verification criteria are usable, and its assumptions fit the current code. Resolve moved files or other routine drift using current evidence. Preserve unrelated work and reconcile compatible changes in shared files. If an unresolved conflict, unsafe assumption, or materially stale plan prevents reliable execution, record the exact problem and resolve it within scope or route the affected work to replanning.
+
+On resume, use the durable plan, recorded decisions, verification results, and working tree together. Check that completed stages are reflected in the code or docs they changed. Pick up any partially implemented stage from its last evidenced checkpoint. Reopen a missing prerequisite when needed and keep completed stages supported by existing evidence. Use the same records to establish which later stages the current request authorizes.
+
+## Resolve known decisions before implementation
+
+At the start of each run, review every remaining stage in the requested scope, including its reviews and verification. Look through open questions, stated input requirements, assumptions, and conditional branches for choices the user needs to make. Include choices that affect only a later stage.
+
+Ask for a decision only when all three conditions hold.
+
+1. A stage in scope depends on a material choice about what to implement.
+2. The user's instructions, previous decisions, accepted plan, repository rules, and current evidence leave that choice unresolved.
+3. Proceeding would require guessing at intent or making an unauthorized change to scope.
+
+Material choices can affect product behavior, safety guarantees, architecture, public contracts, or durable data. Use the specified outcome when it is clear. Resolve routine implementation choices through engineering judgment and report consequential assumptions. Record previously answered questions as resolved in the plan, even if an old stage label still calls them open. Run available checks that can resolve a choice during preflight. For a foreseeable outcome that needs a user decision, ask what policy to apply if it occurs.
+
+Group known material questions into one **Decision Points** request early. Give the relevant stage, exact answer needed, meaningful options, consequences and a recommendation when supported. Record the answers in the plan. Start immediately on settled work. Hold only the work that depends on a missing decision.
+
+Identify any other foreseeable prerequisite the runner cannot supply, such as access to a test environment or a manual check expressly required before a later stage. Resolve what is available up front. Record any prerequisite that becomes actionable only after implementation generates the thing to inspect. Apply it only to the work that depends on it. Final post-completion user acceptance follows the rules below.
+
+## Unexpected decisions during execution
+
+Ask during execution only if an unforeseen finding or change in circumstances exposes a material choice that could not reasonably have been raised during preflight and meets the three conditions above. Check the new evidence against existing decisions and try to resolve the issue within the plan's scope first. If user input is essential, explain what changed and ask the smallest question that unblocks the affected work. Continue independent work, record the answer in the plan, and resume dependent work once the choice is settled.
+
+## Execute, review, and verify each stage
+
+1. Confirm the stage goal, completion criteria, affected files, and applicable decisions. Check whether a prerequisite from an earlier stage is still unresolved.
+2. Before edits, capture a baseline. For a defect reproduce it with the smallest meaningful check and identify a neighbouring control. If blocked, record the missing evidence and the safest way to obtain it. Identify the rollback point.
+3. Implement the authorized stage within the plan's scope. Preserve the plan's behavior-preserving boundary and protect unrelated user changes. Compare the result against the approved scope to catch accidental changes to public behavior, durable data, safety invariants, or ownership.
+4. Repeat the reproduction and control on the proposed change. Run planned verification through the project's adapter. Cover mandatory and affected suites, real downstream decisions and the required independent reviews. When test selection is uncertain, run the complete applicable test inventory subject to environment restrictions.
+5. Address findings in the stage that owns the behavior. Recheck the fix and its effects. Record the evidence and update the plan before moving on.
+6. Give a brief update that identifies the stage, result, and next stage or concrete blocker. Continue automatically whenever the next stage is ready.
+
+Run the follow-on skills the plan calls for. Route other substantial changes to the relevant skill when warranted.
+
+- Use `code-review` for non-trivial, safety-sensitive, contract, persistence, migration, service, or cross-layer changes.
+- Use `architecture-review` for changes to dependency direction, runtime topology, service boundaries, or workflow ownership.
+- Use `ui-review` for user-facing workflows, accessibility, command state, progress, or Presentation boundaries.
+- Use `documentation-refresh` when public behavior, durable formats, architecture, safety guarantees, project rules, or status documentation changes.
+
+If a required review cannot run as planned, record why and check whether an authorized equivalent covers the requirement. Apply the unexpected-decision rule only if a finding genuinely requires an unresolved material choice.
+
+For behavior involving safety, persistence, migrations, services, endpoints, external processes, or UI state, exercise the affected behavior in addition to compiling the code. Create the relevant state, cross the real transition, and observe the outcome, including persisted state when applicable. For a state-leakage regression, edit and save one record, open another, check its untouched fields, and reopen it to check visible and persisted state. Repeat through another transition if the bug depends on reuse. Use source assertions as supplementary evidence.
+
+## Review the actual proposal
+
+1. Establish parent, proposed contents including new files, plan stage, purpose, effective policy and obligations. Verify that the export, test evidence and requested review describe this proposal. Recheck after changes to rules, generated output, plan status or paths.
+2. Select review and test scopes independently. Default to Focused for bounded implementation and correction. Record the specific requirement or unbounded effect before automatic Full. A retry or plan closure alone cannot demand Full. Identify an exact-final requirement explicitly.
+3. For required independent work provide the matching read-only proposal, relevant guidance, prior evidence and unresolved findings to an authorised reviewer. The implementing agent owns fixes. Track every blocker by ID. An unavailable reviewer, a diagnostic, a simulated result or a receipt for different content leaves the decision open.
+4. Sort follow-ups into **required now**, **later acceptance** and **optional advice**. Give each a reason and owner. A later obligation blocks its own milestone. Do not quietly defer a current failure. Continue once the current criteria are met.
+
+## Correct a rejection before closing
+
+Preserve the rejected evidence. Reopen the owning stage in the active plan, withdraw premature completion claims and keep a pending archive move out of the correction. Preserve unrelated work. Compare the rejected and proposed versions and reproduce the trigger. Trace the invariant through every producer, adapter, reader and retry path. Fix the cause and add regression evidence before seeking a new decision.
+
+Apply the policy's dispositions to **every** prior blocker. Give the earlier proposal, coverage, reason for retaining or reopening it, current evidence and remaining limitations. A superseded blocker points to a new tracked blocker. A partial fix remains open. Review new risks from the remedy itself. A new lock, for instance, changes cancellation, lifetime and ordering. Never resubmit the same rejected proposal for acceptance.
+
+A Focused correction can follow a Full review when its effect is bounded and prior coverage is justified. After correction approval, verify the actual finished proposal against any binding final requirements. Keep implementation, correction and final evidence distinct.
+
+## Control verification cost
+
+Before a costly run, identify the changed input, the decision the run can make and any automatic verification the proposal triggers. Combine checks on identical inputs. Avoid repeating a build or independent review that a mandatory workflow already performs. Isolate outputs of concurrent builds.
+
+Measure elapsed time as well as case counts. If one scenario dominates, inspect the test report for repeated setup, service launches, polling and transfers. When tightening a contract, check how shared fixtures, fakes and older records supply the required evidence. Run their affected tests early. For new regression coverage, exercise variations at the smallest boundary that reproduces the failure. Keep end-to-end cases for real transitions, contract differences and downstream effects. Preserve existing assertions and isolation.
+
+When a fix changes the order of checks, search the tests for every affected error code and outcome. Include cases where more than one condition holds. Exercise each mode that shares the code, including retries, and confirm which result must take priority. Test names alone can hide a relevant assertion.
+
+If successive findings concern the same decision, test causes alone and in combination. For example, combine an expired reservation and an existing receipt, check which takes precedence under the contract, then exercise a fresh reservation, an unknown ID and a retry. Confirm each actual reader's response and the durable effect count. Record changed inputs, elapsed time, checks, fallback reason and missing evidence before another costly attempt.
+
+## Handle blockers and record progress
+
+Diagnose failed checks, access or environment issues, and conflicts with existing changes. Fix recoverable problems within scope, try permitted alternatives, and rerun the affected checks. Hold dependent stages when required verification still fails, required evidence is unavailable, or an applicable safety or authorization boundary prevents work. Continue unaffected work. Treat ordinary review notes, optional feedback, and residual risks that leave the next stage safe as progress updates.
+
+Use **User action required** when a step genuinely needs the user. State the exact action, the evidence or reason it is needed, and which work depends on it. For an unresolved decision, include **Decision Points**. If execution stops, report what is complete, what remains, the concrete blocker, and where to resume. When work can continue, name the next stage and proceed without waiting for a generic acknowledgment.
+
+After each stage update the persistent plan with the following information.
+
+- Dated status, implementation summary, and affected files.
+- Tests added or updated, exact verification commands or scenarios, and observed results. Record the environment, test data,
+  or evidence location when they matter to the result.
+- Deviations, risks, assumptions, decisions, open questions, and the next stage or dependency.
+- Any changes to the final user test instructions.
+
+Record the tested revision, review references, outstanding blockers, verification duration when measured, rollback point and first safe resume action. Mark failed, skipped and unavailable checks explicitly. An authorised exception must state its scope, owner and remaining uncertainty. Preserve the actual result and every obligation the decision does not waive. Skip an unnecessary stage only with a documented reason supported by the plan or user.
+
+Before resuming, check for drift since the last checkpoint. If a build passed before a contract changed, rerun affected checks. If a user completed part of the stage, verify that work and continue from the first unmet condition. Never infer completion from a checkbox alone.
+
+## Close the plan and preserve acceptance
+
+When checks bind to the exact final tree, prepare a provisional proposal including any intended move, cross-references, status text and other final changes. Keep the active record recoverable and protect unrelated staged and unstaged work. Use an isolated export where supported. Verify the proposed tree under the applicable policy before treating closure as accepted. Keep receipts outside the verified content where required. If the proposal changes, reassess identity and rerun required checks. On failure retain the active path, restore only your own provisional changes and reopen the affected stage.
+
+Keep the plan's **Final User Test Instructions** section current as behavior becomes clear. Before closure, check it against the implementation and update any changed commands, setup, artifact names, expected outcomes, and cleanup. Include prerequisites, the working directory when relevant, exact actions, success and applicable failure outcomes, evidence locations, and cleanup. If there is no meaningful manual scenario, identify the automated commands that demonstrate the result and explain what the user should inspect.
+
+Implementation completion and release acceptance are separate. Record required final user testing as pending after implementation and its verification gates are complete. An artifact whose essential lifecycle behavior can only be checked manually is an unverified candidate until that check passes. Honor explicit release conditions and prerequisites for later stages.
+
+When the entire plan is complete, follow the repository’s closure convention. In an `active/`, `completed/`, and
+`superseded/` layout, move completed plans to `completed/` and clearly replaced plans to `superseded/`. For a standalone
+plan with no filing convention, record its terminal status in place. If stages remain outside the requested scope, record the
+next stage and keep the plan active. When a plan moves, update matching solution entries, manifests, or indexes. Verify the
+old and new paths, the updated entries, and the intended change in Git when available.
+
+Report the completed result and the verification actually performed. Under **How To Test The Completed Plan**, link to
+**Final User Test Instructions** at the plan’s final path. Summarize the working directory when relevant, exact action or
+command, expected result, and evidence location. Report the plan’s actual acceptance status, including any required manual
+check that is pending. When automated checks cover acceptance, identify what the user can inspect.
+
+## Examples of stage decisions
+
+- An agent checkpoint passed and the next authorised step is ready. Record the result and continue.
+- The user authorised stages 1–3. Stage 4 is ready. Preserve the active plan and report stage 4 as the resume point.
+- A migration choice was answered later in the conversation. Record the answer and check the implementation against it.
+- A mandatory test cannot run without a service. Diagnose the prerequisite and use permitted alternatives for partial evidence. Leave that test open and proceed with unrelated authorised work.
+- The user reserved installation acceptance before release. Finish authorised development verification, label the artifact a candidate and retain the user's test and release hold in the plan and handoff.

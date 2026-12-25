@@ -6,6 +6,8 @@ Praxis now has a local candidate for the eight workflows. Start at the [shared g
 
 ## Develop and retain a skill
 
+The [development-branch comparison](Skill-Reconciliation.md) records the source choices for all eight 1.6.0 workflows and test cases for detecting lost behaviour. The pilot comparisons below describe the earlier baseline.
+
 Edit [the shared source](../framework/payload/skills/) and the relevant [standards and modules](../framework/payload/framework/). Keep a checklist beside its skill. The separately approved [development installation](../.agents/project-profile.md) remains in force until its own pin replacement. Companions and verification settings belong to each consuming project.
 
 1. Change the catalogue version, migration notes and compatibility expectations together. Keep the existing contract and destination checks. Build from the repository root with `pwsh -NoProfile -File ./Build-Candidate.ps1`. The resulting directory in `artifacts/` is temporary.

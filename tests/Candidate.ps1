@@ -88,6 +88,26 @@ function Assert-RelativeKitPaths($Trial,$Baseline) {
     }
 }
 
+function Assert-SkillRevisions($Store) {
+    # All eight entries changed in 1.6.0. Only the checklist changes in the trial release.
+    $entries = @($source.manifest.files.path -clike '.agents/skills/*/SKILL.md')
+    if ($entries.Count -ne 8) { throw 'Expected the eight skill entries' }
+    foreach ($entry in $entries) {
+        $skill = $entry.Split('/')[2]
+        $history = @(Get-PraxisSkillHistory $skill $Store)
+        if (($history.version -join ',') -cne '1.5.0,1.6.0,1.6.1') { throw "Incomplete history for $skill" }
+        if ($history[0].revision -ceq $history[1].revision) { throw "Missing 1.6.0 revision for $skill" }
+        $hasChecklist = $skill -ceq 'code-review'
+        $fileCount = if ($hasChecklist) { 2 } else { 1 }
+        if ($history[1].files -ne $fileCount -or $history[2].files -ne $fileCount) {
+            throw "Incorrect reference inventory for $skill"
+        }
+        if (($history[1].revision -cne $history[2].revision) -ne $hasChecklist) {
+            throw "Reference-only change misclassified for $skill"
+        }
+    }
+}
+
 function Assert-KitArchive($Candidate,$Trial) {
     $store="$Trial/verification"
     $null=New-Item -ItemType Directory -Path "$store/index.json" -Force
@@ -106,12 +126,6 @@ function Assert-KitArchive($Candidate,$Trial) {
     if ((Read-KitIndex $store).kits[1].evidence -cne $common.Evidence) { throw 'Lost evidence identity' }
     $null=Add-VerifiedKit @common @next
     if ((Get-FileHash "$store/index.json").Hash -cne $hash) { throw 'Retry rewrote archive' }
-    $history=@(Get-PraxisSkillHistory architecture-review $store)
-    if ($history.Count -ne 2 -or $history[0].revision -ceq $history[1].revision) { throw 'Missing skill revision' }
-    $unchanged=@(Get-PraxisSkillHistory plan-runner $store)
-    if ($unchanged.Count -ne 2 -or $unchanged[0].revision -cne $unchanged[1].revision) { throw 'False skill change' }
-    $checks=@(Get-PraxisSkillHistory code-review $store)
-    if ($checks[1].files -ne 2) { throw 'Missing skill reference' }
     $other="$Trial/variant"
     Copy-CandidateInput $other
     [IO.File]::AppendAllText("$other/framework/payload/skills/code-review/references/code-review-checks.md","Separate trial.")
@@ -124,10 +138,7 @@ function Assert-KitArchive($Candidate,$Trial) {
     [IO.File]::WriteAllText("$other/tests/Compatibility.ps1",[IO.File]::ReadAllText("$other/tests/Compatibility.ps1").Replace("'1.6.0'","'1.6.1'"))
     $variant=& "$other/Build-Candidate.ps1"
     $null=Add-VerifiedKit @common -Directory $variant.directory -ExpectedId $variant.manifestId
-    if (@(Get-PraxisSkillHistory code-review $store)[2].revision -ceq $checks[1].revision -or
-        @(Get-PraxisSkillHistory architecture-review $store)[2].revision -cne $history[1].revision) {
-        throw 'Reference-only change was classified incorrectly'
-    }
+    Assert-SkillRevisions $store
     $missing="$store/1.5.0/framework/payload/framework/start.md"
     [IO.File]::Move($missing,"$Trial/original.md")
     Expect-Refusal 'missing archive input' 'Missing framework' { Read-KitIndex $store }

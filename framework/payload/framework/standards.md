@@ -29,3 +29,26 @@ Before removing apparent dead code, trace entry points, configuration, dynamic c
 **Strong default.** Use disposable, deterministic fixtures. Control clocks, randomness and scheduling. Demonstrate the failing case on the old behaviour, the correction and a neighbouring success path. Include the first reader that acts on the result. Prove the final observable state after restart or cancellation where relevant. Check builds, dependency locks and generated output when their inputs change. Record versions and comparable measurements for performance claims.
 
 **Advice.** A compact state table often clarifies which operation owns recovery and which outcomes can safely be retried.
+
+## Selecting evidence
+
+**Strong default.** Choose the smallest check that can actually fail for the suspected reason. Combine evidence when one layer cannot show the whole outcome.
+
+| Claim | Useful evidence | What to challenge |
+| --- | --- | --- |
+| A dependency or contract is enforced | Effective build inputs, compiler, static analysis, dependency graph and diagnostics | Excluded projects, generated code, configuration-specific rules and suppressed warnings |
+| A rule is correct | Boundary examples based on requirements, invalid inputs, competing causes and an unaffected control | Expected values computed by the same logic as the implementation |
+| Components agree | Contract tests for each implementation and an integration test across the actual boundary | A substitute hiding paging, transaction, lifetime or timing differences |
+| A workflow is safe | End-to-end sequence with interruption, cancellation, recovery and a consequential reader | Checking only a status code, screen message or intermediate file |
+| A person can complete a task | Permitted interaction, rendered output, accessible state and persisted result | A screenshot offered as proof of focus, editing, responsiveness or recovery |
+| A change meets capacity needs | Comparable workload, hardware, duration, throughput, memory, queue depth and tail latency | A faster happy path bought with unbounded buffering or starving other work |
+
+For a shared decision, vary competing inputs and assert precedence. Use at least one test that could reject a plausible incorrect implementation. Confirm setup, actual assertions, test discovery, filters, skip counts and cleanup. Isolate time, locale, files, users and shared processes. Keep independent evidence distinguishable from the implementation author's own checks. Preserve the project's explicit review obligations.
+
+## Inputs, diagnostics and deployment
+
+**Strong default.** For each external input identify its owner, allowed scope, units, encoding, bounds and meaning of missing or repeated values. Check validation before a consequential effect. Follow identity and selection through deferred execution, especially when a less privileged user requests work carried out by a different identity.
+
+Trace errors through exception or result conversion, logs, status and recovery. Keep the operation and attempt distinguishable. Use safe identifiers, redact sensitive fields, bound log volume and verify support can reconstruct what happened without private payloads. Check whether diagnostics failing changes the promised outcome.
+
+For dependencies, generators and build tools identify the actual resolved versions, sources, licence constraints, maintenance status, compatibility and update owner. Compare an isolated clean build with the intended installed layout. Verify configuration, ownership of created files and preservation of user data through the supported install, upgrade, repair and removal paths. Keep user acceptance and any separate deployment decision visible.
