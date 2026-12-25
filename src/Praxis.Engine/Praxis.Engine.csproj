@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <EmbeddedResource Include="../../kits/$(FrameworkVersion)/**/*" WithCulture="false"
+                      LogicalName="%(RecursiveDir)%(Filename)%(Extension)" />
+    <InternalsVisibleTo Include="Praxis.Tests" />
+    <InternalsVisibleTo Include="Praxis.Trials" />
+    <PackageReference Include="YamlDotNet" Version="18.1.2" />
+  </ItemGroup>
+  <Target Name="RequireFrameworkKit" BeforeTargets="PrepareForBuild">
+    <Error Condition="!Exists('$(MSBuildProjectDirectory)/../../kits/$(FrameworkVersion)/manifest.json')"
+           Text="Missing framework $(FrameworkVersion) manifest. Verify the selected kit before building Praxis." />
+  </Target>
+</Project>

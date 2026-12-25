@@ -1,0 +1,77 @@
+{
+  "frameworkVersion": "1.6.2",
+  "schemaVersion": 1,
+  "contracts": {
+    "manifest": 1,
+    "project": 2,
+    "policy": 1,
+    "review": 2,
+    "installer": 1
+  },
+  "modules": {
+    "core": {
+      "requires": [],
+      "skills": [
+        "architecture-review",
+        "code-review",
+        "documentation-refresh",
+        "handoff-generation",
+        "implementation-plan",
+        "plan-runner",
+        "refactor-planning",
+        "domain-analysis"
+      ]
+    },
+    "database": {
+      "requires": [
+        "core"
+      ],
+      "skills": []
+    },
+    "dotnet": {
+      "requires": [
+        "core"
+      ],
+      "skills": []
+    },
+    "durable-files": {
+      "requires": [
+        "core"
+      ],
+      "skills": []
+    },
+    "services": {
+      "requires": [
+        "core"
+      ],
+      "skills": []
+    },
+    "sqlite": {
+      "requires": [
+        "database"
+      ],
+      "skills": []
+    },
+    "sqlserver": {
+      "requires": [
+        "database"
+      ],
+      "skills": []
+    },
+    "ui": {
+      "requires": [
+        "core"
+      ],
+      "skills": [
+        "ui-review"
+      ]
+    },
+    "wpf": {
+      "requires": [
+        "dotnet",
+        "ui"
+      ],
+      "skills": []
+    }
+  }
+}

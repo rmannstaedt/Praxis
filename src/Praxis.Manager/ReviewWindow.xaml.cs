@@ -1,0 +1,150 @@
+using Praxis.Engine;
+using System.Windows;
+
+namespace Praxis.Desktop;
+
+internal record FileRow(FileChange Change)
+{
+    public string Name => Change.Path;
+    public string Label => Change.Kind.ToString();
+    public string Colour => Change.Kind is Engine.Change.Conflict or Engine.Change.Retire or Engine.Change.Archive ? "#A14624" : "#076D65";
+    public string Fingerprints => $"Before   {Change.Before ?? "Absent"}\nAfter      {Change.After ?? "Absent"}";
+}
+
+internal record ReviewItem(string Name, string Folder, Preview? Preview, string Detail)
+{
+    public bool DiscardsEdits { get; init; }
+    public bool Ready => Preview?.CanApply == true;
+    public string State => Ready ? Preview!.Operation.ToString() : "Skipped";
+    public string Colour => Ready ? "#076D65" : "#92500C";
+    public FileRow[] Files => Preview?.Changes.Where(c => c.Kind != Change.Unchanged).Select(c => new FileRow(c)).ToArray() ?? [];
+    public bool HasFiles => Files.Length > 0;
+    public bool Expanded => Preview?.Blocked == true;
+    public string Header => $"Inspect {Files.Length} file decisions";
+
+    public static ReviewItem Prepare(Manager manager,ProjectRow row,Operation operation)
+    {
+        try
+        {
+            var plan = operation switch
+            {
+                Operation.Rollback or Operation.Recover => manager.Undo(row.Root,operation == Operation.Recover),
+                Operation.Move => manager.Move(row.Root,row.Destination),
+                Operation.Downgrade => manager.Downgrade(row.Root),
+                Operation.Uninstall => manager.Uninstall(row.Root),
+                _ => manager.Plan(row.Root,row.Options)
+            };
+            if (plan.CheckoutToken != row.Info.CheckoutToken || plan.InstalledHash != row.Info.LockHash ||
+                (operation != Operation.Recover && plan.ProfileHash != row.Info.ProfileHash))
+                return new(row.Name,row.Root,null,"Project or verification settings changed. Refresh and review the selection again.");
+            var (versions,detail) = DescribeOperation(plan,operation);
+            var discards = plan.CanApply && row.HasModuleEdits &&
+                operation is Operation.Rollback or Operation.Uninstall or Operation.Move or Operation.Downgrade;
+            if (plan.CanApply)
+            {
+                if (discards)
+                {
+                    var choices = row.Options.Length == 0 ? "Core only" : string.Join(", ",row.Options);
+                    detail = $"Confirming discards unapplied module edits for this project ({choices}). Cancel to keep them.\n" + detail;
+                }
+                if (plan.Target != null)
+                {
+                    var requested = plan.RequestedModules.Count == 0 ? "Core only" : string.Join(", ",plan.RequestedModules);
+                    detail += $"\nRequested modules   {requested}\nResolved modules   {string.Join(", ",plan.Modules)}";
+                }
+                detail += $"\n{ProjectRow.Client(plan.TargetIntegration ?? plan.SourceIntegration)} · adapter 1.0.0 · {(plan.Configured ? "Project declaration present" : "No project declaration")}";
+                detail += $"\nLocal history  {plan.HistoryLocation}";
+            }
+            return new(row.Name,row.Root,plan,$"{versions}\n{detail}") { DiscardsEdits = discards };
+        }
+        catch (Exception e) { return new(row.Name,row.Root,null,e.Message); }
+    }
+
+    private static (string Versions,string Detail) DescribeOperation(Preview plan,Operation operation)
+    {
+        var versions = $"{plan.Installed ?? "Not installed"}   →   {plan.Target ?? "Not installed"}";
+        string detail = plan.Issue ?? (plan.Blocked ? "Local changes or existing files need reconciliation. No changes will be applied to this project." :
+            !plan.CanApply ? "Already current." :
+            operation == Operation.Recover ? RecoveryDetail(plan) :
+            plan.Target == null ? "Remove the managed installation and restore the previous files." :
+            operation == Operation.Rollback ? $"Restore the previous {ProjectRow.Client(plan.TargetIntegration)} installation of Praxis {plan.Target} and its modules from local history." :
+            "Install the selected release and modules.");
+        if (plan.CanApply && operation == Operation.Uninstall)
+            detail = $"Remove the active {ProjectRow.Client(plan.SourceIntegration)} installation and restore the pre-adoption files in one operation.";
+        if (plan.SwitchesIntegration)
+        {
+            var source = ProjectRow.Client(plan.SourceIntegration);
+            var target = ProjectRow.Client(plan.TargetIntegration);
+            versions = operation == Operation.Recover ? $"Interrupted switch · restore {target} {plan.Target}" :
+                $"{source}   →   {target}   ·   Praxis {plan.Target}";
+            if (plan.CanApply)
+            {
+                var path = plan.TargetIntegration == "codex" ? ".agents/skills/" : ".claude/skills/";
+                detail = $"Use {path} for {target}. Retire the {source} entry points." +
+                    "\nRetain .agents/framework/, local companions, verification controls and project instructions outside the Praxis section. Start a fresh client session afterwards.";
+            }
+        }
+        if (plan.CanApply && operation is (Operation.Update or Operation.Downgrade) && !plan.Configured)
+            detail += "\nPraxis has no project verification guide configured.";
+        if (plan.LegacyFileCount > 0 && plan.CanApply && operation != Operation.Recover)
+            detail += operation == Operation.Update
+                ? $"\nArchive {plan.LegacyFileCount} legacy engineering {(plan.LegacyFileCount == 1 ? "file" : "files")} and add Praxis routing to AGENTS.md."
+                : $"\nRestore {plan.LegacyFileCount} legacy engineering files and the original project routing.";
+        return (versions,detail);
+    }
+
+    private static string RecoveryDetail(Preview plan)
+    {
+        if (plan.Target != null)
+            return plan.LegacyFileCount > 0
+                ? $"Restore the installed Praxis {plan.Target} skills and their AGENTS.md routing from before the interruption."
+                : $"Restore Praxis {plan.Target} and its pinned files from before the interruption.";
+        return plan.LegacyFileCount > 0
+            ? "Restore the original engineering skills and project routing from before the interrupted adoption."
+            : "Restore the files from before the interrupted first installation.";
+    }
+}
+
+public partial class ReviewWindow : Window
+{
+    internal ReviewWindow(ReviewItem[] items, Operation operation, string kitId)
+    {
+        InitializeComponent();
+        Style = (Style)FindResource(typeof(Window));
+        Height = Math.Min(Height,SystemParameters.WorkArea.Height - 24);
+        Items.ItemsSource = items;
+        int n = items.Count(r => r.Ready);
+        var projects = n == 1 ? "1 project" : $"{n} projects";
+        Heading.Text = operation switch
+        {
+            Operation.Move => "Review integration move",
+            Operation.Uninstall => "Review full Praxis uninstall",
+            Operation.Downgrade => "Review downgrade",
+            Operation.Rollback => "Review rollback",
+            Operation.Recover => "Review recovery",
+            _ => "Review changes"
+        };
+        Summary.Text = $"{n} ready   ·   {items.Length - n} skipped   ·   {items.Where(i => i.Ready).Sum(i => i.Files.Length)} file changes";
+        if (operation is Operation.Update or Operation.Downgrade or Operation.Move) Summary.Text += $"   ·   Manifest {kitId[..12]}…";
+        int discards = items.Count(i => i.DiscardsEdits);
+        if (discards > 0) Summary.Text += $"\nUnapplied module edits will be discarded in {discards} {(discards == 1 ? "project" : "projects")}. Cancel to keep them.";
+        Summary.ToolTip = operation is Operation.Update or Operation.Downgrade or Operation.Move ? kitId : null;
+        Footer.Text = n == 0 ? "No changes can be applied. Close this preview to return to the project list." :
+            operation == Operation.Move ? "Only this project will move. Credentials, conversations and subscriptions stay with their respective clients." :
+            operation == Operation.Uninstall ? "This ends the adoption for the project shown above. Manager and your other projects stay in place." :
+            operation == Operation.Downgrade ? "Only this project will change. Roll back to return to its current version." :
+            "Only the ready projects will change. Each is checked and applied separately. Local rollback history stays outside the worktree.";
+        Confirm.Content = operation switch
+        {
+            Operation.Rollback => $"Roll back {projects}",
+            Operation.Move => n == 1 ? $"Move to {ProjectRow.Client(items.Single(i => i.Ready).Preview!.TargetIntegration)}" : "Move integration",
+            Operation.Uninstall => "Uninstall Praxis",
+            Operation.Downgrade => "Install older release",
+            Operation.Recover => "Restore previous state",
+            _ => $"Apply to {projects}"
+        };
+        Confirm.IsEnabled = n > 0;
+    }
+
+    private void ConfirmClick(object sender,RoutedEventArgs e) => DialogResult = true;
+}

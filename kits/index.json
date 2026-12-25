@@ -2,12 +2,8 @@
   "schemaVersion": 1,
   "kits": [
     {
-      "version": "1.6.1",
-      "manifestId": "0656A886B82FF1B28F7ADDFC8E3E9E4C4614AE16D675D4ADE3B030D276B22121",
-      "revision": "2000957f380e245cd46bfa713fc45ff7bb55b03c with 1.6.1 baseline changes to src/Bundle.ps1 and framework/Migrations.md",
-      "manager": "1.6.1",
-      "changes": "First supported framework. Nine skills including Domain Analysis, eight in core and UI Review with UI.",
-      "evidence": "Verify-Praxis.ps1 -Suite All and both client inventories for this manifest"
+      "version": "1.6.2",
+      "manifestId": "CDB7F0B9BC0B2D3136039EFA21C63BFA43A57C20A91E789E37AE2FF177D88FF5"
     }
   ]
 }

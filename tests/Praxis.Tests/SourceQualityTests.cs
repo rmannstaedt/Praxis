@@ -1,0 +1,237 @@
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
+using System.IO;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using Xunit;
+
+namespace Praxis.Tests;
+
+public sealed class SourceQualityTests
+{
+    private static readonly string Root = Repository.Root;
+    private static readonly string Configuration = new DirectoryInfo(AppContext.BaseDirectory).Parent!.Name;
+    private static readonly string Reports = Path.Combine(Root,"artifacts","quality",Configuration);
+    private static readonly string[] Rules = ["CA1502","IDE0051"];
+    private static readonly string[] TestPackages = ["Microsoft.NET.Test.Sdk/17.14.1","xunit/2.9.3","xunit.runner.visualstudio/3.1.5"];
+    private static readonly string[] TestDependencies = [
+        "Microsoft.CodeCoverage/17.14.1","Microsoft.TestPlatform.ObjectModel/17.14.1","Microsoft.TestPlatform.TestHost/17.14.1",
+        "Newtonsoft.Json/13.0.3","xunit.abstractions/2.0.3","xunit.analyzers/1.18.0","xunit.assert/2.9.3","xunit.core/2.9.3",
+        "xunit.extensibility.core/2.9.3","xunit.extensibility.execution/2.9.3"];
+    private const string Yaml = "YamlDotNet/18.1.2";
+    private record Project(string Path,string[] Direct,string[] Packages,string[] References,string[] Closure);
+    private static readonly Project[] Projects = [
+        new("build/Praxis.Build",[],[],[],[]),
+        new("src/Praxis.Engine",[Yaml],[Yaml],[],[]),
+        new("src/Praxis.Manager",[],[Yaml],["Praxis.Engine"],["Praxis.Engine"]),
+        new("tests/Praxis.Trials",[],[Yaml],["Praxis.Engine"],["Praxis.Engine"]),
+        new("tests/Praxis.Tests",TestPackages,[..TestPackages,..TestDependencies,Yaml],
+            ["Praxis.Manager","Praxis.Build","Praxis.Trials"],["Praxis.Engine","Praxis.Manager","Praxis.Build","Praxis.Trials"])
+    ];
+
+    private static IEnumerable<string> Inventory(string folder)
+    {
+        foreach (var path in Directory.EnumerateFileSystemEntries(folder))
+        {
+            if (Directory.Exists(path))
+            {
+                if (Path.GetFileName(path) is ".git" or ".vs" or "obj" or "bin" or "artifacts" or "releases" or "TestResults") continue;
+                Assert.False(File.GetAttributes(path).HasFlag(FileAttributes.ReparsePoint),path);
+                foreach (var item in Inventory(path)) yield return item;
+            }
+            else yield return Path.GetRelativePath(Root,path).Replace('\\','/');
+        }
+    }
+
+    private static string[] Lines(string name,string kind) =>
+        File.ReadAllLines(Path.Combine(Reports,name+"."+kind));
+
+    private static void Same(IEnumerable<string> expected,IEnumerable<string> actual) =>
+        Assert.Equal(expected.Order(StringComparer.Ordinal).ToArray(),actual.Order(StringComparer.Ordinal).ToArray());
+
+    [Fact]
+    public void WholeSolutionIsMeasured()
+    {
+        var sources = Inventory(Root).ToArray();
+        Same(Projects.Select(p => $"{p.Path}/{Path.GetFileName(p.Path)}.csproj"),sources.Where(p => p.EndsWith(".csproj")));
+        var measured = new HashSet<string>();
+        var tokens = new List<Stream>();
+        foreach (var project in Projects)
+        {
+            var name = Path.GetFileName(project.Path);
+            var inputs = Lines(name,"inputs");
+            Same([Path.Combine(Root,"CodeMetricsConfig.txt")],inputs.Where(p => p.EndsWith("CodeMetricsConfig.txt")));
+            var configs = inputs.Where(p => p.EndsWith(".editorconfig") || p.EndsWith(".globalconfig")).ToArray();
+            Assert.Contains(Path.Combine(Root,".editorconfig"),configs);
+            var program = name == "Praxis.Tests" ? TestSdkProgram(project) : null;
+            if (program != null) Assert.Contains(program,inputs);
+            var code = inputs.Where(p => p != program).Where(p => p.EndsWith(".cs") || p.EndsWith(".xaml"))
+                .Select(p => Path.GetRelativePath(Root,p).Replace('\\','/'))
+                .Where(p => !p.StartsWith(project.Path+"/obj/",StringComparison.Ordinal)).ToArray();
+            var expected = sources.Where(p => p.StartsWith(project.Path+"/",StringComparison.Ordinal) &&
+                (p.EndsWith(".cs") || p.EndsWith(".xaml"))).ToList();
+            if (name == "Praxis.Build") expected.Add("src/Praxis.Engine/KitContract.cs");
+            Same(expected,code);
+            var csharp = code.Where(p => p.EndsWith(".cs")).ToArray();
+            ValidateRules(configs.Select(p => AnalyzerConfig.Parse(File.ReadAllText(p),p)).ToArray(),csharp);
+            ValidateReport(name);
+            Dependencies(project,name);
+            foreach (var path in csharp.Where(p => !measured.Contains(p)))
+                tokens.Add(Parse(path,File.ReadAllText(Path.Combine(Root,path)),Lines(name,"defines")));
+            measured.UnionWith(code);
+        }
+        Same(sources.Where(p => p.EndsWith(".cs") || p.EndsWith(".xaml")),measured);
+        var copies = Copies(tokens,50).ToArray();
+        File.WriteAllText(Path.Combine(Reports,"duplication.json"),JsonSerializer.Serialize(copies,new JsonSerializerOptions {WriteIndented=true}));
+    }
+
+    private static string TestSdkProgram(Project project)
+    {
+        using var assets = JsonDocument.Parse(File.ReadAllBytes(Path.Combine(Root,project.Path,"obj","project.assets.json")));
+        var library = assets.RootElement.GetProperty("libraries").GetProperty(TestPackages[0]).GetProperty("path").GetString()!;
+        return assets.RootElement.GetProperty("packageFolders").EnumerateObject()
+            .Select(p => Path.GetFullPath(Path.Combine(p.Name,library,"build/net8.0/Microsoft.NET.Test.Sdk.Program.cs")))
+            .First(File.Exists);
+    }
+
+    private static void ValidateRules(AnalyzerConfig[] configs,string[] sources)
+    {
+        if (sources.Length == 0 || configs.Length == 0) throw new InvalidDataException("Missing compiler inputs.");
+        var resolver = AnalyzerConfigSet.Create(configs);
+        foreach (var source in sources)
+        {
+            var options = resolver.GetOptionsForSourcePath(Path.Combine(Root,source));
+            if (!options.Diagnostics.IsEmpty || options.AnalyzerOptions.GetValueOrDefault("generated_code") == "true" ||
+                Rules.Any(rule => !options.TreeOptions.TryGetValue(rule,out var value) || value != ReportDiagnostic.Warn))
+                throw new InvalidDataException("Missing or overridden analyser settings in " + source);
+        }
+    }
+
+    private static void ValidateReport(string name)
+    {
+        using var report = JsonDocument.Parse(File.ReadAllBytes(Path.Combine(Reports,name+".sarif")));
+        var run = report.RootElement.GetProperty("runs")[0];
+        var invocation = run.GetProperty("invocations")[0];
+        Assert.True(invocation.GetProperty("executionSuccessful").GetBoolean());
+        foreach (var rule in Rules)
+        {
+            Assert.Contains(run.GetProperty("tool").GetProperty("driver").GetProperty("rules").EnumerateArray(),
+                r => r.GetProperty("id").GetString() == rule);
+            Assert.Contains(invocation.GetProperty("ruleConfigurationOverrides").EnumerateArray(),r =>
+                r.GetProperty("descriptor").GetProperty("id").GetString() == rule &&
+                r.GetProperty("configuration").GetProperty("level").GetString() is "warning" or "error" &&
+                (!r.GetProperty("configuration").TryGetProperty("enabled",out var enabled) || enabled.GetBoolean()));
+        }
+    }
+
+    private static void Dependencies(Project project,string name)
+    {
+        using var assets = JsonDocument.Parse(File.ReadAllBytes(Path.Combine(Root,project.Path,"obj","project.assets.json")));
+        var json = assets.RootElement;
+        var target = json.GetProperty("targets").GetProperty("net10.0-windows");
+        var packages = target.EnumerateObject().Where(p => p.Value.GetProperty("type").GetString() == "package").ToArray();
+        Same(project.Packages,packages.Select(p => p.Name));
+        Same(project.Closure,target.EnumerateObject().Where(p => p.Value.GetProperty("type").GetString() == "project")
+            .Select(p => p.Name.Split('/')[0]));
+        var spec = json.GetProperty("project");
+        var framework = spec.GetProperty("frameworks").GetProperty("net10.0-windows");
+        Same(project.Direct.Select(p => p.Split('/')[0]),framework.TryGetProperty("dependencies",out var deps)
+            ? deps.EnumerateObject().Select(p => p.Name) : []);
+        var refs = spec.GetProperty("restore").GetProperty("frameworks").GetProperty("net10.0-windows").GetProperty("projectReferences");
+        string ProjectFolder(string n) => Path.Combine(Root,Projects.Single(p => Path.GetFileName(p.Path) == n).Path);
+        Same(project.References.Select(n => Path.GetFullPath(Path.Combine(ProjectFolder(n),n+".csproj"))),refs.EnumerateObject().Select(r => r.Name));
+        var allowed = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var package in packages)
+        {
+            if (!package.Value.TryGetProperty("compile",out var compile)) continue;
+            var library = json.GetProperty("libraries").GetProperty(package.Name).GetProperty("path").GetString()!;
+            foreach (var file in compile.EnumerateObject())
+            foreach (var folder in json.GetProperty("packageFolders").EnumerateObject())
+                allowed.Add(Path.GetFullPath(Path.Combine(folder.Name,library,file.Name)));
+        }
+        var references = Lines(name,"references");
+        foreach (var dependency in project.Closure)
+        {
+            var path = Path.GetFullPath(Path.Combine(ProjectFolder(dependency),"obj",Configuration,"net10.0-windows","ref",dependency+".dll"));
+            Assert.Contains(path,references);
+            allowed.Add(path);
+        }
+        var packs = Lines(name,"packs").Single();
+        var sdk = Lines(name,"sdk").Single();
+        if (name == "Praxis.Tests")
+            foreach (var dll in new[] {"Microsoft.CodeAnalysis","Microsoft.CodeAnalysis.CSharp"})
+                allowed.Add(Path.Combine(sdk,"Roslyn","bincore",dll+".dll"));
+        foreach (var reference in references.Where(p => !allowed.Contains(p)))
+        {
+            var relative = Path.GetRelativePath(packs,reference).Replace('\\','/');
+            Assert.Matches(@"^Microsoft\.(NETCore|WindowsDesktop)\.App\.Ref/10\.0\.\d+/ref/net10\.0/[^/]+\.dll$",relative);
+            if (name is "Praxis.Engine" or "Praxis.Build") Assert.StartsWith("Microsoft.NETCore.",relative);
+        }
+    }
+
+    [Theory]
+    [InlineData("none")]
+    [InlineData("silent")]
+    [InlineData("suggestion")]
+    public void SuppressedOrMissingAnalyzerAndUnexpectedDependencyAreDetected(string level)
+    {
+        var config = AnalyzerConfig.Parse($"[*.cs]\ndotnet_diagnostic.CA1502.severity = {level}\ndotnet_diagnostic.IDE0051.severity = warning",
+            Path.Combine(Root,".editorconfig"));
+        Assert.Throws<InvalidDataException>(() => ValidateRules([config],["Source.cs"]));
+        Assert.Throws<InvalidDataException>(() => ValidateRules([],["Source.cs"]));
+        Assert.ThrowsAny<Xunit.Sdk.XunitException>(() => Same([Yaml],[Yaml,"Unexpected"]));
+    }
+
+    private record Stream(string File,(string Key,int Line)[] Tokens);
+    private record Copy(string First,int Line,string Second,int OtherLine,int Tokens);
+
+    private static Stream Parse(string path,string source,string[] defines)
+    {
+        var tree = CSharpSyntaxTree.ParseText(source,CSharpParseOptions.Default.WithPreprocessorSymbols(defines));
+        Assert.DoesNotContain(tree.GetDiagnostics(),d => d.Severity == DiagnosticSeverity.Error);
+        var tokens = tree.GetRoot().DescendantTokens().Where(t => t.Text.Length > 0).ToArray();
+        var locals = tokens.Where(t => t.IsKind(SyntaxKind.IdentifierToken) &&
+            t.Parent is ParameterSyntax or VariableDeclaratorSyntax or ForEachStatementSyntax)
+            .Select(t => t.Text).ToHashSet(StringComparer.Ordinal);
+        return new(path,tokens.Select(t => ($"{t.RawKind}|{(locals.Contains(t.Text) ? "$local" : t.Text)}",
+            t.GetLocation().GetLineSpan().StartLinePosition.Line+1)).ToArray());
+    }
+
+    private static IEnumerable<Copy> Copies(IEnumerable<Stream> streams,int minimum)
+    {
+        var symbols = new Dictionary<string,char>(StringComparer.Ordinal);
+        char Intern(string key)
+        {
+            if (!symbols.TryGetValue(key,out var result)) symbols.Add(key,result=checked((char)symbols.Count));
+            return result;
+        }
+        var seen = new Dictionary<string,List<(Stream Stream,string Data,int At)>>(StringComparer.Ordinal);
+        foreach (var stream in streams)
+        {
+            var data = new string(stream.Tokens.Select(t => Intern(t.Key)).ToArray());
+            for (int i=0;i+minimum<=data.Length;i++)
+            {
+                var window = data.Substring(i,minimum);
+                if (!seen.TryGetValue(window,out var hits)) seen.Add(window,hits=[]);
+                foreach (var (other,prior,j) in hits)
+                {
+                    if (i>0 && j>0 && data[i-1] == prior[j-1]) continue;
+                    int count = minimum;
+                    while (i+count<data.Length && j+count<prior.Length && data[i+count]==prior[j+count]) count++;
+                    yield return new(other.File,other.Tokens[j].Line,stream.File,stream.Tokens[i].Line,count);
+                }
+                hits.Add((stream,data,i));
+            }
+        }
+    }
+
+    [Fact]
+    public void CopyDetectionNormalizesRenamedLocalsAndRespectsThreshold()
+    {
+        var first = Parse("one","int F(int a) { return a + 1; }",[]);
+        var second = Parse("two","int F(int b) { return b + 1; }",[]);
+        Assert.Single(Copies([first,second],first.Tokens.Length));
+        Assert.Empty(Copies([first,second],first.Tokens.Length+1));
+    }
+}

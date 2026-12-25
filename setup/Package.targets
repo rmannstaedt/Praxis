@@ -1,0 +1,37 @@
+<Project>
+  <!-- Packaging is explicit. Regular builds and tests never publish a release. -->
+  <PropertyGroup>
+    <PraxisRoot>$(MSBuildThisFileDirectory)..\</PraxisRoot>
+    <SetupCompiler Condition="'$(SetupCompiler)' == ''">$(MSBuildProgramFiles32)\Inno Setup 6\ISCC.exe</SetupCompiler>
+    <PackageFolder>$(PraxisRoot)releases\$(Version)</PackageFolder>
+    <PayloadFolder>$(PraxisRoot)artifacts\build\$(Version)\app</PayloadFolder>
+    <PackageName>PraxisManager-$(Version)-x64.exe</PackageName>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(IsolatedTrial)' == 'true'">
+    <PackageFolder>$(PraxisRoot)artifacts\trials\$(Version)</PackageFolder>
+    <PackageName>Trial-$(PackageName)</PackageName>
+    <TrialFlag>/DIsolatedTrial</TrialFlag>
+  </PropertyGroup>
+  <Target Name="PackageManager">
+    <Error Condition="'$(Configuration)' != 'Release'" Text="PackageManager requires the Release configuration." />
+    <Error Condition="!Exists('$(SetupCompiler)')" Text="Install Inno Setup 6 or set SetupCompiler to ISCC.exe." />
+    <Error Condition="!$([System.Text.RegularExpressions.Regex]::IsMatch('$(Version)', '^[0-9]{1,4}\.[0-9]{1,4}\.[0-9]{1,4}$'))"
+           Text="Expected a numeric three-part application version." />
+    <Exec WorkingDirectory="$(PraxisRoot)" Command="dotnet run --project build/Praxis.Build -c Release -- verify &quot;$(FrameworkVersion)&quot;" />
+    <Exec WorkingDirectory="$(PraxisRoot)" Command="dotnet run --project tests/Praxis.Trials -c Release -p:FrameworkVersion=$(FrameworkVersion) -- package &quot;$(FrameworkVersion)&quot;" />
+    <Exec Command="dotnet publish &quot;$(MSBuildProjectFullPath)&quot; -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -p:DebugType=None -p:ManagerVersion=$(Version) -p:FrameworkVersion=$(FrameworkVersion) -o &quot;$(PayloadFolder)&quot;" />
+    <ItemGroup>
+      <Notices Include="LICENSE;YamlDotNet-LICENSE.txt" />
+      <Unexpected Include="$(PayloadFolder)\**\*" Exclude="$(PayloadFolder)\LICENSE;$(PayloadFolder)\YamlDotNet-LICENSE.txt;$(PayloadFolder)\Praxis.Manager.exe" />
+    </ItemGroup>
+    <Error Condition="'@(Unexpected)' != ''" Text="Unexpected payload files @(Unexpected)" />
+    <MakeDir Directories="$(PackageFolder)" />
+    <Exec Command="&quot;$(SetupCompiler)&quot; /Qp /O&quot;$(PackageFolder)&quot; /DPayload=&quot;$(PayloadFolder)&quot; /DManagerVersion=$(Version) $(TrialFlag) &quot;$(MSBuildThisFileDirectory)Praxis.Manager.iss&quot;" />
+    <Copy SourceFiles="@(Notices->'$(PayloadFolder)\%(Identity)')" DestinationFolder="$(PackageFolder)" />
+    <GetFileHash Files="$(PackageFolder)\$(PackageName);@(Notices->'$(PackageFolder)\%(Identity)')" Algorithm="SHA256">
+      <Output TaskParameter="Items" ItemName="PackageFiles" />
+    </GetFileHash>
+    <WriteLinesToFile File="$(PackageFolder)\SHA256SUMS.txt" Lines="@(PackageFiles->'%(FileHash)  %(Filename)%(Extension)')" Overwrite="true" />
+    <Message Importance="high" Text="Created $(PackageFolder)\$(PackageName)" />
+  </Target>
+</Project>

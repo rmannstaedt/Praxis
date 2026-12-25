@@ -1,12 +1,12 @@
 # Praxis skill requirements and the Windows standards pack
 
-The [initial comparison](Skill-Reconciliation.md) selected material from five development histories. This second check follows the requirements of the eight standards-pack skills, the Code Review checklist and each project companion into the [1.6.1 authoring source](../framework/payload/skills/). It covers the texts used to instruct the agent. Published kits and the separate skills used to develop Praxis have their own versions.
+The [initial comparison](history/Skill-Reconciliation.md) selected material from five development histories. This second check follows the requirements of the eight standards-pack skills, the Code Review checklist and each project companion into the [current authoring source](../framework/skills/). It covers the texts used to instruct the agent. Published kits and the separate skills used to develop Praxis have their own versions.
 
-The ninth skill, [Domain Analysis](../framework/payload/skills/domain-analysis/SKILL.md), originated in Praxis. The [workflow map](Shared-Source.md#domain-analysis-in-161) explains its links to these eight skills. The historical comparison counts below cover the original eight and their checklist.
+The ninth skill, [Domain Analysis](../framework/skills/domain-analysis/SKILL.md), originated in Praxis. The [workflow map](Shared-Source.md#domain-analysis-in-162) explains its links to these eight skills. The historical comparison counts below cover the original eight and their checklist.
 
 ## How to follow a check
 
-Start with the skill's **Supporting modules** section and the [shared selection table](../framework/payload/framework/start.md#supporting-modules). Check the profile against the actual code. Use all matching guides and record gaps if the installed set is incomplete. For example, a WPF settings editor uses [UI](../framework/payload/framework/modules/ui.md), [WPF](../framework/payload/framework/modules/wpf.md) and [.NET](../framework/payload/framework/modules/dotnet.md). If a job stores changes in SQLite, also read [Services](../framework/payload/framework/modules/services.md), [Database](../framework/payload/framework/modules/database.md) and [SQLite](../framework/payload/framework/modules/sqlite.md). Choose [SQL Server](../framework/payload/framework/modules/sqlserver.md) where applicable and [Durable files](../framework/payload/framework/modules/durable-files.md) for affected file operations.
+Start with the skill's **Supporting modules** section and the [shared selection table](../framework/guidance/start.md#supporting-modules). Check the profile against the actual code. Use all matching guides and record gaps if the installed set is incomplete. For example, a WPF settings editor uses [UI](../framework/guidance/modules/ui.md), [WPF](../framework/guidance/modules/wpf.md) and [.NET](../framework/guidance/modules/dotnet.md). If a job stores changes in SQLite, also read [Services](../framework/guidance/modules/services.md), [Database](../framework/guidance/modules/database.md) and [SQLite](../framework/guidance/modules/sqlite.md). Choose [SQL Server](../framework/guidance/modules/sqlserver.md) where applicable and [Durable files](../framework/guidance/modules/durable-files.md) for affected file operations.
 
 For the editor, the WPF guide explains which bindings, collection state and deferred callbacks can write to a record. UI Review supplies the test. Edit and save A, open B, inspect untouched fields, discard, then reopen B. Check what is visible and what was stored. When reliable automation misses this sequence, the manual test remains mandatory. A successful build cannot close it.
 
@@ -21,7 +21,7 @@ The 126 groups below cover all 2,160 lines of the eight entries and the checklis
 | [UI Review](#ui-review) | [Refactor Planning](#refactor-planning) |
 | [Documentation Refresh](#documentation-refresh) | [Handoff Generation](#handoff-generation) |
 
-The standards pack was a temporary source for this comparison. Praxis can be built, verified, installed and used without it. The pack lines and Git blob IDs identify the historical inputs. Future checks use the recorded requirements and versioned Praxis files. Line ranges are inclusive and refer to this comparison. The linked Praxis entry is the default destination. Other labels refer to [Start](../framework/payload/framework/start.md), [Policy](../framework/payload/framework/policy.md), the [checklist](../framework/payload/skills/code-review/references/code-review-checks.md) or the named module. The final column describes the required behaviour.
+The standards pack was a temporary source for this comparison. Praxis can be built, verified, installed and used without it. The pack lines and Git blob IDs identify the historical inputs. Future checks use the recorded requirements and versioned Praxis files. Line ranges are inclusive and refer to this comparison. The linked Praxis entry is the default destination. Other labels refer to [Start](../framework/guidance/start.md), [Policy](../framework/guidance/policy.md), the [checklist](../framework/skills/code-review/references/code-review-checks.md) or the named module. The final column describes the required behaviour.
 
 | Result | Meaning |
 | --- | --- |
@@ -31,15 +31,15 @@ The standards pack was a temporary source for this comparison. Praxis can be bui
 | Modified | An explicit Praxis policy changes how the rule applies, as explained below. |
 | Missing or weakened | A requirement has no adequate destination. Repair it before treating the comparison as complete. |
 
-**Scope and authority.** A general review of architecture, code or UI covers the whole discipline. “Especially Settings” changes priority. “Only keyboard navigation in Settings” limits scope. Praxis also treats a review assigned to a specific implementation or correction as Focused, including all affected callers and readers. A binding broader review still applies. Select tests separately. The [review policy](../framework/payload/framework/policy.md) retains any binding project severity scale, then the discipline's specific criteria, then generic examples. A project label cannot erase a consequence.
+**Scope and authority.** A general review of architecture, code or UI covers the whole discipline. “Especially Settings” changes priority. “Only keyboard navigation in Settings” limits scope. Praxis also treats a review assigned to a specific implementation or correction as Focused, including all affected callers and readers. A binding broader review still applies. Select tests separately. The [review policy](../framework/guidance/policy.md) retains any binding project severity scale, then the discipline's specific criteria, then generic examples. A project label cannot erase a consequence.
 
-**Project companions.** The [shared instructions](../framework/payload/framework/start.md#select-the-guidance) and each skill consult the project's own `references/project-guidance.md` when present. The installed skill, checklist and applicable modules supply the checks even when the project has no additional rules. Local paths, conventions and commands stay with the project. C# and Windows examples apply to those technologies only.
+**Project companions.** The [shared instructions](../framework/guidance/start.md#select-the-guidance) and each skill consult the project's own `references/project-guidance.md` when present. The installed skill, checklist and applicable modules supply the checks even when the project has no additional rules. Local paths, conventions and commands stay with the project. C# and Windows examples apply to those technologies only.
 
 **Restored in this pass.** The first synthesis compressed triggers, general review scope, severity, report requirements and the conditions for mandatory acceptance. It also left the path to technology checks implicit. The updated procedures restore those decisions, including how to report incomplete coverage, what to do before starting a plan and how to resume work safely.
 
 ## Architecture Review
 
-[Praxis entry](../framework/payload/skills/architecture-review/SKILL.md) · pack `7c74ced673` · local companion template `09e4afa313`
+[Praxis entry](../framework/skills/architecture-review/SKILL.md) · pack `7c74ced673` · local companion template `09e4afa313`
 
 | Pack lines | Result | Praxis lines | Requirement and application |
 | --- | --- | --- | --- |
@@ -64,7 +64,7 @@ The standards pack was a temporary source for this comparison. Praxis can be bui
 
 ## Code Review
 
-[Praxis entry](../framework/payload/skills/code-review/SKILL.md) · pack `6ca758267d` · local companion template `caf76d697e`
+[Praxis entry](../framework/skills/code-review/SKILL.md) · pack `6ca758267d` · local companion template `caf76d697e`
 
 | Pack lines | Result | Praxis lines | Requirement and application |
 | --- | --- | --- | --- |
@@ -85,7 +85,7 @@ The standards pack was a temporary source for this comparison. Praxis can be bui
 
 ## Documentation Refresh
 
-[Praxis entry](../framework/payload/skills/documentation-refresh/SKILL.md) · pack `27576f5cc1` · local companion template `a3954c21c6`
+[Praxis entry](../framework/skills/documentation-refresh/SKILL.md) · pack `27576f5cc1` · local companion template `a3954c21c6`
 
 | Pack lines | Result | Praxis lines | Requirement and application |
 | --- | --- | --- | --- |
@@ -106,7 +106,7 @@ The standards pack was a temporary source for this comparison. Praxis can be bui
 
 ## Handoff Generation
 
-[Praxis entry](../framework/payload/skills/handoff-generation/SKILL.md) · pack `23068a53d6` · local companion template `c761a84e11`
+[Praxis entry](../framework/skills/handoff-generation/SKILL.md) · pack `23068a53d6` · local companion template `c761a84e11`
 
 | Pack lines | Result | Praxis lines | Requirement and application |
 | --- | --- | --- | --- |
@@ -121,7 +121,7 @@ The standards pack was a temporary source for this comparison. Praxis can be bui
 
 ## Implementation Plan
 
-[Praxis entry](../framework/payload/skills/implementation-plan/SKILL.md) · pack `e9e9cff5ed` · local companion template `c9f0b63dd5`
+[Praxis entry](../framework/skills/implementation-plan/SKILL.md) · pack `e9e9cff5ed` · local companion template `c9f0b63dd5`
 
 | Pack lines | Result | Praxis lines | Requirement and application |
 | --- | --- | --- | --- |
@@ -140,7 +140,7 @@ The standards pack was a temporary source for this comparison. Praxis can be bui
 
 ## Plan Runner
 
-[Praxis entry](../framework/payload/skills/plan-runner/SKILL.md) · pack `9758e2fe05` · local companion template `9fac456fb3`
+[Praxis entry](../framework/skills/plan-runner/SKILL.md) · pack `9758e2fe05` · local companion template `9fac456fb3`
 
 | Pack lines | Result | Praxis lines | Requirement and application |
 | --- | --- | --- | --- |
@@ -156,7 +156,7 @@ The standards pack was a temporary source for this comparison. Praxis can be bui
 
 ## Refactor Planning
 
-[Praxis entry](../framework/payload/skills/refactor-planning/SKILL.md) · pack `83dd01b3e7` · local companion template `b8dc78fb9e`
+[Praxis entry](../framework/skills/refactor-planning/SKILL.md) · pack `83dd01b3e7` · local companion template `b8dc78fb9e`
 
 | Pack lines | Result | Praxis lines | Requirement and application |
 | --- | --- | --- | --- |
@@ -180,7 +180,7 @@ The standards pack was a temporary source for this comparison. Praxis can be bui
 
 ## UI Review
 
-[Praxis entry](../framework/payload/skills/ui-review/SKILL.md) · pack `6468a1ac6c` · local companion template `64b86bec64`
+[Praxis entry](../framework/skills/ui-review/SKILL.md) · pack `6468a1ac6c` · local companion template `64b86bec64`
 
 | Pack lines | Result | Praxis lines | Requirement and application |
 | --- | --- | --- | --- |
@@ -199,7 +199,7 @@ The standards pack was a temporary source for this comparison. Praxis can be bui
 
 ## Code Review checklist
 
-[Praxis entry](../framework/payload/skills/code-review/references/code-review-checks.md) · pack `099e9d28cc`
+[Praxis entry](../framework/skills/code-review/references/code-review-checks.md) · pack `099e9d28cc`
 
 | Pack lines | Result | Praxis lines | Requirement and application |
 | --- | --- | --- | --- |
@@ -229,6 +229,6 @@ The standards pack was a temporary source for this comparison. Praxis can be bui
 ## Repeat the check
 
 1. Compare the changed Praxis skills, checklist and modules with the previous Praxis revision in Git and the obligations recorded above. Check trigger, authority, required action, expected proof, exceptions and reporting separately. Update the destination references when guidance moves.
-2. Follow the real installed path from skill to common guidance and optional modules. Test a minimal selection and a complete selection. Where applicable, check both clients and preservation of local companions. The [compatibility checks](../tests/Compatibility.ps1) verify guide names, selection and link availability.
+2. Follow the real installed path from skill to common guidance and optional modules. Test a minimal selection and a complete selection. Where applicable, check both clients and preservation of local companions. The [compatibility checks](../tests/Praxis.Tests/AdapterLayoutTests.cs) verify guide names, selection and link availability.
 3. Exercise cases that distinguish the rules, including a general UI review with one area emphasised, stale state crossing records, a missing platform guide, a late-stage choice known before implementation and a review checkpoint without a user hold.
 4. Revisit coverage whenever a check moves. A complete line map establishes traceability. Behavioural review must still establish that the agent receives an actionable instruction.

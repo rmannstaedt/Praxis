@@ -1,6 +1,8 @@
 # Plan 006 · Praxis v1.6.0
 
-**25 December 2026 · Planned · Implementation has not started**
+**25 December 2026 · 1.6.2 cleanup and verification completed · Profile and library features pending**
+
+Read the [latest execution entry](#execution-record-and-resume-point) and [1.6.2 verification record](../../../docs/Verification-1.6.2.md) first. The original 1.6.0 design, paths, commands and example versions below are historical. Use the [current instructions](../../../docs/Verification.md) for the reorganised solution.
 
 ## Outcome
 
@@ -182,3 +184,13 @@ Retain logs and file comparisons, then discard only the disposable environments.
 **Planning only · 25 December 2026.** No local plan template was present. This plan follows the installed [Implementation Plan skill](../../skills/implementation-plan/SKILL.md). The existing pin verified 23 files and eight skills at `1.0.0-rc.1`. No implementation stage, desktop trial or release decision has been made.
 
 **First executable step** — Once implementation is authorised, start A by verifying the current pin and capturing the actual working tree, candidate identities and PowerShell inventory before any code changes. Continue in order while prerequisites hold. At each exit append the revision, checks and evidence locations, failures and dispositions, remaining authority and next action here. Update [the handover](../../../Praxis-Handover.md) to point to the current entry.
+
+**25 December 2026 · Later update · Manager and framework 1.6.2**
+
+Ruben authorised repository cleanup, PowerShell retirement, replacement of the development set with the nine passive skills and an isolated live desktop check. This covers the relevant parts of A, F and G for the existing application. The original stages still describe work needed for the wider product design.
+
+- Preserved source at `ee3dc51eb77dcc1cdd2d441bef9e49b93b175c2d`, the old approved skills, historical outputs and isolated lab under `D:\Visual Studio\.Praxis-Archive\ee3dc51`. All 65 script and data inputs are accounted for in the [verification record](../../../docs/Verification-1.6.2.md). The last disposable browser cache initially resisted removal. Ruben later confirmed removal, and the checkout check verified its absence and cleared the empty directories.
+- Replaced the old tools and setup wrappers with C#, xUnit and MSBuild. Checked the selected kit, embedded bytes, 20-file development lock, all nine skills, native client discovery, recovery and isolated Windows setup. All 445 tests passed in the corrected clean export. Independent Focused review cleared CR-01 through CR-03. See the record for identities, quality findings and logs.
+- Real Windows registration, Ruben’s installation trial and release approval remain open under [Plan 004](004-praxis-manager.md). The separate trial on an image without either shell remains open. No publication or merge was authorised.
+
+**Resume** — For installation acceptance use [the current Manager guide](../../../docs/Manager.md). Before further feature work reconcile B–E with the current C# kit, engine and desktop workflows. The reusable library, user-defined profiles and project-owned providers still need design implementation and integrated verification. Reuse the current checks in F and G, preserving the approved checkout and earlier evidence. Agent Teams remains separate for version 2.
