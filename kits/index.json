@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "kits": [
+    {
+      "version": "1.5.0",
+      "manifestId": "5476DAA0326B6F40709A23679C817D98D8FDD9F6A681EBF5BCD143016238EE4B",
+      "revision": "d438f391e00ecae004f6cd2582c3604bdb07d936",
+      "manager": "1.5.0",
+      "changes": "Included framework and compatibility floor",
+      "evidence": "Plan 004 version verification and Plan 005 A"
+    }
+  ]
+}

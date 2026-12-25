@@ -4,6 +4,17 @@
 
 Praxis now has a local candidate for the eight workflows. Start at the [shared guidance](../framework/payload/framework/start.md). A project supplies its own requirements, examples and commands. The [catalogue](../framework/payload/framework/catalog.json) determines the shared files available to it. Every skill can be used on its own.
 
+## Develop and retain a skill
+
+Edit [the shared source](../framework/payload/skills/) and the relevant [standards and modules](../framework/payload/framework/). Keep a checklist beside its skill. The separately approved [development installation](../.agents/project-profile.md) remains in force until its own pin replacement. Companions and verification settings belong to each consuming project.
+
+1. Change the catalogue version, migration notes and compatibility expectations together. Keep the existing contract and destination checks. Build from the repository root with `pwsh -NoProfile -File ./Build-Candidate.ps1`. The resulting directory in `artifacts/` is temporary.
+2. Verify reproducibility and supported readers. Run Quality, All and the applicable independent reviews. Capture the precise source revision or proposal, compatible Manager version, verification reference and an independently retained manifest SHA-256. A digest identifies bytes and does not establish approval.
+3. Only for approved bytes, load `. ./tools/project/KitArchive.ps1` and call `Add-VerifiedKit` with `-Store ./kits -Directory $candidate.directory -ExpectedId $trustedId -Revision $revision -Manager $reader -Changes $notes -Evidence $proof`. Verify the [index](../kits/index.json) and retain the whole new directory and index together under version control. The archive is append-only. Retrying identical bytes can finish an interrupted index write. Reconcile any conflicting directory or digest. Unindexed staging folders require inspection before removal.
+4. Run `Get-PraxisSkillHistory architecture-review` after loading the script. Group by `revision` to find each distinct skill and reference set across releases. Each row gives the kit version, location and manifest digest. Compare the standards and selected modules separately when judging behavioural differences. [Manager](../installer/README.md#local-framework-releases) selects a coherent kit and its modules.
+
+The archive begins at 1.5.0. Earlier local candidate folders include two different RC1 digests. The development lock identifies the reviewed MIT RC1. The other RC1 and the alpha are historical trials outside Manager 1.5.0 support. No complete pre-1.5.0 archive is claimed.
+
 ## Decisions from the three versions
 
 The [source comparison](Source-Comparison.md#compare-the-nine-paths) pins the three blobs for each row below. The [pilot reconciliation](Pilot-Reconciliation.md#differences-and-proposed-ownership) describes the differences and application regression cases. Stage 2 repeated the read-only audit across all four checkouts. All 78 selected identities matched, including three distinct versions of each of the nine paths. The review also compared the topics in seven AegisSync, twelve Ledger and three Cadenza standards. The Archiver inventory contains only the package manifest.

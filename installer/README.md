@@ -8,6 +8,12 @@ Close Manager and run the same setup to repair its files or a newer setup to upg
 
 Keep the [Praxis MIT License](../LICENSE) and [YamlDotNet license](Praxis.Installer/YamlDotNet-LICENSE.txt) with the executable when distributing the installer. The framework installs the Praxis notice at `.agents/framework/LICENSE` inside each project.
 
+## Local framework releases
+
+Manager includes the [frozen 1.5.0 kit](../kits/1.5.0/manifest.json). A new build of the skills leaves that version intact. For another approved compatible release, use a stable local copy of its **whole folder** from the [archive](../kits/index.json), outside a checkout that may change branches. Keep a backup and obtain the manifest SHA-256 independently. A registration only remembers where to look. It does not keep a copy.
+
+Use **Choose bundle → Import local release**, review the selected projects, then choose **Review changes → Apply**. Restart the coding client after adoption. A later framework such as the 1.6.0 candidate can update review guidance without changing the project's analyser configuration. A candidate is for disposable trials until approved. After a restart reselect the desired release. Preview a deliberate downgrade for one row or use rollback to restore the previous installation from history.
+
 ## Choose projects
 
 First launch starts empty. Choose **Add folder** to scan a workspace or **Add project** to include a specific root, even a nested folder without a recognised project marker. **Rescan** reads them again. If you cancel a scan, the previous list remains visible and changes wait for a fresh scan. **Remove from list** hides a project from future scans. **Locations** lets you forget a scan folder, remove a manual entry or include a hidden project again. These actions leave every project and its history in place. Manager saves workspace choices and verified local kit registrations in `%LOCALAPPDATA%\Praxis\Manager\workspaces.json`. It reads them at startup. A missing file starts an empty list. If the file cannot be read, use **Reload** after restoring access. For invalid contents **Back up and reset** preserves the old bytes and clears the list. A stale writer must reload before saving. For a temporary session that ignores existing preferences and saves nothing to them, launch with `--temporary-session`.

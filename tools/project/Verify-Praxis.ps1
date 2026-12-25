@@ -1,8 +1,9 @@
 #requires -Version 7.4
 # Project-owned verification. Keep the approved pin independent of the kit under development.
 [CmdletBinding()]
-param([ValidateSet('Pin','Installer','Framework','Pilot','Submission','All')]
-      [string] $Suite = 'All')
+param([ValidateSet('Pin','Quality','Installer','Framework','Pilot','Submission','All')]
+      [string] $Suite = 'All',
+      [switch] $PassThru)
 
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
@@ -25,6 +26,9 @@ function Assert-PinnedFile([string] $Relative, [string] $Expected) {
 $lock = '.agents/framework.lock.json'
 Assert-PinnedFile $lock '5C920BC67787862E4F34A36E00C2FB8B457AE8F536878346398D28FF14C7DB11'
 $pin = Get-Content -Raw -LiteralPath "$root/$lock" | ConvertFrom-Json -AsHashtable
+# Manager locks wrap the managed package in checkout-specific adoption metadata.
+# This branch is reachable only after the exact approved lock digest matched.
+if ($pin.schemaVersion -eq 2) { $pin = $pin.package }
 foreach ($entry in $pin.files.GetEnumerator()) {
     Assert-PinnedFile $entry.Key $entry.Value
 }
@@ -41,12 +45,16 @@ if (($selection.modules -join ',') -cne ($pin.modules -join ',') -or
 }
 $skills = @($pin.files.Keys -clike '.agents/skills/*/SKILL.md')
 Write-Host "Verified Praxis $($pin.frameworkVersion), $($pin.files.Count) managed files and $($skills.Count) pinned skills."
+if ($PassThru) { $pin }
 
 function Invoke-ProjectCheck([string] $Script) {
     & pwsh -NoProfile -File "$root/$Script"
     if ($LASTEXITCODE -ne 0) { throw "$Script failed ($LASTEXITCODE)" }
 }
 
+if ($Suite -in 'Quality','All') {
+    Invoke-ProjectCheck 'tools/project/Test-CodeQuality.ps1'
+}
 if ($Suite -in 'Installer','All') {
     & dotnet test "$root/Praxis.slnx" -c Release
     if ($LASTEXITCODE -ne 0) { throw "Installer tests failed ($LASTEXITCODE)" }

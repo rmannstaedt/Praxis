@@ -224,9 +224,43 @@ internal static class IntegrationRoutes
 
     private sealed record Scope(HashSet<string> Names,bool Claude,HashSet<string> Changing,string ProjectRoot);
 
+    private static string CheckLinks(Scope scope,string root,string path,string text)
+    {
+        var projectRoot = scope.ProjectRoot;
+        var changing = scope.Changing;
+        var document = Path.GetFullPath(path,root);
+        var directory = Path.GetDirectoryName(document)!;
+        var guidance = Path.GetRelativePath(projectRoot,document).Replace('\\','/');
+        // Resolve in the containing document, compare in the selected project.
+        // Ignore the BOM in this view only. Proofs bind the original bytes.
+        text = text.TrimStart('\uFEFF');
+        var prose = new System.Text.StringBuilder();
+        int copied = 0;
+        foreach (var (start,end,import) in Destinations(text))
+        {
+            bool sibling = false;
+            foreach (var file in LocalNames(text[start..end],guidance,changing.Count != 0,import))
+            {
+                var absolute = Path.GetFullPath(file,directory);
+                var target = Path.GetRelativePath(projectRoot,absolute).Replace('\\','/');
+                Require(!changing.Contains(target),
+                    $"Reconcile the link in {guidance} before changing {target}. The target must remain available after the change and recovery.");
+                sibling |= Path.IsPathRooted(target) || target.StartsWith("../",StringComparison.Ordinal);
+            }
+            // Omit sibling destinations from the later prose check. Continue
+            // inspecting all targets, including adjacent links.
+            if (sibling && start >= copied)
+            {
+                prose.Append(text,copied,start-copied);
+                copied = end;
+            }
+        }
+        return copied == 0 ? text : prose.Append(text,copied,text.Length-copied).ToString();
+    }
+
     private static string InspectDirectory(string root,IEnumerable<Image> images,HashSet<string> owned,Scope scope,bool managedGuidance)
     {
-        var (names,claude,changing,projectRoot) = scope;
+        var (names,claude,changing,_) = scope;
         var observations = new SortedDictionary<string,string?>(StringComparer.Ordinal);
         if (!claude && OrphanedClaudeEntry(root) is { } orphan)
             throw new InvalidDataException($"Reconcile the remaining Praxis Claude Code file at {orphan}.");
@@ -251,7 +285,7 @@ internal static class IntegrationRoutes
             if (bytes == null) continue;
             if (!claude && ClaudeGuidance.Contains(path))
             {
-                CheckLinks(path,System.Text.Encoding.UTF8.GetString(bytes));
+                CheckLinks(scope,root,path,System.Text.Encoding.UTF8.GetString(bytes));
                 continue;
             }
             if (path == ".agents/project-profile.md")
@@ -292,7 +326,7 @@ internal static class IntegrationRoutes
             bool activeLocation = folder is ".agents/skills" or ".codex/skills" || (claude && ClaudeFolders.Contains(folder));
             if (!activeLocation)
             {
-                if (changing.Count != 0) CheckLinks(path,System.Text.Encoding.UTF8.GetString(Observe(path)!));
+                if (changing.Count != 0) CheckLinks(scope,root,path,System.Text.Encoding.UTF8.GetString(Observe(path)!));
                 continue;
             }
             var bytes = Observe(path)!;
@@ -310,7 +344,7 @@ internal static class IntegrationRoutes
             // A project command or personal workflow may depend directly on a
             // managed checklist. Inspect the text without claiming the entry
             // or rejecting unrelated bytes outside its UTF-8 links.
-            if (changing.Count != 0) CheckLinks(path,System.Text.Encoding.UTF8.GetString(bytes));
+            if (changing.Count != 0) CheckLinks(scope,root,path,System.Text.Encoding.UTF8.GetString(bytes));
         }
         return Hash(Encode(observations));
 
@@ -325,43 +359,11 @@ internal static class IntegrationRoutes
 
         void CheckProjectControl(string path,byte[] content)
         {
-            var text = CheckLinks(path,Utf8.GetString(content));
+            var text = CheckLinks(scope,root,path,Utf8.GetString(content));
             Require(!AdapterLayout.IsGenerated(content) &&
                 !text.Contains("# Praxis engineering workflows",StringComparison.OrdinalIgnoreCase) &&
                 !text.Contains(".claude/rules/praxis.md",StringComparison.OrdinalIgnoreCase),
                 $"Reconcile competing engineering instructions in {path}.");
-        }
-
-        string CheckLinks(string path,string text)
-        {
-            var document = Path.GetFullPath(path,root);
-            var directory = Path.GetDirectoryName(document)!;
-            var guidance = Path.GetRelativePath(projectRoot,document).Replace('\\','/');
-            // Resolve in the containing document, compare in the selected project.
-            // Ignore the BOM in this view only. Proofs bind the original bytes.
-            text = text.TrimStart('\uFEFF');
-            var prose = new System.Text.StringBuilder();
-            int copied = 0;
-            foreach (var (start,end,import) in Destinations(text))
-            {
-                bool sibling = false;
-                foreach (var file in LocalNames(text[start..end],guidance,changing.Count != 0,import))
-                {
-                    var absolute = Path.GetFullPath(file,directory);
-                    var target = Path.GetRelativePath(projectRoot,absolute).Replace('\\','/');
-                    Require(!changing.Contains(target),
-                        $"Reconcile the link in {guidance} before changing {target}. The target must remain available after the change and recovery.");
-                    sibling |= Path.IsPathRooted(target) || target.StartsWith("../",StringComparison.Ordinal);
-                }
-                // Omit sibling destinations from the later prose check. Continue
-                // inspecting all targets, including adjacent links.
-                if (sibling && start >= copied)
-                {
-                    prose.Append(text,copied,start-copied);
-                    copied = end;
-                }
-            }
-            return copied == 0 ? text : prose.Append(text,copied,text.Length-copied).ToString();
         }
 
         void CheckInstructions(string path,byte[] content,bool managed = false)
@@ -375,7 +377,7 @@ internal static class IntegrationRoutes
                 content = Utf8.GetBytes(text);
             }
             Require(!AdapterLayout.IsGenerated(content),$"Reconcile competing engineering instructions in {path}.");
-            text = CheckLinks(path,text);
+            text = CheckLinks(scope,root,path,text);
             Require(!text.Contains("# Praxis engineering workflows",StringComparison.OrdinalIgnoreCase) &&
                 !text.Contains(".claude/rules/praxis.md",StringComparison.OrdinalIgnoreCase) &&
                 !names.Any(n => text.Contains("skills/" + n + "/",StringComparison.OrdinalIgnoreCase)),

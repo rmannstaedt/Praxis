@@ -8,6 +8,10 @@ The Windows project manager lets you preview file changes, select projects, depl
 
 **Praxis Manager 1.5.0** includes the Praxis 1.5.0 framework. Installation verification is pending on `dev`. The [Windows setup build](installer/README.md#development-checks) installs a per-user desktop application. Open Manager to add a disposable project and preview its changes. The [project lifecycle guide](installer/README.md#change-versions-or-uninstall-praxis) covers deliberate downgrades and full uninstall. Detection can report multiple tools. Adopt through Codex first. You can then [move a project between Codex and Claude Code](installer/README.md#move-between-codex-and-claude-code) or roll back the move. Manager uses a new project lock and history format. Keep pre-1.5.0 trials separate. The [RC1 verification](.agents/implementation-plans/active/003-praxis-shared-framework.md#praxis-v10-rc1) and published manuals describe the earlier installer.
 
+### Developing the next framework
+
+The [1.6.0 candidate](framework/Migrations.md) adds explicit review of complexity, duplication and dead code. Manager still includes 1.5.0. See [skill sources and the kit archive](docs/Shared-Source.md#develop-and-retain-a-skill) for the distinction between editable source, installed skills and retained releases. Run `pwsh -NoProfile -File ./tools/project/Verify-Praxis.ps1 -Suite Quality` for [Praxis-specific checks and review decisions](docs/Code-Quality.md). They are also part of All.
+
 ## Documentation
 
 | Publication | What you can do | Editions |

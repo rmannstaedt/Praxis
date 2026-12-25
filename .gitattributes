@@ -3,6 +3,7 @@
 ###############################################################################
 * text=auto
 /LICENSE text eol=lf
+/kits/** text eol=lf
 # Match the installer bytes for the separately pinned development workflows.
 /.agents/framework.lock.json text eol=lf
 /.agents/framework/** text eol=lf

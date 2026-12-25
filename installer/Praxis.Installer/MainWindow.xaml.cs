@@ -202,93 +202,106 @@ public partial class MainWindow : Window
         }
     }
 
+    private sealed record ProjectScan(List<ProjectRow> Rows,List<string> Errors,
+        Dictionary<string,string> Observed,Dictionary<string,ProjectRow> Held);
+
+    private static ProjectScan ScanProjects(Manager next,WorkspaceSettings settings,bool preserve,
+        Dictionary<string,ProjectRow> old,Dictionary<string,string> lastSeen,CancellationToken token)
+    {
+        var results = Projects.Discover(settings.Folders,settings.Projects,settings.Excluded,token);
+        List<ProjectRow> rows = [];
+        List<string> errors = [.. results.Skipped];
+        foreach (var root in results.Projects)
+        {
+            try
+            {
+                token.ThrowIfCancellationRequested();
+                var row = new ProjectRow(next,root);
+                errors.AddRange(row.Evidence.Warnings.Select(warning => $"{root} — {warning}"));
+                if (preserve && row.Selectable && old.TryGetValue(root,out var prior) &&
+                    prior.Info.CheckoutToken != null && prior.Info.CheckoutToken == row.Info.CheckoutToken &&
+                    prior.Info.LockHash == row.Info.LockHash && prior.Info.ProfileHash == row.Info.ProfileHash)
+                {
+                    row.Checked = prior.Checked;
+                    if (prior.HasModuleEdits) row.SetOptions(prior.Options);
+                }
+                rows.Add(row);
+            }
+            catch (Exception e) when (e is not OperationCanceledException) { errors.Add($"{root} — {e.Message}"); }
+        }
+        return ReconcileMissing(settings,preserve,old,lastSeen,results,rows,errors);
+    }
+
+    private static ProjectScan ReconcileMissing(WorkspaceSettings settings,bool preserve,
+        Dictionary<string,ProjectRow> old,Dictionary<string,string> lastSeen,ScanResult results,
+        List<ProjectRow> rows,List<string> errors)
+    {
+        var observed = new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var row in rows) observed[row.Root] = $"{DateTime.Now:g} · {row.Installed} · {row.Detected}";
+        var unavailable = results.Unavailable.Concat(results.Projects.Where(p => !observed.ContainsKey(p))).ToArray();
+        foreach (var path in settings.Projects.Concat(lastSeen.Keys).Distinct(StringComparer.OrdinalIgnoreCase))
+        {
+            if (observed.ContainsKey(path) || settings.Excluded.Contains(path,StringComparer.OrdinalIgnoreCase)) continue;
+            bool manual = settings.Projects.Contains(path,StringComparer.OrdinalIgnoreCase);
+            bool edited = preserve && old.TryGetValue(path,out var saved) &&
+                (saved.Checked || saved.HasModuleEdits);
+            if (!manual && !(settings.Folders.Any(p => Under(path,p)) &&
+                (edited || unavailable.Any(p => Under(path,p))))) continue;
+            if (lastSeen.TryGetValue(path,out var observation))
+            {
+                errors.Add($"{path} — Stale. Last seen {observation}. Rescan before making changes.");
+                observed[path] = observation;
+            }
+            else if (manual) errors.Add($"{path} — Saved project unavailable. No current observation.");
+        }
+        var held = new Dictionary<string,ProjectRow>(StringComparer.OrdinalIgnoreCase);
+        if (preserve)
+        {
+            var ready = rows.Where(r => r.Selectable).Select(r => r.Root)
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+            foreach (var prior in old.Values)
+            {
+                if (prior.Info.CheckoutToken == null || !observed.ContainsKey(prior.Root) || ready.Contains(prior.Root) ||
+                    (!prior.Checked && !prior.HasModuleEdits)) continue;
+                held.Add(prior.Root,prior);
+                errors.Add($"{prior.Root} — Selections and module edits are on hold until a rescan confirms the same checkout and settings.");
+            }
+        }
+        return new(rows,errors,observed,held);
+
+        static bool Under(string path,string parent) => path.Equals(parent,StringComparison.OrdinalIgnoreCase) ||
+            path.StartsWith(parent + Path.DirectorySeparatorChar,StringComparison.OrdinalIgnoreCase);
+    }
+
     private async Task ReadProjectsAsync(Manager next,bool preserve,CancellationToken token)
     {
         string? active = (Rows.SelectedItem as ProjectRow)?.Root;
         var old = projects.ToDictionary(p => p.Root,StringComparer.OrdinalIgnoreCase);
         foreach (var pair in deferred) old[pair.Key] = pair.Value;
-        var scan = await Task.Run(() =>
-        {
-            var results = Projects.Discover(settings.Folders,settings.Projects,settings.Excluded,token);
-            List<ProjectRow> rows = [];
-            List<string> errors = [.. results.Skipped];
-            foreach (var root in results.Projects)
-            {
-                try
-                {
-                    token.ThrowIfCancellationRequested();
-                    var row = new ProjectRow(next,root);
-                    errors.AddRange(row.Evidence.Warnings.Select(warning => $"{root} — {warning}"));
-                    if (preserve && row.Selectable && old.TryGetValue(root,out var prior) &&
-                        prior.Info.CheckoutToken != null && prior.Info.CheckoutToken == row.Info.CheckoutToken &&
-                        prior.Info.LockHash == row.Info.LockHash && prior.Info.ProfileHash == row.Info.ProfileHash)
-                    {
-                        row.Checked = prior.Checked;
-                        if (prior.HasModuleEdits) row.SetOptions(prior.Options);
-                    }
-                    rows.Add(row);
-                }
-                catch (Exception e) when (e is not OperationCanceledException) { errors.Add($"{root} — {e.Message}"); }
-            }
-            var observed = new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);
-            foreach (var row in rows) observed[row.Root] = $"{DateTime.Now:g} · {row.Installed} · {row.Detected}";
-            var unavailable = results.Unavailable.Concat(results.Projects.Where(p => !observed.ContainsKey(p))).ToArray();
-            foreach (var path in settings.Projects.Concat(lastSeen.Keys).Distinct(StringComparer.OrdinalIgnoreCase))
-            {
-                if (observed.ContainsKey(path) || settings.Excluded.Contains(path,StringComparer.OrdinalIgnoreCase)) continue;
-                bool manual = settings.Projects.Contains(path,StringComparer.OrdinalIgnoreCase);
-                bool edited = preserve && old.TryGetValue(path,out var saved) &&
-                    (saved.Checked || saved.HasModuleEdits);
-                if (!manual && !(settings.Folders.Any(p => Under(path,p)) &&
-                    (edited || unavailable.Any(p => Under(path,p))))) continue;
-                if (lastSeen.TryGetValue(path,out var observation))
-                {
-                    errors.Add($"{path} — Stale. Last seen {observation}. Rescan before making changes.");
-                    observed[path] = observation;
-                }
-                else if (manual) errors.Add($"{path} — Saved project unavailable. No current observation.");
-            }
-            var held = new Dictionary<string,ProjectRow>(StringComparer.OrdinalIgnoreCase);
-            if (preserve)
-            {
-                var ready = rows.Where(r => r.Selectable).Select(r => r.Root)
-                    .ToHashSet(StringComparer.OrdinalIgnoreCase);
-                foreach (var prior in old.Values)
-                {
-                    if (prior.Info.CheckoutToken == null || !observed.ContainsKey(prior.Root) || ready.Contains(prior.Root) ||
-                        (!prior.Checked && prior.Options.SequenceEqual(prior.Info.Modules))) continue;
-                    held.Add(prior.Root,prior);
-                    errors.Add($"{prior.Root} — Selections and module edits are on hold until a rescan confirms the same checkout and settings.");
-                }
-            }
-            return (rows,errors,observed,held);
-
-            static bool Under(string path,string parent) => path.Equals(parent,StringComparison.OrdinalIgnoreCase) ||
-                path.StartsWith(parent + Path.DirectorySeparatorChar,StringComparison.OrdinalIgnoreCase);
-        },token);
+        var scan = await Task.Run(() => ScanProjects(next,settings,preserve,old,lastSeen,token),token);
         token.ThrowIfCancellationRequested();
         stale = false;
         Recover.IsEnabled = Downgrade.IsEnabled = Uninstall.IsEnabled = true;
         if (!preserve) detachedEdits.Clear();
         else
         {
-            var activeEdits = scan.rows.Where(r => r.HasModuleEdits).Select(r => r.Root)
+            var activeEdits = scan.Rows.Where(r => r.HasModuleEdits).Select(r => r.Root)
                 .ToHashSet(StringComparer.OrdinalIgnoreCase);
             foreach (var prior in old.Values)
             {
-                if (!prior.HasModuleEdits || scan.held.ContainsKey(prior.Root) || activeEdits.Contains(prior.Root)) continue;
+                if (!prior.HasModuleEdits || scan.Held.ContainsKey(prior.Root) || activeEdits.Contains(prior.Root)) continue;
                 string requested = prior.Options.Length == 0 ? "Core only" : string.Join(", ",prior.Options);
                 detachedEdits.Add($"{prior.Root} — Project changed or left the list. Previous module choices ({requested}) are for reference only. Review the current project before reselecting them.");
             }
         }
-        scan.errors.AddRange(detachedEdits);
-        deferred = scan.held;
-        lastSeen = scan.observed;
-        skipped = scan.errors.ToArray();
+        scan.Errors.AddRange(detachedEdits);
+        deferred = scan.Held;
+        lastSeen = scan.Observed;
+        skipped = scan.Errors.ToArray();
         ErrorsButton.Visibility = skipped.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
         ErrorsButton.Content = $"Skipped ({skipped.Length})…";
         manager = next;
-        projects = scan.rows.ToArray();
+        projects = scan.Rows.ToArray();
         Release.Text = manager.Kit.Version;
         Release.Tag = $"{manager.Kit.Source ?? "Included with Manager"}\n{manager.Kit.Id}";
         ReleaseSource.Text = manager.Kit.Source == null ? "Included release" : "Local release";
@@ -357,9 +370,10 @@ public partial class MainWindow : Window
             var version when version == row.Info.Version => "Rollback restores the previous modules.",
             var version => $"Roll back to {version}."
         };
-        if (row.Info.Version != null && !row.Info.CanUninstall && !row.Info.Recovery)
+        bool needsArchive = row.Info.Version != null && !row.Info.CanUninstall && !row.Info.Recovery;
+        if (needsArchive)
             Previous.Text += " Full uninstall needs the original adoption archive for this checkout.";
-        Locate.Visibility = row.Info.Version != null && !row.Info.Recovery && !row.Info.CanUninstall
+        Locate.Visibility = needsArchive
             ? Visibility.Visible : Visibility.Collapsed;
         Downgrade.Visibility = row.Info.Selection == ReleaseSelection.Newer && row.Info.Conflict == null
             ? Visibility.Visible : Visibility.Collapsed;
@@ -368,12 +382,17 @@ public partial class MainWindow : Window
         MoveIntegration.Content = $"Move to {ProjectRow.Client(row.Destination)}…";
         MoveHint.Text = row.Info.Selection != ReleaseSelection.Same ? $"To move, choose the installed {row.Info.Version} bundle." :
             row.Info.Conflict != null ? "Resolve the conflict before moving." :
-            row.Status == "Module change" ? "Apply or revert module changes before moving." : "";
+            row.HasPendingModuleChange ? "Apply or revert module changes before moving." : "";
         MoveIntegration.IsEnabled = !stale && MoveHint.Text.Length == 0;
         MoveHint.Visibility = MoveIntegration.Visibility == Visibility.Visible && MoveHint.Text.Length > 0
             ? Visibility.Visible : Visibility.Collapsed;
         Uninstall.Visibility = row.Info.CanUninstall ? Visibility.Visible : Visibility.Collapsed;
         Recover.Visibility = row.Info.Recovery ? Visibility.Visible : Visibility.Collapsed;
+        ShowModules(row);
+    }
+
+    private void ShowModules(ProjectRow row)
+    {
         ModuleHint.Text = row.Info.Configured ? "Managed by this project's framework.json." :
             "For this project only. Required modules are included automatically.";
         var active = row.ActiveModules;
@@ -428,7 +447,7 @@ public partial class MainWindow : Window
         menu.IsOpen = true;
     }
 
-    private Task SelectKitAsync(KitRegistration? known)
+    internal Task SelectKitAsync(KitRegistration? known)
     {
         if (!ConfirmSwitch()) return Task.CompletedTask;
         return RunAsync("Checking release files…",async () =>

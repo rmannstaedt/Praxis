@@ -1,6 +1,7 @@
 #requires -Version 7.4
 # Optional Windows client trial. Use a separate pwsh process after a Release build.
 # Only temporary Git projects are targets. No prompts, project code or live accounts.
+param([string]$Manifest,[string]$ExpectedId)
 $ErrorActionPreference='Stop'
 . "$PSScriptRoot/../src/TrialGit.ps1"
 Assert-IsolatedTrialGit
@@ -13,10 +14,12 @@ foreach ($item in 'YamlDotNet.dll','Praxis.Engine.dll') {
 }
 git -c init.defaultBranch=main init --quiet --template= $project
 if ($LASTEXITCODE -or ![IO.File]::Exists("$project/.git/HEAD")) {throw 'trial init failed'}
-$engine = [Praxis.Engine.Manager]::new([Praxis.Engine.Bundle]::BuiltIn)
+$kit = if ($Manifest) { [Praxis.Engine.Bundle]::Open($Manifest) } else { [Praxis.Engine.Bundle]::BuiltIn }
+if ($Manifest -and $kit.Id -cne $ExpectedId) { throw 'Unexpected trial kit' }
+$engine = [Praxis.Engine.Manager]::new($kit)
 $bin=(Get-Command codex.ps1 -ErrorAction Stop).Source
-function Read-TrialSkills([string]$phase,[string]$inventoryRoot=$project) {
-    $psi=[Diagnostics.ProcessStartInfo]::new("pwsh")
+function New-TrialProcess([string]$Program,[string]$HomePath) {
+    $psi=[Diagnostics.ProcessStartInfo]::new($Program)
     $psi.WorkingDirectory=$project
     $psi.RedirectStandardInput=$psi.RedirectStandardOutput=$psi.RedirectStandardError=$true
     $psi.UseShellExecute=$false
@@ -25,7 +28,12 @@ function Read-TrialSkills([string]$phase,[string]$inventoryRoot=$project) {
     foreach ($name in 'PATH','SystemRoot','COMSPEC','SystemDrive','windir','ProgramFiles','PATHEXT') {
         $psi.Environment[$name]=[Environment]::GetEnvironmentVariable($name)
     }
-    foreach ($name in 'HOME','USERPROFILE','LOCALAPPDATA','APPDATA','TEMP','TMP','CODEX_HOME') { $psi.Environment[$name]=$codexHome }
+    foreach ($name in 'HOME','USERPROFILE','LOCALAPPDATA','APPDATA','TEMP','TMP') { $psi.Environment[$name]=$HomePath }
+    $psi
+}
+function Read-TrialSkills([string]$phase,[string]$inventoryRoot=$project) {
+    $psi=New-TrialProcess 'pwsh' $codexHome
+    $psi.Environment['CODEX_HOME']=$codexHome
     foreach($part in '-NoProfile','-NonInteractive','-File',$bin,'app-server'){$psi.ArgumentList.Add($part)}
     $process=[Diagnostics.Process]::Start($psi)
     $stderr=$process.StandardError.ReadToEndAsync()
@@ -62,16 +70,7 @@ function Read-TrialSkills([string]$phase,[string]$inventoryRoot=$project) {
 $claudeBin=(Get-Command claude.exe -ErrorAction Stop).Source
 $homeFolder=[IO.Directory]::CreateDirectory("$dir/isolated-claude").FullName
 function Read-ClaudeMarkers([string]$phase) {
-    $psi=[Diagnostics.ProcessStartInfo]::new($claudeBin)
-    $psi.WorkingDirectory=$project
-    $psi.RedirectStandardInput=$psi.RedirectStandardOutput=$psi.RedirectStandardError=$true
-    $psi.UseShellExecute=$false
-    $psi.CreateNoWindow=$true
-    $psi.Environment.Clear()
-    foreach ($name in 'PATH','SystemRoot','COMSPEC','SystemDrive','windir','ProgramFiles','PATHEXT') {
-        $psi.Environment[$name]=[Environment]::GetEnvironmentVariable($name)
-    }
-    foreach ($name in 'HOME','USERPROFILE','LOCALAPPDATA','APPDATA','TEMP','TMP') { $psi.Environment[$name]=$homeFolder }
+    $psi=New-TrialProcess $claudeBin $homeFolder
     $psi.Environment['CLAUDE_CONFIG_DIR']=[IO.Directory]::CreateDirectory("$homeFolder/.claude").FullName
     $psi.Environment['CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC']='1'
     $psi.Environment['DISABLE_AUTOUPDATER']='1'
@@ -117,7 +116,7 @@ function Test-TrialInventory([string]$stage,[string]$client,[int]$codexCount,[in
 }
 function Test-InterruptedMove([string]$destination,[string]$beforeState) {
  $assembly=[IO.Path]::GetDirectoryName([Praxis.Engine.Manager].Assembly.Location)
- & pwsh -NoProfile -File "$dir/interrupt.ps1" $project $destination $assembly
+ & pwsh -NoProfile -File "$dir/interrupt.ps1" $project $destination $assembly $Manifest $ExpectedId
  if($LASTEXITCODE -ne 73 -or !$engine.Inspect($project).Recovery){throw 'Expected process interruption'}
  $newManager=[Praxis.Engine.Manager]::new([Praxis.Engine.Bundle]::BuiltIn)
  $preview=$newManager.Undo($project,$true)
@@ -137,11 +136,13 @@ function Test-InterruptedMove([string]$destination,[string]$beforeState) {
  "PASS abrupt exit while moving to $destination and fresh recovery"
 }
 [IO.File]::WriteAllText("$dir/interrupt.ps1",@'
-param([string]$Trial,[string]$Client,[string]$AssemblyDirectory)
+param([string]$Trial,[string]$Client,[string]$AssemblyDirectory,[string]$Manifest,[string]$ExpectedId)
 $ErrorActionPreference='Stop'
 if([IO.Path]::GetDirectoryName([IO.Path]::GetDirectoryName($Trial)) -ne [IO.Path]::TrimEndingDirectorySeparator([IO.Path]::GetTempPath()) -or (Split-Path (Split-Path $Trial) -Leaf) -notlike 'Praxis client trial *'){throw 'Not a trial'}
 foreach($item in 'YamlDotNet.dll','Praxis.Engine.dll'){[void][Reflection.Assembly]::LoadFrom((Join-Path $AssemblyDirectory $item))}
-$m=[Praxis.Engine.Manager]::new([Praxis.Engine.Bundle]::BuiltIn)
+$kit = if ($Manifest) { [Praxis.Engine.Bundle]::Open($Manifest) } else { [Praxis.Engine.Bundle]::BuiltIn }
+if ($Manifest -and $kit.Id -cne $ExpectedId) { throw 'Changed trial kit' }
+$m=[Praxis.Engine.Manager]::new($kit)
 $preview=$m.Move($Trial,$Client)
 if(!$preview.CanApply){throw 'Move refused'}
 $execute=$m.GetType().GetMethod('Execute',[Reflection.BindingFlags]'NonPublic,Instance')

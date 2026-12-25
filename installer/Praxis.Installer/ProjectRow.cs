@@ -77,9 +77,12 @@ internal sealed class ProjectRow : INotifyPropertyChanged
         Refresh();
     }
 
+    public bool HasPendingModuleChange { get; private set; }
+
     private void Refresh()
     {
         IsUpdate = false;
+        HasPendingModuleChange = false;
         Tone = "#92500C";
         Tint = "#FFF0D7";
         try
@@ -109,10 +112,11 @@ internal sealed class ProjectRow : INotifyPropertyChanged
                     bool fresh = Info.Version == null;
                     IsUpdate = Info.Selection == ReleaseSelection.Upgrade;
                     bool changed = !Options.Where(name => name != "core").Order(StringComparer.Ordinal).SequenceEqual(Info.InstalledRequests);
+                    HasPendingModuleChange = !fresh && !IsUpdate && changed;
                     Status = fresh ? "Unmanaged" : IsUpdate ? "Update available" :
-                        changed ? "Module change" : "Current";
+                        HasPendingModuleChange ? "Module change" : "Current";
                     Message = fresh ? "Review first installation to check for existing engineering skills and local conflicts." :
-                        Status == "Current" ? "The installed files match the selected release and modules." :
+                        !IsUpdate && !changed ? "The installed files match the selected release and modules." :
                         "Review the proposed files and module choices before applying changes.";
                     Tone = fresh ? "#365773" : "#076C60";
                     Tint = fresh ? "#E9F0F7" : "#DDF3EB";

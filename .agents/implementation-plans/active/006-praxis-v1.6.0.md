@@ -1,0 +1,184 @@
+# Plan 006 · Praxis v1.6.0
+
+**25 December 2026 · Planned · Implementation has not started**
+
+## Outcome
+
+Ship one Windows application, Praxis Manager, that can maintain a library of versioned frameworks, define reusable profiles and apply them to projects. A developer can take a copy of the resulting project to another machine, open it in the chosen coding client and use its skills with Manager closed or absent. The application being developed acquires no Praxis build or runtime dependency.
+
+Deliver the change in **one release**. The stages below order the work and give the implementer safe places to resume. Complete the whole conversion, investigate all quality findings and remove PowerShell before delivery. No customer migration period or gradual enablement.
+
+~~~text
+Workstation                                      Project
+                                                 ┌───────────────────────────────┐
+  Versioned frameworks ─┐                        │ Selected skills + supporting  │
+                        ├─► Manager ── Apply ──► │ documents + client routing    │
+  Reusable profiles ────┘     ▲                  │              │                │
+                              │                  │              ▼                │
+                         Preview reads           │        Coding client ◄─ Local │
+                         installed state ◄────── │ Passive receipt         files │
+                                                 └───────────────────────────────┘
+~~~
+
+Only **Apply** and other explicitly confirmed management operations change a project. The client reads ordinary project files. It never needs a connection back to the library. Verification instructions tell the agent which evidence to obtain using the project's own tools. Installing a checklist cannot run a test or establish a pass.
+
+## Starting point and authority
+
+- Start from `dev` at `d438f391e00ecae004f6cd2582c3604bdb07d936` **plus the current working tree**, including uncommitted [Plan 005](005-praxis-code-quality.md#execution-record-and-resume-point) work. Capture the actual inputs again at execution. [Plan 004](004-praxis-manager.md#praxis-150-on-dev) records Manager, setup and the embedded kit at 1.5.0. The [development pin](../../project-profile.md) is a separate `1.0.0-rc.1`.
+- Plan 005 measured the whole inventory and verified a **disposable, unpublished** 1.6.0 candidate under `artifacts/quality/005/rehearsal/kits/1.6.0`. Its manifest SHA-256 is `BBBD0508558F561BDCF93C11403C7B5369971D1B6F2705545A58C8061FF8D266`. Preserve that evidence under its original identity. Build a fresh 1.6.0 release in a new catalogue format and location. Never promote, patch or silently replace the rehearsal or a frozen kit.
+- Ruben confirmed no existing installations and no backward compatibility requirement. Start with clean formats for releases, profiles, workspace, installation receipts and history. Remove old readers, migration and legacy takeover. An unknown prior installation, occupied location or unsupported format produces a clear refusal and leaves the original intact. No automatic import, reset or deletion. Retain repair, reversal and recovery **within the new format**.
+- This request covers planning. Follow [AGENTS.md](../../../AGENTS.md) for implementation authority and isolation. Use disposable targets only. Keep real application repositories, user settings, global skills and hooks untouched. No release, publication, commit or merge is authorised here.
+- **v2.0** is the home of Agent Teams. Exclude team orchestration, assignment of an independent Quality Engineer, providers and team experiments from 1.6.0. Mutation testing remains an undecided extension. Existing independent review obligations continue.
+
+## Decisions and ownership
+
+These are the implementation defaults for 1.6.0. The implementer records the concrete contracts in Stage A. Escalate a conflict with the agreed architecture to Ruben before building the affected part.
+
+| Owner and stages | Decision and consequence |
+| --- | --- |
+| Ruben, product scope · A–G | Manager, Windows setup and the first clean framework release start at 1.6.0. Thereafter an approved compatible framework can change independently of the application. No customer-specific version suffixes. |
+| Manager and C# engine · B, E | A framework version identifies one immutable set of skills, guidance and verification documents. Show each skill's change history across releases by comparing its complete content and contract. The selectable unit is the framework release. No independent mixing of skill versions. |
+| Manager · B, E | Keep verified copies and separately revisioned profiles in Manager's per-user storage outside projects. Author Markdown in an ordinary editor. Use Manager to validate, assemble, retain, compare, import and distribute releases. No dependence on an author's working folder after import. |
+| Profile resolver · C–E | A named profile revision targets one exact release and selects capabilities. Many projects can share it. Each project has one applied revision and one active integration. Editing a profile creates a new revision. Projects retain their previous state until explicitly updated. |
+| Project owner · C–G | Local skills and documents are manually maintained. Manager can check declared interfaces and report conflicts. It never edits, copies into its library, archives, upgrades, restores or removes local content. |
+| Praxis maintainers · A, F, G | Use C#, the .NET SDK, xUnit, MSBuild and the existing Inno Setup compiler. Keep WPF and the Windows Desktop Runtime on the Manager side. No shipped helper, background service, database, PowerShell runtime or mandatory project SDK. |
+
+**Decisions during delivery.** Ruben owns authorisation to replace the development pin and to conduct live desktop or Windows registration trials. Schedule those with the implementation and acceptance work. Release approval and verification before merging to `master` remain separate. No decision about Agent Teams, mutation testing or individual skill numbering blocks this plan.
+
+## Project contract
+
+A profile selects **skills**, **guidance** and **verification instructions** independently. Technology guidance describes practices. For example, selecting WPF guidance can bring in .NET and UI documents without installing a runtime. A documentation-only profile must work without them. Replace the fixed seven-skill core and all-or-nothing module assumptions with explicit dependencies.
+
+| Choice per capability | Result in a project |
+| --- | --- |
+| Praxis | Install the selected framework files and display the reason for every required supporting file. Own only the recorded paths or bounded routing sections. |
+| Local | Suppress the framework implementation. Bind a documented project-owned provider, with the required identity, type, interface revision, entry point and supporting references. Keep paths and client details specific to that project. |
+| Omit | Supply nothing. Preserve any unrelated files. If a selected consumer requires this capability, identify the dependency and block Apply until resolved. |
+
+Resolve required dependencies once, display automatic additions and respect explicit exclusions. Optional links must disappear or remain meaningful when a component is absent. Reject ambiguity, conflicting providers, missing required contracts and cycles with the affected path through the dependencies. Structural validation cannot attest to a local skill's behaviour. Omission does not disable a user's own client configuration.
+
+Project output consists of the selected Markdown and notices, minimal client discovery and routing files, and a passive management receipt. Retain the appropriate `.agents/skills/` or `.claude/skills/` layout and required guidance for that client. Keep shared documents once. The receipt may use `.agents/framework.lock.json` and records release and manifest identity, profile revision and digest, integration, resolved choices and managed hashes. Only Manager needs it. Never ship a second resolver, an executable adapter, the complete framework catalogue or a profile interpreter. Preserve existing project instructions and `references/project-guidance.md`.
+
+**Example.** Two projects use the same release. A installs just Documentation Refresh with its supporting documents. B uses Praxis Implementation Plan, customer Plan Runner and Code Review, local verification instructions and no UI Review. Applying later revisions can change Documentation Refresh in A and Implementation Plan in B. It has no authority over B's local files.
+
+## Implementation stages
+
+Use the [engine](../../../installer/Praxis.Engine/), [WPF application](../../../installer/Praxis.Installer/) and [test project](../../../installer/Praxis.Tests/) already in the solution. Put decision rules in the engine, filesystem effects behind its existing boundaries and display logic in Manager. Keep new formats in isolated fixtures until all readers agree. Do not expose a partially converted installation.
+
+### A · Establish the baseline and protect the checkout
+
+**Entry** — Implementation authorised. Read the latest handover, this record and the [project profile](../../project-profile.md). Verify the existing pin with its current command before relying on it.
+
+1. Capture the revision, pending tracked and untracked inputs, exact kit identities and test evidence. Make a verified recovery copy of irreplaceable local work and immutable historical material outside the maintained source and build inputs. Preserve links to the evidence. Git HEAD alone cannot restore this baseline.
+2. Record the new catalogue, profile, local interface, receipt and transaction contracts under [docs/contracts](../../../docs/contracts/). Write expected inventories for A and B above, both client layouts and two same-format release fixtures. Map every PowerShell entry point and consumer to a replacement or a justified retirement.
+3. [Projects.cs](../../../installer/Praxis.Engine/Projects.cs) recognises this checkout by `Praxis.slnx` and `Build-Candidate.ps1`. Replace that test with stable source markers before removing the builder. Protect the library and staging roots against project selection as well. Enforce at discovery, manual add and write time.
+
+**Proof and exit** — Record a baseline inventory, archive hash check and tests for a renamed checkout without the builder, its children, explicit selection, a normal neighbouring repository and a stale row. Protected paths receive zero writes. Resolve an incomplete baseline or a failed exclusion before proceeding.
+
+### B · Build a reproducible framework library
+
+**Entry** — A complete. Use new-format fixtures until C supplies the final passive content. Start from [framework source](../../../framework/payload/) and the [archive design](../../../docs/Shared-Source.md). Replace the release decisions in `Bundle.cs`, `Praxis.Engine.csproj` and `KitRegistration.cs`.
+
+1. Implement pure C# validation and assembly. Define stable IDs, kinds, interface versions, required and optional references, allowed passive file types, canonical paths, exact hashes and deterministic ordering. Reject executable content types, escapes, ambiguous paths, unsupported formats, dangling references and incomplete inventories.
+2. Separate build inputs from the embedded default. Build the engine against source contracts without requiring the release it will produce. Generate a test seed with that engine and embed the verified bytes in a test package. Freeze the production seed in F. Compare a clean rebuild against each seed. Remove the hard-coded `kits/1.5.0` include and old manifest assumptions.
+3. Stage and verify complete copies, check external imports against an independently supplied identity, publish the index last and reopen by identity. Reimport of identical bytes is harmless. Reject a reused version with different bytes. Retain prior releases and prevent removal of referenced versions. Derive skill history from all owned files and show changed shared dependencies separately.
+
+**Proof and exit** — Two independent builds match byte for byte. Test a changed checklist, changed shared guidance, corrupt import, held file, interrupted publication and restart after the original folder vanishes. Record manifest hashes, history and the reopened index. Failure preserves the previous library and projects.
+
+### C · Resolve profiles into self-contained project files
+
+**Entry** — B's validated data available. Change `Planning.cs`, `AdapterLayout.cs`, `IntegrationRoutes.cs`, [catalogue and policy](../../../framework/payload/framework/) and [all eight skills](../../../framework/payload/skills/).
+
+1. Implement the three choices and dependency rules above as a pure resolver. Validate a reusable profile separately from each project's local bindings. Persist immutable revisions, explicit exclusions and the exact framework identity. Selecting a different framework requires an explicit profile revision and a visible difference report.
+2. Replace executable module and verification adapters, minimum PowerShell fields and hard-coded review tool links. Write self-contained policy, local interface instructions and examples. Project commands remain project-owned. Manager never runs commands supplied in a profile, framework or project.
+3. Project the result for Codex and Claude Code, including only necessary routing, e.g. `.claude/rules/praxis.md` for Claude Code. Check every rendered reference from the actual destination. A required unavailable verification stays visibly outstanding.
+
+**Proof and exit** — Snapshot A, B and a complete profile in both layouts. Exercise each skill individually, substitute multiple local providers, omit guidance, break a contract, introduce a cycle, collide by name and remove a required local file. Record exact file sets, dependency reasons and actionable refusals. Resolution and preview make no project writes.
+
+### D · Apply only the changes Manager owns
+
+**Entry** — C's projections and receipts verified. Adapt `Installation.cs`, `Checkout.cs`, `Storage.cs`, `Transactions.cs` and routing. Retire name-based adoption and backup logic in `LegacySkills.cs`.
+
+1. Compare actual files, recorded ownership and proposed inventory. Show add, update, unchanged, remove, local and conflict outcomes. Require confirmation for the reviewed changes. Bind preview to the project, integration, current receipt, release, revision, resolved files and local contract observations. Recheck after reservation and before publication. Reject stale plans, unowned collisions and unexplained edits.
+2. Journal only owned changes durably outside the worktree before writing. Guard new destinations, preserve unowned text, publish new routes before retiring obsolete entries and write the receipt last. Keep shared documents while still required. Preserve per-project results on cancellation or partial batch failure.
+3. Support change of profile, client switch, same-format upgrade and downgrade, repair, rollback, recovery and uninstall. For a managed-to-local handover, explicitly relinquish ownership of reviewed files in place before manual customisation. Invalidate restore rights to those paths, including older history. Require a valid local binding for dependent work. For a return to management the owner first clears conflicting local paths and requests a fresh preview.
+4. Recover only known before/after states. On interference, keep the journal, identify the conflict and offer safe recovery. Never overwrite a local edit to make rollback succeed.
+
+**Proof and exit** — In disposable repositories compare before/after hashes for every transition and a no-change repeat. Interrupt each publication and reversal boundary, change local bindings mid-preview, race two writers, edit a managed file and try restoring pre-handover history. Record recovery on restart, exact restored owned state or safe refusal, and untouched local files throughout.
+
+### E · Make the workflow usable in Manager
+
+**Entry** — D passes. Update `WorkspaceStore.cs`, `KitRegistration.cs`, `MainWindow.xaml` and its code-behind, `ProjectRow.cs` and `ReviewWindow.xaml.cs`.
+
+1. **Frameworks** — Show the bundled release, library, manifest identity, contents, skill history and differences. Make creation from a source folder, validation, import and export available in Manager. Distinguish an unpublished draft from a retained release.
+2. **Profiles** — Create, copy, revise and compare selections. Explain required documents and conflicts in ordinary language. Show affected projects before offering to apply a revision. Keep profiles and history across restarts.
+3. **Projects** — Show installed versus proposed version, profile and revision, client, local bindings and drift. Offer review, apply, recovery and removal with clear per-project outcomes. A rescan, restart, library import or profile edit alone changes no project.
+
+**Proof and exit** — Run offscreen WPF and engine tests with two projects sharing one profile. Update only one, cancel a batch, restart, lose a library entry and exercise recovery. Check keyboard navigation, scaling, long names and accessible conflict descriptions. Save screen evidence and compare displayed changes with the actual journal. No invalid or stale row can apply.
+
+### F · Remove PowerShell from the entire maintained solution
+
+**Entry** — A's inventory and D–E's workflows are available. Use the build prerequisites in G. Develop replacements alongside B–E as their contracts settle. Retire each old path only after its replacement or retirement evidence is ready. Make a single coordinated cutover.
+
+The planning inventory counted **65** PowerShell files across tracked and non-ignored new files. Recount at implementation. Check callers and generated content as well as extensions.
+
+| Current location | Required disposition |
+| --- | --- |
+| Root (4) and `src/` (10) | Replace candidate assembly and file operations with B–D. Move review decisions, exchange validation, blocker history and pilot fixture creation to testable C# where still needed. Remove the parallel script installer and wrappers. |
+| `tools/` (8) | Move pin, quality, inventory and archive checks to C# and reviewed data. Replace the three installed engineering scripts with passive guidance and maintain deterministic review contract checks for Praxis development. |
+| `tests/` (14) and C# launch sites | Port durable behaviours to xUnit. Replace `QualityTests.cs` shell calls and `LifecycleTests.cs` generated recovery scripts. Use a disposable .NET test process for real interruption. Run supported clients via non-PowerShell entry points. Remove obsolete format tests only after mapping the guarantees they protected. |
+| `experiments/` (21) and `kits/` (6) | Preserve immutable snapshots and historical evidence separately with verified identities before retiring their scripts from the working distribution and maintained tree. Keep the relevant positive and negative pilot and Submission cases as offline C# fixtures. Never rewrite historical bytes to make a scan pass. |
+| [Windows setup](../../../installer/setup/) (2) | Replace build and setup-test scripts with a release-only MSBuild target invoking .NET publish and Inno Setup directly, plus isolated C# package tests. Retain the current per-user x64 setup, notices, ownership checks and uninstall protections. |
+
+1. Preserve [Plan 005 quality coverage](../../../docs/Code-Quality.md). Measure the entire maintained tree including new files, reconcile compiler and XAML inputs, verify per-file analyser settings, package and assembly references, dead code and indirect entry points. Retain negative controls for disabled rules, missing settings and unapproved dependencies. Retire PowerShell analysis when its inputs are gone.
+2. Keep configurable CA1502 threshold 25 **advisory**. The implementing and reviewing agents weigh extraction against total complexity and investigate consequential paths below threshold. Retain the 50-token clone detector and manually trace duplicated knowledge and intentional boundary checks. Resolve defects now and document justified retention with evidence. A failed measurement stays incomplete.
+3. Align Manager and setup versions at 1.6.0. Rebuild, freeze and verify the final passive seed and embedded copy. Prove a disposable development adoption, no-change repeat and exact reversal. With pin authority, switch the reviewed skills, shared files, declaration, lock, [profile](../../project-profile.md), [AGENTS.md](../../../AGENTS.md) and verifier together. Verify the approved lock and bytes independently before using the new workflows. Check discovery in a fresh session. Retain the previous verified set for whole-set recovery.
+4. Remove remaining shell files, build hooks, package resources, dependencies, solution entries, active instructions and hidden launch paths. Scan for script extensions, `pwsh`, Windows PowerShell, shell shims, generated scripts and `System.Management.Automation`. Include CI, examples, published output and embedded payloads. Keep dated evidence identifiable as history. No wrapper in another scripting language.
+
+**Proof and exit** — Record a disposition for every inventory item and test obligation. On an isolated Windows image where both PowerShell editions are unavailable to the test process and children, run the commands below, inspect process evidence, install the package in isolation and exercise both integrations. Keep live checks subject to the desktop permissions in this plan. An unavailable client leaves that trial pending. A shell dependency, failed pin or missing regression blocks completion. Restore the reviewed pin set together if cutover fails. Never weaken the check to continue.
+
+### G · Verify and document the complete release
+
+**Entry** — A–F complete. Prepare these commands and tools during F. Use a clean export of the exact proposal, including tracked and new inputs, on Windows with Git, the .NET 10 SDK and Desktop Runtime, and Inno Setup 6 for packaging. The following are the **planned** post-conversion commands. `PackageManager` is a new target.
+
+~~~text
+dotnet restore Praxis.slnx
+dotnet build Praxis.slnx -c Release --no-restore
+dotnet test Praxis.slnx -c Release --no-build
+dotnet msbuild installer/Praxis.Installer/Praxis.Installer.csproj -t:PackageManager -p:Configuration=Release
+~~~
+
+1. Make the ordinary offline test run cover the pin, quality, Manager, framework, retained pilot and Submission guarantees. Keep the measured inventory and reports fresh. Use focused tests during development. Run the entire applicable inventory on the integrated candidate because selection, file ownership, persistence, packaging and the verification machinery all change together. Test independent rebuilds and verify embedded, exported and installed identities.
+2. Check that `Directory.Build.props` under `installer/`, assembly and setup versions, seed, notices, [solution](../../../Praxis.slnx) and sample receipts agree. Verify setup only after test hosts release package files. Exercise fresh installation, repair, same-format test upgrade, uninstall and reinstall. Preserve user libraries, profiles, settings, projects and recovery history. Carry forward the outstanding [Plan 004 desktop and documentation checks](004-praxis-manager.md#stage-6--verify-the-packaged-manager-and-document-it).
+3. Update [README](../../../README.md), [Manager guide](../../../installer/README.md), shared-source and quality guides, [project quick start](../../../Praxis-Start.txt), contracts, handover and affected manuals and illustrations. Document authoring, library backup and restore, profile selection, local interfaces, handover, verification limitations, recovery and removal. Check links and installation examples against the actual package. Keep historical editions labelled and publication separate.
+
+**Proof and exit** — Record source, framework, application and setup identities, clean logs, test counts and omissions, review evidence and manual results. Prove that a second machine can use an installed project without Manager or its library. Stop release on unexplained differences, incomplete required checks or unresolved blockers. No earlier trial counts as v1.6.0 acceptance.
+
+## Review and recovery
+
+Follow the [review policy](../../framework/policy.md) and [repository instructions](../../../AGENTS.md). Arrange architecture review of the B–D ownership and dependency boundaries, code review of affected readers and failure paths, and UI review of E and setup interactions. Obtain a fresh independent decision on the integrated proposal. Default to **Focused** for bounded work and corrections. Record the source of a binding requirement or why the effect is unbounded before **Full**. This plan adds no automatic Full or exact-final Full rule. Automated test scope is independent.
+
+Bind each verdict to the actual proposal, policy, run and evidence. Carry prior blockers and justified coverage forward across corrections. A simulation proves orchestration only. Record an unavailable independent review or missing live trial as pending. Implementation review, Windows acceptance and release approval are separate decisions.
+
+**Recovery boundary** — Until acceptance, keep drafts and installations disposable. Retain A's protected baseline and stage evidence. Withdraw a failed candidate, restore only the identified authoring or development files from that baseline after checking for intervening edits, and rerun its matching verification. Never reset the working tree wholesale. For a partially applied project use the journal and D's ownership rules. Downgrade tests use two new-format fixtures. There is no conversion path to 1.5.0.
+
+## Final user tests
+
+Use a disposable Windows account with desktop and registration authority, x64 Desktop Runtime, the recorded setup, both supported clients, two empty Git projects and the delivered samples. Include a second isolated client environment with no Manager, library, PowerShell or Praxis-specific runtime. Use inert local providers with unique text and record their hashes. No customer data or paid prompts.
+
+| Trial | Action | Expected result |
+| --- | --- | --- |
+| Windows installation | Install 1.6.0. Open it from Start, check Settings, repair and relaunch. Try keyboard navigation, scaled display and long paths. | One correctly registered Manager. Notices and release identities agree. No project changes on launch. |
+| Library and profiles | Import a second same-format fixture, remove its original folder, restart and inspect one changed skill. Try a conflicting copy with the same version. | Both verified versions remain selectable. The changed support file is visible. The conflict preserves the original. |
+| Minimal project | Apply example A to Codex. Inspect the preview, repeat and open a fresh client. | Only the chosen skill and required files appear. Links work. Repeating produces zero changes. |
+| Customer project | Apply B to Claude Code. Break a required local declaration, preview and restore it manually. Revise the profile and update only B. | The missing contract blocks writes, then the update succeeds. A is unchanged. Local hashes match after manual restoration. |
+| Independence | Close and uninstall Manager. Copy the projects alone to the second environment. Inspect skill discovery and follow guidance to a verification step. | Selected and local entries resolve offline from the project. Unavailable project tools are reported honestly. No call to Manager. |
+| Recovery and cleanup | Reinstall, inspect the saved state, switch clients on A, roll back, then remove managed files from both projects. Uninstall Manager. | Owned state is reversible. Local files, unrelated instructions and history survive. Windows registration is removed. |
+
+Retain logs and file comparisons, then discard only the disposable environments. Discovery proves availability. Behaviour of a customer's own instructions requires separate project evidence. A live client or registration check that cannot run stays open.
+
+## Execution record and resume point
+
+**Planning only · 25 December 2026.** No local plan template was present. This plan follows the installed [Implementation Plan skill](../../skills/implementation-plan/SKILL.md). The existing pin verified 23 files and eight skills at `1.0.0-rc.1`. No implementation stage, desktop trial or release decision has been made.
+
+**First executable step** — Once implementation is authorised, start A by verifying the current pin and capturing the actual working tree, candidate identities and PowerShell inventory before any code changes. Continue in order while prerequisites hold. At each exit append the revision, checks and evidence locations, failures and dispositions, remaining authority and next action here. Update [the handover](../../../Praxis-Handover.md) to point to the current entry.

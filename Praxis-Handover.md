@@ -1,8 +1,12 @@
 # Praxis · Project handover
 
-**20 December 2026 · Ruben Mannstaedt · D:\Visual Studio\Praxis**
+**25 December 2026 · Ruben Mannstaedt · D:\Visual Studio\Praxis**
 
 ## Start here
+
+**[Plan 006 · Praxis v1.6.0](.agents/implementation-plans/active/006-praxis-v1.6.0.md#execution-record-and-resume-point) · Planned.** Implementation has not started. The next release brings versioned frameworks, reusable profiles and project-owned local capabilities into one Windows Manager and removes PowerShell throughout Praxis. Start with Stage A once authorised. Preserve the unpublished Plan 005 rehearsal as evidence and build a fresh 1.6.0 baseline without backward compatibility. Agent Teams is reserved for v2.0.
+
+**[Plan 005 · Code quality and versioned skill delivery](.agents/implementation-plans/active/005-praxis-code-quality.md#execution-record-and-resume-point).** The [quality checks](docs/Code-Quality.md) and [kit archive](docs/Shared-Source.md#develop-and-retain-a-skill) support a separate 1.6.0 framework candidate. Keep Manager and its embedded kit at 1.5.0 and the development pin at RC1. See the plan for actual verification, independent review and outstanding decisions. The work is independent of Agent Teams. Plan 004 registration, published guides and installation acceptance remain separate.
 
 **[Praxis 1.5.0 on dev](.agents/implementation-plans/active/004-praxis-manager.md#praxis-150-on-dev).** Manager, Windows setup and the bundled framework use 1.5.0. Ruben will verify installation before any merge to `master`. Keep the separate development pin and earlier trial packages intact.
 **[Plan 004 · Stage 5 complete](.agents/implementation-plans/active/004-praxis-manager.md#stage-5-decision-and-handoff).** Independent Full architecture, code and UI reviews passed. Manager moves Praxis between Codex and Claude Code with rollback and interruption recovery. The [client trials](docs/contracts/004-environments.md) cover discovery and file restoration. See the [Manager guide](installer/README.md) and the checkpoint at `artifacts/Manager/Plan004-Stage5-E8E9E8DB8A`. Next is Stage 6, starting with the remaining Stage 2 Windows registration check on a disposable profile. Use disposable projects for the desktop matrix and update the publications before release assessment.

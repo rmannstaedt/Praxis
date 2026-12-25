@@ -3,7 +3,7 @@
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 $root = Split-Path $PSScriptRoot
-. "$root/src/Bundle.ps1"
+. "$root/tools/project/KitArchive.ps1"
 $source = Get-PraxisSnapshot $root
 $checked = [Collections.Generic.List[string]]::new()
 
@@ -68,6 +68,73 @@ function Assert-Ownership {
     }
 }
 
+function Assert-RelativeKitPaths($Trial,$Baseline) {
+    $previous=[Environment]::CurrentDirectory
+    $sibling=(New-Item -ItemType Directory "$Trial/other").FullName
+    Copy-Item -LiteralPath "$root/kits/1.5.0" -Destination "$Trial/source" -Recurse
+    Push-Location $Trial
+    try {
+        # PowerShell can change locations independently of the process.
+        [Environment]::CurrentDirectory=$sibling
+        $null=Add-VerifiedKit -Store ./relative -Directory ./source -ExpectedId $Baseline.manifestId `
+            -Revision 'trial' -Manager '1.5.0' -Changes 'location' -Evidence 'relative paths'
+        $index=Read-KitIndex ./relative
+        $row=Get-PraxisSkillHistory architecture-review ./relative
+        if ($index.kits.Count -ne 1 -or $row.manifest -ne (Resolve-Path './relative/1.5.0/manifest.json').Path -or
+            (Get-ChildItem -Force -LiteralPath $sibling)) { throw 'Used the wrong working directory' }
+    } finally {
+        [Environment]::CurrentDirectory=$previous
+        Pop-Location
+    }
+}
+
+function Assert-KitArchive($Candidate,$Trial) {
+    $store="$Trial/verification"
+    $null=New-Item -ItemType Directory -Path "$store/index.json" -Force
+    $baseline=(Read-KitIndex "$root/kits").kits[0]
+    Assert-RelativeKitPaths $Trial $baseline
+    $common=@{Store=$store; Revision='fixture'; Manager='1.5.0'; Changes='trial'; Evidence='2026-12-24T11:00:00Z'}
+    $old=@{Directory="$root/kits/1.5.0"; ExpectedId=$baseline.manifestId}
+    $next=@{Directory=$Candidate.directory; ExpectedId=$Candidate.manifestId}
+    # Force index replacement to fail after publishing the complete first folder.
+    Expect-Refusal 'interrupted archive' 'Move' { Add-VerifiedKit @common @old }
+    if (![IO.Directory]::Exists("$store/1.5.0")) { throw 'Did not reach index publication' }
+    [IO.Directory]::Move("$store/index.json","$Trial/interrupted-index")
+    $null=Add-VerifiedKit @common @old
+    $null=Add-VerifiedKit @common @next
+    $hash=(Get-FileHash "$store/index.json").Hash
+    if ((Read-KitIndex $store).kits[1].evidence -cne $common.Evidence) { throw 'Lost evidence identity' }
+    $null=Add-VerifiedKit @common @next
+    if ((Get-FileHash "$store/index.json").Hash -cne $hash) { throw 'Retry rewrote archive' }
+    $history=@(Get-PraxisSkillHistory architecture-review $store)
+    if ($history.Count -ne 2 -or $history[0].revision -ceq $history[1].revision) { throw 'Missing skill revision' }
+    $unchanged=@(Get-PraxisSkillHistory plan-runner $store)
+    if ($unchanged.Count -ne 2 -or $unchanged[0].revision -cne $unchanged[1].revision) { throw 'False skill change' }
+    $checks=@(Get-PraxisSkillHistory code-review $store)
+    if ($checks[1].files -ne 2) { throw 'Missing skill reference' }
+    $other="$Trial/variant"
+    Copy-CandidateInput $other
+    [IO.File]::AppendAllText("$other/framework/payload/skills/code-review/references/code-review-checks.md","Separate trial.")
+    $different=& "$other/Build-Candidate.ps1"
+    Expect-Refusal 'same version different digest' 'Different identity' {
+        Add-VerifiedKit @common -Directory $different.directory -ExpectedId $different.manifestId
+    }
+    $catalog="$other/framework/payload/framework/catalog.json"
+    [IO.File]::WriteAllText($catalog,[IO.File]::ReadAllText($catalog).Replace('"1.6.0"','"1.6.1"'))
+    [IO.File]::WriteAllText("$other/tests/Compatibility.ps1",[IO.File]::ReadAllText("$other/tests/Compatibility.ps1").Replace("'1.6.0'","'1.6.1'"))
+    $variant=& "$other/Build-Candidate.ps1"
+    $null=Add-VerifiedKit @common -Directory $variant.directory -ExpectedId $variant.manifestId
+    if (@(Get-PraxisSkillHistory code-review $store)[2].revision -ceq $checks[1].revision -or
+        @(Get-PraxisSkillHistory architecture-review $store)[2].revision -cne $history[1].revision) {
+        throw 'Reference-only change was classified incorrectly'
+    }
+    $missing="$store/1.5.0/framework/payload/framework/start.md"
+    [IO.File]::Move($missing,"$Trial/original.md")
+    Expect-Refusal 'missing archive input' 'Missing framework' { Read-KitIndex $store }
+    [IO.File]::WriteAllText($missing,'altered')
+    Expect-Refusal 'altered archive input' 'Manifest does not match' { Read-KitIndex $store }
+}
+
 Assert-Ownership
 $first = $second = $null
 try {
@@ -79,6 +146,7 @@ try {
     $two = & "$second/Build-Candidate.ps1"
     $rebuilt = & "$($two.directory)/Build-Candidate.ps1"
     Assert-IdenticalCandidates @($one,$two,$rebuilt)
+    Assert-KitArchive $one $first
     $bundle = $two.directory
     Expect-Refusal 'wrong pin' 'Unexpected manifest identity' { Test-PraxisBundle $bundle ('0' * 64) }
     $policy = "$bundle/framework/payload/framework/policy.md"

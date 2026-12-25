@@ -15,6 +15,8 @@ Apply the [review policy](../../framework/policy.md). Read the request, diff aga
 
 - For each affected entry point, follow success, failure and cancellation through the write, returned value, next decision and lasting observable effect. Check unchanged consumers. Work backwards from each caller's assumption to the guarantee actually offered.
 - Apply the [code review checks](references/code-review-checks.md) and selected technology references. Compare actual tests to each consequential branch. Trace a result through a realistic workflow even when unit checks pass.
+- Investigate cyclomatic complexity, dead code and all three duplication categories for the affected behaviour. Compare the implementer's decision with a concrete alternative across the caller, helpers and recovery paths. Challenge both unnecessary abstraction and unexplained retention. A score or text match alone cannot justify a blocker.
+- Record what tools measured, what you inspected manually, which checks are unavailable and which project requirements remain open. If a checker is missing, report that gap and trace the decision by hand. Keep required verification outstanding until it runs. The implementing agent owns investigation and repairs. Escalate unresolved material decisions to the project owner.
 - For a correction, inspect the delta from the rejected proposal and the effects of the remedy. Account for prior coverage and dispositions using the common policy.
 
 ## Report

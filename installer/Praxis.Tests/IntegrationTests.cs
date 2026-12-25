@@ -357,10 +357,7 @@ public sealed partial class InstallerTests
         manager.Apply(manager.Plan(path));
         var before = Snapshot(path);
         var move = manager.Move(path,"claude-code");
-        Assert.Throws<InterruptedWrite>(() => manager.Execute(move,(phase,index) =>
-        {
-            if (phase == "published" && move.Changes[index].Path == LockPath) throw new InterruptedWrite();
-        }));
+        InterruptAtLock(move);
         var recovery = manager.Undo(path,true);
         Assert.Throws<InvalidDataException>(() => manager.Execute(recovery,(phase,_) =>
         {
@@ -563,10 +560,7 @@ public sealed partial class InstallerTests
         if (claude) manager.Apply(manager.Move(path,"claude-code"));
         var before = Snapshot(path);
         var operation = uninstall ? manager.Uninstall(path) : manager.Plan(path,["sqlite"]);
-        Assert.Throws<InterruptedWrite>(() => manager.Execute(operation,(phase,index) =>
-        {
-            if (phase == "published" && operation.Changes[index].Path == LockPath) throw new InterruptedWrite();
-        }));
+        InterruptAtLock(operation);
         var fresh = new Manager(Bundle.BuiltIn);
         var recovery = fresh.Undo(path,true);
         Assert.True(recovery.CanApply,recovery.Issue);
@@ -687,10 +681,7 @@ public sealed partial class InstallerTests
         if (claude) manager.Apply(manager.Move(path,"claude-code"));
         var before = Snapshot(path);
         var removal = manager.Uninstall(path);
-        Assert.Throws<InterruptedWrite>(() => manager.Execute(removal,(phase,index) =>
-        {
-            if (phase == "published" && removal.Changes[index].Path == LockPath) throw new InterruptedWrite();
-        }));
+        InterruptAtLock(removal);
         var fresh = new Manager(Bundle.BuiltIn);
         var stale = fresh.Undo(path,true);
         var original = Read(path,adapter)!;
@@ -726,10 +717,7 @@ public sealed partial class InstallerTests
         File.WriteAllBytes(Path.Combine(path,"AGENTS.md"),active);
         var ready = Snapshot(path);
         var removal = Removal();
-        Assert.Throws<InterruptedWrite>(() => manager.Execute(removal,(phase,index) =>
-        {
-            if (phase == "published" && removal.Changes[index].Path == LockPath) throw new InterruptedWrite();
-        }));
+        InterruptAtLock(removal);
         manager.Apply(manager.Undo(path,true));
         Assert.Equal(ready,Snapshot(path));
     }
@@ -746,10 +734,7 @@ public sealed partial class InstallerTests
         manager.Apply(manager.Plan(active));
         var before = Snapshot(active);
         var uninstall = manager.Uninstall(active);
-        Assert.Throws<InterruptedWrite>(() => manager.Execute(uninstall,(phase,index) =>
-        {
-            if (phase == "published" && uninstall.Changes[index].Path == LockPath) throw new InterruptedWrite();
-        }));
+        InterruptAtLock(uninstall);
         Assert.Null(Read(active,LockPath));
         Assert.Null(Read(active,CatalogPath));
         Assert.Throws<InvalidDataException>(() => manager.Plan(other));
@@ -1105,10 +1090,7 @@ public sealed partial class InstallerTests
         manager.Apply(manager.Plan(path,[]));
         var before = Snapshot(path);
         var change = remove ? manager.Uninstall(path) : manager.Plan(path,["sqlite"]);
-        Assert.Throws<InterruptedWrite>(() => manager.Execute(change,(phase,index) =>
-        {
-            if (phase == "published" && change.Changes[index].Path == LockPath) throw new InterruptedWrite();
-        }));
+        InterruptAtLock(change);
         var fresh = new Manager(Bundle.BuiltIn);
         var preview = fresh.Undo(path,true);
         Write(path,ClaudeUi,copy);
@@ -1148,10 +1130,7 @@ public sealed partial class InstallerTests
         Assert.Throws<InvalidDataException>(() => manager.Move(root,"claude-code"));
         Assert.Equal(before,Snapshot(lab));
         Write(root,path,"Independent instructions.");
-        Assert.Throws<InterruptedWrite>(() => manager.Execute(remove,(phase,index) =>
-        {
-            if (phase == "published" && remove.Changes[index].Path == LockPath) throw new InterruptedWrite();
-        }));
+        InterruptAtLock(remove);
         var fresh = new Manager(Bundle.BuiltIn);
         var recovery = fresh.Undo(root,true);
         Write(root,path,copy);
@@ -1222,25 +1201,27 @@ public sealed partial class InstallerTests
         Assert.Throws<InvalidDataException>(() => manager.Apply(move));
         Assert.Equal(before,Snapshot(lab));
         const string personal = "Read [these rules]:\n\n@personal.md\nPreserve hello@example.org\n";
-        Write(path,file,personal);
-        var original = Snapshot(path);
-        move = manager.Move(path,client);
-        Assert.Throws<InterruptedWrite>(() => manager.Execute(move,(phase,index) =>
-        {
-            if (phase == "published" && move.Changes[index].Path == LockPath) throw new InterruptedWrite();
-        }));
-        var fresh = new Manager(Bundle.BuiltIn);
-        var recovery = fresh.Undo(path,true);
-        Write(path,file,import);
-        Assert.Throws<InvalidDataException>(() => fresh.Apply(recovery));
-        Assert.True(fresh.Undo(path,true).Blocked);
-        Assert.True(fresh.Inspect(path).Recovery);
-        Write(path,file,personal);
-        fresh.Apply(fresh.Undo(path,true));
-        Assert.Equal(original,Snapshot(path));
+        CheckRecoveryReference(path,client,path,file,personal,import);
         manager.Apply(manager.Move(path,client));
         manager.Apply(manager.Undo(path));
         Assert.Equal(personal,Utf8.GetString(Read(path,file)!));
+    }
+
+    // Both local and inherited instructions can change after the recovery preview.
+    private void CheckRecoveryReference(string project,string client,string owner,string file,string safe,string conflicting)
+    {
+        Write(owner,file,safe);
+        var original = Snapshot(project);
+        InterruptAtLock(manager.Move(project,client));
+        var fresh = new Manager(Bundle.BuiltIn);
+        var recovery = fresh.Undo(project,true);
+        Write(owner,file,conflicting);
+        Assert.Throws<InvalidDataException>(() => fresh.Apply(recovery));
+        Assert.True(fresh.Undo(project,true).Blocked);
+        Assert.True(fresh.Inspect(project).Recovery);
+        Write(owner,file,safe);
+        fresh.Apply(fresh.Undo(project,true));
+        Assert.Equal(original,Snapshot(project));
     }
 
     [Theory]
@@ -1333,22 +1314,9 @@ public sealed partial class InstallerTests
         Assert.Equal(before,Snapshot(lab));
         var encoded = local.Replace("(","&lpar;").Replace(")","&rpar;");
         var unrelated = pointing.Replace(local,"other/").Replace(encoded,"other/").Replace("/./","/");
-        Write(root,path,unrelated);
+        CheckRecoveryReference(child,client,root,path,unrelated,pointing);
         var original = Snapshot(child);
-        move = manager.Move(child,client);
-        Assert.Throws<InterruptedWrite>(() => manager.Execute(move,(phase,index) =>
-        {
-            if (phase == "published" && move.Changes[index].Path == LockPath) throw new InterruptedWrite();
-        }));
         var fresh = new Manager(Bundle.BuiltIn);
-        var preview = fresh.Undo(child,true);
-        Write(root,path,pointing);
-        Assert.Throws<InvalidDataException>(() => fresh.Apply(preview));
-        Assert.True(fresh.Undo(child,true).Blocked);
-        Assert.True(fresh.Inspect(child).Recovery);
-        Write(root,path,unrelated);
-        fresh.Apply(fresh.Undo(child,true));
-        Assert.Equal(original,Snapshot(child));
         fresh.Apply(fresh.Move(child,client));
         fresh.Apply(fresh.Undo(child));
         Assert.Equal(original,Snapshot(child));
@@ -1481,10 +1449,7 @@ public sealed partial class InstallerTests
         manager.Apply(manager.Plan(path,[]));
         var original = Snapshot(path);
         var change = manager.Plan(path,["wpf"]);
-        Assert.Throws<InterruptedWrite>(() => manager.Execute(change,(phase,index) =>
-        {
-            if (phase == "published" && change.Changes[index].Path == LockPath) throw new InterruptedWrite();
-        }));
+        InterruptAtLock(change);
         Assert.NotNull(Read(path,CodexUi));
         var fresh = new Manager(Bundle.BuiltIn);
         var preview = fresh.Undo(path,true);
@@ -1582,10 +1547,7 @@ public sealed partial class InstallerTests
         manager.Apply(manager.Undo(path));
         Assert.Equal(active,Snapshot(path));
         var move = manager.Move(path,"claude-code");
-        Assert.Throws<InterruptedWrite>(() => manager.Execute(move,(phase,index) =>
-        {
-            if (phase == "published" && move.Changes[index].Path == LockPath) throw new InterruptedWrite();
-        }));
+        InterruptAtLock(move);
         var fresh = new Manager(Bundle.BuiltIn);
         var preview = fresh.Undo(path,true);
         Write(path,file,rule);
@@ -1633,10 +1595,7 @@ public sealed partial class InstallerTests
         Assert.Null(Read(path,support));
         var active = Snapshot(path);
         var removal = uninstall ? manager.Uninstall(path) : manager.Undo(path);
-        Assert.Throws<InterruptedWrite>(() => manager.Execute(removal,(phase,index) =>
-        {
-            if (phase == "published" && removal.Changes[index].Path == LockPath) throw new InterruptedWrite();
-        }));
+        InterruptAtLock(removal);
         var fresh = new Manager(Bundle.BuiltIn);
         var recover = fresh.Undo(path,true);
         Write(path,reader,reference);

@@ -323,10 +323,7 @@ public sealed partial class InstallerTests
         manager.Apply(manager.Plan(path));
         var original = Snapshot(path);
         var removal = manager.Uninstall(path);
-        Assert.Throws<InterruptedWrite>(() => manager.Execute(removal,(phase,index) =>
-        {
-            if (phase == "published" && removal.Changes[index].Path == LockPath) throw new InterruptedWrite();
-        }));
+        InterruptAtLock(removal);
         var backup = Directory.GetFiles(Manager.History(path),"*-" + Hash(Utf8.GetBytes(Policy)) + ".old").Single();
         using (File.Open(backup,FileMode.Open,FileAccess.Read,FileShare.Read))
         {
@@ -368,10 +365,7 @@ public sealed partial class InstallerTests
         var path = Project();
         manager.Apply(manager.Plan(path,["wpf"]));
         var update = manager.Plan(path,["services"]);
-        Assert.Throws<InterruptedWrite>(() => manager.Execute(update,(phase,index) =>
-        {
-            if (phase == "published" && update.Changes[index].Path == LockPath) throw new InterruptedWrite();
-        }));
+        InterruptAtLock(update);
         var recovery = ReviewItem.Prepare(manager,new ProjectRow(manager,path),Operation.Recover);
         Assert.True(recovery.Ready,recovery.Detail);
         Assert.Contains("Requested modules   wpf",recovery.Detail);
@@ -467,10 +461,7 @@ public sealed partial class InstallerTests
         var original = Snapshot(path);
         var prior = Read(path,LockPath)!;
         var change = removal ? manager.Uninstall(path) : manager.Plan(path,["wpf"]);
-        Assert.Throws<InterruptedWrite>(() => manager.Execute(change,(phase,index) =>
-        {
-            if (phase == "published" && change.Changes[index].Path == LockPath) throw new InterruptedWrite();
-        }));
+        InterruptAtLock(change);
         File.WriteAllBytes(Path.Combine(path,LockPath),prior);
         var fresh = new Manager(Bundle.BuiltIn);
         var recovery = fresh.Undo(path,true);
@@ -499,10 +490,7 @@ public sealed partial class InstallerTests
         manager.Apply(manager.Plan(path));
         var prior = Read(path,LockPath)!;
         var change = manager.Plan(path,["wpf"]);
-        Assert.Throws<InterruptedWrite>(() => manager.Execute(change,(phase,index) =>
-        {
-            if (phase == "published" && change.Changes[index].Path == LockPath) throw new InterruptedWrite();
-        }));
+        InterruptAtLock(change);
         File.WriteAllBytes(Path.Combine(path,LockPath),prior);
         var backup = Directory.GetFiles(Manager.History(path),"*-" + Hash(Utf8.GetBytes(LockPath)) + ".old").Single();
         var conflict = Path.ChangeExtension(backup,suffix);

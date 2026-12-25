@@ -18,10 +18,9 @@ function Test-LocalPin([string] $Failure) {
     } elseif ($LASTEXITCODE -ne 0) { throw "Pin verification failed. $result" }
 }
 
-& "$root/$adapter" -Suite Pin
+$pin = & "$root/$adapter" -Suite Pin -PassThru
 $null = New-Item -ItemType Directory -Path $trial
 try {
-    $pin = Get-Content -Raw -LiteralPath "$root/$lock" | ConvertFrom-Json -AsHashtable
     foreach ($path in @($pin.files.Keys) + @($adapter,$lock,$declaration)) {
         [void][IO.Directory]::CreateDirectory((Split-Path "$trial/$path"))
         [IO.File]::Copy("$root/$path","$trial/$path")

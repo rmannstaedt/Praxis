@@ -62,11 +62,19 @@ public sealed partial class InstallerTests : IDisposable
         File.WriteAllText(path,body);
     }
 
+    private void InterruptAtLock(Preview change, Manager? writer = null)
+    {
+        Assert.Throws<InterruptedWrite>(() => (writer ?? manager).Execute(change,(phase,index) =>
+        {
+            if (phase == "published" && change.Changes[index].Path == LockPath) throw new InterruptedWrite();
+        }));
+    }
+
     static string[] Snapshot(string folder) => Directory.GetFiles(folder,"*",SearchOption.AllDirectories)
         .Select(p => Path.GetRelativePath(folder,p) + "=" + Hash(File.ReadAllBytes(p))).Order().ToArray();
 
     // A test-only subsequent release, generated in this test's private directory.
-    internal string NextKit(bool retire = false, string version = NextRelease)
+    internal string NextKit(bool retire = false, string version = NextRelease, bool architectureOnly = false)
     {
         var folder = Directory.CreateDirectory(Path.Combine(lab,"New Kit")).FullName;
         var data = Decode<Manifest>(Bundle.Resource("manifest.json"));
@@ -76,8 +84,10 @@ public sealed partial class InstallerTests : IDisposable
         foreach (var item in data.Files.Where(f => !retire || f.Module != "services"))
         {
             var bytes = Bundle.Resource(item.Source);
-            if (item.Path == Policy) bytes = [..bytes,..Utf8.GetBytes("\nUpdated policy\n")];
-            if (item.Path == Runner) bytes = [..bytes,..Utf8.GetBytes("\nUpdated plan-runner workflow for this test.\n")];
+            if (architectureOnly && item.Path == ".agents/skills/architecture-review/SKILL.md")
+                bytes = [..bytes,..Utf8.GetBytes("\nTrace one shared decision.\n")];
+            if (!architectureOnly && item.Path == Policy) bytes = [..bytes,..Utf8.GetBytes("\nUpdated policy\n")];
+            if (!architectureOnly && item.Path == Runner) bytes = [..bytes,..Utf8.GetBytes("\nUpdated plan-runner workflow for this test.\n")];
             if (item.Path == CatalogPath)
                 bytes = Encode(new Catalog(version,1,Bundle.Supported,"7.4",modules));
             var path = Path.Combine(folder,item.Source);

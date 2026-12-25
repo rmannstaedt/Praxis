@@ -249,23 +249,17 @@ public sealed partial class Manager(Bundle kit)
         return Plan(folder,null,null,destination:destination);
     }
 
-    private Preview Plan(string folder, IEnumerable<string>? options, Pin? proposed, bool downgrade = false,
-        string? destination = null)
+    private static (string Root,Checkout Checkout) OpenForChange(string folder)
     {
         var root = Root(folder);
         Require(!Projects.IsFramework(root), "The Praxis source project is excluded.");
         var checkout = Checkout.Inspect(root);
         Require(LoadJournal(root,true) == null, "Recover the interrupted change first.");
-        var latest = LoadJournal(root,false);
-        var lockBytes = Read(root, LockPath);
-        var pinned = Pin.Read(lockBytes);
-        var projectBytes = Read(root, ProfilePath);
-        var profile = ReadProfile(projectBytes);
-        var profileHash = ProfileIdentity(root,projectBytes,profile);
-        if (latest != null && pinned != null)
-            Require(MatchesInstalledLock(latest,lockBytes),"Local history belongs to a different installation. Reconcile the checkout first.");
-        var previous = UndoJournal(root,lockBytes,out var adoption);
-        bool moving = destination != null;
+        return (root,checkout);
+    }
+
+    private void CheckReleaseSelection(Pin? pinned,Journal? previous,Journal? adoption,bool moving,bool downgrade)
+    {
         Require(!moving || pinned != null && previous != null && adoption != null,
             "Moving requires an installed project and its verified adoption history.");
         Require(!downgrade || pinned != null,"A downgrade requires an installed version.");
@@ -280,6 +274,56 @@ public sealed partial class Manager(Bundle kit)
                 Require(Encode(pinned.Package).SequenceEqual(Encode(AdapterLayout.For(Kit,pinned.Requested,pinned.Integration).Package)),
                     "Lock differs from this release.");
         }
+    }
+
+    private (List<Image> Images,HashSet<string> Conflicts) PlanPackageFiles(string root,Pin? pinned,
+        LegacySkills legacy, AdapterLayout layout, bool moving, Journal? previous)
+    {
+        var incoming = layout.Package.Files;
+        var old = pinned?.Files ?? new(StringComparer.Ordinal);
+        List<Image> images = [];
+        HashSet<string> conflicts = [];
+        var paths = old.Keys.Union(incoming.Keys).Union(legacy.Files.Keys).ToArray();
+        Require(paths.Distinct(StringComparer.OrdinalIgnoreCase).Count() == paths.Length,
+            "The same path has different casing in the project and the bundle. Reconcile those names before adoption.");
+        foreach (var path in paths.OrderBy(p => !legacy.Files.ContainsKey(p) || incoming.ContainsKey(p))
+                                  .ThenBy(p => p,StringComparer.Ordinal))
+        {
+            Require(!WithinNestedProject(root,path),$"The managed destination belongs to a nested Git project. {path}");
+            bool adopted = legacy.Files.TryGetValue(path,out var original);
+            var current = adopted ? original : Read(root,path);
+            var hash = incoming.GetValueOrDefault(path);
+            var action = adopted ? Change.Archive : Decide(false,old.GetValueOrDefault(path),TextHash(current),hash);
+            if (action == Change.Conflict) conflicts.Add(path);
+            if (moving && old.ContainsKey(path) &&
+                Digest(current) != Digest(previous!.Images.Single(i => i.Path == path).After)) conflicts.Add(path);
+            if (!moving && action == Change.Retire)
+            {
+                var source = path.StartsWith(AdapterLayout.ClaudePrefix,StringComparison.Ordinal)
+                    ? AdapterLayout.CodexPrefix + path[AdapterLayout.ClaudePrefix.Length..] : path;
+                Require(Kit.Files.ContainsKey(source) || Kit.Data.Retired.Contains(source), $"Missing retirement for {path}.");
+            }
+            var target = action == Change.Unchanged ? current : hash == null ? null : layout.Contents[path];
+            images.Add(new(path,current,target));
+        }
+        return (images,conflicts);
+    }
+
+    private Preview Plan(string folder, IEnumerable<string>? options, Pin? proposed, bool downgrade = false,
+        string? destination = null)
+    {
+        var (root,checkout) = OpenForChange(folder);
+        var latest = LoadJournal(root,false);
+        var lockBytes = Read(root, LockPath);
+        var pinned = Pin.Read(lockBytes);
+        var projectBytes = Read(root, ProfilePath);
+        var profile = ReadProfile(projectBytes);
+        var profileHash = ProfileIdentity(root,projectBytes,profile);
+        if (latest != null && pinned != null)
+            Require(MatchesInstalledLock(latest,lockBytes),"Local history belongs to a different installation. Reconcile the checkout first.");
+        var previous = UndoJournal(root,lockBytes,out var adoption);
+        bool moving = destination != null;
+        CheckReleaseSelection(pinned,previous,adoption,moving,downgrade);
         var legacy = pinned == null ? LegacySkills.Find(root) : new();
         IEnumerable<string> requested = profile?.Modules ?? options ?? (downgrade ? pinned!.Requested : Defaults(pinned));
         if (profile == null && legacy.Names.Contains("ui-review"))
@@ -297,34 +341,8 @@ public sealed partial class Manager(Bundle kit)
         var package = layout.Package;
         Require(!legacy.Names.Contains("ui-review") || package.Modules.Contains("ui"),
             "The project declaration omits UI review. Resolve the legacy UI workflow before adoption.");
-        var incoming = package.Files;
-        var old = pinned?.Files ?? new(StringComparer.Ordinal);
         var next = Pin.Create(package,pinned ?? proposed);
-        List<Image> images = [];
-        HashSet<string> conflicts = [];
-        var paths = old.Keys.Union(incoming.Keys).Union(legacy.Files.Keys).ToArray();
-        Require(paths.Distinct(StringComparer.OrdinalIgnoreCase).Count() == paths.Length,
-            "The same path has different casing in the project and the bundle. Reconcile those names before adoption.");
-        foreach (var path in paths.OrderBy(p => !legacy.Files.ContainsKey(p) || incoming.ContainsKey(p))
-                                  .ThenBy(p => p,StringComparer.Ordinal))
-        {
-            Require(!WithinNestedProject(root,path),$"The managed destination belongs to a nested Git project. {path}");
-            bool adopted = legacy.Files.TryGetValue(path,out var original);
-            var current = adopted ? original : Read(root,path);
-            var hash = incoming.GetValueOrDefault(path);
-            var action = adopted ? Change.Archive : Decide(false,old.GetValueOrDefault(path),TextHash(current),hash);
-            if (action == Change.Conflict && !adopted) conflicts.Add(path);
-            if (moving && old.ContainsKey(path) &&
-                Digest(current) != Digest(previous!.Images.Single(i => i.Path == path).After)) conflicts.Add(path);
-            if (!moving && action == Change.Retire)
-            {
-                var source = path.StartsWith(AdapterLayout.ClaudePrefix,StringComparison.Ordinal)
-                    ? AdapterLayout.CodexPrefix + path[AdapterLayout.ClaudePrefix.Length..] : path;
-                Require(Kit.Files.ContainsKey(source) || Kit.Data.Retired.Contains(source), $"Missing retirement for {path}.");
-            }
-            var target = action == Change.Unchanged ? current : hash == null ? null : layout.Contents[path];
-            images.Add(new(path,current,target));
-        }
+        var (images,conflicts) = PlanPackageFiles(root,pinned,legacy,layout,moving,previous);
         if (legacy.Files.Count > 0)
         {
             var guidance = Read(root,LegacySkills.GuidancePath);
@@ -370,10 +388,7 @@ public sealed partial class Manager(Bundle kit)
     // an intermediate version may now belong to the project and must stay untouched.
     public Preview Uninstall(string folder)
     {
-        var root = Root(folder);
-        Require(!Projects.IsFramework(root), "The Praxis source project is excluded.");
-        var checkout = Checkout.Inspect(root);
-        Require(LoadJournal(root,true) == null, "Recover the interrupted change first.");
+        var (root,checkout) = OpenForChange(folder);
         var lockBytes = Read(root,LockPath);
         var installed = Pin.Read(lockBytes) ?? throw new IOException("Praxis is not installed.");
         var current = UndoJournal(root,lockBytes,out var original);

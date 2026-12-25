@@ -48,6 +48,22 @@
     <File Path=".agents/implementation-plans/active/002-historical-review.md" />
     <File Path=".agents/implementation-plans/active/003-praxis-shared-framework.md" />
     <File Path=".agents/implementation-plans/active/004-praxis-manager.md" />
+    <File Path=".agents/implementation-plans/active/005-praxis-code-quality.md" />
+    <File Path=".agents/implementation-plans/active/006-praxis-v1.6.0.md" />
+  </Folder>
+  <Folder Name="/Code quality/">
+    <File Path="docs/Code-Quality.md" />
+    <File Path="installer/.editorconfig" />
+    <File Path="installer/CodeMetricsConfig.txt" />
+    <File Path="tools/project/Quality.psd1" />
+    <File Path="tools/project/SourceAnalysis.ps1" />
+    <File Path="tools/project/Test-CodeQuality.ps1" />
+    <File Path="tests/CodeQuality.ps1" />
+  </Folder>
+  <Folder Name="/Kit archive/">
+    <File Path="tools/project/KitArchive.ps1" />
+    <File Path="kits/index.json" />
+    <File Path="kits/1.5.0/manifest.json" />
   </Folder>
   <Folder Name="/Design and sources/">
     <File Path="docs/Praxis-Origins.md" />

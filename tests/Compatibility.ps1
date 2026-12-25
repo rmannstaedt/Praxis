@@ -31,7 +31,7 @@ $project = Read-Selection ''
 $catalog = Read-PraxisJson ([IO.File]::ReadAllText("$framework/catalog.json"))
 $layout = Get-PraxisLayout $catalog
 Check-Contract 'version set' {
-    Confirm-Value $project.frameworkVersion '1.5.0'
+    Confirm-Value $project.frameworkVersion '1.6.0'
     Confirm-Value ($catalog.contracts.Values -join ',') '1,1,1,2,1'
     $api = Read-PraxisJson ([IO.File]::ReadAllText("$root/framework/installer.json"))
     Confirm-Value $api.defaultMode 'Preview'
@@ -40,6 +40,16 @@ Check-Contract 'version set' {
     Confirm-Value ($api.applyRequires -join ',') 'project,frameworkVersion,manifestId,previewId'
     Confirm-Value $api.lockPath '.agents/framework.lock.json'
     Confirm-Value $api.projectPath '.agents/framework.json'
+}
+Check-Contract 'quality review survives core-only adoption without an analyser' {
+    $checksPath="$root/framework/payload/skills/code-review/references/code-review-checks.md"
+    $body=[IO.File]::ReadAllText($checksPath)
+    foreach ($area in 'Cyclomatic complexity','Dead code','Duplicated implementation','Duplicated knowledge','Intentional repetition') {
+        Confirm-Value $body.Contains("| $area |") $true
+    }
+    $review=[IO.File]::ReadAllText("$root/framework/payload/skills/code-review/SKILL.md")
+    Confirm-Value $review.Contains('If a checker is missing, report that gap') $true
+    Confirm-Value ([IO.File]::ReadAllText("$framework/standards.md").Contains('advisory signal')) $true
 }
 Check-Contract 'core only and optional modules' {
     Confirm-Value ($project.modules -join ',') 'core'

@@ -14,6 +14,14 @@ Trace identity through creation, conversion, storage, retry, read and publicatio
 
 **Strong default.** Keep state transitions and their validation together. Make lifetimes, resource limits, cancellation, ordering and cleanup explicit. Prefer one owner for a policy and a small contract that allows meaningful substitution. Assess cohesion by reasons to change and dependency direction. Splitting a decision across helpers can be as costly as combining unrelated policies. A constructor count alone establishes neither problem.
 
+## Complexity, duplication and dead code
+
+**Strong default.** Treat cyclomatic complexity as an advisory signal. Use the project's configured thresholds. Compare the whole operation before and after a proposed refactor, including its callers and helpers. Prefer clear ownership and visible ordering. Keep a cohesive method together when extracting parts would obscure state changes, introduce flags or make failure and recovery harder to follow. Check consequential paths even below a threshold.
+
+Distinguish duplicated implementation, duplicated knowledge and intentional repetition. Look for independent expressions of the same decision even when a clone detector finds nothing. Prefer one authority per rule. Where separate implementations are necessary, test both against the same examples at the boundaries. Retain checks at distinct times or trust boundaries and read fresh state at each one.
+
+Before removing apparent dead code, trace entry points, configuration, dynamic consumers and compatibility obligations. A lack of observed execution alone cannot establish that removal is safe.
+
 ## Verification
 
 **Hard requirement.** Record the exact revision and environment, checks performed, failures, skips, unavailable prerequisites and evidence locations. Preserve project restrictions on desktop use, live data and real services. A passing substitute cannot establish behaviour specific to a different engine or environment.

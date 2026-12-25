@@ -37,34 +37,7 @@ internal record ReviewItem(string Name, string Folder, Preview? Preview, string 
             if (plan.CheckoutToken != row.Info.CheckoutToken || plan.InstalledHash != row.Info.LockHash ||
                 (operation != Operation.Recover && plan.ProfileHash != row.Info.ProfileHash))
                 return new(row.Name,row.Root,null,"Project or verification settings changed. Refresh and review the selection again.");
-            var versions = $"{plan.Installed ?? "Not installed"}   →   {plan.Target ?? "Not installed"}";
-            string detail = plan.Issue ?? (plan.Blocked ? "Local changes or existing files need reconciliation. No changes will be applied to this project." :
-                !plan.CanApply ? "Already current." :
-                operation == Operation.Recover ? RecoveryDetail(plan) :
-                plan.Target == null ? "Remove the managed installation and restore the previous files." :
-                operation == Operation.Rollback ? $"Restore the previous {ProjectRow.Client(plan.TargetIntegration)} installation of Praxis {plan.Target} and its modules from local history." :
-                "Install the selected release and modules.");
-            if (plan.CanApply && operation == Operation.Uninstall)
-                detail = $"Remove the active {ProjectRow.Client(plan.SourceIntegration)} installation and restore the pre-adoption files in one operation.";
-            if (plan.SwitchesIntegration)
-            {
-                var source = ProjectRow.Client(plan.SourceIntegration);
-                var target = ProjectRow.Client(plan.TargetIntegration);
-                versions = operation == Operation.Recover ? $"Interrupted switch · restore {target} {plan.Target}" :
-                    $"{source}   →   {target}   ·   Praxis {plan.Target}";
-                if (plan.CanApply)
-                {
-                    var path = plan.TargetIntegration == "codex" ? ".agents/skills/" : ".claude/skills/";
-                    detail = $"Use {path} for {target}. Retire the {source} entry points." +
-                        "\nRetain .agents/framework/, local companions, verification controls and project instructions outside the Praxis section. Start a fresh client session afterwards.";
-                }
-            }
-            if (plan.CanApply && operation is (Operation.Update or Operation.Downgrade) && !plan.Configured)
-                detail += "\nPraxis has no project verification adapter configured.";
-            if (plan.LegacyFileCount > 0 && plan.CanApply && operation != Operation.Recover)
-                detail += operation == Operation.Update
-                    ? $"\nArchive {plan.LegacyFileCount} legacy engineering {(plan.LegacyFileCount == 1 ? "file" : "files")} and add Praxis routing to AGENTS.md."
-                    : $"\nRestore {plan.LegacyFileCount} legacy engineering files and the original project routing.";
+            var (versions,detail) = DescribeOperation(plan,operation);
             var discards = plan.CanApply && row.HasModuleEdits &&
                 operation is Operation.Rollback or Operation.Uninstall or Operation.Move or Operation.Downgrade;
             if (plan.CanApply)
@@ -85,6 +58,39 @@ internal record ReviewItem(string Name, string Folder, Preview? Preview, string 
             return new(row.Name,row.Root,plan,$"{versions}\n{detail}") { DiscardsEdits = discards };
         }
         catch (Exception e) { return new(row.Name,row.Root,null,e.Message); }
+    }
+
+    private static (string Versions,string Detail) DescribeOperation(Preview plan,Operation operation)
+    {
+        var versions = $"{plan.Installed ?? "Not installed"}   →   {plan.Target ?? "Not installed"}";
+        string detail = plan.Issue ?? (plan.Blocked ? "Local changes or existing files need reconciliation. No changes will be applied to this project." :
+            !plan.CanApply ? "Already current." :
+            operation == Operation.Recover ? RecoveryDetail(plan) :
+            plan.Target == null ? "Remove the managed installation and restore the previous files." :
+            operation == Operation.Rollback ? $"Restore the previous {ProjectRow.Client(plan.TargetIntegration)} installation of Praxis {plan.Target} and its modules from local history." :
+            "Install the selected release and modules.");
+        if (plan.CanApply && operation == Operation.Uninstall)
+            detail = $"Remove the active {ProjectRow.Client(plan.SourceIntegration)} installation and restore the pre-adoption files in one operation.";
+        if (plan.SwitchesIntegration)
+        {
+            var source = ProjectRow.Client(plan.SourceIntegration);
+            var target = ProjectRow.Client(plan.TargetIntegration);
+            versions = operation == Operation.Recover ? $"Interrupted switch · restore {target} {plan.Target}" :
+                $"{source}   →   {target}   ·   Praxis {plan.Target}";
+            if (plan.CanApply)
+            {
+                var path = plan.TargetIntegration == "codex" ? ".agents/skills/" : ".claude/skills/";
+                detail = $"Use {path} for {target}. Retire the {source} entry points." +
+                    "\nRetain .agents/framework/, local companions, verification controls and project instructions outside the Praxis section. Start a fresh client session afterwards.";
+            }
+        }
+        if (plan.CanApply && operation is (Operation.Update or Operation.Downgrade) && !plan.Configured)
+            detail += "\nPraxis has no project verification adapter configured.";
+        if (plan.LegacyFileCount > 0 && plan.CanApply && operation != Operation.Recover)
+            detail += operation == Operation.Update
+                ? $"\nArchive {plan.LegacyFileCount} legacy engineering {(plan.LegacyFileCount == 1 ? "file" : "files")} and add Praxis routing to AGENTS.md."
+                : $"\nRestore {plan.LegacyFileCount} legacy engineering files and the original project routing.";
+        return (versions,detail);
     }
 
     private static string RecoveryDetail(Preview plan)

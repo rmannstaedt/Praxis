@@ -78,36 +78,20 @@ public sealed class Bundle
                 $"Empty or noncanonical release text in {entry.Source}.");
             if (entry.Path != null)
             {
-                if (entry.Path.EndsWith("/SKILL.md",StringComparison.Ordinal))
-                {
-                    var name = entry.Path.Split('/')[2];
-                    Require(LegacySkills.Name(content,requireDescription:true) == name,$"The declared skill name does not match {entry.Path}.");
-                    Require(text.StartsWith($"---\nname: {name}\ndescription: ",StringComparison.Ordinal) &&
-                        Regex.IsMatch(text,@"\A---\nname: [a-z-]+\ndescription: [^\s\n][^\n]*\n---\n",RegexOptions.NonBacktracking) &&
-                        Regex.IsMatch(text,@"\]\(\.\./\.\./framework/start\.md(?:#[^)]*)?\)",RegexOptions.NonBacktracking) &&
-                        Regex.IsMatch(text,@"(?:^|[\s`(])references/project-guidance\.md(?:$|[\s`)]|\.(?:\s|$))",RegexOptions.NonBacktracking),
-                        $"Incomplete skill header or project guidance in {entry.Path}.");
-                }
-                if (entry.Path.EndsWith(".schema.json",StringComparison.Ordinal))
-                {
-                    // These schemas implement the exact project and review contracts
-                    // declared in Supported. Allow JSON formatting, not contract drift.
-                    try
-                    {
-                        Require(JsonElement.DeepEquals(Decode<JsonElement>(content),Decode<JsonElement>(Resource(entry.Source))),
-                            $"Unsupported schema contract in {entry.Path}.");
-                    }
-                    catch (JsonException error)
-                    {
-                        throw new InvalidDataException($"Invalid schema in {entry.Path}.",error);
-                    }
-                }
+                ValidateManagedContent(entry.Source,entry.Path,content,text);
                 Files.Add(entry.Path, content);
             }
             if (entry.Source == "framework/installer.json")
                 Require(entry.Sha256 == spec.Sha256, "The installer contract has changed.");
         }
         Require(expected.Count == 0, "Incomplete kit. A missing file needs an explicit retirement.");
+        ValidateCatalogue(layout);
+        if (Version == Baseline.FrameworkVersion)
+            Require(Id == Hash(Resource("manifest.json")), "The bundled version has a different identity.");
+    }
+
+    private void ValidateCatalogue(Manifest layout)
+    {
         var catalog = Decode<Catalog>(Files[".agents/framework/catalog.json"]);
         Require(catalog.SchemaVersion == 1 && catalog.Contracts == Supported && catalog.FrameworkVersion == Version &&
             catalog.MinimumPowerShell == Data.MinimumPowerShell &&
@@ -122,8 +106,34 @@ public sealed class Bundle
         }
         Require(Data.Modules.Keys.All(layout.Modules.ContainsKey), "Unknown technology module.");
         ResolveModules(Data.Modules.Keys);
-        if (Version == Baseline.FrameworkVersion)
-            Require(Id == Hash(Resource("manifest.json")), "The bundled version has a different identity.");
+    }
+
+    private static void ValidateManagedContent(string source,string path,byte[] content,string text)
+    {
+        if (path.EndsWith("/SKILL.md",StringComparison.Ordinal))
+        {
+            var name = path.Split('/')[2];
+            Require(LegacySkills.Name(content,requireDescription:true) == name,$"The declared skill name does not match {path}.");
+            Require(text.StartsWith($"---\nname: {name}\ndescription: ",StringComparison.Ordinal) &&
+                Regex.IsMatch(text,@"\A---\nname: [a-z-]+\ndescription: [^\s\n][^\n]*\n---\n",RegexOptions.NonBacktracking) &&
+                Regex.IsMatch(text,@"\]\(\.\./\.\./framework/start\.md(?:#[^)]*)?\)",RegexOptions.NonBacktracking) &&
+                Regex.IsMatch(text,@"(?:^|[\s`(])references/project-guidance\.md(?:$|[\s`)]|\.(?:\s|$))",RegexOptions.NonBacktracking),
+                $"Incomplete skill header or project guidance in {path}.");
+        }
+        if (path.EndsWith(".schema.json",StringComparison.Ordinal))
+        {
+            // These schemas implement the exact project and review contracts
+            // declared in Supported. Allow JSON formatting, not contract drift.
+            try
+            {
+                Require(JsonElement.DeepEquals(Decode<JsonElement>(content),Decode<JsonElement>(Resource(source))),
+                    $"Unsupported schema contract in {path}.");
+            }
+            catch (JsonException error)
+            {
+                throw new InvalidDataException($"Invalid schema in {path}.",error);
+            }
+        }
     }
 
     internal static bool ValidVersion(string version) =>

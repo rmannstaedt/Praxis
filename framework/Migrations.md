@@ -1,4 +1,8 @@
-# Praxis 1.5.0 compatibility
+# Praxis 1.6.0 compatibility
+
+This kit revises the shared engineering standards, Code Review, its checklist, Architecture Review and module guidance. Project declarations, companions, module membership, lock and review formats are unchanged. Import a verified local release in Manager 1.5.0. Keep that folder available for later use. A fresh client session reads the new guidance.
+
+The project owns its analyzers, thresholds and verification commands. Reviewers report missing measurements and inspect the affected decisions directly. Adoption never installs or executes a project analyser. No project must copy the Praxis development configuration. The project can use its existing rollback history or explicitly preview a downgrade to the included release.
 
 The [catalogue](payload/framework/catalog.json) owns the release number, PowerShell minimum, contract versions, module dependencies and skill membership. The builder emits one inventory, including builder, [installer interface](installer.json), migration notes and compatibility checks. A null destination denotes a kit file that must stay outside the application. Select only destinations in the resolved modules. A release must never infer ownership of neighbouring files.
 
