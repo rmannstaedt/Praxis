@@ -1,0 +1,209 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["request", "verification", "history", "result"],
+  "properties": {
+    "request": { "$ref": "#/$defs/context" },
+    "verification": { "$ref": "#/$defs/verification" },
+    "history": { "$ref": "#/$defs/history" },
+    "result": { "$ref": "#/$defs/result" }
+  },
+  "$defs": {
+    "text": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-zA-Z0-9._-]+$"
+    },
+    "proposal": {
+      "type": "string",
+      "pattern": "^([0-9a-f]{40}-[0-9a-f]{40}|[0-9a-f]{64}-[0-9a-f]{64})$"
+    },
+    "scope": {
+      "enum": ["Focused", "Full"]
+    },
+    "context": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schemaVersion", "frameworkVersion", "policyVersion", "planId", "policyId", "runId", "proposalId", "evidenceId", "purpose", "reviewScope", "reason", "testScope", "testReason", "fullRequirementOutstanding"],
+      "properties": {
+        "schemaVersion": {
+          "const": 2
+        },
+        "frameworkVersion": { "$ref": "#/$defs/text" },
+        "policyVersion": {
+          "const": 1
+        },
+        "planId": { "$ref": "#/$defs/id" },
+        "policyId": { "$ref": "#/$defs/id" },
+        "runId": { "$ref": "#/$defs/id" },
+        "proposalId": { "$ref": "#/$defs/proposal" },
+        "evidenceId": { "$ref": "#/$defs/id" },
+        "purpose": {
+          "enum": ["Diagnostic", "Implementation", "Correction", "Final"]
+        },
+        "reviewScope": { "$ref": "#/$defs/scope" },
+        "reason": { "$ref": "#/$defs/text" },
+        "testScope": { "$ref": "#/$defs/scope" },
+        "testReason": { "$ref": "#/$defs/text" },
+        "fullRequirementOutstanding": {
+          "type": "boolean"
+        }
+      }
+    },
+    "verification": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["proposalId", "policyId", "evidenceId", "testScope", "suites"],
+      "properties": {
+        "proposalId": { "$ref": "#/$defs/proposal" },
+        "policyId": { "$ref": "#/$defs/id" },
+        "evidenceId": { "$ref": "#/$defs/id" },
+        "testScope": { "$ref": "#/$defs/scope" },
+        "suites": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "status", "evidence"],
+            "properties": {
+              "id": { "$ref": "#/$defs/id" },
+              "status": {
+                "enum": ["passed", "failed", "skipped"]
+              },
+              "evidence": { "$ref": "#/$defs/text" }
+            }
+          }
+        }
+      }
+    },
+    "history": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["rejected", "open", "coverage"],
+      "properties": {
+        "rejected": {
+          "type": "array",
+          "minItems": 0,
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/proposal" }
+        },
+        "open": {
+          "type": "array",
+          "minItems": 0,
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/id" }
+        },
+        "coverage": {
+          "type": "array",
+          "minItems": 0,
+          "uniqueItems": true,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["runId", "planId", "proposalId", "frameworkVersion", "policyId", "evidenceId", "reviewScope", "testScope", "guarantee", "coverage", "limitations", "impact"],
+            "properties": {
+              "runId": { "$ref": "#/$defs/id" },
+              "planId": { "$ref": "#/$defs/id" },
+              "proposalId": { "$ref": "#/$defs/proposal" },
+              "frameworkVersion": { "$ref": "#/$defs/text" },
+              "policyId": { "$ref": "#/$defs/id" },
+              "evidenceId": { "$ref": "#/$defs/id" },
+              "reviewScope": { "$ref": "#/$defs/scope" },
+              "testScope": { "$ref": "#/$defs/scope" },
+              "guarantee": { "$ref": "#/$defs/id" },
+              "coverage": { "$ref": "#/$defs/text" },
+              "limitations": { "$ref": "#/$defs/text" },
+              "impact": {
+                "enum": ["affected", "unchanged", "unknown"]
+              }
+            }
+          }
+        }
+      }
+    },
+    "finding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "detail"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "detail": { "$ref": "#/$defs/text" }
+      }
+    },
+    "disposition": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "status", "evidence"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "status": {
+          "enum": ["resolved", "invalidated", "superseded", "partially resolved", "unresolved"]
+        },
+        "replacement": { "$ref": "#/$defs/id" },
+        "evidence": { "$ref": "#/$defs/text" }
+      }
+    },
+    "assessment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["runId", "guarantee", "action", "evidence"],
+      "properties": {
+        "runId": { "$ref": "#/$defs/id" },
+        "guarantee": { "$ref": "#/$defs/id" },
+        "action": {
+          "enum": ["retained", "rechecked"]
+        },
+        "evidence": { "$ref": "#/$defs/text" }
+      }
+    },
+    "result": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["context", "verdict", "coverage", "limitations", "blockers", "dispositions", "assessments"],
+      "properties": {
+        "context": { "$ref": "#/$defs/context" },
+        "verdict": {
+          "enum": ["pass", "block"]
+        },
+        "coverage": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["guarantee", "coverage"],
+            "properties": {
+              "guarantee": { "$ref": "#/$defs/id" },
+              "coverage": { "$ref": "#/$defs/text" }
+            }
+          }
+        },
+        "limitations": { "$ref": "#/$defs/text" },
+        "blockers": {
+          "type": "array",
+          "minItems": 0,
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/finding" }
+        },
+        "dispositions": {
+          "type": "array",
+          "minItems": 0,
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/disposition" }
+        },
+        "assessments": {
+          "type": "array",
+          "minItems": 0,
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/assessment" }
+        }
+      }
+    }
+  }
+}

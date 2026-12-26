@@ -350,7 +350,7 @@ or otherwise handles external resources.
 - A hash proves only the property stated by the contract. A content hash can prove that two byte streams match the
   hash input. It does not prove authenticity unless the hash is protected by a trusted channel, signature, HMAC, or
   equivalent trust mechanism.
-- Use SHA-256 or stronger for safety-relevant content hashing unless a compatibility contract requires otherwise.
+- If a transfer or verification is safety-relevant, use SHA-256 or stronger for content hashing unless compatibility or the system designer requires otherwise.
   Do not use MD5 or SHA-1 for safety/security decisions.
 - When adversarial tampering is in scope, use an authenticity mechanism such as HMAC or digital signatures rather than
   an unkeyed checksum alone.

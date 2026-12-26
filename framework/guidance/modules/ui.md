@@ -581,7 +581,6 @@ verification, endpoint finalization, durable job execution, or resume logic.
   Keep click and keyboard access. Opening the hover menu leaves the current selection and focus in place.
 - Show proposed removals in Review. Use the same labels for Review's direction choices.
 - The Run buttons select comparison for all enabled pairs. Refresh keeps that choice.
-- Every transfer requires SHA-256 verification.
 - Direction must be clear for one-way sync.
 
 ### Plan review behaviour
