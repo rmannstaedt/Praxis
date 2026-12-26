@@ -475,7 +475,10 @@ public sealed partial class InstallerTests
         var rollback = ReviewItem.Prepare(manager,new ProjectRow(manager,path),Operation.Rollback);
         Assert.True(rollback.Ready,rollback.Detail);
         Assert.Contains("previous Codex installation of Praxis " + previous.FrameworkVersion,rollback.Detail);
-        Assert.Contains("sqlite",rollback.Detail);
+        Assert.Contains("Praxis skills   Architecture Review",rollback.Detail);
+        Assert.Equal(previous.Package.SkillNames(),rollback.Preview!.TargetSkills);
+        Assert.Contains(rollback.Preview.Changes,change =>
+            change.Path == ".agents/framework/modules/sqlite.md" && change.After != null);
         Assert.DoesNotContain("selected release",rollback.Detail);
         manager.Apply(rollback.Preview!, TestContext.Current.CancellationToken);
         Assert.Equal(before,Snapshot(path));

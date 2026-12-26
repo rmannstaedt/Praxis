@@ -160,7 +160,7 @@ public partial class MainWindow : Window
     private bool HasChoices => deferred.Count != 0 || projects.Any(r => r.Checked || r.HasEdits);
 
     private bool ConfirmSwitch() => !HasChoices || MessageBox.Show(this,
-        "Changing releases clears project selections and unconfirmed tool or module edits, including choices on hold. Continue?",
+        "Changing releases clears project selections and unconfirmed tool or skill edits, including choices on hold. Continue?",
         "Change release",MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No) == MessageBoxResult.Yes;
 
     private async void RetryClick(object sender,RoutedEventArgs e)
@@ -202,7 +202,7 @@ public partial class MainWindow : Window
         if (!busy)
         {
             e.Cancel = !ConfirmClose(() => MessageBox.Show(this,
-                "Closing Manager will clear your pending coding tool or module choices for this session. Close anyway?",
+                "Closing Manager will clear your pending coding tool or skill choices for this session. Close anyway?",
                 "Discard pending choices?",MessageBoxButton.YesNo,MessageBoxImage.Warning,MessageBoxResult.No) == MessageBoxResult.Yes);
             return;
         }
@@ -269,7 +269,7 @@ public partial class MainWindow : Window
                     prior.Info.LockHash == row.Info.LockHash && prior.Info.ProfileHash == row.Info.ProfileHash)
                 {
                     row.Checked = prior.Checked;
-                    if (prior.HasModuleEdits) row.SetOptions(prior.Options);
+                    if (prior.HasSkillEdits) row.SetSkills(prior.Skills);
                     if (prior.HasToolEdits)
                     {
                         if (row.CanChooseTools && prior.Tools.All(tool =>
@@ -378,10 +378,10 @@ public partial class MainWindow : Window
             if (!prior.HasEdits || scan.Held.ContainsKey(prior.Root)) continue;
             current.TryGetValue(prior.Root,out var row);
             var choices = new List<string>();
-            if (prior.HasModuleEdits && (row?.HasModuleEdits != true || !prior.Options.SequenceEqual(row.Options)))
+            if (prior.HasSkillEdits && (row?.HasSkillEdits != true || !prior.Skills.SequenceEqual(row.Skills)))
             {
-                string requested = prior.Options.Length == 0 ? "Core only" : string.Join(", ",prior.Options);
-                choices.Add($"module choices ({requested})");
+                string requested = prior.Skills.Length == 0 ? "No Praxis skills" : string.Join(", ",prior.Skills.Select(ProjectRow.SkillTitle));
+                choices.Add($"skill choices ({requested})");
             }
             if (prior.HasToolEdits && (row?.HasToolEdits != true || !prior.Tools.SequenceEqual(row.Tools)))
                 choices.Add($"coding tool choices ({prior.ToolSelection})");
@@ -437,7 +437,7 @@ public partial class MainWindow : Window
 
     private void UpdateDetails()
     {
-        ModuleList.Children.Clear();
+        SkillList.Children.Clear();
         var row = Rows.SelectedItem as ProjectRow;
         Details.Visibility = row == null ? Visibility.Collapsed : Visibility.Visible;
         if (row == null) return;
@@ -454,7 +454,7 @@ public partial class MainWindow : Window
             "Not installed" => "Roll back to remove the last installation.",
             _ when row.Info.UndoTools.Length > 0 && !row.Info.UndoTools.SequenceEqual(row.Info.InstalledTools) =>
                 $"Roll back to {ProjectRow.ToolNames(row.Info.UndoTools)} with framework {row.Info.UndoVersion}.",
-            var version when version == row.Info.Version => "Rollback restores the previous modules.",
+            var version when version == row.Info.Version => "Rollback restores the previous skills and standards.",
             var version => $"Roll back to {version}."
         };
         bool needsArchive = row.Info.Version != null && !row.Info.CanUninstall && !row.Info.Recovery;
@@ -470,64 +470,49 @@ public partial class MainWindow : Window
         MoveIntegration.Content = row.HasToolEdits ? "Review coding tool changes…" : $"Move to {ProjectRow.Client(row.Destination)}…";
         MoveHint.Text = row.Info.Selection != ReleaseSelection.Same ? $"To move, choose the installed {row.Info.Version} bundle." :
             row.Info.Conflict != null ? "Resolve the conflict before moving." :
-            row.HasPendingModuleChange ? "Apply or revert module changes before moving." : "";
+            row.HasPendingSkillChange ? "Apply or revert skill changes before moving." : "";
         MoveIntegration.IsEnabled = !stale && MoveHint.Text.Length == 0;
         MoveHint.Visibility = MoveIntegration.Visibility == Visibility.Visible && MoveHint.Text.Length > 0
             ? Visibility.Visible : Visibility.Collapsed;
         Uninstall.Visibility = row.Info.CanUninstall ? Visibility.Visible : Visibility.Collapsed;
         Recover.Visibility = row.Info.Recovery ? Visibility.Visible : Visibility.Collapsed;
-        ShowModules(row);
+        ShowSkills(row);
     }
 
-    private void ShowModules(ProjectRow row)
+    private void ShowSkills(ProjectRow row)
     {
-        ModuleHint.Text = row.Info.Configured ? "Guidance selected in this project's framework.json." :
-            row.Suggestions.Length > 0 ? "Suggested from project files. Open Project and tool evidence for the reasons, then adjust as needed." :
-            "Choose engineering guidance for this project. Required modules are included automatically.";
-        var active = row.ActiveModules;
-        foreach (var name in new[] {"core"}.Concat(manager.Kit.Options))
+        SkillHint.Text = "All framework standards are included. Choose which Praxis skills to install.";
+        var selected = row.Skills.ToHashSet(StringComparer.Ordinal);
+        foreach (var name in manager.Kit.Skills)
         {
-            var implied = name == "core" || (active.Contains(name) && !row.Options.Contains(name));
-            var (title,description) = DescribeModule(name);
-            var dependencies = manager.Kit.ResolveModules([name]).Where(id => id != name && id != "core")
-                .Select(id => DescribeModule(id).Title).ToArray();
-            if (dependencies.Length > 0) description += $" Automatically includes {string.Join(" and ",dependencies)}.";
+            var title = ProjectRow.SkillTitle(name);
+            var description = $"Include {title} for {row.Name} when you review and apply changes.";
             var box = new CheckBox
             {
-                Content = implied ? title + "   ·   required" : title, IsChecked = implied || row.Options.Contains(name),
-                IsEnabled = row.CanEdit && !implied, Margin = new Thickness(0,3,0,3), MinHeight = 19,
-                Tag = name, ToolTip = new TextBlock { Text = description, TextWrapping = TextWrapping.Wrap, MaxWidth = 320 }
+                Content = new TextBlock { Text = title,TextWrapping = TextWrapping.Wrap },
+                IsChecked = selected.Contains(name), IsEnabled = row.CanEdit && !stale,
+                Margin = new Thickness(0,3,0,3), MinHeight = 19, Tag = name, ToolTip = description
             };
             ToolTipService.SetShowOnDisabled(box,true);
+            AutomationProperties.SetName(box,title);
             AutomationProperties.SetHelpText(box,description);
             box.Click += (_,_) =>
             {
-                row.SetOptions((box.IsChecked == true ? row.Options.Append(name) : row.Options.Where(o => o != name)).ToArray());
+                row.SetSkills(box.IsChecked == true ? row.Skills.Append(name) : row.Skills.Where(skill => skill != name));
                 row.Checked = true;
                 UpdateDetails();
+                SkillList.Children.OfType<CheckBox>().FirstOrDefault(item => Equals(item.Tag,name))?.Focus();
                 UpdateCount();
             };
-            ModuleList.Children.Add(box);
+            SkillList.Children.Add(box);
         }
     }
 
-    private static (string Title,string Description) DescribeModule(string name) => name switch
-    {
-        "core" => ("Core workflows","Always included. Covers domain analysis, planning, architecture and code review, refactoring, documentation and handovers."),
-        "database" => ("Database","Choose for projects that use a database. Covers queries, schemas and migrations, transactions, concurrency and recovery."),
-        "dotnet" => (".NET","Choose for .NET projects. Covers SDK and package choices, async code, resource lifetimes, build and test checks."),
-        "durable-files" => ("Durable files","Choose when the project saves files that must survive interruptions, such as settings, job records or exports. Covers safe writes, backups and recovery."),
-        "services" => ("Services","Choose for APIs, hosted services or background jobs. Covers job ownership, timeouts, retries, cancellation and recovery after interruption."),
-        "sqlite" => ("SQLite","Choose for SQLite. Covers foreign keys, journal settings, write contention and consistent backups."),
-        "sqlserver" => ("SQL Server","Choose for SQL Server. Covers generated SQL, collation, permissions, concurrent updates, migrations and restore."),
-        "ui" => ("UI review","Choose for any user interface. Covers usability, accessibility, keyboard navigation, validation and feedback across UI frameworks."),
-        "wpf" => ("WPF","Choose for Windows Presentation Foundation projects. Covers XAML, data binding, MVVM, the UI thread and WPF automation."),
-        _ => (name,"Engineering guidance supplied by the selected framework.")
-    };
+    private void BundleClick(object sender,RoutedEventArgs e) => CreateBundleMenu((Button)sender).IsOpen = true;
 
-    private void BundleClick(object sender,RoutedEventArgs e)
+    internal ContextMenu CreateBundleMenu(Button target)
     {
-        var menu = new ContextMenu { PlacementTarget = (Button)sender, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
+        var menu = new ContextMenu { PlacementTarget = target, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
         void Action(string title,Func<Task> run,string? hint = null)
         {
             var item = new MenuItem { Header = title,ToolTip = hint };
@@ -543,16 +528,14 @@ public partial class MainWindow : Window
         Action("Import local release…",ImportKitAsync);
         Action($"Create draft from {manager.Kit.Version}…",CreateDraftClickAsync,
             "Copy the selected release into an editable framework draft.");
-        Action("Open framework draft…",OpenDraftClickAsync,"Continue editing a draft from its folder.");
-        foreach (var draft in settings.FrameworkDrafts)
-            Action($"Resume {Path.GetFileName(draft)}…",() => ResumeDraftAsync(draft),draft);
+        Action("Resume draft…",ChooseDraftAsync,"Open a saved draft, browse to a folder, or remove a draft.");
         if (settings.Kits.Length != 0)
         {
             menu.Items.Add(new Separator());
             foreach (var known in settings.Kits)
                 Action($"Forget local release   {known.Version}…",() => ForgetKitAsync(known),known.Manifest);
         }
-        menu.IsOpen = true;
+        return menu;
     }
 
     internal Task SelectKitAsync(KitRegistration? known)
@@ -659,7 +642,7 @@ public partial class MainWindow : Window
         var prefix = Path.TrimEndingDirectorySeparator(path) + Path.DirectorySeparatorChar;
         return projects.Concat(deferred.Values).Any(r => r.HasEdits &&
             (r.Root.Equals(path,StringComparison.OrdinalIgnoreCase) || r.Root.StartsWith(prefix,StringComparison.OrdinalIgnoreCase)))
-            ? "\n\nUnapplied module edits or coding tool choices will be set aside in Skipped for this session. Cancel to keep them active."
+            ? "\n\nUnapplied skill edits or coding tool choices will be set aside in Skipped for this session. Cancel to keep them active."
             : "";
     }
 
@@ -681,7 +664,7 @@ public partial class MainWindow : Window
         if (declarations != 0) warning.Add($"{declarations} {(declarations == 1 ? "project has its own Praxis declaration" : "projects have their own Praxis declarations")}.");
         if (installed != 0) warning.Add($"{installed} {(installed == 1 ? "project has an installed Praxis configuration" : "projects have installed Praxis configurations")}.");
         if (rows.Any(row => row.HasEdits))
-            warning.Add("Pending tool or module choices will be cleared. Skipped keeps a reference note for this session.");
+            warning.Add("Pending tool or skill choices will be cleared. Skipped keeps a reference note for this session.");
         return $"Remove these projects from the view?\n\n{paths}\n\n" +
             (warning.Count == 0 ? "" : string.Join("\n",warning) + "\n\n") +
             "Project files, saved project configuration and history stay in place. Add a project again manually or use Rescan to rediscover it.";
@@ -862,7 +845,7 @@ public partial class MainWindow : Window
             refreshError = error.Message;
         }
         var summary = $"{results.Count(r => r.Succeeded)} completed   ·   {results.Count(r => !r.Succeeded)} failed   ·   {reviews.Count(r => !r.Ready)} skipped";
-        Notice.Text = detachedEdits.Count == 0 ? summary : summary + " · Open Skipped for earlier module choices.";
+        Notice.Text = detachedEdits.Count == 0 ? summary : summary + " · Open Skipped for earlier skill choices.";
         var report = results.Select(r => $"{r.Project}\n{r.Detail}")
             .Concat(reviews.Where(r => !r.Ready).Select(r => $"{r.Folder}\nSkipped · {r.Detail}"));
         if (refreshError != null)

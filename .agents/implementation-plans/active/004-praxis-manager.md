@@ -542,3 +542,15 @@ The silent isolated lifecycle passed from 1.6.2, including repair, reinstall, co
 The local installer is `releases/1.8.0/PraxisManager-1.8.0-x64.exe`. Its SHA-256 is `A6B747E600D7C3347F012A9BC7487136B906862B3F01BD6636066528FBB86D62`. All five listed file checksums passed after local publication. Evidence is under `D:\Visual Studio\.Praxis-Archive\ee3dc51\Manager 1.8.0 framework drafts`. These plan updates record the checks after the proposal was frozen.
 
 **Next step.** Ruben can use the normal installer and try **Choose bundle → Create draft from …**. For a project test, select the saved framework version and preview it on a disposable project. Interactive Windows acceptance and the merge to master remain separate.
+
+### Manager 1.8.1 local release
+
+Ruben authorised packaging per-project skill selection and the draft editor improvements as Manager 1.8.1 and committing the outstanding work on `dev`. Both installed guides identify Manager 1.8.1 and framework 1.7.1. The archived framework and the checkout’s approved development pin retain their existing identities.
+
+The independent Focused review accepted the 262-input release proposal `574FAFEC284FB7EB975AE81DDE5A3A5AF31C5E834F3A95FFB535B4B8C0C0D9DF` against parent `e558c60801914cd5c4960ae67bd201c8ccbccebb`. The 488 implementation cases in [Plan 006](006-praxis-v1.6.0.md#individual-project-skills-and-complete-standards) cover the same application logic. The 1.8.1 Release run passed 20 focused tests, including the offscreen Manager scenario, both client layouts, and source quality. The ordinary solution restore after single-file publishing cleared the publish-specific asset graph before the quality recheck. Both manuals rendered correctly and matched the release files.
+
+The silent isolated lifecycle passed from 1.6.2 through upgrade, repair, reinstall and removal. A separate 1.8.0 to 1.8.1 upgrade reused the same application directory, both shortcuts and one uninstaller, and installed all expected payload files. Both trials disabled registration. The packaged framework was verified for Codex and Claude Code, and the development pin passed its separate check.
+
+The local installer is `releases/1.8.1/PraxisManager-1.8.1-x64.exe`. Its SHA-256 is `5263C8BD63DE88C41BAB30A290B549C9A5F42ED8BA19730BB93232CC2745C260`. All five listed release checksums passed after packaging. Evidence is under `artifacts/manager-1.8.1/`. This plan entry records the checks performed on the frozen proposal.
+
+**Next step.** Ruben can install 1.8.1 over the existing Manager. In a disposable project, choose individual entries under **Skills**, use **Review changes** and verify that the preview includes the complete shared standards. Interactive Windows acceptance and the merge to master remain separate.

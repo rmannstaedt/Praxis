@@ -1,46 +1,14 @@
 using Praxis.Engine;
 using Praxis.Desktop;
 using System.IO;
-using System.Security.AccessControl;
-using System.Security.Principal;
 using Xunit;
 using static Praxis.Engine.Storage;
 
 namespace Praxis.Tests;
 
-// Checks discovery and recommendations against file layouts, including incomplete scans.
+// Checks checkout discovery and cancellation during inventory reads.
 public sealed partial class InstallerTests
 {
-    [Fact]
-    public void ModuleScanReportsUnreadableDirectoryAndKeepsEvidenceFromOtherInputs()
-    {
-        var path = Project();
-        Write(path,"Project.csproj","<Project Sdk=\"Microsoft.NET.Sdk.Web\"/>");
-        Write(path,"Jobs/JobStore.cs","File.WriteAllText(\"jobs.json\", \"[]\");");
-        var jobs = new DirectoryInfo(Path.Combine(path,"Jobs"));
-        using var identity = WindowsIdentity.GetCurrent();
-        const AccessControlSections access = AccessControlSections.Access;
-        var acl = jobs.GetAccessControl(access);
-        var original = acl.GetSecurityDescriptorSddlForm(access);
-        acl.AddAccessRule(new FileSystemAccessRule(identity.User!,FileSystemRights.ListDirectory,AccessControlType.Deny));
-        jobs.SetAccessControl(acl);
-        try
-        {
-            var scan = ModuleDetection.Scan(path,TestContext.Current.CancellationToken);
-            Assert.Contains(scan.Evidence,item => item.Module == "services");
-            Assert.DoesNotContain(scan.Evidence,item => item.Module == "durable-files");
-            Assert.Contains("Module scan skipped Jobs",Assert.Single(scan.Warnings));
-        }
-        finally
-        {
-            acl.SetSecurityDescriptorSddlForm(original,access);
-            jobs.SetAccessControl(acl);
-        }
-        var rescanned = ModuleDetection.Scan(path,TestContext.Current.CancellationToken);
-        Assert.Contains(rescanned.Evidence,item => item.Module == "durable-files");
-        Assert.Empty(rescanned.Warnings);
-    }
-
     [Fact]
     public void RouteAndEnvironmentInventoryCanStopAfterInspectionStarts()
     {
@@ -167,7 +135,7 @@ public sealed partial class InstallerTests
             Assert.Equal("Unknown",row.Installed);
             Assert.False(row.CanEdit);
         }
-        Assert.Equal("Current",new ProjectRow(manager,blocked).Status);
+        Assert.Equal("Standards update",new ProjectRow(manager,blocked).Status);
         Assert.Equal(before,Snapshot(lab));
     }
 
@@ -342,7 +310,7 @@ public sealed partial class InstallerTests
     }
 
     [Fact]
-    public void InventoryOnlyOffersCompatibleUpdatesAndNormalisesCore()
+    public void InventoryCanUpgradeFromLegacySelectionsWhenAStandardsDocumentIsRetired()
     {
         var path = Project("Requires services");
         var other = Project("Compatible");
@@ -355,11 +323,23 @@ public sealed partial class InstallerTests
         }
         var next = new Manager(Bundle.Open(NextKit(true)));
         var rows = new[] {new ProjectRow(next,path),new ProjectRow(next,other)};
-        Assert.Equal("Check project",rows[0].Status);
-        Assert.False(ReviewItem.Prepare(next,rows[0],Operation.Update).Ready);
-        Assert.Equal([other],rows.Where(row => row.IsUpdate).Select(row => row.Root));
+        Assert.All(rows,row => Assert.Equal("Update available",row.Status));
+        Assert.Equal([path,other],rows.Where(row => row.IsUpdate).Select(row => row.Root));
+        var before = Snapshot(path);
+        var review = ReviewItem.Prepare(next,rows[0],Operation.Update);
+        Assert.True(review.Ready,review.Detail);
+        Assert.Equal(rows[0].Info.InstalledSkills,review.Preview!.TargetSkills);
+        Assert.Contains(review.Preview.Changes,change => change is
+            { Path: ".agents/framework/modules/services.md", Kind: Change.Retire });
+        Assert.Equal(before,Snapshot(path));
+        next.Apply(review.Preview,TestContext.Current.CancellationToken);
+        Assert.Null(Read(path,".agents/framework/modules/services.md"));
+        Assert.NotNull(Read(path,".agents/framework/modules/sqlserver.md"));
+        Assert.Equal(ProfileText.Replace("wpf","services"),Utf8.GetString(Read(path,ProfilePath)!));
+        next.Apply(next.Undo(path),TestContext.Current.CancellationToken);
+        Assert.Equal(before,Snapshot(path));
         Assert.True(ReviewItem.Prepare(next,rows[1],Operation.Update).Ready);
-        Assert.Equal("Current",new ProjectRow(manager,other).Status);
+        Assert.Equal("Standards update",new ProjectRow(manager,other).Status);
         Assert.False(manager.Plan(other).CanApply);
     }
 }

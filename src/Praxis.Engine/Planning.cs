@@ -26,7 +26,8 @@ public record ProjectInfo(string Root, string? Version, string[] Modules, bool C
     public string? LockHash { get; init; }
     public string? Conflict { get; init; }
     public ReleaseSelection Selection { get; init; }
-    public string[] InstalledRequests { get; init; } = [];
+    public string[] InstalledSkills { get; init; } = [];
+    public bool UsesSkillSelection { get; init; }
 }
 
 // Records file content and permissions needed to reverse a failed write.
@@ -50,6 +51,7 @@ public sealed class Preview
     public string? Installed { get; }
     public IReadOnlyList<string> SourceTools { get; }
     public IReadOnlyList<string> TargetTools { get; }
+    public IReadOnlyList<string> TargetSkills { get; }
     public string? SourceIntegration => SourceTools.Count == 1 ? SourceTools[0] : null;
     public string? TargetIntegration => TargetTools.Count == 1 ? TargetTools[0] : null;
     public bool SwitchesIntegration => SourceTools.Count > 0 && TargetTools.Count > 0 && !SourceTools.SequenceEqual(TargetTools);
@@ -95,7 +97,9 @@ public sealed class Preview
         RouteProof = routeProof;
         GuidanceHash = guidanceHash;
         SourceTools = Array.AsReadOnly((interrupted ?? Pin.Read(images[^1].Before))?.ToolIds ?? []);
-        TargetTools = Array.AsReadOnly(Pin.Read(images[^1].After)?.ToolIds ?? []);
+        var targetPin = Pin.Read(images[^1].After);
+        TargetTools = Array.AsReadOnly(targetPin?.ToolIds ?? []);
+        TargetSkills = Array.AsReadOnly(targetPin?.Package.SkillNames() ?? []);
         Changes = images.Select(i => new FileChange(i.Path,
             conflicts.Contains(i.Path) ? Change.Conflict :
             Digest(i.Before) == Digest(i.After) ? Change.Unchanged :
@@ -228,7 +232,7 @@ public sealed partial class Manager(Bundle kit)
                 }
                 catch (InvalidDataException e) { conflict = e.Message; }
             }
-            var available = difference == 0 ? AdapterLayout.For(Kit,pin.Requested,pin.ToolIds).Contents : null;
+            var available = difference == 0 ? AdapterLayout.ForInstalled(Kit,pin.Package,pin.ToolIds).Contents : null;
             foreach (var file in pin.Files)
             {
                 cancellation.ThrowIfCancellationRequested();
@@ -242,7 +246,8 @@ public sealed partial class Manager(Bundle kit)
             {
                 CanUninstall = adoption?.Kind == JournalKind.Adoption,
                 InstalledTools = pin.ToolIds, UndoTools = prior?.ToolIds ?? [], LockHash = Hash(lockBytes!),
-                Conflict = conflict, InstalledRequests = pin.Requested,
+                Conflict = conflict,
+                InstalledSkills = pin.Package.SkillNames(), UsesSkillSelection = pin.Package.SelectedSkills != null,
                 Selection = difference switch { > 0 => ReleaseSelection.Upgrade, < 0 => ReleaseSelection.Newer, _ => ReleaseSelection.Same }
             };
         }
@@ -262,19 +267,30 @@ public sealed partial class Manager(Bundle kit)
         return LegacySkills.TryRestoreGuidance(owned,active,out _);
     }
 
-    // Inventory must be able to project the selected release for the installed client.
-    public void CheckCompatibility(ProjectInfo project,string[] options)
-    {
-        if (project.Selection == ReleaseSelection.Upgrade && project.InstalledTools.Length > 0)
-            _ = AdapterLayout.For(Kit,options.Where(m => m != "core").Order(StringComparer.Ordinal).ToArray(),project.InstalledTools);
-    }
-
     // Recheck the kit before computing the file decisions. Approval must refer to this exact preview.
     /// <summary>Prepares a project change without applying it. Check the returned conflicts before approval.</summary>
     public Preview Plan(string folder, IEnumerable<string>? options = null, IEnumerable<string>? tools = null)
     {
         Kit.Recheck();
         return Plan(folder,options,null,requestedTools:tools);
+    }
+
+    /// <summary>Previews the selected skills and all standards supplied by this release.</summary>
+    public Preview PlanSkills(string folder,IEnumerable<string> skills,IEnumerable<string> tools)
+    {
+        Kit.Recheck();
+        return Plan(folder,null,null,requestedTools:tools,requestedSkills:skills);
+    }
+
+    /// <summary>Checks that the selected skills and standards can be read by the chosen tools.</summary>
+    public void CheckSkillCompatibility(string[] skills,string[] tools)
+        => _ = AdapterLayout.ForSkills(Kit,skills,tools);
+
+    /// <summary>Previews an older release with the installed skills available in that release.</summary>
+    public Preview DowngradeSkills(string folder)
+    {
+        Kit.Recheck();
+        return Plan(folder,null,null,true,keepAvailableSkills:true);
     }
 
     // Preview an explicit older release separately from undoing the last local transaction.
@@ -316,7 +332,7 @@ public sealed partial class Manager(Bundle kit)
                 "A newer version is installed. Use the individual downgrade preview.");
             Require(Kit.Version != pinned.FrameworkVersion || pinned.ManifestId == Kit.Id, "Same version with a different manifest.");
             if (pinned.ManifestId == Kit.Id)
-                Require(Encode(pinned.Package).SequenceEqual(Encode(AdapterLayout.For(Kit,pinned.Requested,pinned.ToolIds).Package)),
+                Require(Encode(pinned.Package).SequenceEqual(Encode(AdapterLayout.ForInstalled(Kit,pinned.Package,pinned.ToolIds).Package)),
                     "Lock differs from this release.");
         }
     }
@@ -357,7 +373,8 @@ public sealed partial class Manager(Bundle kit)
     }
 
     private Preview Plan(string folder, IEnumerable<string>? options, Pin? proposed, bool downgrade = false,
-        IEnumerable<string>? requestedTools = null,bool requireMove = false)
+        IEnumerable<string>? requestedTools = null,bool requireMove = false,
+        IEnumerable<string>? requestedSkills = null,bool keepAvailableSkills = false)
     {
         var (root,checkout) = OpenForChange(folder);
         var latest = LoadJournal(root,false);
@@ -373,28 +390,11 @@ public sealed partial class Manager(Bundle kit)
         bool moving = pinned != null && !pinned.ToolIds.SequenceEqual(tools);
         CheckReleaseSelection(pinned,previous,adoption,moving || requireMove,downgrade);
         Require(!requireMove || moving,"Already using that integration.");
-        var editable = Kit.Data.SchemaVersion == FrameworkInventory.Version;
-        var legacy = pinned == null && !editable ? LegacySkills.Find(root) : new();
-        IEnumerable<string> requested = profile?.Modules ?? options ?? (downgrade ? pinned!.Requested : Defaults(pinned));
-        if (profile == null && legacy.Names.Contains("ui-review"))
-            requested = requested.Append("ui");
-        var selected = requested
-            .Where(n => n != "core").Distinct().Order(StringComparer.Ordinal).ToArray();
-        if (moving)
-        {
-            Require(Kit.ResolveModules(selected).SequenceEqual(pinned!.Modules),
-                "Reconcile the module declaration before moving.");
-            selected = pinned.Requested;
-        }
-        var layout = moving ? AdapterLayout.Prepare(Kit,pinned!.Package,tools) : AdapterLayout.For(Kit,selected,tools);
+        if (keepAvailableSkills || options == null && requestedSkills == null && pinned?.Package.SelectedSkills != null)
+            requestedSkills = pinned!.Package.SkillNames().Intersect(Kit.Skills,StringComparer.Ordinal);
+        var skills = requestedSkills?.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray();
+        var layout = SelectLayout(root,pinned,profile,options,skills,tools,moving,downgrade,out var legacy);
         var package = layout.Package;
-        Require(!legacy.Names.Contains("ui-review") || package.Modules.Contains("ui"),
-            "The project declaration omits UI review. Resolve the legacy UI workflow before adoption.");
-        if (pinned == null && editable)
-        {
-            var replacements = package.Modules.SelectMany(module => Kit.Data.Modules[module].Skills).ToHashSet(StringComparer.Ordinal);
-            legacy = LegacySkills.Find(root,replacements);
-        }
         var next = Pin.Create(package,pinned ?? proposed);
         // A newly selected entry can collide with an alias archived by an
         // earlier release even when there is no file left in the checkout.
@@ -436,9 +436,46 @@ public sealed partial class Manager(Bundle kit)
             issue = e.Message;
         }
         return new(root,checkout,moving ? Operation.Move : downgrade ? Operation.Downgrade : pinned == null ? Operation.Install : Operation.Update,pinned?.FrameworkVersion,Kit.Version,
-            selected,package.Modules,images.ToArray(),conflicts,profileHash,Kit.Id + latest?.Id,
+            package.Requested,package.Modules,images.ToArray(),conflicts,profileHash,Kit.Id + latest?.Id,
             issue:issue,
             legacyPaths:legacy.Files.Count == 0 ? null : legacy.Files.Keys.ToArray(),routeProof:proof,guidanceHash:guidanceHash);
+    }
+
+    // Keep older declarations readable for established installations and
+    // history. A reviewed skill selection supplies the new installation choices.
+    private AdapterLayout SelectLayout(string root,Pin? pinned,Profile? profile,IEnumerable<string>? options,
+        string[]? skills,string[] tools,bool moving,bool downgrade,out LegacySkills legacy)
+    {
+        legacy = new();
+        if (skills != null)
+        {
+            if (moving)
+            {
+                Require(skills.SequenceEqual(pinned!.Package.SkillNames()),
+                    "Review skill changes separately from coding tool changes.");
+                return AdapterLayout.Prepare(Kit,pinned!.Package,tools);
+            }
+            if (pinned == null) legacy = LegacySkills.Find(root,skills.ToHashSet(StringComparer.Ordinal));
+            return AdapterLayout.ForSkills(Kit,skills,tools);
+        }
+
+        var editable = Kit.Data.SchemaVersion == FrameworkInventory.Version;
+        if (pinned == null && !editable) legacy = LegacySkills.Find(root);
+        var requested = profile?.Modules ?? options ?? (downgrade ? pinned!.Requested : Defaults(pinned));
+        if (profile == null && legacy.Names.Contains("ui-review")) requested = requested.Append("ui");
+        var selected = requested.Where(n => n != "core").Distinct().Order(StringComparer.Ordinal).ToArray();
+        if (moving)
+        {
+            Require(Kit.ResolveModules(selected).SequenceEqual(pinned!.Modules),
+                "Reconcile the module declaration before moving.");
+            return AdapterLayout.Prepare(Kit,pinned.Package,tools);
+        }
+        var layout = AdapterLayout.For(Kit,selected,tools);
+        Require(!legacy.Names.Contains("ui-review") || layout.Package.Modules.Contains("ui"),
+            "The project declaration omits UI review. Resolve the legacy UI workflow before adoption.");
+        if (pinned == null && editable)
+            legacy = LegacySkills.Find(root,layout.Package.SkillNames().ToHashSet(StringComparer.Ordinal));
+        return layout;
     }
 
     private static List<string> RestorationPaths(Pin installed,string[] legacy)
@@ -542,7 +579,7 @@ public sealed partial class Manager(Bundle kit)
         if (!recover && ReadProfile(profileBytes) is { } profile)
         {
             profileHash = ProfileIdentity(root,profileBytes,profile);
-            if (to != null && !to.ResolveModules(profile.Modules).SequenceEqual(to.Modules))
+            if (to != null && to.Package.SelectedSkills == null && !to.ResolveModules(profile.Modules).SequenceEqual(to.Modules))
                 issue = "The previous installation does not match the modules in .agents/framework.json. Reconcile the project declaration before rolling back.";
         }
         bool switching = applied != null && prior != null && !prior.ToolIds.SequenceEqual(applied.ToolIds);

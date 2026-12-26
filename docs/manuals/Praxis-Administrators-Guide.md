@@ -2,12 +2,12 @@
 
 ## Deploy the Windows application
 
-This guide covers Praxis Manager 1.8.0 with the included framework 1.7.1. The Windows application installs per user and requires the x64 .NET 10 Desktop Runtime.
+This guide covers Praxis Manager 1.8.1 with the included framework 1.7.1. The Windows application installs per user and requires the x64 .NET 10 Desktop Runtime.
 
 ### Distribute and install
 
 - Keep the installer, SHA256SUMS.txt, the Praxis and YamlDotNet notices, and the two PDF guides together. Compare the installer’s SHA-256 with a checksum obtained from the release owner. The local installer is unsigned.
-- Run **PraxisManager-1.8.0-x64.exe** under the Windows account that will use it. The standard installation is under %LOCALAPPDATA%\Programs\Praxis Manager.
+- Run **PraxisManager-1.8.1-x64.exe** under the Windows account that will use it. The standard installation is under %LOCALAPPDATA%\Programs\Praxis Manager.
 - Setup adds a per-user Start menu shortcut. The desktop shortcut is optional. The completion page offers to launch Manager and open the installed user manual.
 
 ### Upgrade, repair, and remove
@@ -29,10 +29,10 @@ For another approved compatible release, keep the full kit folder on a stable lo
 ### Preview a rollout
 
 1. Add a disposable project or checkout with the same client layout and project rules as the intended rollout.
-2. Select the coding tools in Manager's project row. Review the suggested modules and the files that support them. Use **Review changes** to check conflicts and displaced files before confirming.
+2. Select the coding tools in Manager's project row. Choose the Praxis skills for the project. Manager includes all framework standards. Use **Review changes** to check conflicts and displaced files before confirming.
 3. Reopen each selected tool to confirm discovery. Rehearse rollback and project uninstall before repeating the same process on the intended projects.
 
-When both tools are selected, the project has two sets of client entry points and one copy of the shared guidance. For an installed project, apply module changes separately from tool changes. Keep the matching release and the adoption history available.
+When both tools are selected, the project has two sets of client entry points and one copy of the shared guidance. For an installed project, apply skill changes separately from tool changes. Keep the matching release and the adoption history available.
 
 ## Maintain a local framework library
 

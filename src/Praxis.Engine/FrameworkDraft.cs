@@ -26,6 +26,10 @@ public sealed class FrameworkDraft
         Require(metadata.SchemaVersion == 1,"Unknown framework draft format.");
         originId = Hash(metadata.BaseManifest);
         origin = Decode<Manifest>(metadata.BaseManifest);
+        Require(origin.Files.All(entry => entry != null) && origin.Retired.All(path => path != null) &&
+            origin.Modules.Values.All(module => module != null &&
+                module.Requires.All(name => name != null) && module.Skills.All(name => name != null)),
+            "The draft's source manifest contains an empty entry.");
         Bundle.ValidateManifest(origin);
         originalSkills = FrameworkInventory.SkillModules(origin.Modules);
         Require(metadata.SkillModules == null || metadata.SkillModules.All(choice =>
@@ -77,7 +81,11 @@ public sealed class FrameworkDraft
         folder = Root(folder);
         Require(!folder.StartsWith(@"\\",StringComparison.Ordinal),"Choose a local Praxis framework draft.");
         var metadata = Read(folder,FrameworkInventory.DraftMarker) ?? throw new InvalidDataException("Choose a Praxis framework draft folder.");
-        return new(folder,Decode<DraftOrigin>(metadata));
+        try { return new(folder,Decode<DraftOrigin>(metadata)); }
+        catch (Exception error) when (error is System.Text.DecoderFallbackException or System.Text.Json.JsonException)
+        {
+            throw new InvalidDataException("The framework draft has an invalid marker or source manifest.",error);
+        }
     }
 
     /// <summary>Reads the current skill folders. Newly added skills start with the core module selected.</summary>
@@ -92,30 +100,119 @@ public sealed class FrameworkDraft
     public void SetSkillModule(string name,string module)
     {
         Require(FrameworkInventory.IsSkillName(name) && origin.Modules.ContainsKey(module),"Choose a valid skill and module.");
-        using var writer = new Mutex(false,@"Local\Praxis.FrameworkDraft." + Hash(Utf8.GetBytes(Folder.ToUpperInvariant())));
+        WithWriter(Folder,() => WriteModule(name,module));
+    }
+
+    private static void WithWriter(string folder,Action work)
+    {
+        using var writer = new Mutex(false,@"Local\Praxis.FrameworkDraft." + Hash(Utf8.GetBytes(folder.ToUpperInvariant())));
         try
         {
             if (!writer.WaitOne(0)) throw new IOException("Another Manager is editing this draft. Try again.");
         }
         catch (AbandonedMutexException) { } // The draft marker was replaced atomically or left intact.
+        try { work(); }
+        finally { writer.ReleaseMutex(); }
+    }
+
+    private void WriteModule(string name,string module)
+    {
+        var current = Reload();
+        Require(File.Exists(Resolve(Folder,$"skills/{name}/SKILL.md")),"The skill folder has changed. Reload the draft.");
+        var choices = current.metadata.SkillModules ?? new Dictionary<string,string>(StringComparer.Ordinal);
+        foreach (var choice in choices.Keys.ToArray())
+            if (!File.Exists(Resolve(Folder,$"skills/{choice}/SKILL.md"))) choices.Remove(choice);
+        choices[name] = module;
+        var marker = Resolve(Folder,FrameworkInventory.DraftMarker);
+        var temporary = Resolve(Path.GetDirectoryName(Folder)!,".praxis-draft-edit-" + Guid.NewGuid().ToString("N"));
         try
         {
-            var current = Reload();
-            Require(File.Exists(Resolve(Folder,$"skills/{name}/SKILL.md")),"The skill folder has changed. Reload the draft.");
-            var choices = current.metadata.SkillModules ?? new Dictionary<string,string>(StringComparer.Ordinal);
-            foreach (var choice in choices.Keys.ToArray())
-                if (!File.Exists(Resolve(Folder,$"skills/{choice}/SKILL.md"))) choices.Remove(choice);
-            choices[name] = module;
-            var marker = Resolve(Folder,FrameworkInventory.DraftMarker);
-            var temporary = Resolve(Path.GetDirectoryName(Folder)!,".praxis-draft-edit-" + Guid.NewGuid().ToString("N"));
+            Storage.Create(temporary,Encode(current.metadata with { SkillModules = choices }));
+            File.Replace(temporary,marker,null);
+        }
+        finally { File.Delete(temporary); }
+    }
+
+    // Bind approval to the directory and marker that were inspected before confirmation.
+    public Deletion PrepareDeletion() => new(this);
+
+    // Restricts the operation to one local draft and checks that its identity survives staging.
+    public sealed class Deletion
+    {
+        private readonly string folder;
+        private readonly string identity;
+        private readonly string marker;
+
+        internal Deletion(FrameworkDraft draft)
+        {
+            folder = draft.Folder;
+            _ = CheckLocation(folder);
+            identity = Checkout.DirectoryKey(folder);
+            marker = Marker(folder);
+            _ = draft.Reload();
+            Check(folder);
+        }
+
+        private static string Marker(string path) => Digest(Read(path,FrameworkInventory.DraftMarker))
+            ?? throw new InvalidDataException("This folder no longer has a Praxis draft marker.");
+
+        private static string CheckLocation(string folder)
+        {
+            var parent = LibraryParent(Path.GetDirectoryName(folder)!);
+            Require(!Projects.IsProtectedReleasePath(folder,ignoreDraftMarkerAtRoot:true),Projects.ProtectedRelease);
+            return parent;
+        }
+
+        private void Check(string path)
+        {
+            _ = Root(path);
+            Require(Checkout.DirectoryKey(path) == identity && Marker(path) == marker,
+                "The draft changed. Reopen the list before deleting it.");
+            Require(!Projects.HasGitMarker(path),"This folder is also a Git checkout. Check it in File Explorer.");
+            var supported = FrameworkInventory.Guidance(Bundle.Baseline.Modules);
+            foreach (var file in FrameworkInventory.FilesAt(path))
+            {
+                if (file == FrameworkInventory.DraftMarker || supported.ContainsKey(file)) continue;
+                var parts = file.Split('/');
+                Require(parts.Length >= 3 && parts[0] == "skills" &&
+                    parts.All(part => IsFileComponent(part) && !part.StartsWith('.')) &&
+                    file.EndsWith(".md",StringComparison.OrdinalIgnoreCase),
+                    $"The folder contains a file outside the draft layout: {file}. Check the folder in File Explorer.");
+            }
+        }
+
+        // Move only the verified draft to a private name before removing its contents.
+        // A new folder created at the original path is outside the operation.
+        public void Delete() => WithWriter(folder,() =>
+        {
+            var parent = CheckLocation(folder);
+            Check(folder);
+            var staged = Resolve(parent,".praxis-framework-stage-" + Guid.NewGuid().ToString("N"));
+            Directory.Move(folder,staged);
+            CheckStaged(staged);
             try
             {
-                Storage.Create(temporary,Encode(current.metadata with { SkillModules = choices }));
-                File.Replace(temporary,marker,null);
+                Directory.Delete(staged,recursive:true);
             }
-            finally { File.Delete(temporary); }
+            catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException)
+            {
+                throw new IOException($"Could not finish deleting the draft. Check {staged}. {error.Message}",error);
+            }
+        });
+
+        private void CheckStaged(string staged)
+        {
+            try { Check(staged); }
+            catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException)
+            {
+                try { Directory.Move(Root(staged),Resolve(Path.GetDirectoryName(folder)!,Path.GetFileName(folder))); }
+                catch (Exception restoreError) when (restoreError is IOException or InvalidDataException or UnauthorizedAccessException)
+                {
+                    throw new IOException($"Deletion was stopped. The draft could not be put back. Check {staged}. {restoreError.Message}",error);
+                }
+                throw new IOException($"Deletion was stopped and the draft was put back. {error.Message}",error);
+            }
         }
-        finally { writer.ReleaseMutex(); }
     }
 
     private FrameworkDraft Reload()
@@ -170,10 +267,10 @@ public sealed class FrameworkDraft
         }).ToArray();
         var manifest = new Manifest(FrameworkInventory.Version,version,Bundle.Supported,modules,entries,[]);
         var bundle = Bundle.Assemble(manifest,payload);
-        // Each module can be installed with its dependencies alone. Validate both
-        // client layouts for those selections as well as the core-only layout.
-        _ = AdapterLayout.For(bundle,[],[..CodingTools.Supported]);
-        foreach (var option in bundle.Options) _ = AdapterLayout.For(bundle,[option],[..CodingTools.Supported]);
+        // A project may choose any one skill. Check each selection in both
+        // client layouts, with the same shared standards every project gets.
+        _ = AdapterLayout.ForSkills(bundle,[],[..CodingTools.Supported]);
+        foreach (var skill in skills) _ = AdapterLayout.ForSkills(bundle,[skill.Name],[..CodingTools.Supported]);
         var before = origin.Files.ToDictionary(entry => entry.Source,StringComparer.Ordinal);
         var after = entries.ToDictionary(entry => entry.Source,StringComparer.Ordinal);
         var differences = before.Keys.Union(after.Keys,StringComparer.Ordinal).Where(path => path != "catalog.json")
@@ -239,7 +336,7 @@ public sealed class FrameworkDraft
         /// <summary>Saves the reviewed bytes beside the draft. A matching existing release can be reopened after a retry.</summary>
         public Bundle Save()
         {
-            Require(draft.Review(Version).Identity == Identity,"The draft changed after review. Review it again before saving.");
+            Require(draft.Review(Version).Identity == Identity,"The draft changed since the preview. Reopen it to see the latest changes before saving.");
             var parent = LibraryParent(Path.GetDirectoryName(draft.Folder)!);
             var files = new Dictionary<string,byte[]>(bundle.Sources,StringComparer.Ordinal) { ["manifest.json"] = bundle.ManifestBytes };
             var destination = Resolve(parent,Version);

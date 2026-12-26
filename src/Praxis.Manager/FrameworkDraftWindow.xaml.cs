@@ -7,30 +7,14 @@ using Praxis.Engine;
 
 namespace Praxis.Desktop;
 
-// Coordinates assignments and version review so only the current draft can be saved.
+// Coordinates draft file reloads and version review so only the current draft can be saved.
 public partial class FrameworkDraftWindow : Window
 {
-    // Reports module changes to the draft editor so stale approvals can be invalidated.
-    private sealed class Assignment(DraftSkill skill,string[] modules,Action<string,string> onEdit)
-    {
-        private string module = skill.Module;
-        public string Name => skill.Name;
-        public string[] Modules => modules;
-        public string Module
-        {
-            get => module;
-            set
-            {
-                if (value == null || value == module) return;
-                onEdit(Name,value);
-                module = value;
-            }
-        }
-    }
-
     private readonly FrameworkDraft draft;
-    private bool busy;
+    private bool started, closed, refreshing, previewRequested, reloadRequested;
+    private long revision;
     internal FrameworkDraft.FrameworkDraftReview? Reviewed { get; private set; }
+    internal Task PreviewUpdate { get; private set; } = Task.CompletedTask;
 
     internal FrameworkDraftWindow(FrameworkDraft draft)
     {
@@ -43,69 +27,98 @@ public partial class FrameworkDraftWindow : Window
         Folder.Text = draft.Folder;
         var previous = Version.Parse(draft.BaseVersion.Split('-')[0]);
         if (previous.Build < int.MaxValue) VersionInput.Text = $"{previous.Major}.{previous.Minor}.{previous.Build + 1}";
-        Loaded += async (_,_) => await ReadAsync();
-        Closing += WhileWorking;
+        Loaded += async (_,_) => await ReloadDraftAsync();
+        Closed += (_,_) => closed = true;
     }
 
-    private void WhileWorking(object? sender,CancelEventArgs e) => e.Cancel = busy;
-
-    private async Task RunAsync(string message,Func<Task> work)
+    private Task ReloadDraftAsync()
     {
-        if (busy) return;
-        InvalidateReview();
-        busy = true;
-        Surface.IsEnabled = false;
-        Status.Text = message;
-        try { await work(); }
-        catch (Exception error) { Status.Text = error.Message; }
-        finally { busy = false; Surface.IsEnabled = true; }
+        started = true;
+        return RequestPreview(reloadFiles:true);
     }
 
-    internal Task ReadAsync() => RunAsync("Reading draft files…",async () =>
+    private Task RequestPreview(bool reloadFiles = false)
     {
-        ShowSkills(await Task.Run(draft.ReadSkills));
-        Status.Text = "Review the version when your draft is ready.";
-    });
-
-    internal Task ReviewAsync() => RunAsync("Validating draft…",async () =>
-    {
-        var version = VersionInput.Text.Trim();
-        Reviewed = await Task.Run(() => draft.Review(version));
-        ShowSkills(Reviewed.Skills);
-        Changes.ItemsSource = Reviewed.Changes.Select(change => $"{change.Kind}   {change.Path}").ToArray();
-        Status.Text = Reviewed.Changes.Length == 0 ? "The skill and guidance files match the source release." :
-            $"{Reviewed.Changes.Length} file changes · {Reviewed.Version}";
-        Save.IsEnabled = true;
-    });
-
-    private void ShowSkills(IEnumerable<DraftSkill> skills)
-    {
-        var modules = draft.Modules;
-        Skills.ItemsSource = skills.Select(skill => new Assignment(skill,modules,SaveModuleChoice)).ToArray();
+        InvalidatePreview(reloadFiles ? "Reading draft files…" : "Checking draft changes…");
+        previewRequested = true;
+        reloadRequested |= reloadFiles;
+        if (!refreshing) PreviewUpdate = UpdatePreviewAsync();
+        return PreviewUpdate;
     }
 
-    private void SaveModuleChoice(string name,string module)
+    // Keep at most one file read in flight. A newer edit supersedes its preview.
+    private async Task UpdatePreviewAsync()
     {
-        InvalidateReview();
-        try { draft.SetSkillModule(name,module); }
-        catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException)
+        refreshing = true;
+        try
         {
-            Status.Text = error.Message;
+            while (previewRequested && !closed)
+            {
+                var request = revision;
+                var version = VersionInput.Text.Trim();
+                previewRequested = false;
+                try
+                {
+                    if (reloadRequested)
+                    {
+                        reloadRequested = false;
+                        await ReloadSkillsAsync();
+                    }
+                    if (request != revision || closed) continue;
+                    var review = await Task.Run(() => draft.Review(version));
+                    if (request == revision && !closed) DisplayPreview(review);
+                }
+                catch (Exception error)
+                {
+                    if (request == revision && !closed) Status.Text = error.Message;
+                }
+            }
+        }
+        finally { refreshing = false; }
+    }
+
+    private async Task ReloadSkillsAsync()
+    {
+        Skills.IsEnabled = false;
+        try
+        {
+            var skills = await Task.Run(draft.ReadSkills);
+            if (!closed && !reloadRequested) Skills.ItemsSource = skills;
+        }
+        catch
+        {
+            // A failed read cannot clear the need to recover the current skill rows.
+            reloadRequested = true;
             throw;
         }
+        finally { if (!closed) Skills.IsEnabled = true; }
     }
 
-    private void InvalidateReview()
+    private void DisplayPreview(FrameworkDraft.FrameworkDraftReview review)
     {
-        if (Reviewed != null) Status.Text = "Review the updated choices before saving.";
-        Reviewed = null;
-        if (Changes != null) Changes.ItemsSource = null;
-        if (Save != null) Save.IsEnabled = false;
+        Skills.ItemsSource = review.Skills;
+        Reviewed = review;
+        Changes.ItemsSource = review.Changes.Select(change => $"{change.Kind}   {change.Path}").ToArray();
+        Status.Text = review.Changes.Length == 0 ? "The skill and guidance files match the source release." :
+            $"{review.Changes.Length} file changes · {review.Version}";
+        Save.IsEnabled = true;
     }
 
-    private void VersionChanged(object sender,TextChangedEventArgs e) => InvalidateReview();
-    private async void ReloadClick(object sender,RoutedEventArgs e) => await ReadAsync();
-    private async void ReviewClick(object sender,RoutedEventArgs e) => await ReviewAsync();
+    private void InvalidatePreview(string message)
+    {
+        revision++;
+        Reviewed = null;
+        Changes.ItemsSource = null;
+        Save.IsEnabled = false;
+        Status.Text = message;
+    }
+
+    private void VersionChanged(object sender,TextChangedEventArgs e)
+    {
+        if (started && !closed) _ = RequestPreview();
+    }
+
+    private async void ReloadClick(object sender,RoutedEventArgs e) => await ReloadDraftAsync();
     private void SaveClick(object sender,RoutedEventArgs e)
     {
         if (Reviewed != null) DialogResult = true;

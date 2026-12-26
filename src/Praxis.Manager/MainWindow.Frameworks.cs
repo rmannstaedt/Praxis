@@ -31,11 +31,19 @@ public partial class MainWindow
         return draft;
     }
 
-    private Task OpenDraftClickAsync()
+    private Task ChooseDraftAsync()
     {
-        var dialog = new OpenFolderDialog { Title = "Choose a Praxis framework draft folder" };
-        return dialog.ShowDialog(this) == true ? ResumeDraftAsync(dialog.FolderName) : Task.CompletedTask;
+        var picker = CreateDraftPicker();
+        picker.Owner = this;
+        return picker.ShowDialog() == true && picker.SelectedPath is { } folder ? ResumeDraftAsync(folder) : Task.CompletedTask;
     }
+
+    internal FrameworkDraftPicker CreateDraftPicker() => new(() => settings.FrameworkDrafts,ForgetDraft);
+
+    private bool ForgetDraft(string folder) => SaveFrameworkChoices(settings with
+    {
+        FrameworkDrafts = settings.FrameworkDrafts.Where(path => !path.Equals(folder,StringComparison.OrdinalIgnoreCase)).ToArray()
+    },"Could not remove the saved draft entry. Reload workspace choices and try again.");
 
     private async Task ResumeDraftAsync(string folder)
     {
@@ -78,7 +86,7 @@ public partial class MainWindow
     {
         if (!settings.FrameworkDrafts.Contains(draft.Folder,StringComparer.OrdinalIgnoreCase) &&
             !SaveFrameworkChoices(settings with { FrameworkDrafts = [..settings.FrameworkDrafts,draft.Folder] },
-                $"Draft available at {draft.Folder}. Use Open framework draft to reopen it.")) return;
+                $"Draft available at {draft.Folder}. Use Resume draft and Browse to reopen it.")) return;
         Notice.Text = $"Framework draft from {draft.BaseVersion} is available.";
         Notice.ToolTip = draft.Folder;
     }

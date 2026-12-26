@@ -182,9 +182,9 @@
                                 Foreground="#A14624" Margin="0,8,0,0" Visibility="Collapsed"
                                 ToolTip="Preview removing Praxis from this project and restoring the original guidance."/>
                         <Border Background="{StaticResource Line}" Height="1" Margin="0,14"/>
-                        <TextBlock Text="Modules" FontWeight="SemiBold" FontSize="16"/>
-                        <TextBlock x:Name="ModuleHint" TextWrapping="Wrap" Foreground="{StaticResource Muted}" FontSize="13" Margin="0,5,0,10"/>
-                        <StackPanel x:Name="ModuleList"/>
+                        <TextBlock Text="Skills" FontWeight="SemiBold" FontSize="16"/>
+                        <TextBlock x:Name="SkillHint" TextWrapping="Wrap" Foreground="{StaticResource Muted}" FontSize="13" Margin="0,5,0,10"/>
+                        <StackPanel x:Name="SkillList"/>
                     </StackPanel>
                     </Grid>
                 </ScrollViewer>

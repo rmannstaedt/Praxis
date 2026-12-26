@@ -48,9 +48,17 @@ internal sealed record AdapterLayout(Package Package, IReadOnlyDictionary<string
     }
 
     internal static AdapterLayout For(Bundle kit,string[] requested,params string[] tools)
+        => Project(kit,Package.Select(kit,requested),tools);
+
+    internal static AdapterLayout ForSkills(Bundle kit,string[] skills,params string[] tools)
+        => Project(kit,Package.Select(kit,[],skills),tools);
+
+    internal static AdapterLayout ForInstalled(Bundle kit,Package package,params string[] tools)
+        => Project(kit,Package.Select(kit,package.Requested,package.SelectedSkills),tools);
+
+    private static AdapterLayout Project(Bundle kit,Package canonical,string[] tools)
     {
         var selected = CodingTools.Normalize(tools);
-        var canonical = Package.Select(kit,requested);
         if (selected.Length == 1)
             return selected[0] == CodingTools.Codex ? Codex(kit,canonical) : Claude(kit,canonical);
 
@@ -77,21 +85,22 @@ internal sealed record AdapterLayout(Package Package, IReadOnlyDictionary<string
         current.ValidateActivation();
         var source = current.Integrations.Select(a => a.Id).ToArray();
         Require(!source.SequenceEqual(CodingTools.Normalize(destination)), "Already using that integration.");
-        Require(Encode(current).SequenceEqual(Encode(For(kit,current.Requested,source).Package)),
+        Require(Encode(current).SequenceEqual(Encode(ForInstalled(kit,current,source).Package)),
             "A move requires the exact installed release and adapter. Choose its verified kit first.");
-        return For(kit,current.Requested,destination);
+        return ForInstalled(kit,current,destination);
     }
 
     private static AdapterLayout Codex(Bundle kit,Package original)
     {
         foreach (var path in original.Files.Keys.Where(p => p.EndsWith(".md",StringComparison.Ordinal)))
-            _ = ProjectLinks(Utf8.GetString(kit.Files[path]),path,path,original,projectToClaude:false);
+            _ = ProjectLinks(Utf8.GetString(kit.Files[path]),path,path,original,kit,projectToClaude:false);
         return new(original,original.Files.Keys.ToDictionary(p => p,p => kit.Files[p],StringComparer.Ordinal));
     }
 
     // Resolve kit links as portable, case-sensitive package paths. No checkout lookup.
-    // Inline links may refer to a sibling entry or a shared file selected by this kit.
-    private static string ProjectLinks(string text,string path,string dest,Package original,bool projectToClaude = true)
+    // Keep references to another workflow even when that workflow is supplied
+    // by the project or omitted. Shared standards and skill companions must resolve.
+    private static string ProjectLinks(string text,string path,string dest,Package original,Bundle kit,bool projectToClaude = true)
     {
         string unsupported = projectToClaude ? "The skill needs a reviewed Claude Code link mapping."
             : $"The selected kit lacks a local link target from {path}.";
@@ -116,7 +125,12 @@ internal sealed record AdapterLayout(Package Package, IReadOnlyDictionary<string
                 else source.Add(segment);
             }
             var key = string.Join('/',source);
-            Require(original.Files.ContainsKey(key),unsupported);
+            bool optionalWorkflow = original.SelectedSkills != null &&
+                path.StartsWith(CodexPrefix,StringComparison.Ordinal) &&
+                key.StartsWith(CodexPrefix,StringComparison.Ordinal) &&
+                key.EndsWith("/SKILL.md",StringComparison.Ordinal) && key.Split('/').Length == 4 &&
+                kit.Files.ContainsKey(key);
+            Require(original.Files.ContainsKey(key) || optionalWorkflow,unsupported);
             if (!projectToClaude) return match.Value;
             var mapped = Destination(key,"claude-code");
             if (path == dest)
@@ -143,7 +157,7 @@ internal sealed record AdapterLayout(Package Package, IReadOnlyDictionary<string
         foreach (var shared in codex.Shared)
         {
             if (shared.EndsWith(".md",StringComparison.OrdinalIgnoreCase))
-                _ = ProjectLinks(Utf8.GetString(kit.Files[shared]),shared,shared,original);
+                _ = ProjectLinks(Utf8.GetString(kit.Files[shared]),shared,shared,original,kit);
             files.Add(shared,original.Files[shared]);
             contents.Add(shared,kit.Files[shared]);
         }
@@ -152,7 +166,7 @@ internal sealed record AdapterLayout(Package Package, IReadOnlyDictionary<string
             var tail = path[CodexPrefix.Length..];
             var dest = Destination(path,"claude-code");
             var text = Utf8.GetString(kit.Files[path]);
-            text = ProjectLinks(text,path,dest,original);
+            text = ProjectLinks(text,path,dest,original,kit);
             if (path.EndsWith("/SKILL.md",StringComparison.Ordinal))
             {
                 const string companion = "`references/project-guidance.md`";

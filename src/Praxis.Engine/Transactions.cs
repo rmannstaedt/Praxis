@@ -131,8 +131,10 @@ public sealed partial class Manager
         {
             Require(journal.Kind is JournalKind.Move or JournalKind.Rollback && journal.PreviousId != null &&
                 before.ManifestId == after.ManifestId && before.FrameworkVersion == after.FrameworkVersion &&
-                before.Requested.SequenceEqual(after.Requested) && before.Modules.SequenceEqual(after.Modules),
-                "A move cannot change the framework, module selection or adoption history.");
+                before.Requested.SequenceEqual(after.Requested) && before.Modules.SequenceEqual(after.Modules) &&
+                ((before.Package.SelectedSkills == null) == (after.Package.SelectedSkills == null)) &&
+                before.Package.SkillNames().SequenceEqual(after.Package.SkillNames()),
+                "A move cannot change the framework, installed skills or adoption history.");
             foreach (var path in before.Package.Integrations[0].Shared)
                 Require(after.Files.GetValueOrDefault(path) == before.Files[path],"A move cannot change shared files.");
             foreach (var image in journal.Images.Where(i => i.Path == LegacySkills.GuidancePath))
@@ -214,12 +216,20 @@ public sealed partial class Manager
     internal Preview Refresh(Preview preview) => preview.Operation switch
     {
         Operation.Move => ChangeTools(preview.Project,preview.TargetTools),
-        Operation.Downgrade => Downgrade(preview.Project),
+        Operation.Downgrade => Pin.Read(preview.Images[^1].After)!.Package.SelectedSkills == null
+            ? Downgrade(preview.Project) : DowngradeSkills(preview.Project),
         Operation.Uninstall => Uninstall(preview.Project),
         Operation.Rollback => Undo(preview.Project),
         Operation.Recover => Undo(preview.Project,true),
-        _ => Plan(preview.Project,preview.Requested,Pin.Read(preview.Images[^1].After),requestedTools:preview.TargetTools)
+        _ => RefreshInstall(preview)
     };
+
+    private Preview RefreshInstall(Preview preview)
+    {
+        var next = Pin.Read(preview.Images[^1].After)!;
+        return Plan(preview.Project,next.Package.SelectedSkills == null ? preview.Requested : null,
+            next,requestedTools:preview.TargetTools,requestedSkills:next.Package.SelectedSkills);
+    }
 
     static void Check(byte[]? actual, byte[]? expected, string path) =>
         Require(Digest(actual) == Digest(expected), $"Changed outside Praxis. Check {path}.");

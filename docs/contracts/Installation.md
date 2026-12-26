@@ -6,11 +6,11 @@ Manager embeds its default kit and retains the [1.6.2 compatibility baseline](..
 
 | Location | Ownership |
 | --- | --- |
-| `.agents/framework/` | Selected shared Markdown, two passive JSON schemas and the MIT notice |
+| `.agents/framework/` | All shared standards supplied by the selected release, two passive JSON schemas and the MIT notice |
 | `.agents/skills/` or `.claude/skills/` | Active skill entries and their selected supporting material |
 | `.claude/rules/praxis.md` | Managed rule for Claude Code |
-| `.agents/framework.lock.json` | Passive [installation receipt](example-lock.json) with project and adoption IDs, release, module selection, integration and file hashes |
-| `.agents/framework.json` | Optional project-owned declaration. It selects modules and names a document of verification instructions. |
+| `.agents/framework.lock.json` | Passive installation receipt with project and adoption IDs, release, selection, integration and file hashes. The [example legacy receipt](example-lock.json) predates individual skill selection. |
+| `.agents/framework.json` | Optional project-owned declaration of verification settings. Its legacy module list remains readable for older receipts. |
 | `AGENTS.md` | Project instructions. A confirmed adoption may own a bounded routing section. |
 | `references/project-guidance.md`, domain record, verification guide | Project-owned content outside the managed inventory |
 
@@ -27,9 +27,9 @@ A declaration such as the following uses the project's own `docs/Verification.md
 }
 ```
 
-A fresh project without a declaration can use Manager's module selector. See the [declaration schema](../../framework/guidance/project.schema.json) and [operating guide](../Manager.md) for module selection, adoption and client moves. The embedded catalogue is for Manager.
+Use **Skills** in Manager to select the project’s Praxis skill entries and their supporting files. A new receipt records that selection in `package.selectedSkills`. An empty list installs the standards by themselves. Use Manager 1.8.1 or a compatible later build to manage receipts with this property. A receipt without the property uses the legacy module selection rules. Manager preserves the project declaration and its verification settings. See the [operating guide](../Manager.md) for adoption and client moves.
 
-A local release saved from a Manager draft uses manifest format 2. Its catalogue assigns each skill to one of the supported modules. The manifest declares its exact skill, supporting Markdown and guidance inventory. Format 2 treats the complete declared inventory as the release's ownership boundary. The installed package records that manifest as passive data, binds it to the manifest digest, and records the selected layout and file hashes. This lets Manager verify rollback and recovery with the recorded inventory even when the original library folder is unavailable. Format 1 releases and receipts retain their baseline ownership rules.
+A local release saved from a Manager draft uses manifest format 2. The manifest declares its exact skill, supporting Markdown and guidance inventory. The catalogue retains module identifiers for compatibility with release formats and older installations. Format 2 treats the complete declared inventory as the release's ownership boundary. The installed package records that manifest as passive data, binds it to the manifest digest, and records the selected layout and file hashes. This lets Manager verify rollback and recovery with the recorded inventory even when the original library folder is unavailable. Format 1 releases and receipts retain their baseline ownership rules.
 
 ## Application and recovery
 

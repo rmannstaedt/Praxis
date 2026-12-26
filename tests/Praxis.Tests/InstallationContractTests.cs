@@ -843,7 +843,7 @@ public sealed partial class InstallerTests
         var text = Utf8.GetString(original);
         Write(path,Runner,edit switch { "crlf" => text.Replace("\n","\r\n"), "bom" => "\uFEFF" + text, _ => text + "edit" });
         var row = new ProjectRow(manager,path);
-        Assert.Equal(edit == "edit" ? "Conflict" : "Current",row.Status);
+        Assert.Equal(edit == "edit" ? "Conflict" : "Standards update",row.Status);
         Assert.Equal(manager.Kit.Version,row.Installed);
         Assert.Null(row.Info.UndoVersion);
         Assert.Contains(Runner,row.Info.UndoIssue);

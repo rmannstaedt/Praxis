@@ -15,7 +15,7 @@ internal record FileRow(FileChange Change)
 // Keeps a project preview or refusal with its explanation for batch review.
 internal record ReviewItem(string Name, string Folder, Preview? Preview, string Detail)
 {
-    public bool DiscardsModules { get; init; }
+    public bool DiscardsSkills { get; init; }
     public bool DiscardsTools { get; init; }
     public bool Ready => Preview?.CanApply == true;
     public string State => Ready ? Preview!.Operation.ToString() : "Skipped";
@@ -40,49 +40,49 @@ internal record ReviewItem(string Name, string Folder, Preview? Preview, string 
     {
         if (operation == Operation.Update && row.Tools.Length == 0)
             return new(row.Name,row.Root,null,"Enable a coding tool in Settings to prepare a Praxis installation for this project.");
-        if (operation == Operation.Update && row.HasToolEdits && row.HasPendingModuleChange)
+        if (operation == Operation.Update && row.HasToolEdits && row.HasPendingSkillChange)
             return new(row.Name,row.Root,null,
-                "For an installed project, apply module and coding tool changes separately. Restore the installed tool selection, apply the modules, then choose the new tools.");
+                "For an installed project, apply skill and coding tool changes separately. Restore the installed tool selection, apply the skills, then choose the new tools.");
         try
         {
             var plan = operation switch
             {
                 Operation.Rollback or Operation.Recover => manager.Undo(row.Root,operation == Operation.Recover),
                 Operation.Move => manager.ChangeTools(row.Root,row.HasToolEdits ? row.Tools : [row.Destination]),
-                Operation.Downgrade => manager.Downgrade(row.Root),
+                Operation.Downgrade => manager.DowngradeSkills(row.Root),
                 Operation.Uninstall => manager.Uninstall(row.Root),
-                _ => manager.Plan(row.Root,row.Options,row.Tools)
+                _ => manager.PlanSkills(row.Root,row.Skills,row.Tools)
             };
             if (plan.CheckoutToken != row.Info.CheckoutToken || plan.InstalledHash != row.Info.LockHash ||
                 (operation != Operation.Recover && plan.ProfileHash != row.Info.ProfileHash))
                 return new(row.Name,row.Root,null,"Project or verification settings changed. Refresh and review the selection again.");
             var (versions,detail) = DescribeOperation(plan,operation);
-            bool discardsModules = row.HasModuleEdits &&
+            bool discardsSkills = row.HasSkillEdits &&
                 plan.Operation is Operation.Rollback or Operation.Uninstall or Operation.Move or Operation.Downgrade;
             bool discardsTools = row.HasToolEdits &&
                 plan.Operation is Operation.Rollback or Operation.Uninstall or Operation.Downgrade;
-            var discards = plan.CanApply && (discardsModules || discardsTools);
+            var discards = plan.CanApply && (discardsSkills || discardsTools);
             if (plan.CanApply)
             {
                 if (discards)
                 {
-                    var choices = row.Options.Length == 0 ? "Core only" : string.Join(", ",row.Options);
-                    if (discardsModules)
-                        detail = $"Confirming discards unapplied module edits for this project ({choices}). Cancel to keep them.\n" + detail;
+                    var choices = row.Skills.Length == 0 ? "No Praxis skills" : string.Join(", ",row.Skills.Select(ProjectRow.SkillTitle));
+                    if (discardsSkills)
+                        detail = $"Confirming discards unapplied skill edits for this project ({choices}). Cancel to keep them.\n" + detail;
                     if (discardsTools)
                         detail = $"Confirming discards unapplied coding tool choices ({row.ToolSelection}). Cancel to keep them.\n" + detail;
                 }
                 if (plan.Target != null)
                 {
-                    var requested = plan.RequestedModules.Count == 0 ? "Core only" : string.Join(", ",plan.RequestedModules);
-                    detail += $"\nRequested modules   {requested}\nResolved modules   {string.Join(", ",plan.Modules)}";
+                    var skills = plan.TargetSkills.Count == 0 ? "None" : string.Join(", ",plan.TargetSkills.Select(ProjectRow.SkillTitle));
+                    detail += $"\nPraxis skills   {skills}";
                 }
                 detail += $"\n{ProjectRow.ToolNames(plan.TargetTools.Count > 0 ? plan.TargetTools : plan.SourceTools)} · {(plan.Configured ? "Project declaration present" : "No project declaration")}";
                 detail += $"\nLocal history  {plan.HistoryLocation}";
             }
             return new(row.Name,row.Root,plan,$"{versions}\n{detail}")
             {
-                DiscardsModules = plan.CanApply && discardsModules,
+                DiscardsSkills = plan.CanApply && discardsSkills,
                 DiscardsTools = plan.CanApply && discardsTools
             };
         }
@@ -96,8 +96,8 @@ internal record ReviewItem(string Name, string Folder, Preview? Preview, string 
             !plan.CanApply ? "Already current." :
             operation == Operation.Recover ? RecoveryDetail(plan) :
             plan.Target == null ? "Remove the managed installation and restore the previous files." :
-            operation == Operation.Rollback ? $"Restore the previous {ProjectRow.ToolNames(plan.TargetTools)} installation of Praxis {plan.Target} and its modules from local history." :
-            "Install the selected release and modules.");
+            operation == Operation.Rollback ? $"Restore the previous {ProjectRow.ToolNames(plan.TargetTools)} installation of Praxis {plan.Target} and its skills and standards from local history." :
+            "Install the selected skills and framework standards.");
         if (plan.CanApply && operation == Operation.Uninstall)
             detail = $"Remove the active {ProjectRow.ToolNames(plan.SourceTools)} installation and restore the pre-adoption files in one operation.";
         if (plan.SwitchesIntegration)
@@ -163,11 +163,11 @@ public partial class ReviewWindow : Window
         };
         Summary.Text = $"{n} ready   ·   {items.Length - n} skipped   ·   {items.Where(i => i.Ready).Sum(i => i.Files.Length)} file changes";
         if (operation is Operation.Update or Operation.Downgrade or Operation.Move) Summary.Text += $"   ·   Manifest {kitId[..12]}…";
-        int discards = items.Count(i => i.DiscardsModules || i.DiscardsTools);
+        int discards = items.Count(i => i.DiscardsSkills || i.DiscardsTools);
         if (discards > 0)
         {
-            string choices = items.Any(i => i.DiscardsModules) ?
-                items.Any(i => i.DiscardsTools) ? "module edits and coding tool choices" : "module edits" :
+            string choices = items.Any(i => i.DiscardsSkills) ?
+                items.Any(i => i.DiscardsTools) ? "skill edits and coding tool choices" : "skill edits" :
                 "coding tool choices";
             Summary.Text += $"\nUnapplied {choices} will be discarded in {discards} {(discards == 1 ? "project" : "projects")}. Cancel to keep them.";
         }

@@ -40,7 +40,7 @@ public sealed class DesktopTests
                     File.WriteAllText(Path.Combine(path,name+".slnx"),"<Solution/>");
                 }
                 var project = Path.Combine(lab,names[0]);
-                manager.Apply(manager.Plan(project,["wpf"]));
+                manager.Apply(manager.Plan(project,["ui"]));
                 var conflict = Path.Combine(lab,names[3]);
                 manager.Apply(manager.Plan(conflict));
                 File.AppendAllText(Path.Combine(conflict,".agents/framework/start.md"),"local");
@@ -80,7 +80,7 @@ public sealed class DesktopTests
                 Await(window.StartAsync());
                 Assert.Equal(names.Length,window.Rows.Items.Count);
                 var rows = window.Rows.Items.Cast<ProjectRow>().ToArray();
-                Assert.Equal("Current",rows[0].Status);
+                Assert.Equal("Standards update",rows[0].Status);
                 Assert.Equal("Conflict",rows[3].Status);
                 Assert.False(window.Review.IsEnabled);
                 window.SelectAll.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
@@ -94,31 +94,27 @@ public sealed class DesktopTests
                 Assert.Single(rows,r => r.Checked);
                 window.Search.Clear();
                 window.Rows.SelectedIndex = 1;
-                var wpf = window.ModuleList.Children.OfType<CheckBox>().Single(b => (string)b.Tag=="wpf");
-                wpf.IsChecked = true;
-                wpf.RaiseEvent(new RoutedEventArgs(CheckBox.ClickEvent));
-                Assert.Contains("dotnet",rows[1].ActiveModules);
-                Assert.Contains("ui",rows[1].ActiveModules);
-                var moduleOptions = window.ModuleList.Children.OfType<CheckBox>().ToDictionary(box => (string)box.Tag);
-                Assert.Equal(manager.Kit.Options.Length + 1,moduleOptions.Count);
-                Assert.All(moduleOptions.Values,box =>
+                var skillOptions = window.SkillList.Children.OfType<CheckBox>().ToDictionary(box => (string)box.Tag);
+                Assert.Equal(manager.Kit.Skills.Length,skillOptions.Count);
+                Assert.All(skillOptions.Values,box =>
                 {
-                    var description = Assert.IsType<TextBlock>(box.ToolTip);
-                    Assert.False(string.IsNullOrWhiteSpace(description.Text));
-                    Assert.Equal(description.Text,AutomationProperties.GetHelpText(box));
+                    Assert.True(box.IsEnabled);
+                    Assert.True(box.IsChecked);
+                    Assert.False(string.IsNullOrWhiteSpace(AutomationProperties.GetName(box)));
+                    Assert.Equal(Assert.IsType<string>(box.ToolTip),AutomationProperties.GetHelpText(box));
                     Assert.True(ToolTipService.GetShowOnDisabled(box));
                 });
-                Assert.False(moduleOptions["core"].IsEnabled);
-                Assert.False(moduleOptions["ui"].IsEnabled);
-                Assert.Contains("usability, accessibility",AutomationProperties.GetHelpText(moduleOptions["ui"]));
-                Assert.Contains("Automatically includes .NET and UI review",AutomationProperties.GetHelpText(moduleOptions["wpf"]));
-                Assert.Contains("background jobs",AutomationProperties.GetHelpText(moduleOptions["services"]));
+                var uiReview = skillOptions["ui-review"];
+                uiReview.IsChecked = false;
+                uiReview.RaiseEvent(new RoutedEventArgs(CheckBox.ClickEvent));
+                Assert.DoesNotContain("ui-review",rows[1].Skills);
                 Assert.True(window.Review.IsEnabled);
                 rows[2].Checked = true;
                 window.Rows.SelectedIndex = 2;
-                var service = window.ModuleList.Children.OfType<CheckBox>().Single(b => (string)b.Tag=="services");
-                service.IsChecked = true;
-                service.RaiseEvent(new RoutedEventArgs(CheckBox.ClickEvent));
+                var codeReview = window.SkillList.Children.OfType<CheckBox>().Single(b => (string)b.Tag=="code-review");
+                codeReview.IsChecked = false;
+                codeReview.RaiseEvent(new RoutedEventArgs(CheckBox.ClickEvent));
+                Assert.DoesNotContain("code-review",rows[2].Skills);
                 window.Rows.SelectedIndex = 1;
                 Assert.Equal("2 of 7 selected",window.Selection.Text);
                 var reviews = rows.Where(p => p.Checked).Select(p => ReviewItem.Prepare(manager,p,Operation.Update)).ToArray();
@@ -142,12 +138,12 @@ public sealed class DesktopTests
                 Await(window.StartAsync());
                 Assert.Equal(Visibility.Collapsed,window.PreferenceWarning.Visibility);
                 Assert.Equal("2 of 7 selected",window.Selection.Text);
-                Assert.Contains("wpf",window.Rows.Items.Cast<ProjectRow>().Single(r => r.Name == names[1]).Options);
+                Assert.DoesNotContain("ui-review",window.Rows.Items.Cast<ProjectRow>().Single(r => r.Name == names[1]).Skills);
                 using (File.Open(store.Location,FileMode.Open,FileAccess.ReadWrite,FileShare.None))
                 {
                     Await(window.StartAsync());
                     Assert.Equal("2 of 7 selected",window.Selection.Text);
-                    Assert.Contains("services",window.Rows.Items.Cast<ProjectRow>().Single(r => r.Name == names[2]).Options);
+                    Assert.DoesNotContain("code-review",window.Rows.Items.Cast<ProjectRow>().Single(r => r.Name == names[2]).Skills);
                 }
                 Await(window.StartAsync());
                 var scanCancelled = window.ScanAsync();
@@ -180,30 +176,30 @@ public sealed class DesktopTests
                 Render(again,1220,780,"inventory");
                 var activeProject = again.Rows.Items.Cast<ProjectRow>().Single(r => r.Root == project);
                 activeProject.Checked = true;
-                activeProject.SetOptions(["services"]);
+                activeProject.SetSkills(["architecture-review"]);
                 using (File.Open(Path.Combine(project,".agents/framework.lock.json"),FileMode.Open,FileAccess.Read,FileShare.None))
                 {
                     Await(again.ScanAsync());
                     Assert.False(again.Review.IsEnabled);
                     var neighbor = again.Rows.Items.Cast<ProjectRow>().Single(r => r.Name == names[1]);
                     var touched = again.Rows.Items.Cast<ProjectRow>().Single(r => r.Name == names[2]);
-                    neighbor.SetOptions(["sqlite"]);
+                    neighbor.SetSkills(["domain-analysis"]);
                     neighbor.Checked = true;
                     manager.Apply(manager.Plan(touched.Root));
                     Await(again.RefreshAfterApplyAsync());
                     var retained = again.Rows.Items.Cast<ProjectRow>().Single(r => r.Name == names[1]);
                     Assert.True(retained.Checked);
-                    Assert.Equal(["sqlite"],retained.Options);
+                    Assert.Equal(["domain-analysis"],retained.Skills);
                     manager.Apply(manager.Undo(touched.Root));
                     Await(again.RefreshAfterApplyAsync());
                 }
                 Await(again.ScanAsync());
                 var resumed = again.Rows.Items.Cast<ProjectRow>().Single(r => r.Root == project);
                 Assert.True(resumed.Checked);
-                Assert.Equal(["services"],resumed.Options);
+                Assert.Equal(["architecture-review"],resumed.Skills);
                 var pending = again.Rows.Items.Cast<ProjectRow>().Single(r => r.Name == names[2]);
                 pending.Checked = true;
-                pending.SetOptions(["wpf"]);
+                pending.SetSkills(["ui-review"]);
                 Assert.Throws<InterruptedWrite>(() => manager.Execute(manager.Plan(pending.Root), (step,index) =>
                 {
                     if (step == "published" && index == 1) throw new InterruptedWrite();
@@ -215,8 +211,8 @@ public sealed class DesktopTests
                 Await(again.RefreshAfterApplyAsync());
                 var afterRecovery = again.Rows.Items.Cast<ProjectRow>().Single(r => r.Root == pending.Root);
                 Assert.True(afterRecovery.Checked);
-                Assert.Equal(["wpf"],afterRecovery.Options);
-                Assert.Contains("wpf",ReviewItem.Prepare(manager,afterRecovery,Operation.Update).Preview!.Modules);
+                Assert.Equal(["ui-review"],afterRecovery.Skills);
+                Assert.Equal(["ui-review"],ReviewItem.Prepare(manager,afterRecovery,Operation.Update).Preview!.TargetSkills);
                 Assert.False(interrupted.Checked);
                 Assert.False(interrupted.Selectable);
                 var partialFile = Path.Combine(pending.Root,".agents","framework","start.md");
@@ -234,22 +230,22 @@ public sealed class DesktopTests
                 Await(again.ScanAsync());
                 var retried = again.Rows.Items.Cast<ProjectRow>().Single(r => r.Root == pending.Root);
                 Assert.True(retried.Checked);
-                Assert.Equal(["wpf"],retried.Options);
+                Assert.Equal(["ui-review"],retried.Skills);
                 var edited = again.Rows.Items.Cast<ProjectRow>().Single(r => r.Root == manual);
-                foreach (var row in again.Rows.Items.Cast<ProjectRow>()) row.SetOptions(row.Info.Modules);
+                foreach (var row in again.Rows.Items.Cast<ProjectRow>()) row.ResetChoices();
                 Assert.True(again.ConfirmClose(() => false));
-                edited.SetOptions(["wpf"]);
+                edited.SetSkills(["ui-review"]);
                 edited.Checked = true;
-                Assert.Contains("Unapplied module edits",again.RemovalNotice(manual));
+                Assert.Contains("Unapplied skill edits",again.RemovalNotice(manual));
                 again.Search.Text = "filter that matches no project";
                 Assert.Contains("Cancel to keep them",again.RemovalNotice(lab));
                 again.Search.Text = "";
-                Assert.True(edited.HasModuleEdits);
+                Assert.True(edited.HasSkillEdits);
                 Directory.Move(manual,manual + " unavailable");
                 Await(again.ScanAsync());
                 Assert.Contains("Stale. Last seen",Assert.IsType<string>(again.Notice.ToolTip));
                 Assert.DoesNotContain(again.Rows.Items.Cast<ProjectRow>(),r => r.Root == manual);
-                Assert.Contains("Unapplied module edits",again.RemovalNotice(manual));
+                Assert.Contains("Unapplied skill edits",again.RemovalNotice(manual));
                 Assert.False(again.ConfirmClose(() => false)); // Only the deferred edit can trigger this warning.
                 Assert.True(again.ConfirmClose(() => true));
                 var offline = Open(new WorkspaceStore(Path.GetDirectoryName(store.Location)!));
@@ -259,21 +255,21 @@ public sealed class DesktopTests
                 Await(again.ScanAsync());
                 var resumedManual = again.Rows.Items.Cast<ProjectRow>().Single(r => r.Root == manual);
                 Assert.True(resumedManual.Checked);
-                Assert.Equal(["wpf"],resumedManual.Options);
+                Assert.Equal(["ui-review"],resumedManual.Skills);
                 var staleChoice = again.Rows.Items.Cast<ProjectRow>().Single(r => r.Root == project);
-                staleChoice.SetOptions(["sqlserver"]);
+                staleChoice.SetSkills(["plan-runner"]);
                 staleChoice.Checked = true;
                 again.Search.Text = "filter that matches no project";
-                manager.Apply(manager.Plan(project,["ui"]));
+                manager.Apply(manager.PlanSkills(project,["code-review"],[CodingTools.Codex]));
                 Await(again.RefreshAfterApplyAsync());
-                Assert.Contains("Previous module choices (sqlserver)",Assert.IsType<string>(again.Notice.ToolTip));
+                Assert.Contains("Previous skill choices (Plan Runner)",Assert.IsType<string>(again.Notice.ToolTip));
                 again.Search.Text = "";
                 Await(again.ScanAsync());
-                Assert.Contains("Previous module choices (sqlserver)",Assert.IsType<string>(again.Notice.ToolTip));
-                Assert.Equal(["wpf"],again.Rows.Items.Cast<ProjectRow>().Single(r => r.Root == manual).Options);
+                Assert.Contains("Previous skill choices (Plan Runner)",Assert.IsType<string>(again.Notice.ToolTip));
+                Assert.Equal(["ui-review"],again.Rows.Items.Cast<ProjectRow>().Single(r => r.Root == manual).Skills);
                 var changed = again.Rows.Items.Cast<ProjectRow>().Single(r => r.Root == project);
                 Assert.False(changed.Checked);
-                Assert.Equal(["ui"],changed.Options);
+                Assert.Equal(["code-review"],changed.Skills);
                 Await(offline.ScanAsync());
                 Assert.Single(offline.Rows.Items.Cast<ProjectRow>(),r => r.Root == manual);
                 Assert.Equal(Visibility.Collapsed,offline.ErrorsButton.Visibility);
@@ -282,13 +278,13 @@ public sealed class DesktopTests
                 Assert.Equal(Visibility.Visible,again.MoveIntegration.Visibility);
                 Assert.Equal("Move to Claude Code…",again.MoveIntegration.Content);
                 Assert.True(again.MoveIntegration.IsEnabled);
-                var previousOptions = integrationRow.Options;
-                integrationRow.SetOptions(["wpf"]);
+                var previousSkills = integrationRow.Skills;
+                integrationRow.SetSkills(["ui-review"]);
                 again.Rows.SelectedItem = null;
                 again.Rows.SelectedItem = integrationRow;
                 Assert.False(again.MoveIntegration.IsEnabled);
-                Assert.Contains("revert module changes",again.MoveHint.Text);
-                integrationRow.SetOptions(previousOptions);
+                Assert.Contains("revert skill changes",again.MoveHint.Text);
+                integrationRow.SetSkills(previousSkills);
                 again.Rows.SelectedItem = null;
                 again.Rows.SelectedItem = integrationRow;
                 Assert.True(again.MoveIntegration.IsEnabled);
@@ -315,10 +311,10 @@ public sealed class DesktopTests
                 Assert.False(ReviewItem.Prepare(manager,integrationRow,Operation.Move).Ready);
                 Render(switched,1220,815,"claude");
                 Assert.True(switched.ConfirmClose(() => false));
-                claude.SetOptions(["wpf"]);
+                claude.SetSkills(["ui-review"]);
                 claude.Checked = true;
                 var adjacent = switched.Rows.Items.Cast<ProjectRow>().Single(r => r.Root == manual);
-                adjacent.SetOptions(["sqlite"]);
+                adjacent.SetSkills(["domain-analysis"]);
                 adjacent.Checked = true;
                 Assert.False(switched.ConfirmClose(() => false));
                 switched.Rows.SelectedItem = adjacent;
@@ -326,34 +322,34 @@ public sealed class DesktopTests
                 {
                     var discard = ReviewItem.Prepare(manager,claude,action);
                     Assert.True(discard.Ready,discard.Detail);
-                    Assert.Contains("discards unapplied module edits",discard.Detail);
-                    Assert.Contains("wpf",discard.Detail);
+                    Assert.Contains("discards unapplied skill edits",discard.Detail);
+                    Assert.Contains("UI Review",discard.Detail);
                     Assert.Contains("Cancel to keep them",discard.Detail);
                     var warning = new ReviewWindow([ReviewItem.Prepare(manager,adjacent,action),discard],action,manager.Kit.Id);
-                    Assert.Contains("Unapplied module edits will be discarded",warning.Summary.Text);
+                    Assert.Contains("Unapplied skill edits will be discarded",warning.Summary.Text);
                     Assert.True(claude.Checked);
-                    Assert.Equal(["wpf"],claude.Options);
+                    Assert.Equal(["ui-review"],claude.Skills);
                 }
                 manager.Apply(ReviewItem.Prepare(manager,claude,Operation.Rollback).Preview!);
                 Await(switched.RefreshAfterApplyAsync([new Outcome(project,true,"Restored")]));
-                Assert.DoesNotContain("Previous module choices",switched.Notice.ToolTip as string ?? "");
+                Assert.DoesNotContain("Previous skill choices",switched.Notice.ToolTip as string ?? "");
                 var restoredRow = switched.Rows.Items.Cast<ProjectRow>().Single(r => r.Root == project);
-                Assert.False(restoredRow.HasModuleEdits);
-                Assert.Equal(["ui"],restoredRow.Options);
+                Assert.False(restoredRow.HasSkillEdits);
+                Assert.Equal(["code-review"],restoredRow.Skills);
                 var kept = switched.Rows.Items.Cast<ProjectRow>().Single(r => r.Root == manual);
                 Assert.True(kept.Checked);
-                Assert.Equal(["sqlite"],kept.Options);
+                Assert.Equal(["domain-analysis"],kept.Skills);
                 var separate = Open(new WorkspaceStore(Path.Combine(lab,"Separate")));
                 Await(separate.StartAsync());
                 Await(separate.SaveChoicesAsync(WorkspaceSettings.Empty with { Projects = [manual,project] }));
-                separate.Rows.Items.Cast<ProjectRow>().Single(r => r.Root == manual).SetOptions(["sqlite"]);
-                separate.Rows.Items.Cast<ProjectRow>().Single(r => r.Root == project).SetOptions(["services"]);
+                separate.Rows.Items.Cast<ProjectRow>().Single(r => r.Root == manual).SetSkills(["domain-analysis"]);
+                separate.Rows.Items.Cast<ProjectRow>().Single(r => r.Root == project).SetSkills(["architecture-review"]);
                 Await(separate.RemoveProjectAsync(manual));
-                Assert.Contains("Previous module choices (sqlite)",Assert.IsType<string>(separate.Notice.ToolTip));
+                Assert.Contains("Previous skill choices (Domain Analysis)",Assert.IsType<string>(separate.Notice.ToolTip));
                 Await(separate.AddProjectsAsync([manual]));
-                Assert.False(separate.Rows.Items.Cast<ProjectRow>().Single(r => r.Root == manual).HasModuleEdits);
-                Assert.Equal(["services"],separate.Rows.Items.Cast<ProjectRow>().Single(r => r.Root == project).Options);
-                Assert.Contains("Previous module choices (sqlite)",Assert.IsType<string>(separate.Notice.ToolTip));
+                Assert.False(separate.Rows.Items.Cast<ProjectRow>().Single(r => r.Root == manual).HasSkillEdits);
+                Assert.Equal(["architecture-review"],separate.Rows.Items.Cast<ProjectRow>().Single(r => r.Root == project).Skills);
+                Assert.Contains("Previous skill choices (Domain Analysis)",Assert.IsType<string>(separate.Notice.ToolTip));
                 Assert.False(separate.ConfirmClose(() => false));
                 using (var kitLab = new InstallerTests())
                 {
@@ -432,8 +428,7 @@ public sealed class DesktopTests
                 Assert.Equal([CodingTools.ClaudeCode],suggestion.Tools);
                 Assert.Contains("configured-model",suggestion.ConfiguredModelText);
                 Assert.DoesNotContain("previous reminder",suggestion.ConfiguredModelText);
-                Assert.Contains("durable-files",suggestion.Options);
-                Assert.Contains("wpf",suggestion.Options);
+                Assert.Equal(manager.Kit.Skills,suggestion.Skills);
                 Assert.False(suggestion.HasEdits);
                 suggestion.SetTools(CodingTools.Supported);
                 var combined = ReviewItem.Prepare(manager,suggestion,Operation.Update);
@@ -513,14 +508,14 @@ public sealed class DesktopTests
                 Await(afterOverride.SaveChoicesAsync(withoutOverride));
                 Assert.Empty(Assert.IsType<ProjectRow>(Assert.Single(afterOverride.Rows.Items)).ToolChoices);
                 suggestion.Checked = true;
-                suggestion.SetOptions(["sqlite"]);
+                suggestion.SetSkills(["domain-analysis"]);
                 var previousSettings = discoveryStore.Load();
                 Await(discovery.SaveChoicesAsync(previousSettings with
                 {
                     CodingTools = new(CodingTools.Codex,[CodingTools.Codex])
                 }));
                 suggestion = discovery.Rows.Items.Cast<ProjectRow>().Single(r => r.Root == discovered);
-                Assert.Equal(["sqlite"],suggestion.Options);
+                Assert.Equal(["domain-analysis"],suggestion.Skills);
                 Assert.Equal([CodingTools.Codex],suggestion.Tools);
                 Assert.False(suggestion.Checked);
                 Assert.Contains("Previous coding tool choices (Codex + Claude Code)",
@@ -531,7 +526,7 @@ public sealed class DesktopTests
                 Assert.Equal("Remove",discovery.RemoveProjects.Content);
                 Assert.Contains("checked projects",Assert.IsType<string>(discovery.RemoveProjects.ToolTip));
                 Await(discovery.RemoveProjectsAsync([manual,discovered]));
-                Assert.Contains("Previous module choices (sqlite) are for reference only.",Assert.IsType<string>(discovery.Notice.ToolTip));
+                Assert.Contains("Previous skill choices (Domain Analysis) are for reference only.",Assert.IsType<string>(discovery.Notice.ToolTip));
                 Assert.True(discovery.ConfirmClose(() => false));
                 var reopened = Open(discoveryStore);
                 Await(reopened.StartAsync());
@@ -564,7 +559,7 @@ public sealed class DesktopTests
                 Assert.Equal("{damaged",File.ReadAllText(Directory.GetFiles(Path.GetDirectoryName(store.Location)!,"*.bak").Single()));
                 Assert.True(File.Exists(Path.Combine(project,".agents/framework.lock.json")));
                 VerifyBatchAndFailedRefresh(lab,manager);
-                VerifyModuleScanWarnings(lab);
+                VerifySkillChoicesWithUnreadableSource(lab);
                 VerifyFrameworkDraftWorkflow(lab);
                 app.Shutdown();
             }
@@ -661,32 +656,20 @@ public sealed class DesktopTests
         window.Close();
     }
 
-    private static void VerifyModuleScanWarnings(string lab)
+    private static void VerifySkillChoicesWithUnreadableSource(string lab)
     {
-        var path = Directory.CreateDirectory(Path.Combine(lab,"Incomplete module scan")).FullName;
-        var xml = Path.Combine(path,"Fixture.csproj");
+        var path = Directory.CreateDirectory(Path.Combine(lab,"Locked project source")).FullName;
         var source = Path.Combine(path,"JobStore.cs");
-        File.WriteAllText(xml,"<Project>");
+        File.WriteAllText(Path.Combine(path,"Fixture.csproj"),"<Project/>");
         File.WriteAllText(source,"File.WriteAllText(\"jobs.json\", \"[]\");");
         var window = new MainWindow(null,() => [CodingTools.Codex]);
         using (File.Open(source,FileMode.Open,FileAccess.Read,FileShare.None))
         {
             Await(window.SaveChoicesAsync(WorkspaceSettings.Empty with { Projects = [path] }));
             var row = Assert.IsType<ProjectRow>(Assert.Single(window.Rows.Items));
-            Assert.Contains("dotnet",row.Options);
-            Assert.DoesNotContain("durable-files",row.Options);
-            Assert.Contains("Module scan skipped JobStore.cs",row.EvidenceText);
-            Assert.Contains("Module scan skipped Fixture.csproj",row.EvidenceText);
-            Assert.Equal(Visibility.Visible,window.ErrorsButton.Visibility);
-            Assert.Contains("JobStore.cs",Assert.IsType<string>(window.Notice.ToolTip));
+            Assert.Equal(Bundle.BuiltIn.Skills,row.Skills);
+            Assert.Equal(Visibility.Collapsed,window.ErrorsButton.Visibility);
         }
-        File.WriteAllText(xml,"<Project/>");
-        Await(window.ScanAsync());
-        var rescanned = Assert.IsType<ProjectRow>(Assert.Single(window.Rows.Items));
-        Assert.Contains("durable-files",rescanned.Options);
-        Assert.Empty(rescanned.Evidence.Warnings);
-        Assert.Equal(Visibility.Collapsed,window.ErrorsButton.Visibility);
-        Assert.True(window.ConfirmClose(() => false));
         window.Close();
     }
 
@@ -704,25 +687,44 @@ public sealed class DesktopTests
         Directory.Delete(Path.Combine(draft.Folder,"skills","code-review"),true);
         InstallerTests.WriteDraftSkill(draft.Folder,"release-sanity");
         var dialog = new FrameworkDraftWindow(FrameworkDraft.Open(draft.Folder));
-        Await(dialog.ReadAsync());
-        Assert.False(dialog.Save.IsEnabled);
-        Await(dialog.ReviewAsync());
+        dialog.RaiseEvent(new RoutedEventArgs(FrameworkElement.LoadedEvent));
+        Await(dialog.PreviewUpdate);
         Assert.True(dialog.Save.IsEnabled,dialog.Status.Text);
         Assert.Contains("Add   skills/release-sanity/SKILL.md",dialog.Changes.Items.Cast<string>());
         Assert.Contains("Retire   skills/code-review/SKILL.md",dialog.Changes.Items.Cast<string>());
-        var newSkill = Assert.Single(dialog.Skills.Items.Cast<object>(),row =>
-            Equals(System.ComponentModel.TypeDescriptor.GetProperties(row)["Name"]!.GetValue(row),"release-sanity"));
-        System.ComponentModel.TypeDescriptor.GetProperties(newSkill)["Module"]!.SetValue(newSkill,"ui");
+        var newSkill = Assert.Single(dialog.Skills.Items.Cast<DraftSkill>(),row => row.Name == "release-sanity");
+        var editor = (Border)dialog.Skills.ItemTemplate.LoadContent();
+        editor.DataContext = newSkill;
+        editor.Measure(new Size(650,double.PositiveInfinity));
+        editor.Arrange(new Rect(0,0,650,editor.DesiredSize.Height));
+        editor.UpdateLayout();
+        Assert.Equal("release-sanity",Assert.IsType<TextBlock>(editor.Child).Text);
+        var marker = Path.Combine(draft.Folder,FrameworkInventory.DraftMarker);
+        using (File.Open(marker,FileMode.Open,FileAccess.Read,FileShare.None))
+        {
+            dialog.ReloadFiles.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Await(dialog.PreviewUpdate);
+            Assert.False(dialog.Save.IsEnabled);
+        }
+        dialog.VersionInput.Text = "1.7.3";
+        Await(dialog.PreviewUpdate);
+        Assert.True(dialog.Save.IsEnabled,dialog.Status.Text);
+        dialog.VersionInput.Text = "1.7.";
+        Await(dialog.PreviewUpdate);
         Assert.False(dialog.Save.IsEnabled);
-        dialog.Close();
-        dialog = new FrameworkDraftWindow(FrameworkDraft.Open(draft.Folder));
-        Await(dialog.ReadAsync());
-        Await(dialog.ReviewAsync());
-        Assert.Contains(new DraftSkill("release-sanity","ui"),dialog.Reviewed!.Skills);
+        Assert.Null(dialog.Reviewed);
+        Assert.Contains("three-part framework version",dialog.Status.Text);
         dialog.VersionInput.Text = "1.7.3";
         Assert.False(dialog.Save.IsEnabled);
         dialog.VersionInput.Text = "1.7.2";
-        Await(dialog.ReviewAsync());
+        Await(dialog.PreviewUpdate);
+        Assert.Equal("1.7.2",dialog.Reviewed!.Version);
+        const string edited = "skills/documentation-refresh/SKILL.md";
+        File.AppendAllText(Path.Combine(draft.Folder,edited),"\nVerify the draft reload.\n");
+        Assert.DoesNotContain("Update   " + edited,dialog.Changes.Items.Cast<string>());
+        dialog.ReloadFiles.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Await(dialog.PreviewUpdate);
+        Assert.Contains("Update   " + edited,dialog.Changes.Items.Cast<string>());
         Render(dialog,760,635,"framework-draft");
         Await(manager.SaveFrameworkVersionAsync(dialog.Reviewed!));
         Assert.Contains("Framework 1.7.2 is ready",manager.Notice.Text);
@@ -734,9 +736,48 @@ public sealed class DesktopTests
         Await(restarted.SelectKitAsync(registered));
         Assert.Equal("1.7.2",restarted.Release.Text);
         Assert.Empty(restarted.Rows.Items);
+        VerifyDraftPicker(lab,manager,preferences,draft,registered);
         dialog.Close();
         manager.Close();
         restarted.Close();
+    }
+
+    private static void VerifyDraftPicker(string lab,MainWindow manager,WorkspaceStore preferences,
+        FrameworkDraft draft,KitRegistration release)
+    {
+        var sibling = Directory.CreateDirectory(Path.Combine(lab,"Second library")).FullName;
+        var stale = manager.CreateFrameworkDraftAsync(sibling);
+        Await(stale);
+        var missing = stale.GetAwaiter().GetResult()!;
+        missing.PrepareDeletion().Delete();
+        var actions = manager.CreateBundleMenu(new Button()).Items.OfType<MenuItem>();
+        var resume = Assert.Single(actions,item => item.Header is string title && title.StartsWith("Resume",StringComparison.Ordinal));
+        Assert.Equal("Resume draft…",resume.Header);
+        var picker = manager.CreateDraftPicker();
+        Await(picker.LoadAsync());
+        var rows = picker.Drafts.Items.Cast<SavedDraft>().ToArray();
+        Assert.Equal(2,rows.Length);
+        Assert.Equal(Path.GetFileName(rows[0].Path),Path.GetFileName(rows[1].Path));
+        picker.Drafts.SelectedItem = rows.Single(row => row.Draft == null);
+        Assert.Contains("missing",picker.Status.Text,StringComparison.OrdinalIgnoreCase);
+        Assert.True(picker.Forget.IsEnabled);
+        Assert.False(picker.Resume.IsEnabled);
+        Assert.False(picker.DeleteDraft.IsEnabled);
+        Render(picker,780,465,"resume-draft");
+        Await(picker.ForgetAsync((SavedDraft)picker.Drafts.SelectedItem));
+        Assert.Equal([draft.Folder],preferences.Load().FrameworkDrafts);
+        var available = Assert.IsType<SavedDraft>(Assert.Single(picker.Drafts.Items));
+        picker.Drafts.SelectedItem = available;
+        Assert.True(picker.Resume.IsEnabled);
+        Assert.True(picker.DeleteDraft.IsEnabled);
+        Await(picker.DeleteAsync(available,_ => false));
+        Assert.True(Directory.Exists(draft.Folder));
+        Await(picker.DeleteAsync(available,path => path == draft.Folder));
+        Assert.False(Directory.Exists(draft.Folder));
+        Assert.Empty(preferences.Load().FrameworkDrafts);
+        Assert.Equal(release.Digest,Bundle.Open(release.Manifest).Id);
+        Assert.Contains("deleted",picker.Status.Text,StringComparison.OrdinalIgnoreCase);
+        picker.Close();
     }
 
     private static void Await(Task task)

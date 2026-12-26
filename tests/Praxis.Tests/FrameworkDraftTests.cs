@@ -8,6 +8,78 @@ namespace Praxis.Tests;
 // Verifies editing and publication preserve source releases and honour the reviewed inventory.
 public sealed partial class InstallerTests
 {
+    [Fact]
+    public void DraftDeletionRefusesAReplacementAtTheConfirmedPath()
+    {
+        var draft = FrameworkDraft.Create(Bundle.BuiltIn,lab);
+        var reviewed = draft.PrepareDeletion();
+        var moved = Path.Combine(lab,"Previous draft");
+        Directory.Move(draft.Folder,moved);
+        var replacement = FrameworkDraft.Create(Bundle.BuiltIn,lab);
+        var before = Snapshot(lab);
+        Assert.Throws<InvalidDataException>(reviewed.Delete);
+        Assert.Equal(before,Snapshot(lab));
+        replacement.PrepareDeletion().Delete();
+        Assert.False(Directory.Exists(draft.Folder));
+        Assert.True(Directory.Exists(moved));
+    }
+
+    [Fact]
+    public void DraftDeletionRefusesUnrelatedFilesAndLinkedFolders()
+    {
+        var library = Directory.CreateDirectory(Path.Combine(lab,"Library")).FullName;
+        var untouched = Directory.CreateDirectory(Path.Combine(lab,"Outside draft")).FullName;
+        Write(untouched,"notes.md","Keep this");
+        var draft = FrameworkDraft.Create(Bundle.BuiltIn,library);
+        Write(draft.Folder,"outside-draft.txt","Keep this too");
+        Assert.Throws<InvalidDataException>(() => draft.PrepareDeletion());
+        Assert.Equal("Keep this too",File.ReadAllText(Path.Combine(draft.Folder,"outside-draft.txt")));
+        File.Delete(Path.Combine(draft.Folder,"outside-draft.txt"));
+        var confirmed = draft.PrepareDeletion();
+        var junction = Path.Combine(draft.Folder,"skills","linked");
+        Junction.Create(junction,untouched);
+        try
+        {
+            Assert.Throws<InvalidDataException>(confirmed.Delete);
+            Assert.Equal("Keep this",File.ReadAllText(Path.Combine(untouched,"notes.md")));
+            Assert.True(Directory.Exists(draft.Folder));
+        }
+        finally { Directory.Delete(junction); }
+    }
+
+    [Fact]
+    public void DraftMarkerDoesNotPermitDeletingProtectedAuthoringFiles()
+    {
+        var source = Project("Praxis source");
+        Write(source,"Praxis.slnx","<Solution/>");
+        Write(source,"src/Praxis.Engine/Praxis.Engine.csproj","<Project/>");
+        var previous = FrameworkDraft.Create(Bundle.BuiltIn,lab);
+        var authoring = Path.Combine(source,"framework");
+        Directory.Move(previous.Folder,authoring);
+        var before = Snapshot(source);
+        var draft = FrameworkDraft.Open(authoring);
+        Assert.Contains("protected",Assert.Throws<InvalidDataException>(() => draft.PrepareDeletion()).Message);
+        Assert.Equal(before,Snapshot(source));
+    }
+
+    [Fact]
+    public void DamagedRegistrationsRemainVisibleAndUnavailable()
+    {
+        var draft = FrameworkDraft.Create(Bundle.BuiltIn,lab);
+        var marker = Path.Combine(draft.Folder,FrameworkInventory.DraftMarker);
+        File.WriteAllBytes(marker,[0xff]);
+        var invalidText = Praxis.Desktop.SavedDraft.Inspect(draft.Folder);
+        Assert.Null(invalidText.Draft);
+        Assert.Equal("Draft unavailable",invalidText.Heading);
+
+        var damaged = Bundle.BuiltIn.Data with { Files = [null!] };
+        File.WriteAllBytes(marker,Encode(new { SchemaVersion = 1, BaseManifest = Encode(damaged) }));
+        var invalidManifest = Praxis.Desktop.SavedDraft.Inspect(draft.Folder);
+        Assert.Null(invalidManifest.Draft);
+        Assert.Equal("Draft unavailable",invalidManifest.Heading);
+        Assert.True(File.Exists(marker));
+    }
+
     [Theory]
     [InlineData("codex")]
     [InlineData("claude-code")]

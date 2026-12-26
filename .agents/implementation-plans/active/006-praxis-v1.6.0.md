@@ -230,3 +230,35 @@ Ruben authorised repository cleanup, PowerShell retirement, replacement of the d
 - Release build and all 482 cases passed, with 151, 176 and 155 in three groups. Verified the case multiset against discovery by assembly and display name, with zero skips and duplicate IDs. The verified 204-input list is `CE70AAD1BA9FD85F039B23626F92F1AA93C4A075ED213745F3779B79362ACBDB`. Evidence is in `artifacts/quality/Release/skill-audit-1.7.1/`. The existing complexity advisories remain.
 
 **Resume.** Future Manager builds include 1.7.1. The existing installer can import the new manifest. Live Windows setup and release acceptance remain under [Plan 004](004-praxis-manager.md).
+
+### Framework draft picker
+
+**26 December 2026 · Verified in development.** Duplicate v1.8.0 menu labels came from saved full paths displayed by leaf name. A folder deleted in Explorer left its registration behind. The replacement uses one Resume draft item, a picker with full paths and availability, a Browse action, and explicit removal of a saved path or confirmed permanent draft deletion. The draft editor describes how Included with and Core workflows affect future installs.
+
+- Focused review covered the bundle menu, picker, workspace persistence, draft marker and deletion boundaries, published release preservation and the WPF module binding. Parent `e558c60801914cd5c4960ae67bd201c8ccbccebb`. The first review found protected authoring and malformed marker gaps. The corrected proposal `69D1B4B5D60542BDC8CD4677B1801995E851C370AFCDA8BF5245BAAE26B799A7` resolved both and was independently accepted. The disposal path preserves linked and out-of-layout files and checks the selected root again after staging. A pre-delete refusal attempts to return the folder to its original path and reports a surviving staging location when necessary.
+- Release build and 22 selected tests passed, including same-name and missing entries, malformed markers, cancellation and scoped deletion, protected authoring, replaced directories, junctions, settings, WPF bindings, published release preservation and full source measurement. Offscreen render and TRX evidence are in `artifacts/draft-picker/`. The user manual was regenerated and checked against the existing guide pages and new draft steps.
+
+**Resume.** This is a Manager change for the next build. Live Windows verification remains separate. When authorised, use two disposable same-name drafts from different libraries. Delete one externally, verify the missing status and location-only removal, then cancel and confirm deletion of the other. Check the resulting list after restart, preserve a sibling published release, and use the new module choices to review a test version.
+
+### Automatic draft preview
+
+**26 December 2026 · Verified in development.** The draft editor reads files and shows the release changes on open. The preview updates when the version or skill assignment changes. Reload files refreshes edits made outside the open dialog. Save uses the latest valid preview and still rechecks its identity before publishing. The manual explains that optional modules provide their own guidance and can also supply specialist skills.
+
+- Focused review covered open, reload, assignment, rapid version changes, close, and save-time revalidation. Initial review found that WPF could display a rejected module choice. Corrected the row reload and retained it through a failed read. Independent review accepted `6CCBAA9FC765A5E8312E587BC5237226BBBCFA18290EC18C07EC4EDB31DD14AA` against parent `e558c60801914cd5c4960ae67bd201c8ccbccebb`.
+- Release build and all 22 selected tests passed. The offscreen scenario exercised auto-open, invalid and superseded version inputs, assignment, a locked marker and a failed reload, external edits, explicit reload, and saving the displayed version. The prior test still refuses saving when files change after preview. Evidence and the rendered draft are under `artifacts/draft-preview/`.
+
+**Resume.** This is a Manager change for the next build. Use a disposable draft for interactive acceptance when authorised. Edit one file before opening, then edit another while open and use Reload files. Inspect the list, complete a valid version and save it from that preview.
+
+### Individual project skills and complete standards
+
+The project details now let the user choose individual skills. A fresh project starts with all skills checked. Existing projects start with the skills already installed that are available in the selected release. Apply installs the chosen skills and their supporting files, plus all shared standards in that release. A project can keep a locally owned skill by leaving its Praxis counterpart unselected during adoption.
+
+The draft editor lists skills read from disk. Creating a version and choosing skills for a project are separate operations. Saved draft assignments and framework catalogue fields remain readable for existing release and history formats. Project verification settings remain project-owned. Existing module-based receipts remain readable and updates take effect through the reviewed transaction.
+
+Verification covers both coding tool layouts, standards-only installation, retention of project-owned files, standby and interrupted-project selections, draft preview and rollback. The Focused independent review covers the file projection, receipt and history transitions, installed guidance and affected WPF workflows. Automated verification uses the complete Release suite because the file selection and receipt affect ordinary install, change and recovery.
+
+- The independent Focused review accepted proposal `9BFA15CE09C2B96AC96CD4A2187193D28840952870EDB88004236D8E8F7D08A2` against parent `e558c60801914cd5c4960ae67bd201c8ccbccebb`. The updated guidance explains how an omitted related workflow affects its link and how a standards-only project's own instructions can direct the coding tool to the shared guidance.
+- Release build and all 14 focused tests passed. The documented standards-only, local-skill, upgrade mapping, downgrade and rollback cases passed, as did the offscreen Manager scenario. Both manuals were rendered and the revised pages inspected. The development pin and bundled framework 1.7.1 passed verification. Evidence is under `artifacts/skill-selection/`.
+- The complete Release run exercised 488 cases. It passed 485 and exposed three assertions for the retired module interface. All three corrected cases passed from the final reviewed snapshot. Application code was identical across the two runs. See `full-release.trx` and `legacy-regressions.trx`.
+
+**Resume.** For interactive verification when authorised, use two disposable projects. Apply different sets of skills, inspect the shared standards and both selected and omitted entries, then reopen Manager and repeat the preview. Exercise a local replacement, rollback and a draft with an added and a retired skill. Review the saved kit by selecting it for either project.

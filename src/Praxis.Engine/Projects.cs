@@ -23,12 +23,13 @@ public static class Projects
 
     // The source checkout is a project. Its release material cannot be enrolled
     // as a separate project, even through an explicit or previously saved path.
-    internal static bool IsProtectedReleasePath(string path)
+    internal static bool IsProtectedReleasePath(string path,bool ignoreDraftMarkerAtRoot = false)
     {
         for (var folder = new DirectoryInfo(path); folder.Parent is { } parent; folder = parent)
         {
+            bool ownDraft = ignoreDraftMarkerAtRoot && folder.FullName.Equals(path,StringComparison.OrdinalIgnoreCase);
             if (folder.Name.StartsWith(".praxis-framework-stage-",StringComparison.OrdinalIgnoreCase) ||
-                File.Exists(Path.Combine(folder.FullName,FrameworkInventory.DraftMarker)) ||
+                !ownDraft && File.Exists(Path.Combine(folder.FullName,FrameworkInventory.DraftMarker)) ||
                 File.Exists(Path.Combine(folder.FullName,"manifest.json")) && File.Exists(Path.Combine(folder.FullName,"catalog.json")) &&
                 File.Exists(Path.Combine(folder.FullName,"guidance","start.md")))
                 return true;

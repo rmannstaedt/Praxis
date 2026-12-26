@@ -22,16 +22,37 @@ internal sealed record Package(int SchemaVersion, string FrameworkVersion, strin
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public Manifest? Inventory { get; init; }
 
-    internal static Package Select(Bundle kit, string[] requested)
+    // Older receipts record module selection only. An explicit empty list
+    // installs shared standards without installing any framework skill.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string[]? SelectedSkills { get; init; }
+
+    internal static string? SkillName(Entry entry) => entry.Source.StartsWith("skills/",StringComparison.Ordinal)
+        ? entry.Source.Split('/')[1] : null;
+
+    internal string[] SkillNames() => Files.Keys.Where(path => path.EndsWith("/SKILL.md",StringComparison.Ordinal))
+        .Select(path => path.Split('/')[2]).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray();
+
+    internal static IEnumerable<Entry> SelectFiles(Manifest manifest,string[] modules,string[]? skills) =>
+        manifest.Files.Where(entry => entry.Module != null && modules.Contains(entry.Module) &&
+            (skills == null || SkillName(entry) is not { } name || skills.Contains(name)));
+
+    internal static Package Select(Bundle kit, string[] requested,string[]? skills = null)
     {
+        if (skills != null)
+        {
+            Require(skills.All(kit.Skills.ToHashSet(StringComparer.Ordinal).Contains),"A selected skill is absent from this release.");
+            requested = kit.Options;
+        }
         var modules = kit.ResolveModules(requested);
         var files = new ManagedFiles();
-        foreach (var item in kit.Data.Files.Where(e => e.Module != null && modules.Contains(e.Module)))
+        foreach (var item in SelectFiles(kit.Data,modules,skills))
             files.Add(item.Path!,item.Sha256);
         return new(kit.Data.SchemaVersion,kit.Version,kit.Id,Bundle.Supported,requested,modules,files,
             [AdapterLayout.Describe("codex",files.Keys)])
         {
-            Inventory = kit.Data.SchemaVersion == FrameworkInventory.Version ? kit.Data : null
+            Inventory = kit.Data.SchemaVersion == FrameworkInventory.Version ? kit.Data : null,
+            SelectedSkills = skills
         };
     }
 
@@ -45,7 +66,7 @@ internal sealed record Package(int SchemaVersion, string FrameworkVersion, strin
             "Ambiguous managed paths.");
         foreach (var adapter in Integrations)
         {
-            Require(ids.Add(adapter.Id) && (SchemaVersion == FrameworkInventory.Version || adapter.Entries.Length > 0) &&
+            Require(ids.Add(adapter.Id) && (SelectedSkills != null || SchemaVersion == FrameworkInventory.Version || adapter.Entries.Length > 0) &&
                 adapter.Shared.Distinct(StringComparer.OrdinalIgnoreCase).Count() == adapter.Shared.Length,
                 "Ambiguous integration.");
             foreach (var path in adapter.Entries)
@@ -130,7 +151,17 @@ internal sealed record Pin(int SchemaVersion, Guid ProjectId, Guid AdoptionId, P
         Require(!pin.Requested.Contains("core") && pin.Requested.SequenceEqual(pin.Requested.Distinct().Order(StringComparer.Ordinal)) &&
             pin.ResolveModules(pin.Requested).SequenceEqual(pin.Modules),"Invalid requested or resolved modules in the project lock.");
         var tools = pin.ToolIds;
-        var entries = (inventory ?? Bundle.Baseline).Files.Where(entry => entry.Module != null && pin.Modules.Contains(entry.Module)).ToArray();
+        var catalog = inventory ?? Bundle.Baseline;
+        var skills = pin.Package.SelectedSkills;
+        if (skills != null)
+        {
+            var available = FrameworkInventory.SkillModules(catalog.Modules);
+            Require(skills.SequenceEqual(skills.Distinct().Order(StringComparer.Ordinal)) &&
+                skills.All(name => name != null && available.TryGetValue(name,out var owner) && pin.Modules.Contains(owner)) &&
+                (inventory == null || pin.Modules.ToHashSet(StringComparer.Ordinal).SetEquals(catalog.Modules.Keys)),
+                "Invalid skill selection or missing standards in the project lock.");
+        }
+        var entries = Package.SelectFiles(catalog,pin.Modules,skills).ToArray();
         var owners = entries.SelectMany(entry => tools.Select(tool => AdapterLayout.Destination(entry.Path!,tool)));
         if (tools.Contains(CodingTools.ClaudeCode))
         {
@@ -144,7 +175,7 @@ internal sealed record Pin(int SchemaVersion, Guid ProjectId, Guid AdoptionId, P
                 !item.Path!.StartsWith(AdapterLayout.CodexPrefix,StringComparison.Ordinal)))
                 Require(pin.Files[entry.Path!] == entry.Sha256,$"The project lock differs from the framework at {entry.Path}.");
         if (Bundle.Embedded(pin.FrameworkVersion) is { } embedded)
-            Require(Encode(pin.Package).SequenceEqual(Encode(AdapterLayout.For(embedded,pin.Requested,tools).Package)),
+            Require(Encode(pin.Package).SequenceEqual(Encode(AdapterLayout.ForInstalled(embedded,pin.Package,tools).Package)),
                 "The installed lock differs from the bundled version.");
         return pin;
     }

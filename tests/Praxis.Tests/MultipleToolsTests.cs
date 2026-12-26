@@ -64,37 +64,4 @@ public sealed partial class InstallerTests
         fresh.Apply(fresh.Undo(path,true),cancellation);
         Assert.Equal(active,Snapshot(path));
     }
-
-    [Fact]
-    public void ModuleDetectionFindsRelevantEvidenceWithoutUsingBuildOrNestedProjectFiles()
-    {
-        var path = Project();
-        Write(path,"App.csproj","<Project><PropertyGroup><UseWPF>true</UseWPF></PropertyGroup><ItemGroup><PackageReference Include=\"Microsoft.Data.Sqlite\" /></ItemGroup></Project>");
-        Write(path,"Earlier.cs","using Microsoft.Data.Sqlite;");
-        Write(path,"Storage/Save.cs","File.Replace(staged, destination, backup);");
-        Write(path,"obj/Generated.cs","WebApplication.CreateBuilder(args);");
-        Write(path,"Other/.git","gitdir: C:\\separate-git");
-        Write(path,"Other/Foreign.cs","using Microsoft.Data.SqlClient;");
-        var original = Snapshot(path);
-        var found = ModuleDetection.Inspect(path,TestContext.Current.CancellationToken);
-        Assert.Equal(["dotnet","durable-files","sqlite","wpf"],found.Select(item => item.Module));
-        Assert.Contains(found,item => item is { Module: "durable-files", Path: "Storage/Save.cs" });
-        Assert.Contains(found,item => item is { Module: "sqlite", Path: "App.csproj" });
-        var modules = Bundle.BuiltIn.ResolveModules(found.Select(item => item.Module));
-        Assert.Contains("ui",modules);
-        Assert.Contains("database",modules);
-        Assert.Equal(original,Snapshot(path));
-    }
-
-    [Fact]
-    public void ModuleDetectionReachesPersistenceAfterWideSourceTreesAndLargeFiles()
-    {
-        var path = Project();
-        for (int i = 0; i < 220; i++)
-            Write(path,$"src/Application/View{i}.cs","class View {}");
-        const string persistence = "src/Infrastructure/Implementation/Runtime/State/Jobs/JsonJobStore.cs";
-        Write(path,persistence,new string(' ',132000) + "File.WriteAllText(path, serializedJob);");
-        var result = ModuleDetection.Inspect(path,TestContext.Current.CancellationToken);
-        Assert.Contains(result,item => item is { Module: "durable-files", Path: persistence });
-    }
 }

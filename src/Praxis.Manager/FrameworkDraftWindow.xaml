@@ -14,32 +14,25 @@
         <StackPanel Margin="0,0,0,14">
             <TextBlock x:Name="Heading" FontSize="22" FontWeight="SemiBold"/>
             <TextBlock x:Name="Folder" Foreground="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,4,0,8"/>
-            <TextBlock Text="Edit the Markdown files in the draft folder. Reload the files when you add, remove, or edit a skill."
+            <TextBlock Text="The draft loads automatically. Use Reload files if you edit the files while this window is open."
                        TextWrapping="Wrap" Margin="0,0,0,8"/>
             <StackPanel Orientation="Horizontal">
                 <Button Content="_Open folder" Click="OpenFolderClick" Margin="0,0,8,0" ToolTip="Open the editable draft in File Explorer."/>
-                <Button Content="_Reload files" Click="ReloadClick" ToolTip="Read the skill folders and keep valid module choices."/>
+                <Button x:Name="ReloadFiles" Content="_Reload files" Click="ReloadClick" ToolTip="Refresh the skills and changes after edits made outside this window."/>
             </StackPanel>
         </StackPanel>
         <Border Grid.Row="1" BorderBrush="{DynamicResource Line}" BorderThickness="1" Background="White">
             <DockPanel>
                 <DockPanel DockPanel.Dock="Top" Margin="10,6,28,5">
-                    <TextBlock DockPanel.Dock="Right" Width="156" Text="Module" FontWeight="SemiBold"/>
                     <TextBlock Text="Skill" FontWeight="SemiBold"/>
                 </DockPanel>
                 <ScrollViewer VerticalScrollBarVisibility="Visible" HorizontalScrollBarVisibility="Disabled">
-                    <ItemsControl x:Name="Skills" AutomationProperties.Name="Draft skills and modules">
+                    <ItemsControl x:Name="Skills" AutomationProperties.Name="Draft skills">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
                                 <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="10,4">
-                                    <DockPanel>
-                                        <ComboBox DockPanel.Dock="Right" Width="156" Height="28" ItemsSource="{Binding Modules}"
-                                                  SelectedItem="{Binding Module,Mode=TwoWay,UpdateSourceTrigger=PropertyChanged,ValidatesOnExceptions=True}"
-                                                  VerticalContentAlignment="Center" AutomationProperties.Name="{Binding Name,StringFormat='Module for {0}'}"
-                                                  ToolTip="Choose the module that supplies this skill."/>
-                                        <TextBlock Text="{Binding Name}" VerticalAlignment="Center" Margin="0,0,12,0"
-                                                   TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}"/>
-                                    </DockPanel>
+                                    <TextBlock Text="{Binding Name}" VerticalAlignment="Center"
+                                               TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}"/>
                                 </Border>
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
@@ -51,14 +44,13 @@
             <Label Content="New _version" Target="{Binding ElementName=VersionInput}" VerticalAlignment="Center" Padding="0,0,8,0"/>
             <TextBox x:Name="VersionInput" Width="115" MaxLength="24" VerticalContentAlignment="Center" TextChanged="VersionChanged"
                      AutomationProperties.Name="New framework version"/>
-            <Button Content="_Review version" Click="ReviewClick" Margin="8,0,0,0" ToolTip="Check the draft and show the files the release would change."/>
         </StackPanel>
         <ListBox Grid.Row="3" x:Name="Changes" AutomationProperties.Name="Proposed framework changes"/>
         <DockPanel Grid.Row="4" Margin="0,14,0,0" LastChildFill="True">
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Bottom">
                 <Button Content="_Close" IsCancel="True" Margin="0,0,8,0" ToolTip="Close and keep the draft available for later."/>
                 <Button x:Name="Save" Content="_Save as new version" Style="{StaticResource Primary}" Click="SaveClick" IsEnabled="False"
-                        ToolTip="Save the reviewed framework beside the draft and add it to Choose bundle."/>
+                        ToolTip="Save the framework shown in the change list and add it to Choose bundle."/>
             </StackPanel>
             <TextBlock x:Name="Status" Foreground="{StaticResource Ink}" TextWrapping="Wrap" Margin="0,0,12,0"
                        AutomationProperties.LiveSetting="Polite" VerticalAlignment="Center"/>

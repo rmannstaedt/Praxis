@@ -23,6 +23,7 @@ public sealed class Bundle
     public string Version => Data.FrameworkVersion;
     public string Id { get; }
     public string[] Options => Data.Modules.Keys.Where(m => m != "core").Order(StringComparer.Ordinal).ToArray();
+    public string[] Skills => FrameworkInventory.SkillModules(Data.Modules).Keys.Order(StringComparer.Ordinal).ToArray();
     internal Manifest Data { get; }
     internal byte[] ManifestBytes { get; }
     internal Dictionary<string,byte[]> Sources { get; } = new(StringComparer.Ordinal);
