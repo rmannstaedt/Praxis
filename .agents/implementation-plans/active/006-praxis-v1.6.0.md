@@ -319,3 +319,11 @@ The independent reviewer resolved both findings on `5fc195d6d4e381036df3460fd13c
 **Post-completion user test: mandatory.** On an authorised disposable Windows instance, launch the development Manager with `--temporary-session`. Install Praxis in a test project, edit one managed skill, and compare the files in **Review changes**. Keep the local file and confirm the project is skipped. Rescan with pending choices, then back up the edit outside the project, apply the replacement and confirm the copy is readable. Open a selected framework and draft from their lists in Explorer. Record the observed results and clean up the disposable project and backup after acceptance.
 
 **Resume.** Live Windows acceptance is pending. Installer packaging and release acceptance remain separate under [Plan 004](004-praxis-manager.md).
+
+### Framework 1.7.3 test selection
+
+Ruben asked to put the revised test-scope rule in the shared framework. The release guidance treats proven version metadata edits independently of substantive changes, including in a mixed change. Check the version on the affected outputs and exercise any affected version-dependent behaviour. Select other tests by changed behaviour, affected consumers and binding project checks. Reuse earlier results when comparison establishes that they still apply.
+
+**Focused verification.** The independent review approved proposal `1768ce8505f9441bdf3d3059851425c144404e3714017c338ff4afb8edb9f330` against parent `b7e168c23c8b1c030355914d3474a5b5a33dd3c7` and manifest `11D99CC417828651CB4F482B8611D1190B026916C437437E4BA83B73D32011B4`. The [frozen kit](../../../kits/1.7.3/manifest.json) matches all 26 candidate files. The archive index adds 1.7.3 and retains the prior identities. All 7 targeted repository, packaging and source-quality tests passed. Disposable trials passed fresh installation, upgrade from 1.7.2, unchanged repeat, companion preservation and exact rollback for Codex, Claude Code and both together. Evidence is under `artifacts/framework-1.7.3/`.
+
+**Resume.** Select the 1.7.3 manifest through **Manage frameworks → Add existing release** to try it in Manager. Manager 1.8.9 and the separately approved development pin use 1.7.2. Select a new bundled or development version with separate approval.

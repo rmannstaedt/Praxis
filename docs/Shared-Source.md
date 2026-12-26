@@ -16,6 +16,10 @@ The [framework license](../framework/LICENSE) is an authoring input and travels 
 
 Use the ordinary Projects row to review and apply an update to the Praxis development checkout. The project receipt identifies the skills used for development. The verification command checks that receipt, the installed files and the development declaration. Rollback restores the previous receipt with its files. The archive used to build the installer remains a separate input.
 
+## Test scope in 1.7.3
+
+Framework 1.7.3 separates version verification from test selection. Verify the version in the affected build and package outputs, and choose tests for substantive changes and affected consumers. Earlier test results can cover unchanged work when a source comparison establishes that they still apply. The rule is part of the [shared review policy](../framework/guidance/policy.md#verifying-a-proposal). To try this release in Manager, use **Manage frameworks → Add existing release** and select the [1.7.3 manifest](../kits/1.7.3/manifest.json).
+
 ## Skill audit in 1.7.1
 
 The [independent audit](Skill-Audit-1.7.1.md) compares all nine workflows and the original project bundles, their supporting documents and practical scenarios. Framework 1.7.2 preserves those skills and updates three standards documents. Manager 1.8.9 bundles 1.7.2, and the separately approved development pin is also 1.7.2. See the [framework release record](../.agents/implementation-plans/active/006-praxis-v1.6.0.md#framework-172-local-release).

@@ -128,12 +128,13 @@ public sealed partial class InstallerTests
         var history = Run(root,"dotnet",builder,"history","code-review");
         Assert.Contains("2 files",history);
         Assert.Contains(manager.Kit.Version,history);
-        Run(root,"dotnet",builder,"verify",manager.Kit.Version);
-        Assert.ThrowsAny<Xunit.Sdk.XunitException>(() => Run(root,"dotnet",builder,"verify",NextRelease));
         Run(root,"dotnet",builder,"kit",one);
         Run(root,"dotnet",builder,"kit",two);
+        var authoringVersion = Bundle.Open(Path.Combine(two,"manifest.json")).Version;
+        Run(root,"dotnet",builder,"verify",authoringVersion);
+        Assert.ThrowsAny<Xunit.Sdk.XunitException>(() => Run(root,"dotnet",builder,"verify","0.0.1"));
         Assert.Equal(Snapshot(one),Snapshot(two));
-        Assert.Equal(Snapshot(Path.Combine(root,"kits",manager.Kit.Version)),Snapshot(two));
+        Assert.Equal(Snapshot(Path.Combine(root,"kits",authoringVersion)),Snapshot(two));
         Write(one,"guidance/policy.md","Different");
         var changed = Snapshot(one);
         Assert.ThrowsAny<Xunit.Sdk.XunitException>(() => Run(root,"dotnet",builder,"kit",one));
