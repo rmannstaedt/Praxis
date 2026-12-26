@@ -26,10 +26,6 @@ public sealed class FrameworkDraft
         Require(metadata.SchemaVersion == 1,"Unknown framework draft format.");
         originId = Hash(metadata.BaseManifest);
         origin = Decode<Manifest>(metadata.BaseManifest);
-        Require(origin.Files.All(entry => entry != null) && origin.Retired.All(path => path != null) &&
-            origin.Modules.Values.All(module => module != null &&
-                module.Requires.All(name => name != null) && module.Skills.All(name => name != null)),
-            "The draft's source manifest contains an empty entry.");
         Bundle.ValidateManifest(origin);
         originalSkills = FrameworkInventory.SkillModules(origin.Modules);
         Require(metadata.SkillModules == null || metadata.SkillModules.All(choice =>
@@ -51,7 +47,9 @@ public sealed class FrameworkDraft
 
     // Keep a resumed draft intact, including edits made outside Manager.
     /// <summary>Copies the verified inputs once. An existing draft of the same source can be resumed.</summary>
-    public static FrameworkDraft Create(Bundle source,string parent)
+    public static FrameworkDraft Create(Bundle source,string parent) => Create(source,parent,null,null);
+
+    internal static FrameworkDraft Create(Bundle source,string parent,string? sourcePath,byte[]? local)
     {
         source = source.Recheck();
         parent = LibraryParent(parent);
@@ -64,15 +62,32 @@ public sealed class FrameworkDraft
             {
                 [FrameworkInventory.DraftMarker] = Encode(metadata)
             };
+            if (sourcePath != null) copy[sourcePath] = local!;
             Stage(parent,name,copy,stage =>
             {
                 foreach (var (path,bytes) in copy)
                     Require(Digest(Read(stage,path)) == Hash(bytes),$"The draft copy differs at {path}.");
             });
         }
+        else Require(sourcePath == null,"A draft already exists there. Choose another folder to keep both drafts.");
         var draft = Open(folder);
         Require(draft.originId == source.Id,"That draft belongs to another source release. Open it separately or choose another folder.");
         return draft;
+    }
+
+    private static string? DraftSource(Bundle source,Preview preview,string path) =>
+        preview.Target == source.Version && preview.Changes.Any(change => change.Path == path && change.Kind == Change.Conflict) &&
+        preview.Images.Any(image => image.Path == path && image.Before != null && image.After != null)
+            ? source.Data.Files.SingleOrDefault(entry => entry.Path == path)?.Source : null;
+
+    /// <summary>Indicates whether the conflicting file maps directly to framework source.</summary>
+    public static bool CanDraftConflict(Bundle source,Preview preview,string path) => DraftSource(source,preview,path) != null;
+
+    /// <summary>Copies reviewed local content into a new draft based on the verified framework.</summary>
+    public static FrameworkDraft FromConflict(Bundle source,Preview preview,string path,string parent)
+    {
+        var sourcePath = DraftSource(source,preview,path) ?? throw new InvalidDataException("This file does not map to editable framework source.");
+        return Create(source,parent,sourcePath,preview.InspectConflict(path).Local);
     }
 
     // Reopening uses the draft marker. Validate the current content separately at review.
@@ -256,7 +271,7 @@ public sealed class FrameworkDraft
             ["catalog.json"] = FrameworkInventory.EncodeDocument(catalogue)
         };
         foreach (var path in paths.Where(path => path is not (FrameworkInventory.DraftMarker or "catalog.json")))
-            payload.Add(path,NormalizeDraftFile(Read(Folder,path) ?? throw new IOException($"The draft file disappeared: {path}.")));
+            payload.Add(path,NormalizeDraftFile(Read(Folder,path) ?? throw new IOException($"The draft file disappeared: {path}."),path));
 
         var guidance = FrameworkInventory.Guidance(modules);
         var entries = payload.OrderBy(item => item.Key,StringComparer.Ordinal).Select(item =>
@@ -267,10 +282,7 @@ public sealed class FrameworkDraft
         }).ToArray();
         var manifest = new Manifest(FrameworkInventory.Version,version,Bundle.Supported,modules,entries,[]);
         var bundle = Bundle.Assemble(manifest,payload);
-        // A project may choose any one skill. Check each selection in both
-        // client layouts, with the same shared standards every project gets.
-        _ = AdapterLayout.ForSkills(bundle,[],[..CodingTools.Supported]);
-        foreach (var skill in skills) _ = AdapterLayout.ForSkills(bundle,[skill.Name],[..CodingTools.Supported]);
+        bundle.CheckProjectLayouts();
         var before = origin.Files.ToDictionary(entry => entry.Source,StringComparer.Ordinal);
         var after = entries.ToDictionary(entry => entry.Source,StringComparer.Ordinal);
         var differences = before.Keys.Union(after.Keys,StringComparer.Ordinal).Where(path => path != "catalog.json")
@@ -280,7 +292,14 @@ public sealed class FrameworkDraft
         return new(this,bundle,[..skills],differences);
     }
 
-    private static byte[] NormalizeDraftFile(byte[] bytes) => Utf8.GetBytes(Utf8.GetString(bytes).TrimStart('\uFEFF').ReplaceLineEndings("\n"));
+    private static byte[] NormalizeDraftFile(byte[] bytes,string path)
+    {
+        try { return Utf8.GetBytes(Utf8.GetString(bytes).TrimStart('\uFEFF').ReplaceLineEndings("\n")); }
+        catch (System.Text.DecoderFallbackException error)
+        {
+            throw new InvalidDataException($"Invalid UTF-8 in {path}.",error);
+        }
+    }
 
     private static string LibraryParent(string parent)
     {
@@ -336,7 +355,7 @@ public sealed class FrameworkDraft
         /// <summary>Saves the reviewed bytes beside the draft. A matching existing release can be reopened after a retry.</summary>
         public Bundle Save()
         {
-            Require(draft.Review(Version).Identity == Identity,"The draft changed since the preview. Reopen it to see the latest changes before saving.");
+            Require(draft.Review(Version).Identity == Identity,"The draft changed since the preview. Reload files and review the current changes before saving.");
             var parent = LibraryParent(Path.GetDirectoryName(draft.Folder)!);
             var files = new Dictionary<string,byte[]>(bundle.Sources,StringComparer.Ordinal) { ["manifest.json"] = bundle.ManifestBytes };
             var destination = Resolve(parent,Version);

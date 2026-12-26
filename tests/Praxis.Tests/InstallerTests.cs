@@ -769,6 +769,54 @@ public sealed partial class InstallerTests : IDisposable
         Assert.Null(Read(folder,file));
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ReviewedLocalReplacementPreservesBothTheEditAndThePinnedHistory(bool interrupt)
+    {
+        var folder = Project();
+        manager.Apply(manager.Plan(folder),TestContext.Current.CancellationToken);
+        var original = Read(folder,Runner)!;
+        var edited = Utf8.GetString(original) + "\nProject author edit.\n";
+        Write(folder,Runner,edited);
+        var next = new Manager(Bundle.Open(NextKit()));
+        var preview = next.Plan(folder);
+        Assert.True(preview.Blocked);
+        Assert.True(preview.InspectConflict(Runner).CanReplace);
+
+        var backup = Path.Combine(lab,"skill.local.md");
+        preview.SaveConflictCopy(Runner,backup);
+        Assert.Throws<IOException>(() => preview.SaveConflictCopy(Runner,backup));
+        var resolution = preview.WithConflictBackup(Runner,backup);
+        Assert.True(resolution.CanApply);
+        Write(folder,Runner,edited + "A further edit.");
+        Assert.Throws<InvalidDataException>(() => next.Apply(resolution,TestContext.Current.CancellationToken));
+        Assert.Equal(edited + "A further edit.",File.ReadAllText(Path.Combine(folder,Runner)));
+        Write(folder,Runner,edited);
+
+        if (interrupt)
+        {
+            Assert.Throws<InterruptedWrite>(() => next.Execute(resolution,(phase,index) =>
+            {
+                if (phase == "published" && resolution.Changes[index].Path == Runner) throw new InterruptedWrite();
+            },TestContext.Current.CancellationToken));
+            manager.Apply(manager.Undo(folder,true),TestContext.Current.CancellationToken);
+            Assert.Equal(edited,File.ReadAllText(Path.Combine(folder,Runner)));
+        }
+        else
+        {
+            var library = Directory.CreateDirectory(Path.Combine(lab,"Library")).FullName;
+            var draft = FrameworkDraft.FromConflict(next.Kit,preview,Runner,library);
+            Assert.Equal(edited,File.ReadAllText(Path.Combine(draft.Folder,"skills","plan-runner","SKILL.md")));
+            Assert.Throws<InvalidDataException>(() => FrameworkDraft.FromConflict(next.Kit,preview,Runner,library));
+            next.Apply(resolution,TestContext.Current.CancellationToken);
+            var restarted = new Manager(Bundle.BuiltIn);
+            restarted.Apply(restarted.Undo(folder),TestContext.Current.CancellationToken);
+            Assert.Equal(original,Read(folder,Runner));
+        }
+        Assert.Equal(edited,File.ReadAllText(backup));
+    }
+
     [Fact]
     public void SameVersionModuleChangeAndRetirementUseThePreviousSelection()
     {

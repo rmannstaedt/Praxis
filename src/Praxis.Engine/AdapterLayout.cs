@@ -97,10 +97,22 @@ internal sealed record AdapterLayout(Package Package, IReadOnlyDictionary<string
         return new(original,original.Files.Keys.ToDictionary(p => p,p => kit.Files[p],StringComparer.Ordinal));
     }
 
+    // Authoring and registration can see the full library, including destinations outside an individual skill selection.
+    internal static void CheckLinkTargets(Bundle kit)
+    {
+        var package = Package.Select(kit,[],kit.Skills);
+        var documents = package.Files.Keys.Where(path => path.EndsWith(".md",StringComparison.OrdinalIgnoreCase))
+            .ToDictionary(path => path,path => MarkdownAnchors.WithoutCodeBlocks(Utf8.GetString(kit.Files[path])),StringComparer.Ordinal);
+        var anchors = documents.ToDictionary(pair => pair.Key,pair => MarkdownAnchors.Read(pair.Value),StringComparer.Ordinal);
+        foreach (var (path,text) in documents)
+            _ = ProjectLinks(MarkdownAnchors.WithoutCodeSpans(text),path,path,package,kit,projectToClaude:false,anchors:anchors);
+    }
+
     // Resolve kit links as portable, case-sensitive package paths. No checkout lookup.
     // Keep references to another workflow even when that workflow is supplied
     // by the project or omitted. Shared standards and skill companions must resolve.
-    private static string ProjectLinks(string text,string path,string dest,Package original,Bundle kit,bool projectToClaude = true)
+    private static string ProjectLinks(string text,string path,string dest,Package original,Bundle kit,bool projectToClaude = true,
+        IReadOnlyDictionary<string,HashSet<string>>? anchors = null)
     {
         string unsupported = projectToClaude ? "The skill needs a reviewed Claude Code link mapping."
             : $"The selected kit lacks a local link target from {path}.";
@@ -110,7 +122,12 @@ internal sealed record AdapterLayout(Package Package, IReadOnlyDictionary<string
         return Regex.Replace(text,@"\]\(([^)]*)\)",match =>
         {
             var link = match.Groups[1].Value;
-            if (link.StartsWith('#') || link.StartsWith("https://",StringComparison.OrdinalIgnoreCase)) return match.Value;
+            if (link.StartsWith("https://",StringComparison.OrdinalIgnoreCase)) return match.Value;
+            if (link.StartsWith('#'))
+            {
+                CheckAnchor(anchors,path,path,link);
+                return match.Value;
+            }
             int hash = link.IndexOf('#');
             string anchor = hash < 0 ? "" : link[hash..];
             var source = path.Split('/')[..^1].ToList();
@@ -130,7 +147,9 @@ internal sealed record AdapterLayout(Package Package, IReadOnlyDictionary<string
                 key.StartsWith(CodexPrefix,StringComparison.Ordinal) &&
                 key.EndsWith("/SKILL.md",StringComparison.Ordinal) && key.Split('/').Length == 4 &&
                 kit.Files.ContainsKey(key);
-            Require(original.Files.ContainsKey(key) || optionalWorkflow,unsupported);
+            Require(original.Files.ContainsKey(key) || optionalWorkflow,
+                projectToClaude ? unsupported : $"{unsupported} Link: {link}");
+            CheckAnchor(anchors,path,key,anchor);
             if (!projectToClaude) return match.Value;
             var mapped = Destination(key,"claude-code");
             if (path == dest)
@@ -145,6 +164,13 @@ internal sealed record AdapterLayout(Package Package, IReadOnlyDictionary<string
             return "](" + string.Concat(Enumerable.Repeat("../",folder.Length-common)) +
                 string.Join('/',target[common..]) + anchor + ")";
         },RegexOptions.NonBacktracking);
+    }
+
+    private static void CheckAnchor(IReadOnlyDictionary<string,HashSet<string>>? anchors,string source,string target,string fragment)
+    {
+        if (fragment.Length > 1 && anchors?.TryGetValue(target,out var headings) == true)
+            Require(headings.Contains(Uri.UnescapeDataString(fragment[1..])),
+                $"Broken local link in {source}. No heading or anchor {fragment} in {target}.");
     }
 
     private static AdapterLayout Claude(Bundle kit,Package original)

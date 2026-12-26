@@ -4,11 +4,21 @@ using System.Text.Json.Serialization;
 
 namespace Praxis.Desktop;
 
+// Remembers the contents explicitly accepted for a particular included release.
+internal sealed record IncludedFrameworkAcceptance(string Release,string Content);
+
+// Keeps the personal name associated with the version it was given to.
+internal sealed record IncludedFrameworkAlias(string Version,string Alias);
+
 // Persists workspace and tool preferences for restoration on restart.
 internal sealed record WorkspaceSettings(int SchemaVersion,string[] Folders,string[] Projects,string[] Excluded)
 {
     public KitRegistration[] Kits { get; init; } = [];
     public string[] FrameworkDrafts { get; init; } = [];
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IncludedFrameworkAcceptance? AcceptedIncluded { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IncludedFrameworkAlias? IncludedAlias { get; init; }
     public CodingToolPreferences CodingTools { get; init; } = CodingToolPreferences.Initial;
     // Keep previously saved reminder text when rewriting an older preferences file.
     [JsonPropertyName("models"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -19,6 +29,12 @@ internal sealed record WorkspaceSettings(int SchemaVersion,string[] Folders,stri
     {
         if (SchemaVersion != 1) throw new InvalidDataException("This version of Manager cannot read the saved preferences.");
         if (CodingTools == null) throw new InvalidDataException("Missing coding tool preferences.");
+        if (AcceptedIncluded is { } accepted &&
+            (!Praxis.Engine.Storage.IsHash(accepted.Release) || !Praxis.Engine.Storage.IsHash(accepted.Content)))
+            throw new InvalidDataException("Invalid accepted framework identity.");
+        if (IncludedAlias is { } named &&
+            (!Praxis.Engine.Bundle.ValidVersion(named.Version) || string.IsNullOrWhiteSpace(named.Alias)))
+            throw new InvalidDataException("Invalid included framework alias.");
         CodingTools.Validate();
         foreach (var list in new[] { Folders, Projects, Excluded, FrameworkDrafts })
         {

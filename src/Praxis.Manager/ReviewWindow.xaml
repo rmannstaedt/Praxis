@@ -21,12 +21,35 @@
                                     </DockPanel>
                                     <TextBlock Text="{Binding Folder}" Foreground="{StaticResource Muted}" FontSize="12" TextWrapping="Wrap"/>
                                     <TextBlock Text="{Binding Detail}" Margin="0,6,0,0" TextWrapping="Wrap"/>
+                                    <StackPanel Margin="0,10,0,0" Visibility="{Binding HasPendingChoices,Converter={StaticResource Visible}}">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition/><ColumnDefinition Width="20"/><ColumnDefinition/>
+                                            </Grid.ColumnDefinitions>
+                                            <StackPanel>
+                                                <TextBlock Text="Pending choices" FontWeight="SemiBold"/>
+                                                <TextBlock Text="{Binding Pending.Saved}" Margin="0,4,0,0" TextWrapping="Wrap"/>
+                                            </StackPanel>
+                                            <StackPanel Grid.Column="2">
+                                                <TextBlock Text="Current choices" FontWeight="SemiBold"/>
+                                                <TextBlock Text="{Binding Pending.Current}" Margin="0,4,0,0" TextWrapping="Wrap"/>
+                                            </StackPanel>
+                                        </Grid>
+                                        <WrapPanel Margin="0,10,0,0">
+                                            <Button Content="Preview pending choices" Tag="Restore" Click="PendingChoiceClick" Margin="0,0,8,4"/>
+                                            <Button Content="Keep current choices" Click="PendingChoiceClick" Margin="0,0,0,4"/>
+                                        </WrapPanel>
+                                    </StackPanel>
                                     <Expander Header="{Binding Header}" Margin="0,9,0,0" Foreground="{StaticResource Teal}"
                                         Visibility="{Binding HasFiles,Converter={StaticResource Visible}}" IsExpanded="{Binding Expanded,Mode=OneTime}">
                                         <ItemsControl ItemsSource="{Binding Files}" Margin="12,5,0,0">
                                             <ItemsControl.ItemTemplate>
                                                 <DataTemplate>
                                                     <DockPanel Margin="0,3" ToolTip="{Binding Fingerprints}">
+                                                        <Button DockPanel.Dock="Right" Content="_Compare and resolve…"
+                                                                Visibility="{Binding IsConflict,Converter={StaticResource Visible}}"
+                                                                Tag="{Binding DataContext,RelativeSource={RelativeSource AncestorType=Expander}}"
+                                                                Click="ResolveConflictClick" Margin="8,0,0,0"/>
                                                         <TextBlock Text="{Binding Label}" Foreground="{Binding Colour}" Width="93" FontWeight="SemiBold"/>
                                                         <TextBlock Text="{Binding Name}" Foreground="{StaticResource Ink}" TextWrapping="Wrap" FontSize="13"/>
                                                     </DockPanel>
@@ -43,7 +66,7 @@
         </Border>
         <TextBlock Grid.Row="3" Margin="0,12,0,0" TextWrapping="Wrap" FontSize="13" Foreground="{StaticResource Muted}" x:Name="Footer"/>
         <StackPanel Grid.Row="4" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
-            <Button Content="Cancel" IsCancel="True" Padding="22,8" ToolTip="Close this preview and keep the project files as they are."/>
+            <Button x:Name="Dismiss" Content="Cancel" IsCancel="True" Padding="22,8" ToolTip="Close this preview and keep the project files as they are."/>
             <Button x:Name="Confirm" Style="{StaticResource Primary}" Margin="12,0,0,0" Click="ConfirmClick"
                 ToolTip="Apply the reviewed file changes to the ready projects."/>
         </StackPanel>

@@ -2,19 +2,21 @@
 
 ## Install and start
 
-Praxis Manager 1.8.2 installs engineering skills and guidance for Codex and Claude Code. The included framework is 1.7.2.
+Praxis Manager 1.8.9 installs engineering skills and guidance for Codex and Claude Code. The included framework is 1.7.2.
 
 ### Install Praxis Manager
 
-- On Windows x64, install the x64 .NET 10 Desktop Runtime if it is missing. Run **PraxisManager-1.8.2-x64.exe** and review the license terms in setup.
+- On Windows x64, install the x64 .NET 10 Desktop Runtime if it is missing. Run **PraxisManager-1.8.9-x64.exe** and review the license terms in setup.
 - Setup always adds **Praxis Manager** to the Start menu for your Windows account. Choose **Create a desktop shortcut** on the Additional Tasks page if you also want a desktop shortcut.
 - On the completed page, choose **Launch Praxis Manager**, **Open the user manual (PDF)**, or both. Select **Finish** to run what you selected.
 
 ### Find your way around
 
 - Open **Praxis Manager** from Start or from the desktop shortcut you selected. The header shows the Manager version and the selected framework release.
-- **Choose bundle** changes the framework release you are working with. The included release is ready to use on the first launch.
-- Use **Settings** in the top-right corner for **About**, **User manual**, and **Administrator’s guide**. **About → View license** opens the full licenses and notices without a network connection.
+- **Manage frameworks** lists available versions and aliases. Select a version and choose **Use as current** to work with it. **Open folder** shows the framework files Manager reads. Use **Create draft** to make an editable copy.
+- To give a framework a personal name, edit its **Alias** field in the list. Press Enter or leave the field to save. Press Escape to cancel, or clear the field to remove the name.
+- If the included framework changes, Manager checks the files and links and asks whether to use the changes. Review and apply the resulting updates to each project as usual.
+- Use **Settings** in the top-right corner to find the guides and **About**. **About → View license** opens the full licenses and notices without a network connection.
 
 ## Add projects and apply skills
 
@@ -34,7 +36,9 @@ The Praxis development checkout also appears in Projects. Review an update there
 
 ### Review before applying
 
-Select **Review changes**. Check the preview and resolve any conflicts before choosing **Apply**. Reopen each selected coding tool so it discovers the guidance. Projects can use the installed skills with Manager closed.
+Select **Apply framework**. Check the preview and resolve any conflicts before choosing **Apply**. Reopen each selected coding tool so it discovers the guidance. Projects can use the installed skills with Manager closed.
+
+A project marked **On hold** has earlier choices to review. Open **Apply framework** to compare them with the current choices. Preview the pending choices or keep the current choices to return to editing the project.
 
 ### Update or undo a change
 
@@ -42,14 +46,16 @@ Use **Updates only** to select visible projects that can use a newer release. Ch
 
 ## Edit and save a framework version
 
-1. Select the source release under **Choose bundle**, then select **Create draft from …**. Manager creates a draft beside a local release. For the included release or a protected source, choose a writable library.
+1. Select the source release under **Manage frameworks**, then choose **Create draft**. Manager creates a draft beside a local release. For the included release or a protected source, choose a writable library.
 2. Select **Open folder** to edit the Markdown in your usual editor. To add a skill, create its own folder under `skills` with a `SKILL.md` file. Use an existing skill as a template for the name, description, and guidance references. To retire a skill, remove its folder and update any links to it.
 3. Manager loads the draft when you open it. Use **Reload files** if you edit files while the window is open.
-4. Enter a newer framework version and check the automatically displayed file changes. **Save as new version** creates a verified release beside the draft and adds it to **Choose bundle**.
+4. Enter a newer framework version and an optional alias. **Add framework** checks the draft, saves a release beside it and adds the version to the list.
 
-Use **Choose bundle → Resume draft** to see saved drafts by full path, or **Browse** for a folder. **Remove from list** forgets a saved path and leaves any files in place. **Delete draft** permanently deletes the chosen draft after confirmation.
+Use **Manage frameworks → Add from draft** to select a saved draft. Click **Install** to review it. Manager checks the draft’s structure and local links before adding it. Use **Browse** to find a draft elsewhere. **Open folder** shows the selected draft in Explorer. **Remove from list** forgets a saved path and leaves the files in place. **Delete draft** permanently deletes the chosen draft after confirmation.
 
-Select the new release and use **Review changes** when you are ready to apply it to a project. Check skill retirements and any conflicts in the preview.
+Use **Add existing release** for a local release you already have. Select its manifest file and enter an alias if you want one. Removing a release from the list keeps its files and installed project copies.
+
+Select the new release and use **Apply framework** when you are ready to apply it to a project. Check skill retirements and any conflicts in the preview.
 
 ## Recover or remove
 

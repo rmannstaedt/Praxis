@@ -44,13 +44,15 @@
             <Label Content="New _version" Target="{Binding ElementName=VersionInput}" VerticalAlignment="Center" Padding="0,0,8,0"/>
             <TextBox x:Name="VersionInput" Width="115" MaxLength="24" VerticalContentAlignment="Center" TextChanged="VersionChanged"
                      AutomationProperties.Name="New framework version"/>
+            <Label Content="_Alias (optional)" Target="{Binding ElementName=AliasInput}" VerticalAlignment="Center" Padding="16,0,8,0"/>
+            <TextBox x:Name="AliasInput" Width="190" VerticalContentAlignment="Center" AutomationProperties.Name="Framework alias (optional)"/>
         </StackPanel>
         <ListBox Grid.Row="3" x:Name="Changes" AutomationProperties.Name="Proposed framework changes"/>
         <DockPanel Grid.Row="4" Margin="0,14,0,0" LastChildFill="True">
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Bottom">
                 <Button Content="_Close" IsCancel="True" Margin="0,0,8,0" ToolTip="Close and keep the draft available for later."/>
-                <Button x:Name="Save" Content="_Save as new version" Style="{StaticResource Primary}" Click="SaveClick" IsEnabled="False"
-                        ToolTip="Save the framework shown in the change list and add it to Choose bundle."/>
+                <Button x:Name="Save" Content="_Add framework" Style="{StaticResource Primary}" Click="SaveClick" IsEnabled="False"
+                        ToolTip="Save a verified release and add it to Manage frameworks."/>
             </StackPanel>
             <TextBlock x:Name="Status" Foreground="{StaticResource Ink}" TextWrapping="Wrap" Margin="0,0,12,0"
                        AutomationProperties.LiveSetting="Polite" VerticalAlignment="Center"/>

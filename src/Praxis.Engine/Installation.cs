@@ -27,6 +27,9 @@ internal sealed record Package(int SchemaVersion, string FrameworkVersion, strin
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string[]? SelectedSkills { get; init; }
 
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? IncludedBase { get; init; }
+
     internal static string? SkillName(Entry entry) => entry.Source.StartsWith("skills/",StringComparison.Ordinal)
         ? entry.Source.Split('/')[1] : null;
 
@@ -51,8 +54,9 @@ internal sealed record Package(int SchemaVersion, string FrameworkVersion, strin
         return new(kit.Data.SchemaVersion,kit.Version,kit.Id,Bundle.Supported,requested,modules,files,
             [AdapterLayout.Describe("codex",files.Keys)])
         {
-            Inventory = kit.Data.SchemaVersion == FrameworkInventory.Version ? kit.Data : null,
-            SelectedSkills = skills
+            Inventory = kit.Data.SchemaVersion == FrameworkInventory.Version || kit.IncludedBase != null ? kit.Data : null,
+            SelectedSkills = skills,
+            IncludedBase = kit.IncludedBase
         };
     }
 
@@ -106,7 +110,8 @@ internal sealed record Package(int SchemaVersion, string FrameworkVersion, strin
 
     internal void ValidateActivation()
     {
-        Require((SchemaVersion == 1 && Inventory == null || SchemaVersion == FrameworkInventory.Version && Inventory != null) &&
+        var includesInventory = SchemaVersion == FrameworkInventory.Version || IncludedBase != null;
+        Require((Inventory != null) == includesInventory && SchemaVersion is 1 or FrameworkInventory.Version &&
             ToolIds().SequenceEqual(CodingTools.Normalize(ToolIds())),
             "Expected supported coding tool integrations in canonical order.");
         ValidateOwnership();
@@ -142,12 +147,8 @@ internal sealed record Pin(int SchemaVersion, Guid ProjectId, Guid AdoptionId, P
             "Unsupported version or module lock.");
         pin.Package.ValidateActivation();
         var inventory = pin.Package.Inventory;
-        if (inventory != null)
-        {
-            Require(inventory.SchemaVersion == pin.Package.SchemaVersion && inventory.FrameworkVersion == pin.FrameworkVersion &&
-                Hash(FrameworkInventory.EncodeDocument(inventory)) == pin.ManifestId,"The receipt inventory differs from its manifest identity.");
-            Bundle.ValidateManifest(inventory);
-        }
+        var embedded = Bundle.Embedded(pin.FrameworkVersion);
+        pin.ValidateInventory(embedded);
         Require(!pin.Requested.Contains("core") && pin.Requested.SequenceEqual(pin.Requested.Distinct().Order(StringComparer.Ordinal)) &&
             pin.ResolveModules(pin.Requested).SequenceEqual(pin.Modules),"Invalid requested or resolved modules in the project lock.");
         var tools = pin.ToolIds;
@@ -174,9 +175,20 @@ internal sealed record Pin(int SchemaVersion, Guid ProjectId, Guid AdoptionId, P
             foreach (var entry in entries.Where(item => tools.Contains(CodingTools.Codex) ||
                 !item.Path!.StartsWith(AdapterLayout.CodexPrefix,StringComparison.Ordinal)))
                 Require(pin.Files[entry.Path!] == entry.Sha256,$"The project lock differs from the framework at {entry.Path}.");
-        if (Bundle.Embedded(pin.FrameworkVersion) is { } embedded)
+        if (embedded != null && pin.Package.IncludedBase == null)
             Require(Encode(pin.Package).SequenceEqual(Encode(AdapterLayout.ForInstalled(embedded,pin.Package,tools).Package)),
                 "The installed lock differs from the bundled version.");
         return pin;
+    }
+
+    private void ValidateInventory(Bundle? embedded)
+    {
+        if (Package.IncludedBase is { } original)
+            Require(IsHash(original) && original != ManifestId && (embedded == null || original == embedded.Id),
+                "Invalid locally revised framework identity.");
+        if (Package.Inventory is not { } inventory) return;
+        Require(inventory.SchemaVersion == Package.SchemaVersion && inventory.FrameworkVersion == FrameworkVersion &&
+            Hash(FrameworkInventory.EncodeDocument(inventory)) == ManifestId,"The receipt inventory differs from its manifest identity.");
+        Bundle.ValidateManifest(inventory);
     }
 }

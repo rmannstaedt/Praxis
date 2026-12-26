@@ -846,6 +846,7 @@ public sealed partial class InstallerTests
         Assert.Equal(edit == "edit" ? "Conflict" : "Standards update",row.Status);
         Assert.Equal(manager.Kit.Version,row.Installed);
         Assert.Null(row.Info.UndoVersion);
+        Assert.True(row.Info.CanPreviewRollback);
         Assert.Contains(Runner,row.Info.UndoIssue);
         Assert.True(manager.Undo(path).Blocked);
         File.WriteAllBytes(file,original);

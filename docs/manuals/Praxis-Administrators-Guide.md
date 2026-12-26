@@ -2,12 +2,12 @@
 
 ## Deploy the Windows application
 
-This guide covers Praxis Manager 1.8.2 with the included framework 1.7.2. The Windows application installs per user and requires the x64 .NET 10 Desktop Runtime.
+This guide covers Praxis Manager 1.8.9 with the included framework 1.7.2. The Windows application installs per user and requires the x64 .NET 10 Desktop Runtime.
 
 ### Distribute and install
 
 - Keep the installer, SHA256SUMS.txt, the Praxis and YamlDotNet notices, and the two PDF guides together. Compare the installer’s SHA-256 with a checksum obtained from the release owner. The local installer is unsigned.
-- Run **PraxisManager-1.8.2-x64.exe** under the Windows account that will use it. The standard installation is under %LOCALAPPDATA%\Programs\Praxis Manager.
+- Run **PraxisManager-1.8.9-x64.exe** under the Windows account that will use it. The standard installation is under %LOCALAPPDATA%\Programs\Praxis Manager.
 - Setup adds a per-user Start menu shortcut. The desktop shortcut is optional. The completion page offers to launch Manager and open the installed user manual.
 
 ### Upgrade, repair, and remove
@@ -24,21 +24,23 @@ Manager versions and framework versions can advance separately. The installed ap
 
 Praxis Manager is available under Community and Professional terms. Review **Settings → About → View license** before rolling it out. The bundled framework kit carries its own MIT notice.
 
-Use **Choose bundle** to switch between the included release and saved local releases. Keep each saved release folder at a stable local path. Manager confirms that its files match the saved release when you select it.
+Use **Manage frameworks** to switch between the included release and local releases. Select a version and choose **Use as current**. **Open folder** shows the framework files Manager reads. The included release is in `frameworks/1.7.2` under the Manager installation folder. Keep each local release folder at a stable path.
+
+Manager asks before using edits to the included framework. Setup preserves edited framework files during repair and removal.
 
 ### Preview a rollout
 
 1. Add a disposable project or checkout with the same client layout and project rules as the intended rollout.
-2. Select the coding tools in Manager's project row. Choose the Praxis skills for the project. Manager includes all framework standards. Use **Review changes** to check conflicts and displaced files before confirming.
+2. Select the coding tools in Manager's project row. Choose the Praxis skills for the project. Manager includes all framework standards. Use **Apply framework** to check conflicts and displaced files before confirming.
 3. Reopen each selected tool to confirm discovery. Rehearse rollback and project uninstall before repeating the same process on the intended projects.
 
 When both tools are selected, the project has two sets of client entry points and one copy of the shared guidance. For an installed project, apply skill changes separately from tool changes. Keep the matching release and the adoption history available.
 
 ## Maintain a local framework library
 
-Use **Create draft from …** in **Choose bundle** to edit a copy of a release. **Save as new version** writes the verified release beside the draft and records its path and manifest identity.
+Use **Create draft** in **Manage frameworks** to edit a copy of a release. Enter a newer version and an optional alias, then choose **Add framework**. Manager checks the draft and saves the release beside it.
 
-Keep earlier versions available if you need to use them again. **Forget local release** removes the saved entry from the menu and leaves the release folder in place.
+**Add existing release** checks the selected manifest, the framework structure and local Markdown links, including heading targets. **Remove from list** leaves the release folder in place. Aliases are workspace preferences.
 
 Preview updates before retiring skills in managed projects. Manager retires unchanged files owned by the earlier release, preserves project-owned companion guidance, and flags local edits for review.
 
@@ -48,7 +50,7 @@ Preview updates before retiring skills in managed projects. Manager retires unch
 
 Local rollback data is under .praxis-history/v2/<directory-id> outside the containing projects on the same volume. It can contain archived project material. Keep it private and include it in a trusted backup. A clone alone does not carry this history.
 
-If Manager reports missing history, select **Check history backup** and point it at the matching saved folder with previous.json. Manager checks that history against the current checkout and lock. Restore a backup only after verifying its origin and match, then rescan.
+Full uninstall requires the complete history for this checkout. A matching recent rollback point can still be available.
 
 ### Reconcile interrupted or conflicting changes
 

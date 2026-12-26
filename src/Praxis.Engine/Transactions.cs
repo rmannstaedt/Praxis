@@ -120,7 +120,10 @@ public sealed partial class Manager
 
     private static void ValidateTransition(Journal journal, Pin? before, Pin? after)
     {
-        Require(journal.SchemaVersion is 2 or 3 && (before != null || after != null),"Unknown history format.");
+        Require(journal.SchemaVersion is 2 or 3 or 4 && (before != null || after != null),"Unknown history format.");
+        Require(journal.Images[^1].PinnedBefore == null &&
+            (journal.SchemaVersion == 4) == journal.Images.Any(image => image.PinnedBefore != null),
+            "The history format does not match the recorded local changes.");
         if (journal.SchemaVersion == 2)
             Require(journal.Images.All(image => image.BeforeAccess == null && image.RestoreAccess == null),
                 "Project file permissions require history format 3.");
@@ -184,7 +187,11 @@ public sealed partial class Manager
             cancellation.ThrowIfCancellationRequested();
             Require(unique.Add(image.Path) && allowed.Remove(image.Path), $"Unexpected rollback entry {image.Path}.");
             if (image.Path == LegacySkills.GuidancePath) continue;
-            VerifySide(before,image.Before,image.Path);
+            if (image.PinnedBefore != null)
+                Require(journal.Kind is JournalKind.Upgrade or JournalKind.Modules && image.Before != null && image.After != null &&
+                    before?.Files.ContainsKey(image.Path) == true && after?.Files.ContainsKey(image.Path) == true,
+                    $"Invalid archived local change for {image.Path}.");
+            VerifySide(before,image.PinnedBefore ?? image.Before,image.Path);
             VerifySide(after,image.After,image.Path);
         }
         Require(allowed.Count == 0, "Incomplete project history.");
@@ -228,7 +235,7 @@ public sealed partial class Manager
     {
         var next = Pin.Read(preview.Images[^1].After)!;
         return Plan(preview.Project,next.Package.SelectedSkills == null ? preview.Requested : null,
-            next,requestedTools:preview.TargetTools,requestedSkills:next.Package.SelectedSkills);
+            next,requestedTools:preview.TargetTools,requestedSkills:next.Package.SelectedSkills).RecheckBackups(preview);
     }
 
     static void Check(byte[]? actual, byte[]? expected, string path) =>
@@ -330,7 +337,8 @@ public sealed partial class Manager
         var before = Pin.Read(change.Before);
         var after = Pin.Read(change.After);
         var kind = uninstalling ? JournalKind.Uninstall : rollingBack ? JournalKind.Rollback : ForwardKind(before,after!);
-        var journal = new Journal(3,root,current.Checkout.Id,current.Checkout.Revision,Guid.NewGuid().ToString("N"),kind,previousId,
+        var format = images.Any(image => image.PinnedBefore != null) ? 4 : 3;
+        var journal = new Journal(format,root,current.Checkout.Id,current.Checkout.Revision,Guid.NewGuid().ToString("N"),kind,previousId,
             images,current.LegacyPaths);
         ValidateTransition(journal,before,after);
         LegacySkills.Validate(journal,before == null,after == null);

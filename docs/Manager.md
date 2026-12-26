@@ -1,8 +1,8 @@
-# Praxis Manager 1.8.2
+# Praxis Manager 1.8.9
 
 The [installation contract](contracts/Installation.md) applies to this version. The earlier packaged RC1 and published documentation describe the original installer. Build to a separate disposable directory for development trials. The installed workflows used to develop Praxis remain on their own approved pin.
 
-Install the x64 .NET 10 Desktop Runtime first. Run **PraxisManager-1.8.2-x64.exe**. Setup creates the Start menu shortcut for the current Windows user and offers a desktop shortcut. The finish page offers to launch Manager and open the user manual. Manager 1.8.2 includes framework `1.7.2`. Manager performs discovery, preview, application, rollback and recovery in C#. Projects receive instructions and supporting documents. Their build and test commands remain project-owned.
+Install the x64 .NET 10 Desktop Runtime first. Run **PraxisManager-1.8.9-x64.exe**. Setup creates the Start menu shortcut for the current Windows user and offers a desktop shortcut. The finish page offers to launch Manager and open the user manual. Manager 1.8.9 includes framework `1.7.2`. Manager performs discovery, preview, application, rollback and recovery in C#. Projects receive instructions and supporting documents. Their build and test commands remain project-owned.
 
 To upgrade, close Manager and run the new setup from the same Windows account. Setup replaces the existing per-user Manager in its standard installation folder, reusing the Start menu shortcut and the Windows Installed apps entry. Workspace settings and Praxis installations in projects are preserved.
 
@@ -14,11 +14,11 @@ Read the [Praxis Community and Professional licenses](../LICENSE) in setup or fr
 
 ## Local framework releases
 
-Manager starts with framework 1.7.2. Choose your skills in the project details and use **Review changes** to preview the selected skills and their standards. See the [independent skill audit](Skill-Audit-1.7.1.md) for the framework changes.
+Manager starts with framework 1.7.2. Choose your skills in the project details and use **Apply framework** to preview the selected skills and their standards. See the [independent skill audit](Skill-Audit-1.7.1.md) for the framework changes.
 
-Use **Create draft from …** to edit a copy and **Save as new version** to add it to **Choose bundle**. Keep the saved release folder at a stable local path. Manager remembers its location and verifies the files when you select it.
+Open **Manage frameworks** to edit a copy with **Create draft** and save it with **Add framework**. Keep the saved release folder at a stable local path. Manager remembers its location and checks that its files match the release when you select it.
 
-Use **Choose bundle → Local release** followed by its version. Review the selected projects, then choose **Review changes → Apply**. Restart the coding client after adoption. A later framework can update review guidance without changing the project's analyser configuration. A candidate is for disposable trials until approved. After a restart Manager selects the included framework again. Reselect any saved release you wish to use. Preview a deliberate downgrade for one row or use rollback to restore the previous installation from history.
+Under **Manage frameworks**, select the version and choose **Use as current**. Review the selected projects, then choose **Apply framework → Apply**. Restart the coding client after adoption. A later framework can update review guidance without changing the project's analyser configuration. A candidate is for disposable trials until approved. After a restart Manager selects the included framework again. Preview a deliberate downgrade for one row or use rollback to restore the previous installation from history.
 
 ## Choose projects
 
@@ -26,13 +26,13 @@ First launch starts empty. Choose **Add folder** to scan a workspace or **Add pr
 
 **Locations** lets you manage scan folders, manual entries and exclusions. Manager saves workspace choices, coding tool preferences and verified local kit registrations in `%LOCALAPPDATA%\Praxis\Manager\workspaces.json`. A missing file starts an empty list. If the file cannot be read, use **Reload** after restoring access. For invalid contents **Back up and reset** preserves the old bytes and clears the list. A stale writer must reload before saving. For a temporary session that ignores existing preferences and saves nothing to them, launch with `--temporary-session`.
 
-An unapplied skill or tool choice belongs to the checkout you reviewed. If that checkout becomes unavailable, Manager holds the choice until it can verify the same project again. If the checkout, pin or declaration changes, or you remove the project, open **Skipped** for a read-only note of the previous choices. Reselect them if they still apply. The saved project list is written when you confirm removal. The warning on close is for pending edits, including edits on hold. Rollback and uninstall previews warn before discarding pending edits.
+Manager carries pending project, skill and coding tool choices through a rescan or framework switch when they still fit. If the checkout or available choices change, the project’s status shows **On hold**. Choose **Apply framework** to compare the pending and current choices. **Preview pending choices** prepares a file preview and leaves the choices on hold until they are applied. **Keep current choices** clears the hold so you can edit the project again. The warning on close covers pending edits, including edits on hold. The scan status tooltip includes reference notes about choices set aside when removing a project from the list.
 
-The scan looks up to three directories below each selected folder. It stops at a Git root, a Praxis lock or declaration, a Visual Studio project or solution, or a supported package marker (`package.json`, `pyproject.toml` or `Cargo.toml`). It skips the lab, hidden directories, links and common dependency and build folders. Add a nested project directly if its parent is already a project. **Skipped** reports unavailable paths and the last observation from this session when available. Saved paths remain available for retry after restarting. Previous observations never authorise project changes.
+The scan looks up to three directories below each selected folder. It stops at a Git root, a Praxis lock or declaration, a Visual Studio project or solution, or a supported package marker (`package.json`, `pyproject.toml` or `Cargo.toml`). It skips the lab, hidden directories, links and common dependency and build folders. Add a nested project directly if its parent is already a project. The scan status tooltip reports unavailable paths and the last observation from this session when available. Saved paths remain available for retry after restarting. Previous observations never authorise project changes.
 
 The Praxis development checkout appears as a regular project. Review changes there before applying them, then run the development verification command. The manager protects `framework/`, `kits/` and `releases/` inside the Praxis checkout from discovery and installation as separate targets. [Framework development](Shared-Source.md) governs those release inputs.
 
-Under **Settings → Coding tools**, enable the detected tools you want to use and choose a default for new projects. Manager detects the Codex Windows app and looks for Codex and Claude Code on the Windows command path and in their usual per-user CLI locations. Use **Coding tools** after **Status** in each project row to select from the detected options. **Review changes** previews the selected routes and their managed files. Multi-tool installations use a single copy of the shared guidance.
+Under **Settings → Coding tools**, enable the detected tools you want to use and choose a default for new projects. Manager detects the Codex Windows app and looks for Codex and Claude Code on the Windows command path and in their usual per-user CLI locations. Use **Coding tools** after **Status** in each project row to select from the detected options. **Apply framework** previews the selected routes and their managed files. Multi-tool installations use a single copy of the shared guidance.
 
 For a custom, test or planned installation, select **Show all known tools** in Settings. Manager labels each undetected tool. Check one to offer it in Projects even if it is unavailable locally. Clear its checkbox to remove that choice.
 
@@ -42,19 +42,23 @@ Choose the active model in the coding tool itself. Manager can show simple top-l
 
 - Click a row to inspect its location, installation, skills and previous version. Use its checkbox to include it in a batch.
 - **Updates only** replaces the selection with visible installed projects that have a compatible version update. **Select all** includes all visible rows, including fresh installations. Filtering preserves checks outside the filter. **Clear** removes every check.
-- **Choose bundle** lists the included release and remembered local releases. New entries come from drafts saved in Manager. Previously registered releases stay available and their files are checked when selected. **Forget local release** removes the entry and leaves its files in place. On restart the included release is selected.
+- **Manage frameworks** lists the included release and local releases by version and optional alias. **Add existing release** reads the version from a local `manifest.json`, then checks the structure and local Markdown links when you confirm. **Open folder** shows the framework files Manager reads. Setup places the included release under `frameworks\1.7.2` in the Manager installation folder. Use **Create draft** to make an editable copy. **Remove from list** leaves the release folder and installed project copies in place. Removing the current local release returns Manager to the included release.
+- When the included framework changes, Manager checks its structure and links and asks whether to use the changed files. You can apply accepted changes to projects through the usual review, including projects on the same release version. Setup and removal preserve edited framework files.
+- Edit a name directly in the **Alias** column. Press Enter or leave the field to save, or press Escape to cancel the edit. Clear the field to remove the alias. Manager stores aliases in its local workspace preferences.
 - The installed version comes from `.agents/framework.lock.json`. An unmanaged project can have existing engineering skills. The first-install preview checks for conflicts at managed destinations. Inventory never plans a deployment just to display a pin.
 
 Manager accepts framework 1.6.2 and compatible later 1.x kits. It rejects earlier kits and project locks. The installer reopens each proposed lock before allowing installation. Keep old trials separate from new disposable checkouts.
 
 ### Edit a framework in Manager
 
-1. Select the framework under **Choose bundle**, then choose **Create draft from …**. Manager creates a sibling draft for a release in a writable local library. For the included release or a protected source, choose a writable library folder.
+1. Select the framework under **Manage frameworks**, then choose **Create draft**. Manager creates a sibling draft for a release in a writable local library. For the included release or a protected source, choose a writable library folder.
 2. Select **Open folder** and edit the Markdown in your usual editor. To add a skill, create `skills/<name>/SKILL.md` with matching `name` and `description` front matter, the same shared guidance link and project companion reference as an existing skill. Keep its extra Markdown inside that skill folder. To remove a skill, remove its folder from the draft and repair any links to it. Manager reads the draft when the editor opens. Use **Reload files** after editing files while the editor is open.
 3. In a project’s **Skills** list, choose which skills from the saved version to install. Each skill must work with the shared standards and its own supporting files.
-4. Enter a newer framework version and check the automatically updated list of added, updated and retired files. **Save as new version** builds a verified copy beside the draft and registers it under **Choose bundle**. Keep the saved folder available. Select it and use **Review changes** when you want to apply it to a project.
+4. Enter a newer framework version and, if you want, an alias. **Add framework** checks the draft, builds the release beside it and adds it to the list. The file changes update automatically as you edit the version or reload the draft. Select the new version and use **Apply framework** when you want to apply it to a project.
 
-Open **Choose bundle → Resume draft** to see saved drafts with their full paths. Select **Browse** to find a draft elsewhere. If a folder was deleted or moved, use **Remove from list** to forget its saved location. **Delete draft** permanently deletes the selected draft after confirmation. The confirmation shows the full path. Manager refuses deletion if it detects linked entries or files outside the draft layout.
+Open **Manage frameworks → Add from draft** to see saved drafts with their full paths. Select a draft and click **Install** to open its review. Manager checks the draft’s structure and local Markdown links before adding the framework. Select **Open folder** to inspect a draft in Explorer, or **Browse** to find one elsewhere. If a folder was deleted or moved, use **Remove from list** to forget its saved location. **Delete draft** permanently deletes the selected draft after confirmation. The confirmation shows the full path. Manager refuses deletion if it detects linked entries or files outside the draft layout.
+
+When a project review lists a file as **Conflict**, choose **Compare and resolve** to see the local contents and the proposed change. **Keep local file** leaves the project out of the operation. **Save local copy** writes a separate copy for inspection. **Back up and replace** is available for a modified, previously managed file when verified history can establish the prior contents and the update supplies a replacement. Save the copy outside the project, then confirm **Apply** in the project preview. **Save to new draft** is available when the conflicting path maps directly to framework source.
 
 The framework source and draft live separately from managed project files. A retired skill appears in the next project preview. Confirmed changes retire the files that match the previous receipt and keep project-owned companions. A local edit at a managed path needs reconciliation. Local releases created this way use the versioned skill inventory format and require a Manager that supports it.
 
@@ -81,8 +85,8 @@ The manager rechecks the kit, project location, settings, lock, selected skills 
 ## Change the installed coding tools
 
 1. Close client sessions for the project. Open Manager and select the project **row**. Install with Codex first if this is a new adoption. Moves are individual, irrespective of the checked projects.
-2. Select the exact installed release under **Choose bundle**. Keep the matching adoption archive available. Apply or revert pending skill edits separately.
-3. Use the coding tool selector in the project row. Choose **Review coding tool changes** or check the project and choose **Review changes**. Inspect the target, version and file decisions. Confirm to change the installed tools while keeping the framework, skill selection, project verification and existing client settings.
+2. Select the exact installed release under **Manage frameworks** and choose **Use as current**. Keep the matching adoption archive available. Apply or revert pending skill edits separately.
+3. Use the coding tool selector in the project row. Choose **Review coding tool changes** or check the project and choose **Apply framework**. Inspect the target, version and file decisions. Confirm to change the installed tools while keeping the framework, skill selection, project verification and existing client settings.
 4. Open a fresh session in the destination client. Check its skill list and project instructions before assigning work. Credentials, conversations and subscriptions stay with their respective clients.
 
 Codex discovers the managed skills under `.agents/skills`. Claude Code uses `.claude/skills` and the separate `.claude/rules/praxis.md` rule. Manager preserves existing `CLAUDE.md` files. Where adoption added a section to `AGENTS.md`, only that section switches routes. Project companions remain in their original `.agents/skills/<name>/references/project-guidance.md` locations. Empty folders may remain. See [installation contract](contracts/Installation.md).
@@ -97,11 +101,11 @@ A personal command or project guidance file can link directly to a skill that wi
 
 ## Change versions or uninstall Praxis
 
-Choose a release first. A newer release can be applied to checked projects through **Review changes**. To return to an earlier supported release (1.6.2 or later), select one row and choose **Preview downgrade**. This can install a release the working copy has never used. Manager keeps the installed skills available in the older release and shows the file changes before confirmation. Rolling it back restores the installation from before the downgrade.
+Choose a release first. A newer release can be applied to checked projects through **Apply framework**. To return to an earlier supported release (1.6.2 or later), select one row and choose **Preview downgrade**. This can install a release the working copy has never used. Manager keeps the installed skills available in the older release and shows the file changes before confirmation. Rolling it back restores the installation from before the downgrade.
 
 To return directly to the original project after several changes, select one row and choose **Uninstall Praxis** in the project details. Check the paths and confirm the individual preview. The installer verifies the complete history and restores displaced files at their original locations. It removes the unique guidance section it installed while preserving text added around it. Conflicting destinations and ambiguous guidance stop the change. A later adoption starts a new history.
 
-If the original history is missing, choose **Check history backup** and point to a saved folder containing `previous.json`. The check reads the archive in place. It validates the chain against the checkout and pin. Verify the backup origin before restoring it to the indicated location. Preserve other history separately, then rescan. A different clone or an incomplete backup cannot establish the displaced originals. Recover the original checkout and its matching archive or reconcile its files manually.
+When the complete history is unavailable, project details explain why full uninstall is unavailable. **Roll back** remains available if Manager can verify a recent rollback point for this checkout.
 
 ## Undo or recover
 

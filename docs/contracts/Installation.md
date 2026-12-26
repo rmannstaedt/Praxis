@@ -1,6 +1,8 @@
 # Installation contract
 
-Manager embeds its default kit and retains the [1.6.2 compatibility baseline](../../kits/1.6.2/manifest.json) for receipt and history validation. When the default advances, Manager can still read 1.6.2 receipts and verify their exact package. Each kit file is checked against the manifest SHA-256. A changed kit under an embedded version, an unknown destination, an incomplete module, a missing skill or an incompatible contract is refused. The compatible kit inventory defines permissible file ownership. Project and framework are independently identified.
+Manager reads the included kit from the installation directory. The embedded default and the [1.6.2 compatibility baseline](../../kits/1.6.2/manifest.json) identify the original release contents for receipt and history validation. When the default advances, Manager can still read 1.6.2 receipts and verify their exact package. The validated kit inventory defines permissible file ownership. Project and framework are independently identified.
+
+Manager checks edited included files for valid structure and links before asking whether to use them. A receipt from accepted edits records the actual inventory and its identity alongside the identity of the original included release. Updating, rolling back or removing a project with an edited receipt requires Manager 1.8.4 or later. Receipts for unedited releases keep their existing format.
 
 ## Project content
 
@@ -37,4 +39,4 @@ A read-only preview binds the incoming release, the observed checkout, the proje
 
 Recovery validates each before and after image. Unexplained changes block automatic repair. Inspect the reported location before retrying. Keep the project's private transaction records separate from disposable build artifacts and release packages.
 
-History format 3 records project file access rules. Manager continues to read format 2 histories and can follow a chain containing either format. Use a Manager that supports format 3 to recover or roll back an operation recorded in that format.
+History format 3 records project file access rules. An update that replaces backed-up local edits records format 4. It preserves the bytes found on disk before the update and the separately verified bytes of the earlier installation. Recovery of a failed update uses the former. Rollback of a completed update uses the latter. Manager can read a chain containing formats 2, 3 and 4. Use a Manager that supports format 4 to read a chain containing those updates.

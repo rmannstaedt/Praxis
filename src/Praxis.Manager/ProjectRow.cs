@@ -50,9 +50,19 @@ internal sealed class ProjectRow : INotifyPropertyChanged
     public bool HasSkillEdits => !Skills.SequenceEqual(initialSkills);
     public bool HasToolEdits => !Tools.SequenceEqual(initialTools);
     public bool HasEdits => HasSkillEdits || HasToolEdits;
-    public bool CanChooseTools => ToolChoices.Length > 0 && Selectable && Info.Conflict == null &&
+    private bool choicesOnHold;
+    public bool ChoicesOnHold
+    {
+        get => choicesOnHold;
+        set
+        {
+            choicesOnHold = value;
+            Refresh();
+        }
+    }
+    public bool CanChooseTools => !ChoicesOnHold && ToolChoices.Length > 0 && Selectable && Info.Conflict == null &&
         (Info.Version == null || Info.CanUninstall && Info.Selection == ReleaseSelection.Same);
-    public bool CanEdit => Selectable && Info.Conflict == null && Info.Selection != ReleaseSelection.Newer;
+    public bool CanEdit => !ChoicesOnHold && Selectable && Info.Conflict == null && Info.Selection != ReleaseSelection.Newer;
     public bool Selectable => !Info.Recovery && Info.Issue == null && Info.CheckoutToken != null;
     bool check;
     public bool Checked
@@ -121,6 +131,31 @@ internal sealed class ProjectRow : INotifyPropertyChanged
         Refresh();
     }
 
+    internal bool RestoreChoices(ProjectRow prior,bool requireAll = false)
+    {
+        if (!Selectable) return false;
+        bool restoreSkills = prior.HasSkillEdits || requireAll && prior.Checked;
+        bool restoreTools = prior.HasToolEdits || requireAll && prior.Checked;
+        var availableSkills = manager.Kit.Skills;
+        bool skillChoice = !restoreSkills || prior.Skills.All(availableSkills.Contains);
+        bool toolChoice = !restoreTools || prior.Tools.All(tool =>
+            ToolChoices.Contains(tool) || Info.InstalledTools.Contains(tool));
+        if (requireAll && (!skillChoice || !toolChoice)) return false;
+        if (skillChoice && restoreSkills) Skills = prior.Skills;
+        if (toolChoice && restoreTools) Tools = prior.Tools;
+        Checked = prior.Checked && skillChoice && toolChoice && prior.Tools.SequenceEqual(Tools) && prior.Skills.SequenceEqual(Skills);
+        Refresh();
+        return skillChoice && toolChoice && Checked == prior.Checked;
+    }
+
+    internal ProjectRow CopyForReview()
+    {
+        var copy = (ProjectRow)MemberwiseClone();
+        copy.PropertyChanged = null;
+        copy.ChoicesOnHold = false;
+        return copy;
+    }
+
     // Refresh the pending skill choice without writing to the project.
     public void SetSkills(IEnumerable<string> skills)
     {
@@ -139,8 +174,13 @@ internal sealed class ProjectRow : INotifyPropertyChanged
         Tint = "#FFF0D7";
         try
         {
-            if (Info.Issue != null) throw new InvalidDataException(Info.Issue);
-            if (Info.Recovery)
+            if (ChoicesOnHold)
+            {
+                Status = "On hold";
+                Message = "Choose Apply framework to review the pending choices for this project.";
+            }
+            else if (Info.Issue != null) throw new InvalidDataException(Info.Issue);
+            else if (Info.Recovery)
             {
                 Status = "Interrupted";
                 Message = "Review the interrupted operation before making other changes.";
@@ -171,7 +211,7 @@ internal sealed class ProjectRow : INotifyPropertyChanged
                     Message = fresh ? "Choose skills, then review the proposed installation." :
                         HasToolEdits ? "Review the changes to the installed coding tools." :
                         !IsUpdate && !changed && !standardsUpdate ? "The installed files match the selected release and skills." :
-                        "Review changes to see the proposed skills and standards.";
+                        "Choose Apply framework to preview the proposed skills and standards.";
                     Tone = fresh ? "#365773" : "#076C60";
                     Tint = fresh ? "#E9F0F7" : "#DDF3EB";
                 }

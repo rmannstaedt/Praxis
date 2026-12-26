@@ -11,14 +11,17 @@ namespace Praxis.Desktop;
 public partial class FrameworkDraftWindow : Window
 {
     private readonly FrameworkDraft draft;
-    private bool started, closed, refreshing, previewRequested, reloadRequested;
+    private readonly Func<FrameworkDraft.FrameworkDraftReview,string?,Task> save;
+    private bool started, closed, refreshing, previewRequested, reloadRequested, saving;
     private long revision;
     internal FrameworkDraft.FrameworkDraftReview? Reviewed { get; private set; }
     internal Task PreviewUpdate { get; private set; } = Task.CompletedTask;
+    internal Task SaveUpdate { get; private set; } = Task.CompletedTask;
 
-    internal FrameworkDraftWindow(FrameworkDraft draft)
+    internal FrameworkDraftWindow(FrameworkDraft draft,Func<FrameworkDraft.FrameworkDraftReview,string?,Task> save)
     {
         this.draft = draft;
+        this.save = save;
         InitializeComponent();
         Style = (Style)FindResource(typeof(Window));
         Height = Math.Min(Height,SystemParameters.WorkArea.Height - 24);
@@ -28,6 +31,7 @@ public partial class FrameworkDraftWindow : Window
         var previous = Version.Parse(draft.BaseVersion.Split('-')[0]);
         if (previous.Build < int.MaxValue) VersionInput.Text = $"{previous.Major}.{previous.Minor}.{previous.Build + 1}";
         Loaded += async (_,_) => await ReloadDraftAsync();
+        Closing += (_,e) => e.Cancel = saving;
         Closed += (_,_) => closed = true;
     }
 
@@ -121,7 +125,29 @@ public partial class FrameworkDraftWindow : Window
     private async void ReloadClick(object sender,RoutedEventArgs e) => await ReloadDraftAsync();
     private void SaveClick(object sender,RoutedEventArgs e)
     {
-        if (Reviewed != null) DialogResult = true;
+        if (Reviewed is { } review && !saving) SaveUpdate = SaveAsync(review);
+    }
+
+    private async Task SaveAsync(FrameworkDraft.FrameworkDraftReview review)
+    {
+        saving = true;
+        Surface.IsEnabled = false;
+        Status.Text = $"Adding framework {review.Version}…";
+        try
+        {
+            await save(review,AliasInput.Text);
+        }
+        catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException or System.Text.Json.JsonException)
+        {
+            Status.Text = error.Message;
+            return;
+        }
+        finally
+        {
+            saving = false;
+            Surface.IsEnabled = true;
+        }
+        DialogResult = true;
     }
 
     private void OpenFolderClick(object sender,RoutedEventArgs e)

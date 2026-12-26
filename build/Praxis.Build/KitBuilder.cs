@@ -36,7 +36,7 @@ internal sealed class KitBuilder
             throw new InvalidDataException($"Linked input or destination {path}.");
     }
 
-    private static IEnumerable<string> Inventory(string root)
+    internal static IEnumerable<string> Inventory(string root)
     {
         Plain(root);
         foreach (var path in Directory.EnumerateFileSystemEntries(root))

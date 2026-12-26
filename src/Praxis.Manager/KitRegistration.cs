@@ -1,4 +1,5 @@
 using System.IO;
+using System.Text.Json.Serialization;
 using Praxis.Engine;
 
 namespace Praxis.Desktop;
@@ -6,11 +7,24 @@ namespace Praxis.Desktop;
 // Retains the saved release location and identity so Manager can detect later changes.
 internal sealed record KitRegistration(string Manifest,string Version,string Digest)
 {
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Alias { get; init; }
+
     internal static KitRegistration Verify(Bundle kit,string expected)
     {
-        if (kit.Source == null || !kit.Id.Equals(expected.Trim(),StringComparison.OrdinalIgnoreCase))
+        if (!kit.Id.Equals(expected.Trim(),StringComparison.OrdinalIgnoreCase))
             throw new InvalidDataException("The saved framework does not match the reviewed version.");
-        return new(kit.Source,kit.Version,kit.Id);
+        return FromLocal(kit);
+    }
+
+    internal static KitRegistration FromLocal(Bundle kit) =>
+        new(kit.Source ?? throw new InvalidDataException("Choose a local framework release."),kit.Version,kit.Id);
+
+    internal static KitRegistration InspectLocal(string manifest)
+    {
+        manifest = Path.GetFullPath(manifest);
+        var (version,id) = Bundle.InspectLocal(manifest);
+        return new(manifest,version,id);
     }
 
     internal void Validate()

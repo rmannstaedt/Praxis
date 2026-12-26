@@ -8,6 +8,7 @@
     <AssemblyMetadata Include="FrameworkCompatibilityVersion" Value="$(FrameworkCompatibilityVersion)" />
     <InternalsVisibleTo Include="Praxis.Tests" />
     <InternalsVisibleTo Include="Praxis.Trials" />
+    <InternalsVisibleTo Include="Praxis.Manager" />
     <PackageReference Include="YamlDotNet" Version="18.1.2" />
   </ItemGroup>
   <Target Name="RequireFrameworkKit" BeforeTargets="PrepareForBuild">

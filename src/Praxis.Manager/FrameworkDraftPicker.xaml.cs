@@ -66,7 +66,8 @@ public partial class FrameworkDraftPicker : Window
     {
         var selected = Selection;
         Forget.IsEnabled = selected != null;
-        DeleteDraft.IsEnabled = Resume.IsEnabled = selected?.Draft != null;
+        ShowFolder.IsEnabled = selected != null && Directory.Exists(selected.Path);
+        DeleteDraft.IsEnabled = InstallDraft.IsEnabled = selected?.Draft != null;
         Status.Text = selected?.Issue ?? (Drafts.Items.Count == 0 ? "No saved drafts. Browse to an existing draft folder." :
             "Remove from list forgets the saved location. Delete draft removes the folder and its files.");
     }
@@ -105,7 +106,7 @@ public partial class FrameworkDraftPicker : Window
         await LoadAsync(saved ? "Draft deleted." : "Draft deleted. Reload workspace choices before removing its saved entry.");
     });
 
-    private void ResumeClick(object sender,RoutedEventArgs e)
+    private void InstallClick(object sender,RoutedEventArgs e)
     {
         if (Selection is { Draft: not null } row) Open(row.Path);
     }
@@ -116,6 +117,11 @@ public partial class FrameworkDraftPicker : Window
         if (dialog.ShowDialog(this) == true) Open(dialog.FolderName);
     }
 
+    private void ShowFolderClick(object sender,RoutedEventArgs e)
+    {
+        if (Selection is { } row) Status.Text = ExplorerFolder.Open(row.Path);
+    }
+
     private void Open(string path)
     {
         SelectedPath = path;
@@ -124,7 +130,7 @@ public partial class FrameworkDraftPicker : Window
 
     private void SelectionChanged(object sender,SelectionChangedEventArgs e)
     {
-        if (Resume != null) UpdateSelection();
+        if (InstallDraft != null) UpdateSelection();
     }
 
     private async void ForgetClick(object sender,RoutedEventArgs e)

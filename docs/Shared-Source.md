@@ -18,7 +18,7 @@ Use the ordinary Projects row to review and apply an update to the Praxis develo
 
 ## Skill audit in 1.7.1
 
-The [independent audit](Skill-Audit-1.7.1.md) compares all nine workflows and the original project bundles, their supporting documents and practical scenarios. Framework 1.7.2 preserves those skills and updates three standards documents. Manager 1.8.2 bundles 1.7.2, and the development checkout verifies against its separately installed 1.7.2 receipt. See the [framework release record](../.agents/implementation-plans/active/006-praxis-v1.6.0.md#framework-172-local-release).
+The [independent audit](Skill-Audit-1.7.1.md) compares all nine workflows and the original project bundles, their supporting documents and practical scenarios. Framework 1.7.2 preserves those skills and updates three standards documents. Manager 1.8.9 bundles 1.7.2, and the separately approved development pin is also 1.7.2. See the [framework release record](../.agents/implementation-plans/active/006-praxis-v1.6.0.md#framework-172-local-release).
 
 ## Standards in 1.7.0
 

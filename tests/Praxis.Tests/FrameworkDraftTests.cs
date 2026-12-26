@@ -1,4 +1,5 @@
 using System.IO;
+using System.Text.Json.Nodes;
 using Praxis.Engine;
 using Xunit;
 using static Praxis.Engine.Storage;
@@ -186,6 +187,69 @@ public sealed partial class InstallerTests
         Assert.Contains("supporting Markdown",Assert.Throws<InvalidDataException>(() =>
             draft.Review("1.7.3")).Message);
         Assert.False(Directory.Exists(Path.Combine(lab,"1.7.3")));
+    }
+
+    [Fact]
+    public void ListingChecksLocalLinksWithoutRelaxingReleaseSelection()
+    {
+        var draft = FrameworkDraft.Create(Bundle.BuiltIn,lab);
+        WriteDraftSkill(draft.Folder,"release-sanity");
+        var release = draft.Review("1.7.3").Save();
+        var skill = Path.Combine(lab,"1.7.3","skills","release-sanity","SKILL.md");
+        var original = File.ReadAllText(skill);
+        File.AppendAllText(skill,"\nA small wording change.\n");
+        Assert.Equal((release.Version,release.Id),Bundle.InspectLocal(release.Source!));
+        Assert.Contains("differs from the manifest",Assert.Throws<InvalidDataException>(() => Bundle.Open(release.Source!)).Message);
+
+        File.WriteAllText(skill,original + "\n[Missing checklist](references/missing.md)\n");
+        Assert.Equal(release.Version,Bundle.ReadLocalVersion(release.Source!));
+        Assert.Contains("local link target",Assert.Throws<InvalidDataException>(() => Bundle.InspectLocal(release.Source!)).Message);
+    }
+
+    [Theory]
+    [InlineData("#missing-heading")]
+    [InlineData("references/checklist.md#missing-heading")]
+    public void LocalLinkChecksRequireHeadingTargetsInDraftsAndExistingReleases(string target)
+    {
+        var draft = FrameworkDraft.Create(Bundle.BuiltIn,lab);
+        WriteDraftSkill(draft.Folder,"release-sanity");
+        const string relative = "skills/release-sanity/SKILL.md";
+        File.AppendAllText(Path.Combine(draft.Folder,relative),"\n## Check details\n\n[Details](#check-details)\n");
+        File.AppendAllText(Path.Combine(draft.Folder,"skills/release-sanity/references/checklist.md"),"\nReview points\n-------------\n");
+        File.AppendAllText(Path.Combine(draft.Folder,relative),"[Checklist](references/checklist.md#review-points)\n");
+        File.AppendAllText(Path.Combine(draft.Folder,relative),"\n~~~markdown\n[Example](#sample-heading)\n~~~\n\n"
+            + "Use \u0060[Text](#example)\u0060 for a same-page reference.\n\n    [Indented](#sample-indent)\n");
+        var release = draft.Review("1.7.3").Save();
+        Assert.Equal(release.Version,Bundle.InspectLocal(release.Source!).Version);
+        var broken = $"\n[Broken]({target})\n";
+        File.AppendAllText(Path.Combine(draft.Folder,relative),broken);
+        Assert.Contains("No heading or anchor #missing-heading",Assert.Throws<InvalidDataException>(() => draft.Review("1.7.4")).Message);
+        File.AppendAllText(Path.Combine(lab,release.Version,relative),broken);
+        Assert.Contains("No heading or anchor #missing-heading",Assert.Throws<InvalidDataException>(() => Bundle.InspectLocal(release.Source!)).Message);
+    }
+
+    [Theory]
+    [InlineData("files")]
+    [InlineData("modules")]
+    public void LocalInspectionReportsNullManifestEntriesAsInvalidData(string collection)
+    {
+        var release = FrameworkDraft.Create(Bundle.BuiltIn,lab).Review("1.7.3").Save();
+        var manifest = JsonNode.Parse(File.ReadAllText(release.Source!))!.AsObject();
+        if (collection == "files") manifest["files"]!.AsArray()[0] = null;
+        else manifest["modules"]!["core"] = null;
+        File.WriteAllText(release.Source!,manifest.ToJsonString());
+
+        Assert.Contains("empty entry",Assert.Throws<InvalidDataException>(() => Bundle.InspectLocal(release.Source!)).Message);
+    }
+
+    [Fact]
+    public void LocalInspectionReportsAnInvalidUtf8File()
+    {
+        var release = FrameworkDraft.Create(Bundle.BuiltIn,lab).Review("1.7.3").Save();
+        var path = Path.Combine(lab,release.Version,"guidance","start.md");
+        File.WriteAllBytes(path,[0xff]);
+
+        Assert.Contains("Invalid UTF-8 in guidance/start.md",Assert.Throws<InvalidDataException>(() => Bundle.InspectLocal(release.Source!)).Message);
     }
 
     [Fact]

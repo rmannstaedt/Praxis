@@ -14,6 +14,7 @@ internal sealed class SetupTrial(string root,string lab,bool launch)
     private string Shortcut => Path.Combine(lab,"Trial profile","Start Menu","Praxis Manager.lnk");
     private string DesktopShortcut => Path.Combine(lab,"Trial profile","Desktop","Praxis Manager.lnk");
     private string Uninstaller => Path.Combine(App,"unins000.exe");
+    private string FrameworkManifest => Path.Combine(App,"frameworks",Bundle.BuiltIn.Version,"manifest.json");
     private string Workspace => Path.Combine(lab,"Workspace");
     private string[] snapshot = [];
 
@@ -76,6 +77,8 @@ internal sealed class SetupTrial(string root,string lab,bool launch)
             var payload = Path.Combine(root,"artifacts",guides ? "trials" : "build",version,"app",name);
             Require(Hash(File.ReadAllBytes(payload)) == Hash(File.ReadAllBytes(Path.Combine(App,name))),name);
         }
+        if (guides)
+            Require(Bundle.Open(FrameworkManifest).Id == Bundle.BuiltIn.Id,"Installed framework differs from the included release.");
         Require(FileVersionInfo.GetVersionInfo(exe).FileVersion?.Trim() == version+".0","Application version mismatch.");
         Require(Directory.GetFiles(App,"unins*.exe").SequenceEqual([Uninstaller]) &&
             Directory.GetFiles(App,"unins*.dat").SequenceEqual([Path.ChangeExtension(Uninstaller,".dat")]),
@@ -178,14 +181,15 @@ internal sealed class SetupTrial(string root,string lab,bool launch)
         Require(Hash(File.ReadAllBytes(Shortcut)) == original,"Shortcut changed on refusal.");
     }
 
-    private void Remove(string step,string? keepStart = null,bool preserveDesktop = false)
+    private void Remove(string step,string? keepStart = null,bool preserveDesktop = false,bool preserveFramework = false)
     {
         var path = Execute(Uninstaller,step);
         // Inno finishes cleanup in a second process after the original host exits.
         string log = "";
         Require(SpinWait.SpinUntil(() =>
         {
-            if (Directory.Exists(App)) return false;
+            if (preserveFramework ? File.Exists(Uninstaller) || File.Exists(Path.Combine(App,"Praxis.Manager.exe")) : Directory.Exists(App))
+                return false;
             try { log = File.ReadAllText(path); return true; }
             catch (IOException) { return false; }
         },10000),"Uninstaller did not release its log.");
@@ -229,8 +233,11 @@ internal sealed class SetupTrial(string root,string lab,bool launch)
         File.Delete(DesktopShortcut);
         Execute(upgrade,"upgrade-without-desktop");
         Check(current,guides: true,desktop: false);
+        var originalManifest = File.ReadAllBytes(FrameworkManifest);
+        File.Delete(FrameworkManifest);
         File.WriteAllText(Path.Combine(App,"Praxis-User-Manual.pdf"),"damaged");
         Execute(upgrade,"repair-with-desktop",desktop: true);
+        Require(originalManifest.SequenceEqual(File.ReadAllBytes(FrameworkManifest)),"Repair did not restore the missing framework file.");
         CheckRemovalRefusals();
         Check(current,guides: true,desktop: true);
         Remove("uninstall");
@@ -251,5 +258,15 @@ internal sealed class SetupTrial(string root,string lab,bool launch)
         using (File.Open(DesktopShortcut,FileMode.Open,FileAccess.Read,FileShare.None))
             Remove("uninstall-with-unrelated-locked-desktop",preserveDesktop: true);
         Require(Hash(File.ReadAllBytes(DesktopShortcut)) == unrelatedHash,"Unrelated desktop shortcut changed.");
+        Execute(upgrade,"install-before-framework-edit");
+        var guidance = Path.Combine(Path.GetDirectoryName(FrameworkManifest)!,"guidance","start.md");
+        File.AppendAllText(guidance,"\nLocal guidance.\n");
+        var changed = File.ReadAllBytes(guidance);
+        Execute(upgrade,"repair-with-edited-framework");
+        Require(changed.SequenceEqual(File.ReadAllBytes(guidance)),"Setup changed the edited framework file.");
+        Remove("uninstall-with-edited-framework",preserveDesktop: true,preserveFramework: true);
+        Require(changed.SequenceEqual(File.ReadAllBytes(guidance)) && File.Exists(FrameworkManifest),"Removal changed the edited framework.");
+        Execute(upgrade,"reinstall-with-retained-framework");
+        Require(changed.SequenceEqual(File.ReadAllBytes(guidance)),"Reinstall changed the edited framework file.");
     }
 }

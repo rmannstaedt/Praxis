@@ -1,5 +1,6 @@
 using Praxis.Engine;
 using System.Windows;
+using System.Windows.Controls;
 
 namespace Praxis.Desktop;
 
@@ -8,36 +9,49 @@ internal record FileRow(FileChange Change)
 {
     public string Name => Change.Path;
     public string Label => Change.Kind.ToString();
+    public bool IsConflict => Change.Kind == Engine.Change.Conflict && CanResolve;
+    public bool CanResolve { get; init; }
     public string Colour => Change.Kind is Engine.Change.Conflict or Engine.Change.Retire or Engine.Change.Archive ? "#A14624" : "#076D65";
     public string Fingerprints => $"Before   {Change.Before ?? "Absent"}\nAfter      {Change.After ?? "Absent"}";
 }
 
+// Shows the held and current selections next to each other in the project review.
+internal sealed record PendingProjectChoices(string Saved,string Current);
+
 // Keeps a project preview or refusal with its explanation for batch review.
 internal record ReviewItem(string Name, string Folder, Preview? Preview, string Detail)
 {
-    public bool DiscardsSkills { get; init; }
-    public bool DiscardsTools { get; init; }
+    public PendingProjectChoices? Pending { get; init; }
+    public bool HasPendingChoices => Pending != null;
+    public bool NeedsChoice => HasPendingChoices && !Ready;
+    public bool HoldsSkills { get; init; }
+    public bool HoldsTools { get; init; }
     public bool Ready => Preview?.CanApply == true;
-    public string State => Ready ? Preview!.Operation.ToString() : "Skipped";
+    public string State => NeedsChoice ? "On hold" : Ready ? Preview!.Operation.ToString() : "Skipped";
     public string Colour => Ready ? "#076D65" : "#92500C";
-    public FileRow[] Files => Preview?.Changes.Where(c => c.Kind != Change.Unchanged).Select(c => new FileRow(c)).ToArray() ?? [];
+    public FileRow[] Files => Preview?.Changes.Where(c => c.Kind != Change.Unchanged)
+        .Select(c => new FileRow(c) { CanResolve = Preview.Operation != Operation.Recover }).ToArray() ?? [];
     public bool HasFiles => Files.Length > 0;
     public bool Expanded => Preview?.Blocked == true;
     public string Header => $"Inspect {Files.Length} file decisions";
 
-    internal static ReviewItem[] PrepareSelection(Manager manager,IEnumerable<ProjectRow> rows,Operation operation)
+    internal static ReviewItem[] PrepareSelection(Manager manager,IEnumerable<ProjectRow> rows,Operation operation) =>
+        ForBatch(rows.Select(row => Prepare(manager,row,operation)).ToArray());
+
+    internal static ReviewItem[] ForBatch(ReviewItem[] reviews)
     {
-        var reviews = rows.Select(row => Prepare(manager,row,operation)).ToArray();
         if (reviews.Count(item => item.Ready) <= 1) return reviews;
         return reviews.Select(item => item.Ready && item.Preview!.RequiresIndividualReview
-            ? new ReviewItem(item.Name,item.Folder,null,
-                "Review this project individually. Your choices are still available in the project row.")
+            ? item with { Preview = null, HoldsSkills = false, HoldsTools = false,
+                Detail = "Review this project individually. Close this review and uncheck the other projects before trying again." }
             : item).ToArray();
     }
 
     // Keep blocked projects in the review with their reason so a batch cannot silently drop them.
     public static ReviewItem Prepare(Manager manager,ProjectRow row,Operation operation)
     {
+        if (row.ChoicesOnHold && operation is Operation.Update or Operation.Move or Operation.Downgrade)
+            return new(row.Name,row.Root,null,"Choose Apply framework to review the pending choices for this project.");
         if (operation == Operation.Update && row.Tools.Length == 0)
             return new(row.Name,row.Root,null,"Enable a coding tool in Settings to prepare a Praxis installation for this project.");
         if (operation == Operation.Update && row.HasToolEdits && row.HasPendingSkillChange)
@@ -57,21 +71,16 @@ internal record ReviewItem(string Name, string Folder, Preview? Preview, string 
                 (operation != Operation.Recover && plan.ProfileHash != row.Info.ProfileHash))
                 return new(row.Name,row.Root,null,"Project or verification settings changed. Refresh and review the selection again.");
             var (versions,detail) = DescribeOperation(plan,operation);
-            bool discardsSkills = row.HasSkillEdits &&
+            bool holdsSkills = row.HasSkillEdits &&
                 plan.Operation is Operation.Rollback or Operation.Uninstall or Operation.Move or Operation.Downgrade;
-            bool discardsTools = row.HasToolEdits &&
+            bool holdsTools = row.HasToolEdits &&
                 plan.Operation is Operation.Rollback or Operation.Uninstall or Operation.Downgrade;
-            var discards = plan.CanApply && (discardsSkills || discardsTools);
             if (plan.CanApply)
             {
-                if (discards)
-                {
-                    var choices = row.Skills.Length == 0 ? "No Praxis skills" : string.Join(", ",row.Skills.Select(ProjectRow.SkillTitle));
-                    if (discardsSkills)
-                        detail = $"Confirming discards unapplied skill edits for this project ({choices}). Cancel to keep them.\n" + detail;
-                    if (discardsTools)
-                        detail = $"Confirming discards unapplied coding tool choices ({row.ToolSelection}). Cancel to keep them.\n" + detail;
-                }
+                if (holdsSkills)
+                    detail = $"Pending skill choices will be available for review after this operation ({string.Join(", ",row.Skills.Select(ProjectRow.SkillTitle))}).\n" + detail;
+                if (holdsTools)
+                    detail = $"Pending coding tool choices will be available for review after this operation ({row.ToolSelection}).\n" + detail;
                 if (plan.Target != null)
                 {
                     var skills = plan.TargetSkills.Count == 0 ? "None" : string.Join(", ",plan.TargetSkills.Select(ProjectRow.SkillTitle));
@@ -82,14 +91,14 @@ internal record ReviewItem(string Name, string Folder, Preview? Preview, string 
             }
             return new(row.Name,row.Root,plan,$"{versions}\n{detail}")
             {
-                DiscardsSkills = plan.CanApply && discardsSkills,
-                DiscardsTools = plan.CanApply && discardsTools
+                HoldsSkills = plan.CanApply && holdsSkills,
+                HoldsTools = plan.CanApply && holdsTools
             };
         }
         catch (Exception e) { return new(row.Name,row.Root,null,e.Message); }
     }
 
-    private static (string Versions,string Detail) DescribeOperation(Preview plan,Operation operation)
+    internal static (string Versions,string Detail) DescribeOperation(Preview plan,Operation operation)
     {
         var versions = $"{plan.Installed ?? "Not installed"}   →   {plan.Target ?? "Not installed"}";
         string detail = plan.Issue ?? (plan.Blocked ? "Local changes or existing files need reconciliation. No changes will be applied to this project." :
@@ -140,18 +149,33 @@ internal record ReviewItem(string Name, string Folder, Preview? Preview, string 
 // Requests approval for the displayed project and file changes before returning control.
 public partial class ReviewWindow : Window
 {
+    private readonly Operation operation;
+    private readonly string kitId;
+    private readonly Bundle? bundle;
+    private readonly Action<FrameworkDraft>? rememberDraft;
+    private readonly Func<ReviewItem,bool,Task<ReviewItem?>>? choosePending;
+    private readonly List<ReviewItem> entries;
+    private bool choosing;
+    internal ReviewItem[] Reviews { get; private set; } = [];
+
     private static string MoveLabel(Preview preview) => preview.TargetTools.Count == 1
         ? $"Move to {ProjectRow.Client(preview.TargetTools[0])}"
         : $"Use {ProjectRow.ToolNames(preview.TargetTools)}";
 
-    internal ReviewWindow(ReviewItem[] items, Operation operation, string kitId)
+    internal ReviewWindow(ReviewItem[] items, Operation operation, string kitId,
+        Bundle? bundle = null,Action<FrameworkDraft>? rememberDraft = null,
+        Func<ReviewItem,bool,Task<ReviewItem?>>? choosePending = null)
     {
+        entries = [..items];
+        this.operation = operation;
+        this.kitId = kitId;
+        this.bundle = bundle;
+        this.rememberDraft = rememberDraft;
+        this.choosePending = choosePending;
         InitializeComponent();
+        Closing += (_,e) => e.Cancel = choosing;
         Style = (Style)FindResource(typeof(Window));
         Height = Math.Min(Height,SystemParameters.WorkArea.Height - 24);
-        Items.ItemsSource = items;
-        int n = items.Count(r => r.Ready);
-        var projects = n == 1 ? "1 project" : $"{n} projects";
         Heading.Text = operation switch
         {
             Operation.Move => "Review integration move",
@@ -161,18 +185,25 @@ public partial class ReviewWindow : Window
             Operation.Recover => "Review recovery",
             _ => "Review changes"
         };
-        Summary.Text = $"{n} ready   ·   {items.Length - n} skipped   ·   {items.Where(i => i.Ready).Sum(i => i.Files.Length)} file changes";
+        RefreshReview();
+    }
+
+    private void RefreshReview()
+    {
+        var items = Reviews = ReviewItem.ForBatch([..entries]);
+        Items.ItemsSource = null;
+        Items.ItemsSource = items;
+        int n = items.Count(r => r.Ready);
+        var projects = n == 1 ? "1 project" : $"{n} projects";
+        var held = items.Count(item => item.NeedsChoice);
+        Summary.Text = $"{n} ready   ·   {items.Length - n - held} skipped   ·   {items.Where(i => i.Ready).Sum(i => i.Files.Length)} file changes";
+        if (held > 0) Summary.Text += $"   ·   {held} on hold";
         if (operation is Operation.Update or Operation.Downgrade or Operation.Move) Summary.Text += $"   ·   Manifest {kitId[..12]}…";
-        int discards = items.Count(i => i.DiscardsSkills || i.DiscardsTools);
-        if (discards > 0)
-        {
-            string choices = items.Any(i => i.DiscardsSkills) ?
-                items.Any(i => i.DiscardsTools) ? "skill edits and coding tool choices" : "skill edits" :
-                "coding tool choices";
-            Summary.Text += $"\nUnapplied {choices} will be discarded in {discards} {(discards == 1 ? "project" : "projects")}. Cancel to keep them.";
-        }
+        if (items.Any(i => i.HoldsSkills || i.HoldsTools))
+            Summary.Text += "\nPending choices will be available for review after the operation.";
         Summary.ToolTip = operation is Operation.Update or Operation.Downgrade or Operation.Move ? kitId : null;
-        Footer.Text = n == 0 ? "No changes can be applied. Close this preview to return to the project list." :
+        Footer.Text = n == 0 && held > 0 ? "Choose how to handle a project’s pending choices to continue." :
+            n == 0 ? "No changes can be applied. Close this preview to return to the project list." :
             operation == Operation.Move ? "Only this project will move. Credentials, conversations and subscriptions stay with their respective clients." :
             operation == Operation.Uninstall ? "This ends the adoption for the project shown above. Manager and your other projects stay in place." :
             operation == Operation.Downgrade ? "Only this project will change. Roll back to return to its current version." :
@@ -187,6 +218,53 @@ public partial class ReviewWindow : Window
             _ => $"Apply to {projects}"
         };
         Confirm.IsEnabled = n > 0;
+        Dismiss.Content = items.Length == 0 ? "Close" : "Cancel";
+    }
+
+    private async void PendingChoiceClick(object sender,RoutedEventArgs e)
+    {
+        if (sender is Button { DataContext: ReviewItem item } button)
+            await ChoosePendingAsync(item,button.Tag is "Restore");
+    }
+
+    internal async Task ChoosePendingAsync(ReviewItem item,bool restore)
+    {
+        if (choosing || choosePending == null || !item.HasPendingChoices) return;
+        var index = entries.FindIndex(review => review.Folder.Equals(item.Folder,StringComparison.OrdinalIgnoreCase));
+        if (index < 0) return;
+        choosing = true;
+        Items.IsEnabled = Dismiss.IsEnabled = Confirm.IsEnabled = false;
+        try
+        {
+            var decision = await choosePending(item,restore);
+            if (decision == null) entries.RemoveAt(index);
+            else entries[index] = decision;
+        }
+        catch (Exception error)
+        {
+            entries[index] = item with { Detail = error.Message };
+        }
+        finally
+        {
+            choosing = false;
+            Items.IsEnabled = Dismiss.IsEnabled = true;
+            RefreshReview();
+        }
+    }
+
+    private void ResolveConflictClick(object sender,RoutedEventArgs e)
+    {
+        if (sender is not FrameworkElement { Tag: ReviewItem item, DataContext: FileRow file } ||
+            item.Preview is not { } preview) return;
+        var dialog = new FileConflictWindow(preview,file.Name,bundle,rememberDraft) { Owner = this };
+        if (dialog.ShowDialog() != true || dialog.Resolved is not { } resolved) return;
+        var (versions,detail) = ReviewItem.DescribeOperation(resolved,operation);
+        entries[entries.IndexOf(item)] = item with
+        {
+            Preview = resolved,
+            Detail = $"{versions}\n{detail}\nLocal copies have been saved for approved replacements."
+        };
+        RefreshReview();
     }
 
     private void ConfirmClick(object sender,RoutedEventArgs e) => DialogResult = true;

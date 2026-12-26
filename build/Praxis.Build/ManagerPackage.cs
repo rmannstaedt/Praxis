@@ -10,6 +10,27 @@ internal static class ManagerPackage
     private static readonly string[] Companions =
         ["LICENSE","YamlDotNet-LICENSE.txt","Praxis-User-Manual.pdf","Praxis-Administrators-Guide.pdf"];
 
+    // Generate setup's expected paths and hashes from the verified package payload.
+    internal static void WriteFrameworkChecks(string archive,string version,string folder,string script)
+    {
+        KitBuilder.VerifyIndexedManifest(archive,version);
+        var source = Path.Combine(archive,version);
+        var expected = KitBuilder.Inventory(source).Select(path => Path.GetRelativePath(source,path)).ToHashSet(StringComparer.Ordinal);
+        var actual = KitBuilder.Inventory(folder).Select(path => Path.GetRelativePath(folder,path)).ToArray();
+        if (!expected.SetEquals(actual)) throw new InvalidDataException("The installed framework payload differs from the release inventory.");
+        var checks = new List<string>();
+        foreach (var file in actual.Order(StringComparer.Ordinal))
+        {
+            var bytes = File.ReadAllBytes(Path.Combine(folder,file));
+            if (!bytes.AsSpan().SequenceEqual(File.ReadAllBytes(Path.Combine(source,file))))
+                throw new InvalidDataException($"The installed framework payload differs at {file}.");
+            var hash = Convert.ToHexString(SHA256.HashData(bytes));
+            var escaped = file.Replace("'","''",StringComparison.Ordinal);
+            checks.Add($"  if not InstalledFrameworkFileIsSafe(Root, '{escaped}', '{hash}', Reserve, Slot, Remaining) then Exit;");
+        }
+        File.WriteAllLines(script,checks,new System.Text.UTF8Encoding(true));
+    }
+
     // Validate the complete staged set before switching directories and keep replacement explicit.
     public static void Publish(string stage,string destination,string setup,bool replace)
     {
@@ -93,7 +114,15 @@ internal static class ManagerPackage
         {
             CheckDirectories(payload);
             var payloadFiles = Companions.Prepend("Praxis.Manager.exe").ToArray();
-            if (!Directory.EnumerateFileSystemEntries(payload).Select(Path.GetFileName).ToHashSet().SetEquals(payloadFiles))
+            var entries = payloadFiles.ToHashSet(StringComparer.Ordinal);
+            var frameworks = Path.Combine(payload,"frameworks");
+            if (Directory.Exists(frameworks))
+            {
+                if (!KitBuilder.Inventory(frameworks).Any())
+                    throw new InvalidDataException("The isolated framework payload is empty.");
+                entries.Add("frameworks");
+            }
+            if (!entries.SetEquals(Directory.EnumerateFileSystemEntries(payload).Select(Path.GetFileName)!))
                 throw new InvalidDataException("Unexpected files in the isolated installer payload.");
             foreach (var name in payloadFiles) PlainFile(Path.Combine(payload,name));
             foreach (var name in Companions)

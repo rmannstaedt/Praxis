@@ -1,0 +1,64 @@
+<Window x:Class="Praxis.Desktop.FrameworkManagerWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Manage frameworks" WindowStartupLocation="CenterOwner"
+        Width="730" Height="495" MinWidth="490" MinHeight="460" ShowInTaskbar="False">
+    <Grid x:Name="Surface" Margin="24">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+        <StackPanel Margin="0,0,0,12">
+            <TextBlock Text="Manage frameworks" FontSize="22" FontWeight="SemiBold"/>
+            <TextBlock x:Name="Current" Margin="0,5,0,0" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
+        </StackPanel>
+        <ListView Grid.Row="1" x:Name="Frameworks" AutomationProperties.Name="Available frameworks"
+                  SelectionChanged="SelectionChanged">
+            <ListView.ItemContainerStyle>
+                <Style TargetType="ListViewItem">
+                    <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                </Style>
+            </ListView.ItemContainerStyle>
+            <ListView.View>
+                <GridView AllowsColumnReorder="False">
+                    <GridViewColumn Header="Version" Width="140" DisplayMemberBinding="{Binding Version}"/>
+                    <GridViewColumn Header="Alias" Width="290">
+                        <GridViewColumn.CellTemplate>
+                            <DataTemplate>
+                                <TextBox Text="{Binding Alias, Mode=OneWay}" Margin="0,2,4,2" Padding="4,1"
+                                         VerticalContentAlignment="Center"
+                                         AutomationProperties.Name="{Binding Version, StringFormat='Alias for framework {0}'}"
+                                         ToolTip="Press Enter to save or Escape to cancel. A blank alias clears the name."
+                                         GotKeyboardFocus="AliasGotFocus" LostKeyboardFocus="AliasLostFocus"
+                                         PreviewKeyDown="AliasKeyDown"/>
+                            </DataTemplate>
+                        </GridViewColumn.CellTemplate>
+                    </GridViewColumn>
+                </GridView>
+            </ListView.View>
+        </ListView>
+        <StackPanel Grid.Row="2" Margin="0,12,0,0">
+            <WrapPanel>
+                <Button x:Name="UseCurrent" Content="_Use as current" Style="{StaticResource Primary}" Click="UseCurrentClick" Margin="0,0,8,6"
+                        ToolTip="Use the selected version when planning project changes."/>
+                <Button x:Name="CreateDraft" Content="_Create draft…" Click="CreateDraftClick" Margin="0,0,8,6"
+                        ToolTip="Make an editable draft from the selected version."/>
+                <Button x:Name="RemoveFramework" Content="_Remove from list…" Click="RemoveClick" Margin="0,0,8,6"
+                        ToolTip="Remove the selected local version from the list and keep its files."/>
+            </WrapPanel>
+            <WrapPanel>
+                <Button x:Name="ShowFolder" Content="Open _folder" Click="ShowFolderClick" Margin="0,0,8,6"/>
+                <Button Content="Add existing _release…" Click="AddReleaseClick" Margin="0,0,8,6"
+                        ToolTip="Check a local release for valid structure and links, then add it to the list."/>
+                <Button Content="Add from _draft…" Click="OpenDraftClick" Margin="0,0,8,6"
+                        ToolTip="Open or manage drafts. Add a draft as a new framework version when ready."/>
+            </WrapPanel>
+        </StackPanel>
+        <DockPanel Grid.Row="3" Margin="0,8,0,0" LastChildFill="True">
+            <Button DockPanel.Dock="Right" Content="Cl_ose" IsCancel="True" Margin="12,0,0,0" VerticalAlignment="Bottom"/>
+            <TextBlock x:Name="Status" TextWrapping="Wrap" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite"/>
+        </DockPanel>
+    </Grid>
+</Window>
