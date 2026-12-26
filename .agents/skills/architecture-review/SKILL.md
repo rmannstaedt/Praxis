@@ -31,6 +31,10 @@ Use normal verification or `code-review` for small local edits, bugs, implementa
 
 Remain read-only. Start with the [shared guidance](../../framework/start.md), any applicable local instructions in `references/project-guidance.md`, the [engineering standards](../../framework/standards.md) and applicable technology guidance. Apply the [review policy](../../framework/policy.md) for scope, verification, independent review and corrections.
 
+## Required standards
+
+Use the [standards index](../../framework/standards.md) and [review policy](../../framework/policy.md) with the matching modules below. Apply Architecture Principles and Layer contracts. Name the five SOLID checks, test actual dependencies and trace domain identity, projections, state and recovery to the next reader. Compare responsibility headers and XML guarantees with actual ownership. Report missing mandatory explanations in scope.
+
 ## Supporting modules
 
 Check boundaries against actual and intended deployments. Resolve the guides in the `modules/` directory beside the shared `start.md`. Apply every matching rule, including dependencies.
@@ -326,6 +330,8 @@ Do not recommend merging classes merely because they are small. Small classes ar
 
 Identify the cohesive responsibility that was split apart and suggest the smallest safe correction.
 
+Where a base type owns state or cleanup, follow construction, overrides, resource acquisition, disposal and failure paths through the hierarchy. Check whether inheritance hides responsibility or creates conditional lifecycle obligations across hosts or derived types. Check real adapters and test substitutes against the same contract.
+
 ## Reconcile documentation and code
 
 Do not assume architecture documentation is automatically correct. Compare documented architecture against current code when practical.
@@ -359,6 +365,8 @@ Trace each material claim to concrete projects, registrations, interfaces, call 
 Group symptoms by root cause. Distinguish a local implementation defect from a broken architectural boundary. Route detailed bug review to `code-review` and a justified structural change to `refactor-planning`. Preserve accepted behaviour and recommend staged, reversible changes where needed.
 
 When the user requests builds or tests and the environment permits, run the applicable checks. Separate source evidence, prior results, checks run successfully and unavailable proof. Name the scenario needed to close each gap, including separate-machine behaviour where relevant. Report failures and skips. Never claim a pass from inspection alone.
+
+List tests and their scope inspected as source evidence, prior results checked against their proposal, and checks actually executed for this review separately. Name untested conditions and tests whose fakes cannot establish the real runtime boundary.
 
 ## Report the result
 

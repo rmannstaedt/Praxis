@@ -9,6 +9,7 @@ namespace Praxis.Trials;
 // schema. No reviewer or verifier executable is installed in its project.
 public static class ReviewChecks
 {
+    // Keeps review and test scopes separate while preserving outstanding full-review obligations.
     public record Route(string ReviewScope,string TestScope,bool FullRequirementOutstanding);
 
     public static Route Select(string purpose,JsonElement conditions)

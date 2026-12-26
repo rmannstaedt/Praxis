@@ -6,6 +6,7 @@ using static Praxis.Engine.Storage;
 
 namespace Praxis.Tests;
 
+// Verifies source and packaging protections so development edits cannot change published kits.
 public sealed partial class InstallerTests
 {
     [Theory]
@@ -198,6 +199,7 @@ public sealed partial class InstallerTests
     }
 }
 
+// Locates the solution and version metadata to anchor assertions in the current checkout.
 internal static class Repository
 {
     public static string Root { get; } = FindRoot();

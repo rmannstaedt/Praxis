@@ -2,7 +2,7 @@
 
 ## Install and start
 
-Praxis Manager 1.8.0 installs engineering skills and guidance for Codex and Claude Code. The included framework is 1.6.2.
+Praxis Manager 1.8.0 installs engineering skills and guidance for Codex and Claude Code. The included framework is 1.7.1.
 
 ### Install Praxis Manager
 

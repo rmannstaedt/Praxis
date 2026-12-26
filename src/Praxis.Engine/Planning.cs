@@ -5,11 +5,16 @@ using static Praxis.Engine.Storage;
 
 namespace Praxis.Engine;
 
+// Identifies the action being authorised so review and execution agree.
 public enum Operation { Install, Update, Rollback, Recover, Downgrade, Uninstall, Move }
+// Describes the effect on one path so conflicts and preserved files remain visible.
 public enum Change { Add, Update, Unchanged, Retire, Conflict, Preserve, InvalidPackage, Archive, Restore }
 
+// Carries before and after identities to support review of individual files.
 public record FileChange(string Path, Change Kind, string? Before, string? After);
+// Relates installed and chosen versions to distinguish upgrades from downgrades.
 public enum ReleaseSelection { Missing, Same, Upgrade, Newer }
+// Captures observed installation state so the UI can offer applicable operations.
 public record ProjectInfo(string Root, string? Version, string[] Modules, bool Configured,
     string? UndoVersion, bool Recovery, string? Issue, string? ProfileHash = null, string? UndoIssue = null,
     string? CheckoutToken = null)
@@ -24,15 +29,21 @@ public record ProjectInfo(string Root, string? Version, string[] Modules, bool C
     public string[] InstalledRequests { get; init; } = [];
 }
 
+// Records file content and permissions needed to reverse a failed write.
 internal record Image(string Path, byte[]? Before, byte[]? After,
     [property:JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? BeforeAccess = null,
     [property:JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? RestoreAccess = null);
+
+// Identifies the transaction that determines applicable recovery rules.
 [JsonConverter(typeof(JsonStringEnumConverter<JournalKind>))]
 internal enum JournalKind { Adoption, Upgrade, Modules, Downgrade, Move, Rollback, Uninstall }
+// Binds recovery images to the checkout and revision that authorised the operation.
 internal record Journal(int SchemaVersion, string Project, string CheckoutId, string? Revision, string Id, JournalKind Kind,
     string? PreviousId, Image[] Images, string[]? LegacyPaths);
+// Keeps a checksum with the journal to detect damaged recovery data.
 internal record Envelope(string Checksum, Journal Transaction);
 
+// Freezes proposed changes and evidence so execution can detect stale approval.
 public sealed class Preview
 {
     public string Project { get; }
@@ -97,6 +108,7 @@ public sealed class Preview
     }
 }
 
+// Builds read-only previews so users can inspect project effects before committing to writes.
 public sealed partial class Manager(Bundle kit)
 {
     public Bundle Kit { get; } = kit;
@@ -153,6 +165,7 @@ public sealed partial class Manager(Bundle kit)
 
     public ProjectInfo Inspect(string folder) => InspectForScan(folder,CancellationToken.None);
 
+    // For a valid root, report unreadable project metadata and conflicts without changing project files.
     public ProjectInfo InspectForScan(string folder,CancellationToken cancellation)
     {
         cancellation.ThrowIfCancellationRequested();
@@ -256,20 +269,25 @@ public sealed partial class Manager(Bundle kit)
             _ = AdapterLayout.For(Kit,options.Where(m => m != "core").Order(StringComparer.Ordinal).ToArray(),project.InstalledTools);
     }
 
+    // Recheck the kit before computing the file decisions. Approval must refer to this exact preview.
+    /// <summary>Prepares a project change without applying it. Check the returned conflicts before approval.</summary>
     public Preview Plan(string folder, IEnumerable<string>? options = null, IEnumerable<string>? tools = null)
     {
         Kit.Recheck();
         return Plan(folder,options,null,requestedTools:tools);
     }
 
+    // Preview an explicit older release separately from undoing the last local transaction.
     public Preview Downgrade(string folder)
     {
         Kit.Recheck();
         return Plan(folder,null,null,true);
     }
 
+    // Replace the entire client selection with one destination. Use ChangeTools to keep multiple clients.
     public Preview Move(string folder,string destination) => ChangeTools(folder,[destination]);
 
+    // Prepare a routing change separately so installed module choices remain intact.
     public Preview ChangeTools(string folder,IEnumerable<string> tools)
     {
         Kit.Recheck();
@@ -485,6 +503,8 @@ public sealed partial class Manager(Bundle kit)
             issue:issue,legacyPaths:original.LegacyPaths,routeProof:proof);
     }
 
+    // Recovery addresses a pending transaction. Normal rollback uses the last matching local history.
+    /// <summary>Previews restoration for this checkout. Only applying the preview changes project files.</summary>
     public Preview Undo(string folder, bool recover = false)
     {
         var root = Root(folder);

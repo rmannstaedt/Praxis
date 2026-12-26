@@ -4,6 +4,7 @@ using static Praxis.Engine.Storage;
 
 namespace Praxis.Trials;
 
+// Compares the checkout's skills with their receipt independently of the bundled release.
 public static class DevelopmentPin
 {
     public static string Verify(string directory)

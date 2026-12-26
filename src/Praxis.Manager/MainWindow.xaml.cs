@@ -9,6 +9,7 @@ using System.Windows.Automation;
 
 namespace Praxis.Desktop;
 
+// Coordinates project discovery and review so changes are visible before application.
 public partial class MainWindow : Window
 {
     private readonly WorkspaceStore? store;
@@ -246,6 +247,7 @@ public partial class MainWindow : Window
         }
     }
 
+    // Groups rows and diagnostics to publish a consistent scan result in the window.
     private sealed record ProjectScan(List<ProjectRow> Rows,List<string> Errors,
         Dictionary<string,string> Observed,Dictionary<string,ProjectRow> Held);
 

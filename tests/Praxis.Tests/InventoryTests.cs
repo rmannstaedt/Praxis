@@ -8,6 +8,7 @@ using static Praxis.Engine.Storage;
 
 namespace Praxis.Tests;
 
+// Checks discovery and recommendations against file layouts, including incomplete scans.
 public sealed partial class InstallerTests
 {
     [Fact]

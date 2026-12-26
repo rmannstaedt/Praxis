@@ -2,7 +2,7 @@
 
 The [installation contract](contracts/Installation.md) applies to this version. The earlier packaged RC1 and published documentation describe the original installer. Build to a separate disposable directory for development trials. The installed workflows used to develop Praxis remain on their own approved pin.
 
-Install the x64 .NET 10 Desktop Runtime first. Run **PraxisManager-1.8.0-x64.exe**. Setup creates the Start menu shortcut for the current Windows user and offers a desktop shortcut. The finish page offers to launch Manager and open the user manual. Manager includes framework `1.6.2` and performs discovery, preview, application, rollback and recovery in C#. Projects receive instructions and supporting documents. Their build and test commands remain project-owned.
+Install the x64 .NET 10 Desktop Runtime first. Run **PraxisManager-1.8.0-x64.exe**. Setup creates the Start menu shortcut for the current Windows user and offers a desktop shortcut. The finish page offers to launch Manager and open the user manual. The existing 1.8.0 installer includes framework `1.6.2`. New builds include `1.7.1`. Manager performs discovery, preview, application, rollback and recovery in C#. Projects receive instructions and supporting documents. Their build and test commands remain project-owned.
 
 To upgrade, close Manager and run the new setup from the same Windows account. Setup replaces the existing per-user Manager in its standard installation folder, reusing the Start menu shortcut and the Windows Installed apps entry. Workspace settings and Praxis installations in projects are preserved.
 
@@ -10,11 +10,11 @@ Open **Settings** in Manager for **About**, the [User Manual](manuals/Praxis-Use
 
 Close Manager and run the same setup to repair its files or a newer setup to upgrade. Setup verifies its own installation record and shortcut target before replacing them. If a location belongs to another application, preserve its contents and resolve the conflict first. Use **Settings → Apps → Installed apps → Praxis Manager → Uninstall** to remove the application. This leaves projects, history and workspace preferences intact. The registration and removal steps still require verification on a disposable Windows profile.
 
-Read the [Praxis Community and Professional licenses](../LICENSE) in setup or from **About → View license**. Keep the Praxis terms, [YamlDotNet license](../src/Praxis.Manager/YamlDotNet-LICENSE.txt), PDF guides and checksums with the executable when distributing the installer. The bundled framework installs its [own MIT notice](../kits/1.6.2/LICENSE) at `.agents/framework/LICENSE` inside each project.
+Read the [Praxis Community and Professional licenses](../LICENSE) in setup or from **About → View license**. Keep the Praxis terms, [YamlDotNet license](../src/Praxis.Manager/YamlDotNet-LICENSE.txt), PDF guides and checksums with the executable when distributing the installer. The bundled framework installs its [own MIT notice](../kits/1.7.1/LICENSE) at `.agents/framework/LICENSE` inside each project.
 
 ## Local framework releases
 
-Manager starts with the [included 1.6.2 kit](../kits/1.6.2/manifest.json). Select a project and use **Review changes** to preview the eight core skills, including Domain Analysis. UI Review is available with UI or WPF. No separate framework download or import is required.
+Manager starts with its included kit. To use [1.7.1](../kits/1.7.1/manifest.json) with the original 1.8.0 setup, choose **Choose bundle → Import local release** and select its `manifest.json`. Keep the complete release folder in place. See the [independent skill audit](Skill-Audit-1.7.1.md) for what changed. Select a project and use **Review changes** to preview the eight core skills, including Domain Analysis. UI Review is available with UI or WPF. When Manager includes 1.7.1, the release is available to preview immediately.
 
 For a later approved release, use a stable local copy of its **whole folder** from the [archive](../kits/index.json), outside a checkout that may change branches. Keep a backup and obtain the manifest SHA-256 independently. A registration only remembers where to look. It does not keep a copy.
 
@@ -45,7 +45,7 @@ Choose the active model in the coding tool itself. Manager can show simple top-l
 - **Choose bundle** lists the included release and remembered local releases. Select **Import local release** and choose its `manifest.json`. Supply the SHA-256 of that file from an independent, trusted source. Manager checks the digest and validates the package contents, paths, modules and contracts. A second digest for the same registered version requires reconciliation. A saved registration records a path, version and digest. Selecting it checks the files again. Forgetting it removes the registration only. On restart the included release is selected.
 - The installed version comes from `.agents/framework.lock.json`. An unmanaged project can have existing engineering skills. The first-install preview checks for conflicts at managed destinations. Inventory never plans a deployment just to display a pin.
 
-Manager 1.6.2 accepts the built-in MIT 1.6.2 framework and compatible later 1.x kits. It rejects earlier kits and project locks. The installer reopens each proposed lock before allowing installation. Keep old trials separate from new disposable checkouts.
+Manager accepts framework 1.6.2 and compatible later 1.x kits. It rejects earlier kits and project locks. The installer reopens each proposed lock before allowing installation. Keep old trials separate from new disposable checkouts.
 
 ### Edit a framework in Manager
 
@@ -62,6 +62,8 @@ The framework includes [Domain Analysis](../framework/skills/domain-analysis/SKI
 The first-install preview finds the eight original engineering workflow names using the top-level `name` in each skill's YAML front matter. It searches `.agents/skills`, `.ai/skills`, `.codex/skills`, `.github/skills` and `skills` in the project. A direct Markdown entry can use another filename if its declared identity is unambiguous. Reconcile contradictory names and ambiguous nested entries before installation. Manager archives each matched skill with its supporting files. The scan stops at nested Git repositories and worktrees. Local skills with other names remain in place. A `references/project-guidance.md` companion belongs to the project in every listed skill location, including nested skills. Manager keeps the file at its original path. Preserve links to it from the project profile if a new skill uses a different path. Check which guidance the new client can discover.
 
 A retained instruction can depend on an ordinary file from an old skill. For example, a project companion might require a checklist stored beside it. If the checklist would disappear into the archive, the preview identifies the link and its target. Keep the required project rules in a project-owned location outside the outgoing package, update the reference and preview again. A replacement at the same path keeps the link available. Review its contents before accepting a change of behaviour.
+
+Before adopting a replacement, compare the outgoing skills and references with the selected release and list any binding local clauses. Move each still-applicable unmatched rule into project-owned guidance with the maintainer's authority. Verify the selected client reaches that source, including required setup, manual acceptance, exact commands and plan bookkeeping. Review the resulting scope before confirming the adoption.
 
 Confirming an adoption archives the old files outside the project, retires their old entry points and installs the pinned Praxis skills. The preview also includes the routing change to `AGENTS.md`. Existing project standards and gate commands continue to apply. Where the project has no declaration, a retiring UI review skill selects the Praxis UI module automatically.
 
@@ -114,4 +116,4 @@ A rescan can find an interrupted uninstall within the scan scope even after the 
 
 ## Development checks
 
-Open [Praxis.slnx](../Praxis.slnx) and start **Praxis.Manager**. Follow the [verification guide](Verification.md) for release, integration and isolated setup trials. The framework is embedded from the exact selected [kit](../kits/1.6.2/manifest.json). A trusted compatible kit may update content or explicitly retire an optional module within the known file inventory. New paths, schema changes or major-version migrations require a compatible Manager.
+Open [Praxis.slnx](../Praxis.slnx) and start **Praxis.Manager**. Follow the [verification guide](Verification.md) for release, integration and isolated setup trials. The framework is embedded from the exact selected [kit](../kits/1.7.1/manifest.json). A trusted compatible kit may update content or explicitly retire an optional module within the known file inventory. New paths, schema changes or major-version migrations require a compatible Manager.

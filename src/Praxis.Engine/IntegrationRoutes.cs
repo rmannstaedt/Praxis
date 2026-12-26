@@ -3,6 +3,7 @@ using static Praxis.Engine.Storage;
 
 namespace Praxis.Engine;
 
+// Checks how clients find guidance to prevent hidden or duplicated skills.
 internal static class IntegrationRoutes
 {
     // Add and verify target entries, switch the shared routing section, retire
@@ -237,6 +238,7 @@ internal static class IntegrationRoutes
         }
     }
 
+    // Bounds route checks to affected skills and clients within one project.
     private sealed record Scope(HashSet<string> Names,bool Claude,HashSet<string> Changing,string ProjectRoot,
         CancellationToken Cancellation);
 

@@ -19,6 +19,10 @@ Start with the [shared guidance](../../framework/start.md). If `references/proje
 
 For tiny local edits a short progress or handoff note may suffice.
 
+## Required standards
+
+Use the [standards index](../../framework/standards.md) and [review policy](../../framework/policy.md) with the matching modules below. Check the mandatory C# headers, public-method explanations, XML promises and data-flow descriptions against ownership and behaviour. Report gaps outside editing authority. For prose changes inspect inbound links and packaged guides. Treat changes to standards and skills as verification-affecting.
+
 ## Supporting modules
 
 Trace each claim to the relevant implementation and test. Resolve the guides in the `modules/` directory beside the shared `start.md`. Apply every matching rule, including dependencies.
@@ -53,6 +57,8 @@ Read the relevant onboarding, setup, architecture, requirements, decision and ru
 Check related active plans before refreshing project status. Follow the repository’s plan lifecycle for completed or superseded
 work. Keep temporary execution history in plan or context files and put durable decisions, implemented behavior, changed rules,
 and current project state in the appropriate project documentation.
+
+Inspect the affected README, agent instructions, profiles, onboarding material and recurring prompts as separate entry points. Follow their actual paths to the authoritative guidance. Search related active, completed and superseded plans. Match the latest applicable verification evidence to the exact behaviour and proposal before changing a status claim.
 
 ## Documentation Roles
 
@@ -133,6 +139,8 @@ In decision records, capture durable choices, rationale, relevant alternatives a
 
 In progress notes, capture recent completed work, current state, evidence or documentation gaps, blockers, and next actions.
 
+Preserve safety and architecture context, important discoveries, warnings and affected areas in handover and progress records. Record implementation verification, final user acceptance and release status as separate facts. Leave closure and plan moves to authorised work. Record a proposal for a move when only the documentation refresh is authorised. Verify incoming links, solution entries and outgoing references when a move is in scope.
+
 ## Comments and public contracts
 
 Inspect nearby comments and API or XML documentation for outdated invariants, ordering, error behaviour, return values, cancellation, side effects and ownership. Trace guarantees beyond edited lines. Report stale comments and XML docs. Edit them only with explicit permission for adjacent comment changes. Keep them short and follow coding standards. Avoid a general commenting pass. Preserve the reason for non-obvious mechanics, remove misleading claims and avoid narrating obvious code. Record implementation problems for the owning review.
@@ -146,6 +154,8 @@ Always perform a consistency pass. Compare significant safety, security, workflo
 - Check commands against the supported installation as well as the development layout. Check that copied examples exclude private values. Inspect rendered tables, lists and code fences where relevant.
 - Apply the project's required verification. Ordinary prose may need only a consistency check. Treat machine-consumed documentation, packaged guidance, templates and generated inputs as behaviour when they control a workflow. Exercise their consumers and check stale generated output.
 - Review the diff for accidental changes to code, policy, approvals and unrelated edits. Resolve only changes you own. Report outstanding inconsistencies and rerun affected checks after corrections.
+
+Flag missing, stale or unreachable templates, generator inputs and links before using them to refresh output. Name the affected workflow and report what can be verified without the missing material.
 
 ## Report
 

@@ -2,8 +2,10 @@ using static Praxis.Engine.Storage;
 
 namespace Praxis.Engine;
 
+// Reports each project independently so batch failures cannot hide completed writes.
 public record Outcome(string Project, bool Succeeded, string Detail);
 
+// Revalidates approved previews under a writer reservation and recovers interrupted changes.
 public sealed partial class Manager
 {
     internal static string History(string root) => Checkout.Inspect(root).History;
@@ -11,6 +13,7 @@ public sealed partial class Manager
     static string JournalFile(string history, bool pending) => Resolve(history,pending ? "pending.json" : "previous.json");
     static string Slot(string history, Journal journal, Image image, string suffix) =>
         Resolve(history, $"{journal.Id}-{Hash(Utf8.GetBytes(image.Path))}.{suffix}");
+    // Selects recovery steps from observed states to avoid overwriting unrelated edits.
     enum Restoration { AlreadyRestored, ParkPublished, RestoreOriginal, Conflict }
 
     static Restoration RecoveryState(string history, Journal journal, Image image, byte[]? actual)
@@ -234,11 +237,13 @@ public sealed partial class Manager
         }
     }
 
+    // A stale approval must fail before publication, including after waiting for another writer.
     /// <summary>Revalidates the confirmed preview under a writer reservation, then applies it.</summary>
     /// <remarks>A failed write can leave a pending transaction if the original files cannot be restored.
     /// Review recovery before trying another change to that project.</remarks>
     public void Apply(Preview preview) => Execute(preview);
 
+    // Do not abandon a partially published checkout when cancellation arrives.
     /// <inheritdoc cref="Apply(Preview)"/>
     /// <param name="preview">The confirmed preview for this checkout.</param>
     /// <param name="cancellation">Cancels before publication, including while waiting for the writer.
@@ -533,6 +538,7 @@ public sealed partial class Manager
         }
     }
 
+    // Projects commit independently so callers must inspect every outcome.
     /// <summary>Applies confirmed previews independently and returns one outcome per project in input order.</summary>
     /// <remarks>Each project must appear once. Multi-project batches support installation, update and rollback.
     /// Previews that require individual review must be submitted alone. An invalid batch is refused before writing.

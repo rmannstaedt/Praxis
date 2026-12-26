@@ -4,6 +4,7 @@ using System.Text.Json.Serialization;
 
 namespace Praxis.Desktop;
 
+// Persists workspace and tool preferences for restoration on restart.
 internal sealed record WorkspaceSettings(int SchemaVersion,string[] Folders,string[] Projects,string[] Excluded)
 {
     public KitRegistration[] Kits { get; init; } = [];

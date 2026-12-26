@@ -9,12 +9,13 @@ using static Praxis.Engine.Storage;
 
 namespace Praxis.Tests;
 
+// Provides isolated project fixtures to verify installation, updates and rollback.
 public sealed partial class InstallerTests : IDisposable
 {
     readonly string lab = Directory.CreateTempSubdirectory("Praxis Installer ").FullName;
     readonly Manager manager = new(Bundle.BuiltIn);
-    const string NextRelease = "1.6.3";
-    const string LaterRelease = "1.6.4";
+    const string NextRelease = "1.7.2";
+    const string LaterRelease = "1.7.3";
     const string Companion = ".agents/skills/code-review/references/project-guidance.md";
     const string Policy = ".agents/framework/policy.md";
     const string Runner = ".agents/skills/plan-runner/SKILL.md";
@@ -385,7 +386,7 @@ public sealed partial class InstallerTests : IDisposable
 
         var restarted = new Manager(Bundle.BuiltIn);
         var previous = restarted.Undo(folder);
-        Assert.Equal("1.6.2",previous.Target);
+        Assert.Equal("1.7.1",previous.Target);
         Assert.Equal(0,previous.LegacyFileCount);
         restarted.Apply(previous, TestContext.Current.CancellationToken);
         Assert.Equal(firstInstallation,Snapshot(folder));
@@ -438,7 +439,7 @@ public sealed partial class InstallerTests : IDisposable
         var recovery = presentation.Preview!;
         if (rollback)
         {
-            Assert.Contains("Restore the installed Praxis 1.6.2 skills and their AGENTS.md routing",presentation.Detail);
+            Assert.Contains("Restore the installed Praxis 1.7.1 skills and their AGENTS.md routing",presentation.Detail);
             Assert.DoesNotContain("Restore the original engineering skills",presentation.Detail);
             Assert.Contains(recovery.Changes,c => c.Path == retired && c.Kind == Change.Retire && c.After == null);
         }
@@ -494,10 +495,10 @@ public sealed partial class InstallerTests : IDisposable
     [Fact]
     public void IncludedReleaseMatchesVerifiedKitAndPilotRules()
     {
-        Assert.Equal("1.6.2",manager.Kit.Version);
+        Assert.Equal("1.7.1",manager.Kit.Version);
         Assert.Equal(Repository.ManagerVersion,typeof(Bundle).Assembly.GetName().Version);
         Assert.Equal(Repository.ManagerVersion,typeof(MainWindow).Assembly.GetName().Version);
-        Assert.Equal("CDB7F0B9BC0B2D3136039EFA21C63BFA43A57C20A91E789E37AE2FF177D88FF5",manager.Kit.Id);
+        Assert.Equal("822602963367F7912DDDD3B65D754245D9465CE98782E0DA3504B8B53FAC88F6",manager.Kit.Id);
         Assert.Equal(24,manager.Kit.Files.Count);
         using var json = JsonDocument.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory,"Cases.json")));
         var cases = json.RootElement.GetProperty("fileCases");
@@ -594,7 +595,7 @@ public sealed partial class InstallerTests : IDisposable
         Assert.Equal(original,Snapshot(folder));
         Assert.False(Directory.Exists(Manager.History(folder)));
         manager.Apply(plan, TestContext.Current.CancellationToken);
-        Assert.Equal("1.6.2", manager.Inspect(folder).Version);
+        Assert.Equal("1.7.1", manager.Inspect(folder).Version);
         Assert.False(manager.Plan(folder).CanApply);
         Assert.Throws<InvalidDataException>(() => manager.Apply(plan, TestContext.Current.CancellationToken));
         Assert.Equal("Not installed",manager.Inspect(folder).UndoVersion);
@@ -653,7 +654,7 @@ public sealed partial class InstallerTests : IDisposable
         Assert.All(next.ApplyBatch(projects.Select(p => next.Plan(p)).ToArray()),r => Assert.True(r.Succeeded,r.Detail));
         var batch = projects.Take(2).Select(p => next.Undo(p)).ToArray();
         Assert.All(next.ApplyBatch(batch),r => Assert.True(r.Succeeded,r.Detail));
-        Assert.Equal(["1.6.2","1.6.2",NextRelease],projects.Select(p => next.Inspect(p).Version));
+        Assert.Equal(["1.7.1","1.7.1",NextRelease],projects.Select(p => next.Inspect(p).Version));
     }
 
     [Fact]
@@ -858,7 +859,7 @@ public sealed partial class InstallerTests : IDisposable
         }, TestContext.Current.CancellationToken));
         manager.Apply(manager.Undo(folder,true), TestContext.Current.CancellationToken);
         Assert.Equal(original,Snapshot(folder));
-        Assert.Equal("1.6.2",manager.Inspect(folder).UndoVersion);
+        Assert.Equal("1.7.1",manager.Inspect(folder).UndoVersion);
     }
 
     [Fact]

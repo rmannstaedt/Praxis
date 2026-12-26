@@ -3,6 +3,7 @@ using System.Windows;
 
 namespace Praxis.Desktop;
 
+// Separates application and kit versions and provides access to the installed licence.
 public partial class AboutWindow : Window
 {
     public AboutWindow()

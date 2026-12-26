@@ -3,12 +3,16 @@ using static Praxis.Engine.Storage;
 
 namespace Praxis.Engine;
 
+// Associates an editable skill with the module controlling its installation.
 public sealed record DraftSkill(string Name,string Module);
+// Identifies a release difference so authors can review additions and removals.
 public sealed record DraftChange(string Path,Change Kind);
 
+// Keeps editable content separate from its source to protect released versions.
 /// <summary>Edits a disposable copy of a verified framework and saves a distinct, versioned release.</summary>
 public sealed class FrameworkDraft
 {
+    // Retains the base manifest and assignments so reopening a draft preserves the comparison.
     private sealed record DraftOrigin(int SchemaVersion,byte[] BaseManifest,Dictionary<string,string>? SkillModules = null);
     private readonly Manifest origin;
     private readonly string originId;
@@ -41,6 +45,7 @@ public sealed class FrameworkDraft
         return Projects.IsProtectedReleasePath(parent) ? null : parent;
     }
 
+    // Keep a resumed draft intact, including edits made outside Manager.
     /// <summary>Copies the verified inputs once. An existing draft of the same source can be resumed.</summary>
     public static FrameworkDraft Create(Bundle source,string parent)
     {
@@ -66,6 +71,7 @@ public sealed class FrameworkDraft
         return draft;
     }
 
+    // Reopening uses the draft marker. Validate the current content separately at review.
     public static FrameworkDraft Open(string folder)
     {
         folder = Root(folder);
@@ -81,6 +87,7 @@ public sealed class FrameworkDraft
         return current.FindSkills(FrameworkInventory.FilesAt(Folder));
     }
 
+    // Serialise Manager edits in this session and reload other assignments before replacing the marker.
     /// <summary>Remembers a module choice in the draft so it survives reopening Manager.</summary>
     public void SetSkillModule(string name,string module)
     {
@@ -132,6 +139,7 @@ public sealed class FrameworkDraft
         return skills.OrderBy(skill => skill.Name,StringComparer.Ordinal).ToArray();
     }
 
+    // Bind the proposed version to current files and assignments before the user approves them.
     /// <summary>Validates the draft and prepares the exact inventory to review before saving.</summary>
     public FrameworkDraftReview Review(string version)
     {
@@ -207,6 +215,7 @@ public sealed class FrameworkDraft
         finally { if (Directory.Exists(stage)) Directory.Delete(stage,recursive:true); }
     }
 
+    // Binds publication to reviewed bytes so subsequent edits require fresh approval.
     public sealed class FrameworkDraftReview
     {
         private readonly FrameworkDraft draft;
@@ -226,6 +235,7 @@ public sealed class FrameworkDraft
             Changes = changes;
         }
 
+        // Recheck the reviewed identity before publishing or accepting an identical release.
         /// <summary>Saves the reviewed bytes beside the draft. A matching existing release can be reopened after a retry.</summary>
         public Bundle Save()
         {

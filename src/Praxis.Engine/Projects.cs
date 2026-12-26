@@ -1,10 +1,12 @@
 namespace Praxis.Engine;
 
+// Reports skipped locations alongside projects to expose discovery gaps.
 public record ScanResult(string[] Projects, string[] Skipped)
 {
     public string[] Unavailable { get; init; } = [];
 }
 
+// Discovers project roots while protecting releases and authoring material from installation.
 public static class Projects
 {
     static readonly HashSet<string> Ignore = new(StringComparer.OrdinalIgnoreCase)
@@ -85,6 +87,7 @@ public static class Projects
         }
     }
 
+    // Report skipped paths alongside discovered roots so callers can distinguish an incomplete scan.
     public static ScanResult Discover(IEnumerable<string> folders,IEnumerable<string>? explicitRoots = null,
         IEnumerable<string>? excluded = null,CancellationToken cancellation = default)
     {

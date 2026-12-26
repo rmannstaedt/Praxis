@@ -5,6 +5,7 @@ using static Praxis.Engine.Storage;
 
 namespace Praxis.Tests;
 
+// Covers combined clients so shared guidance survives integration changes.
 public sealed partial class InstallerTests
 {
     [Theory]

@@ -7,6 +7,10 @@ description: Execute or resume authorised stages of an existing plan. Gather kno
 
 Start with the [shared guidance](../../framework/start.md). If `references/project-guidance.md` exists, check its applicability and use the matching local instructions. Apply the [review policy](../../framework/policy.md) for scope, evidence, independence and corrections.
 
+## Required standards
+
+Use the [standards index](../../framework/standards.md) and [review policy](../../framework/policy.md) with the matching modules below. Before editing, perform author preflight and identify the applicable standards for the stage. Give every authored C# class, interface, enum and record a short `//` responsibility and purpose header, including partial declarations, nested types, migrations and test helpers. Check public-method guarantees, XML contracts and inline rationale as you work. Update stale explanations with the change. Verify the declaration inventory and resolve violations before claiming completion.
+
 ## Supporting modules
 
 Recheck the applicable guides on resume and before each affected stage. Resolve the guides in the `modules/` directory beside the shared `start.md`. Apply every matching rule, including dependencies.
@@ -38,6 +42,8 @@ standards, decisions, verification records, and Git changes to establish the cur
 Use the repository's available guidance when an optional reference is missing. Confirm the plan is active, its goal and non-goals are clear, its stages and verification criteria are usable, and its assumptions fit the current code. Resolve moved files or other routine drift using current evidence. Preserve unrelated work and reconcile compatible changes in shared files. If an unresolved conflict, unsafe assumption, or materially stale plan prevents reliable execution, record the exact problem and resolve it within scope or route the affected work to replanning.
 
 On resume, use the durable plan, recorded decisions, verification results, and working tree together. Check that completed stages are reflected in the code or docs they changed. Pick up any partially implemented stage from its last evidenced checkpoint. Reopen a missing prerequisite when needed and keep completed stages supported by existing evidence. Use the same records to establish which later stages the current request authorizes.
+
+Before execution, establish an unambiguous next unfinished stage and confirm the plan includes final test instructions or can supply them before completion. Cite the applicable active plan inventory when the request names no plan. For multiple plans, verify the authorised scope, dependencies and independent work before choosing the order. For planning-only requests or a stale, missing or ambiguous plan, report what must be planned or resolved. Use a simple direct edit for a one-step change already authorised as such.
 
 ## Resolve known decisions before implementation
 
@@ -104,6 +110,8 @@ A Focused correction can follow a Full review when its effect is bounded and pri
 
 Before a costly run, identify the changed input, the decision the run can make and any automatic verification the proposal triggers. Combine checks on identical inputs. Avoid repeating a build or independent review that a mandatory workflow already performs. Isolate outputs of concurrent builds.
 
+Reuse a build with `--no-build` only when configuration and compiled inputs still match the proposal. Repeat authorised interactive checks when their affected UI, relevant dependencies or supporting evidence change. Verify the selected suite against the project's actual gate and the current proposal. Preserve the stage purpose, coverage requirements and evidence. Never relabel a stage, edit verification receipts or bypass a configured check to reduce the required scope.
+
 Measure elapsed time as well as case counts. If one scenario dominates, inspect the test report for repeated setup, service launches, polling and transfers. When tightening a contract, check how shared fixtures, fakes and older records supply the required evidence. Run their affected tests early. For new regression coverage, exercise variations at the smallest boundary that reproduces the failure. Keep end-to-end cases for real transitions, contract differences and downstream effects. Preserve existing assertions and isolation.
 
 When a fix changes the order of checks, search the tests for every affected error code and outcome. Include cases where more than one condition holds. Exercise each mode that shares the code, including retries, and confirm which result must take priority. Test names alone can hide a relevant assertion.
@@ -128,11 +136,19 @@ Record the tested revision, review references, outstanding blockers, verificatio
 
 Before resuming, check for drift since the last checkpoint. If a build passed before a contract changed, rerun affected checks. If a user completed part of the stage, verify that work and continue from the first unmet condition. Never infer completion from a checkbox alone.
 
+Keep the current next stage and last runner update visible in the plan's existing status record. Update any final user test impacts for the stage. If a necessary follow-on review or action would expand the authorised scope or require protected access, explain the consequence and obtain the missing authority. Continue independent work. Record why a recommended review is unnecessary when an applicable rule allows it to be omitted.
+
+### Report each stage
+
+Give a concise stage update as execution continues. Link to the durable record for detail. Account for the selected plan, executed stage, changed files, implementation summary, tests added or updated, verification and results, plan updates, deviations, new risks or questions, user-action classification, exact user action when blocked, automatic continuation and its destination, and the next recommended stage. Say **No blocking user action** when work can continue and name the stage you are starting. Use **User action required** for a prerequisite only the user can supply. Identify the affected stage and continue independent work. List recommendations separately from current prerequisites and pending acceptance.
+
 ## Close the plan and preserve acceptance
 
 When checks bind to the exact final tree, prepare a provisional proposal including any intended move, cross-references, status text and other final changes. Keep the active record recoverable and protect unrelated staged and unstaged work. Use an isolated export where supported. Verify the proposed tree under the applicable policy before treating closure as accepted. Keep receipts outside the verified content where required. If the proposal changes, reassess identity and rerun required checks. On failure retain the active path, restore only your own provisional changes and reopen the affected stage.
 
 Keep the plan's **Final User Test Instructions** section current as behavior becomes clear. Before closure, check it against the implementation and update any changed commands, setup, artifact names, expected outcomes, and cleanup. Include prerequisites, the working directory when relevant, exact actions, success and applicable failure outcomes, evidence locations, and cleanup. If there is no meaningful manual scenario, identify the automated commands that demonstrate the result and explain what the user should inspect.
+
+For a meaningful final manual scenario or an explicit project user-acceptance obligation, include `Post-completion user test: mandatory.` in the plan's test instructions and the final completion report. Name the user action, applicable failure case, required evidence and acceptance still pending. If no meaningful manual scenario exists and the project has no separate user test obligation, state that explicitly and name the exact automated checks and evidence the user can inspect. Classify any manual prerequisite for a later implementation stage separately so it holds only its dependent work.
 
 Implementation completion and release acceptance are separate. Record required final user testing as pending after implementation and its verification gates are complete. An artifact whose essential lifecycle behavior can only be checked manually is an unverified candidate until that check passes. Honor explicit release conditions and prerequisites for later stages.
 
@@ -141,6 +157,10 @@ When the entire plan is complete, follow the repository’s closure convention. 
 plan with no filing convention, record its terminal status in place. If stages remain outside the requested scope, record the
 next stage and keep the plan active. When a plan moves, update matching solution entries, manifests, or indexes. Verify the
 old and new paths, the updated entries, and the intended change in Git when available.
+
+Where a plan index or solution folder is maintained, verify that the old path is retired, the new path exists and exactly one entry appears in the intended folder. Update both sides of any solution path mapping. Check the files from the actual plan state and preserve unrelated entries.
+
+Reconcile authorised documentation and handoff updates with the final proposal. Carry forward pending cross-session acceptance and release decisions, evidence and the remaining user action.
 
 Report the completed result and the verification actually performed. Under **How To Test The Completed Plan**, link to
 **Final User Test Instructions** at the plan’s final path. Summarize the working directory when relevant, exact action or

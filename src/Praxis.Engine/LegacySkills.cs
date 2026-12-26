@@ -6,6 +6,7 @@ using static Praxis.Engine.Storage;
 
 namespace Praxis.Engine;
 
+// Identifies earlier guidance for explicit adoption while preserving unrelated skills.
 internal sealed class LegacySkills
 {
     internal const string GuidancePath = "AGENTS.md";

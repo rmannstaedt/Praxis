@@ -7,6 +7,7 @@ using Xunit;
 
 namespace Praxis.Tests;
 
+// Checks evidence and scope decisions to prevent incomplete reviews from being accepted.
 public sealed class ReviewTests
 {
     [Fact]

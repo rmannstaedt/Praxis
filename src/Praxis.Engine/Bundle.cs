@@ -5,15 +5,19 @@ using static Praxis.Engine.Storage;
 
 namespace Praxis.Engine;
 
+// Records project-owned module and verification choices so updates preserve local policy.
 internal record Profile(int SchemaVersion, string[] Modules, string VerificationGuide,
     string InteractiveTests, string IndependentReview, bool FinalRequiresFull = false);
 
+// Verifies kit content and resolves module dependencies before Manager plans any writes.
 public sealed class Bundle
 {
     private const string Compatibility = "compatibility/";
     private static readonly Lazy<Bundle> Default = new(() => new Bundle(null));
     private static readonly Lazy<Bundle> Original = new(() => new Bundle(null,Compatibility));
     public static Bundle BuiltIn => Default.Value;
+    // Read and validate the whole selected kit before allowing it to supply project content.
+    /// <summary>Opens a local manifest and checks the release inventory, ownership and file digests.</summary>
     public static Bundle Open(string manifestPath) => new(Path.GetFullPath(manifestPath));
     public string? Source { get; }
     public string Version => Data.FrameworkVersion;
@@ -47,6 +51,7 @@ public sealed class Bundle
     internal static readonly Dictionary<string,Entry> Owners = Baseline.Files
         .Where(e => e.Path != null).ToDictionary(e => e.Path!, StringComparer.Ordinal);
 
+    // Only the version range is checked here. Loading must still establish compatibility and integrity.
     public static bool SupportedVersion(string version) =>
         ValidVersion(version) && version.StartsWith("1.",StringComparison.Ordinal) &&
         CompareVersions(version,Baseline.FrameworkVersion) >= 0;
@@ -192,6 +197,7 @@ public sealed class Bundle
         return label != 0 ? label : int.Parse(x[1]).CompareTo(int.Parse(y[1]));
     }
 
+    // Include required dependencies even when the caller supplied only the optional module names.
     public string[] ResolveModules(IEnumerable<string> modules) => ResolveModules(Data.Modules,modules);
 
     internal static string[] ResolveModules(Dictionary<string,Module> catalogue,IEnumerable<string> modules)

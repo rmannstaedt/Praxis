@@ -16,6 +16,14 @@ The [framework license](../framework/LICENSE) is an authoring input and travels 
 
 Use the ordinary Projects row to review and apply an update to the Praxis development checkout. The project receipt identifies the skills used for development. The verification command checks that receipt, the installed files and the development declaration. Rollback restores the previous receipt with its files. The archive used to build the installer remains a separate input.
 
+## Skill audit in 1.7.1
+
+The [independent audit](Skill-Audit-1.7.1.md) compares all nine workflows and the original project bundles, their supporting documents and practical scenarios. Future builds use the frozen 1.7.1 version. The development checkout verified against the separate installed receipt.
+
+## Standards in 1.7.0
+
+The [shared standards](../framework/guidance/standards.md) and [modules](../framework/guidance/modules/) contain the full rules. Each skill routes to the standards index. The [comparison](Standards-Reconciliation.md) records the inputs and specialist requirements. Keep core checks usable when a project omits a module. Updating the development project, embedding a release in future builds and rebuilding an installer remain separate actions.
+
 ## Domain Analysis in 1.6.2
 
 Eight skills are in core, including [Domain Analysis](../framework/skills/domain-analysis/SKILL.md). UI Review is added by UI or WPF. Consult the domain record before substantial design or refactoring and whenever business rules change. Start with terminology, boundaries, examples and ownership. Adopt tactical patterns only where the domain warrants them. The project owns its domain record and all local companions. See [the module table](../framework/guidance/start.md#supporting-modules).

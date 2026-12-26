@@ -2,6 +2,7 @@ using static Praxis.Engine.Storage;
 
 namespace Praxis.Engine;
 
+// Validates supported client selections so routing uses known integration contracts.
 public static class CodingTools
 {
     public const string Codex = "codex";
@@ -18,6 +19,7 @@ public static class CodingTools
         _ => "Unknown"
     };
 
+    // Reject duplicates and unknown tools before ordering valid choices for reproducible receipts.
     public static string[] Normalize(IEnumerable<string> tools)
     {
         var choices = tools.ToArray();

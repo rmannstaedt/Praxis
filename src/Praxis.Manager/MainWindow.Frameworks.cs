@@ -4,6 +4,7 @@ using Praxis.Engine;
 
 namespace Praxis.Desktop;
 
+// Coordinates draft creation, editing and release selection independently of project installation.
 public partial class MainWindow
 {
     private async Task CreateDraftClickAsync()

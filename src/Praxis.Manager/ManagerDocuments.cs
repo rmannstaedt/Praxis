@@ -3,6 +3,7 @@ using System.IO;
 
 namespace Praxis.Desktop;
 
+// Locates packaged guides and licence terms so help commands open the installed copies.
 internal static class ManagerDocuments
 {
     internal const string UserManual = "Praxis-User-Manual.pdf";

@@ -5,6 +5,7 @@ using System.Text.Json.Serialization;
 
 namespace Praxis.Engine;
 
+// Centralises strict encoding, file identity and guarded I/O so planning and recovery agree on stored bytes.
 internal static class Storage
 {
     internal const string LockPath = ".agents/framework.lock.json";
@@ -21,8 +22,10 @@ internal static class Storage
         NewLine = "\n"
     };
     public static byte[] Encode<T>(T value) => JsonSerializer.SerializeToUtf8Bytes(value, Options);
+    // Reject unknown or duplicate members and missing required values before trusting durable state.
     public static T Decode<T>(byte[] bytes) =>
         JsonSerializer.Deserialize<T>(Normalize(bytes), Options) ?? throw new InvalidDataException("Empty JSON document.");
+    // Canonicalise a text payload for comparison. Keep the original bytes for exact restoration.
     public static byte[] Normalize(byte[] bytes) =>
         Utf8.GetBytes(Utf8.GetString(bytes).TrimStart('\uFEFF').Replace("\r\n", "\n"));
     public static string Hash(byte[] bytes) => Convert.ToHexString(SHA256.HashData(bytes));
@@ -30,6 +33,7 @@ internal static class Storage
     public static string? TextHash(byte[]? bytes) => bytes == null ? null : Hash(Normalize(bytes));
     public static bool IsHash(string? value) => value is { Length: 64 } && value.All(char.IsAsciiHexDigitUpper);
 
+    // Require an existing non-root directory and reject links in its ancestry before resolving project files.
     public static string Root(string folder)
     {
         string full = Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder));
@@ -51,6 +55,7 @@ internal static class Storage
         catch (DirectoryNotFoundException) { }
     }
 
+    // Validate each slash-separated component and reject existing links, even when the leaf is still missing.
     public static string Resolve(string root, string relative)
     {
         CheckLink(root);
@@ -76,6 +81,7 @@ internal static class Storage
                               name.StartsWith("LPT",StringComparison.Ordinal)) &&
          "0123456789¹²³".Contains(name[3]));
 
+    // Only a missing file or directory yields null. Access failures must block the caller's decision.
     public static byte[]? Read(string root,string relative) => ReadCancellable(root,relative,CancellationToken.None);
 
     internal static byte[]? ReadCancellable(string root,string relative,CancellationToken cancellation)
@@ -100,6 +106,7 @@ internal static class Storage
         catch (DirectoryNotFoundException) { return null; }
     }
 
+    // Use exclusive creation and flush to disk so a concurrent file is never silently replaced.
     public static void Create(string path, byte[] bytes)
     {
         using var file = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None);

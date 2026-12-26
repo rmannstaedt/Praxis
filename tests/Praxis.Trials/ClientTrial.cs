@@ -6,6 +6,7 @@ using static Praxis.Engine.Storage;
 
 namespace Praxis.Trials;
 
+// Tests native discovery in disposable homes to verify routing without sending prompts.
 internal sealed class ClientTrial(string lab,string codex,string claude)
 {
     private string Project => Path.Combine(lab,"Consumer");

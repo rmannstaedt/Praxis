@@ -4,6 +4,7 @@ using Praxis.Engine;
 
 namespace Praxis.Desktop;
 
+// Tracks per-project choices separately from observations to reconcile edits on refresh.
 internal sealed class ProjectRow : INotifyPropertyChanged
 {
     readonly Manager manager;
@@ -115,6 +116,7 @@ internal sealed class ProjectRow : INotifyPropertyChanged
         Refresh();
     }
 
+    // Stage the selection for review only if this row still allows tool changes.
     public void SetTools(IEnumerable<string> tools)
     {
         if (!CanChooseTools) return;
@@ -129,6 +131,7 @@ internal sealed class ProjectRow : INotifyPropertyChanged
         Refresh();
     }
 
+    // Refresh the pending module choice without writing to the project.
     public void SetOptions(string[] options)
     {
         if (!CanEdit) return;

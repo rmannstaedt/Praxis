@@ -8,6 +8,7 @@ using Xunit;
 
 namespace Praxis.Tests;
 
+// Reconciles compiler inputs with repository sources so omissions cannot hide regressions.
 public sealed class SourceQualityTests
 {
     private static readonly string Root = Repository.Root;
@@ -24,6 +25,7 @@ public sealed class SourceQualityTests
         "xunit.v3.assert/4.0.4","xunit.v3.common/4.0.4",XunitCore,"xunit.v3.extensibility.core/4.0.4",
         "xunit.v3.runner.common/4.0.4","xunit.v3.runner.inproc.console/4.0.4"];
     private const string Yaml = "YamlDotNet/18.1.2";
+    // Records expected dependency edges and their closure to expose unexpected build inputs.
     private record Project(string Path,string[] Direct,string[] Packages,string[] References,string[] Closure);
     private static readonly Project[] Projects = [
         new("build/Praxis.Build",[],[],[],[]),
@@ -192,13 +194,73 @@ public sealed class SourceQualityTests
         Assert.ThrowsAny<Xunit.Sdk.XunitException>(() => Same([Yaml],[Yaml,"Unexpected"]));
     }
 
+    // Retains tokens with source lines to map clone findings to original code.
     private record Stream(string File,(string Key,int Line)[] Tokens);
+    // Pairs the locations and length of a repeated sequence for engineering review.
     private record Copy(string First,int Line,string Second,int OtherLine,int Tokens);
+
+    // Roslyn attaches trivia to the first token, including an attribute when present.
+    // The test checks presence only. Reviewers still have to verify the explanation.
+    private static IEnumerable<string> MissingHeaders(SyntaxNode root,string path)
+    {
+        foreach (var type in root.DescendantNodes().OfType<BaseTypeDeclarationSyntax>())
+        {
+            if (type is not (ClassDeclarationSyntax or InterfaceDeclarationSyntax or EnumDeclarationSyntax or RecordDeclarationSyntax))
+                continue;
+            var found = false;
+            var lineBreaks = 0;
+            foreach (var trivia in type.GetLeadingTrivia().Reverse())
+            {
+                if (trivia.IsKind(SyntaxKind.WhitespaceTrivia)) continue;
+                if (trivia.IsKind(SyntaxKind.EndOfLineTrivia) && ++lineBreaks < 2) continue;
+                if (trivia.IsKind(SyntaxKind.SingleLineDocumentationCommentTrivia) ||
+                    trivia.IsKind(SyntaxKind.MultiLineDocumentationCommentTrivia))
+                {
+                    lineBreaks = 0;
+                    continue;
+                }
+                found = trivia.IsKind(SyntaxKind.SingleLineCommentTrivia) &&
+                    trivia.ToString().TrimStart('/').Trim().Length > 0;
+                break;
+            }
+            if (!found)
+                yield return $"{path}:{type.GetLocation().GetLineSpan().StartLinePosition.Line+1} {type.Identifier.ValueText}";
+        }
+    }
+
+    [Fact]
+    public void HeadersDistinguishAuthoredPartsNestedTypesAndXmlDocumentation()
+    {
+        const string sample = """
+            // Holds the original values to detect stale updates.
+            /// <summary>A versioned input.</summary>
+            [Serializable]
+            partial class Request
+            {
+                interface IWriter { }
+                // Groups outcomes for recovery.
+                enum State { Failed, Complete }
+                record struct Token(int Version);
+            }
+            /// <summary>A second part.</summary>
+            partial class Request { }
+            //
+            record Result;
+            // Detached from the type.
+
+            class Migration { }
+            """;
+        var cancellation = TestContext.Current.CancellationToken;
+        var root = CSharpSyntaxTree.ParseText(sample,cancellationToken:cancellation).GetRoot(cancellation);
+        Assert.Equal(["Example.cs:6 IWriter","Example.cs:9 Token","Example.cs:12 Request",
+            "Example.cs:14 Result","Example.cs:17 Migration"],MissingHeaders(root,"Example.cs"));
+    }
 
     private static Stream Parse(string path,string source,string[] defines)
     {
         var tree = CSharpSyntaxTree.ParseText(source,CSharpParseOptions.Default.WithPreprocessorSymbols(defines));
         Assert.DoesNotContain(tree.GetDiagnostics(),d => d.Severity == DiagnosticSeverity.Error);
+        Assert.Empty(MissingHeaders(tree.GetRoot(),path));
         var tokens = tree.GetRoot().DescendantTokens().Where(t => t.Text.Length > 0).ToArray();
         var locals = tokens.Where(t => t.IsKind(SyntaxKind.IdentifierToken) &&
             t.Parent is ParameterSyntax or VariableDeclaratorSyntax or ForEachStatementSyntax)

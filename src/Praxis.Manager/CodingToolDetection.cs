@@ -4,6 +4,7 @@ using Praxis.Engine;
 
 namespace Praxis.Desktop;
 
+// Checks local installations to seed tool choices without starting clients.
 internal static class CodingToolDetection
 {
     private const string CodexPackage = "OpenAI.Codex_2p2nqsd0c76g0";

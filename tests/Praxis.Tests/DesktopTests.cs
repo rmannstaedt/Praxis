@@ -13,6 +13,7 @@ using Xunit;
 
 namespace Praxis.Tests;
 
+// Exercises WPF interactions to verify visible state follows actual project and draft changes.
 public sealed class DesktopTests
 {
     [Fact]
@@ -47,12 +48,12 @@ public sealed class DesktopTests
                 var initial = Open(store);
                 Await(initial.StartAsync());
                 Assert.Equal($"v{Repository.ManagerVersion.ToString(3)}",initial.Edition.Text);
-                Assert.Equal("1.6.2",initial.Release.Text);
+                Assert.Equal("1.7.1",initial.Release.Text);
                 Assert.Equal(new[] {"_Coding tools…","_About","_User manual","Administrator's _guide"},
                     initial.SettingsButton.ContextMenu.Items.OfType<MenuItem>().Select(item => (string)item.Header));
                 var about = new AboutWindow();
                 Assert.Contains($"Version {Repository.ManagerVersion.ToString(3)}",about.Versions.Text);
-                Assert.Contains("Included framework 1.6.2",about.Versions.Text);
+                Assert.Contains("Included framework 1.7.1",about.Versions.Text);
                 Assert.Equal("View license",Assert.IsType<Run>(Assert.Single(about.ViewLicense.Inlines)).Text);
                 var licenses = new LicenseWindow();
                 Assert.Equal(File.ReadAllText(Path.Combine(AppContext.BaseDirectory,"LICENSE")),licenses.PraxisLicense.Text);
@@ -698,7 +699,7 @@ public sealed class DesktopTests
         var create = manager.CreateFrameworkDraftAsync(library);
         Await(create);
         var draft = Assert.IsType<FrameworkDraft>(create.GetAwaiter().GetResult());
-        Assert.Equal(Path.Combine(library,"1.6.2-draft"),draft.Folder);
+        Assert.Equal(Path.Combine(library,"1.7.1-draft"),draft.Folder);
         Assert.Equal([draft.Folder],preferences.Load().FrameworkDrafts);
         Directory.Delete(Path.Combine(draft.Folder,"skills","code-review"),true);
         InstallerTests.WriteDraftSkill(draft.Folder,"release-sanity");
@@ -718,20 +719,20 @@ public sealed class DesktopTests
         Await(dialog.ReadAsync());
         Await(dialog.ReviewAsync());
         Assert.Contains(new DraftSkill("release-sanity","ui"),dialog.Reviewed!.Skills);
-        dialog.VersionInput.Text = "1.6.4";
+        dialog.VersionInput.Text = "1.7.3";
         Assert.False(dialog.Save.IsEnabled);
-        dialog.VersionInput.Text = "1.6.3";
+        dialog.VersionInput.Text = "1.7.2";
         Await(dialog.ReviewAsync());
         Render(dialog,760,635,"framework-draft");
         Await(manager.SaveFrameworkVersionAsync(dialog.Reviewed!));
-        Assert.Contains("Framework 1.6.3 is ready",manager.Notice.Text);
+        Assert.Contains("Framework 1.7.2 is ready",manager.Notice.Text);
         Assert.Equal(Bundle.BuiltIn.Version,manager.Release.Text);
         var restarted = new MainWindow(preferences,() => [CodingTools.Codex]);
         Await(restarted.StartAsync());
         var registered = Assert.Single(preferences.Load().Kits);
-        Assert.Equal("1.6.3",registered.Version);
+        Assert.Equal("1.7.2",registered.Version);
         Await(restarted.SelectKitAsync(registered));
-        Assert.Equal("1.6.3",restarted.Release.Text);
+        Assert.Equal("1.7.2",restarted.Release.Text);
         Assert.Empty(restarted.Rows.Items);
         dialog.Close();
         manager.Close();

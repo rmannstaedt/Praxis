@@ -7,8 +7,10 @@ using Praxis.Engine;
 
 namespace Praxis.Desktop;
 
+// Coordinates assignments and version review so only the current draft can be saved.
 public partial class FrameworkDraftWindow : Window
 {
+    // Reports module changes to the draft editor so stale approvals can be invalidated.
     private sealed class Assignment(DraftSkill skill,string[] modules,Action<string,string> onEdit)
     {
         private string module = skill.Module;

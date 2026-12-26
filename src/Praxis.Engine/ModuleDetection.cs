@@ -4,9 +4,12 @@ using System.Xml.Linq;
 
 namespace Praxis.Engine;
 
+// Connects a proposed module to the source signal that justifies it.
 public sealed record ModuleEvidence(string Module,string Path,string Signal);
+// Reports incomplete scans alongside recommendations so omissions remain visible.
 public sealed record ModuleScanResult(ModuleEvidence[] Evidence,string[] Warnings);
 
+// Inspects project sources to recommend guidance without executing project code.
 public static class ModuleDetection
 {
     private static readonly HashSet<string> Exclude = new(StringComparer.OrdinalIgnoreCase)
@@ -29,8 +32,10 @@ public static class ModuleDetection
 
     private static Regex Pattern(string text) => new(text,RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.NonBacktracking);
 
+    // This convenience view omits warnings. Use Scan when a caller must explain incomplete results.
     public static ModuleEvidence[] Inspect(string root,CancellationToken token = default) => Scan(root,token).Evidence;
 
+    // Retain partial evidence alongside warnings so an unreadable path cannot imply a negative match.
     /// <summary>Collects module signals and reports eligible files or directories that could not be inspected.</summary>
     public static ModuleScanResult Scan(string root,CancellationToken token = default)
     {

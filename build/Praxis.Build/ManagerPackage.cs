@@ -3,12 +3,14 @@ using System.Text.RegularExpressions;
 
 namespace Praxis.Build;
 
+// Checks staged setup files before replacing a release to protect a working installation set.
 internal static class ManagerPackage
 {
     private const string Checksums = "SHA256SUMS.txt";
     private static readonly string[] Companions =
         ["LICENSE","YamlDotNet-LICENSE.txt","Praxis-User-Manual.pdf","Praxis-Administrators-Guide.pdf"];
 
+    // Validate the complete staged set before switching directories and keep replacement explicit.
     public static void Publish(string stage,string destination,string setup,bool replace)
     {
         stage = Path.TrimEndingDirectorySeparator(Path.GetFullPath(stage));

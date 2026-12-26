@@ -224,10 +224,12 @@ internal sealed class TrialProcess(Process host,SafeFileHandle job,EventWaitHand
 
     private static void ThrowNativeError(string operation) => throw new Win32Exception(Marshal.GetLastWin32Error(),operation);
 
+    // Mirrors Windows job accounting so cleanup can detect remaining processes.
     [StructLayout(LayoutKind.Sequential)]
     private readonly record struct BasicAccounting(long UserTime,long KernelTime,long PeriodUserTime,long PeriodKernelTime,
         uint PageFaults,uint TotalProcesses,uint ActiveProcesses,uint TerminatedProcesses);
 
+    // Preserves the native job-limit layout for process cleanup on close.
     [StructLayout(LayoutKind.Sequential)]
     private struct BasicLimits
     {
@@ -239,6 +241,7 @@ internal sealed class TrialProcess(Process host,SafeFileHandle job,EventWaitHand
         public uint PriorityClass,SchedulingClass;
     }
 
+    // Carries the complete Windows limit structure needed to configure trial process lifetime.
     [StructLayout(LayoutKind.Sequential)]
     private struct ExtendedLimits
     {

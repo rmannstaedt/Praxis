@@ -9,6 +9,7 @@ using static Praxis.Engine.Storage;
 
 namespace Praxis.Tests;
 
+// Checks package and receipt contracts to reject invalid ownership before writing.
 public sealed partial class InstallerTests
 {
     static Pin InstalledPin(string folder) => Pin.Read(Read(folder,LockPath))!;

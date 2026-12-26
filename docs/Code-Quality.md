@@ -6,6 +6,8 @@ Review the SARIF and clone reports in `artifacts/quality/<configuration>/`. Rebu
 
 ## Responsibilities
 
+- **Authored C# comments.** Review [the mandatory rules](../framework/guidance/standards.md#comments-and-xml-documentation). The Roslyn check in `WholeSolutionIsMeasured` requires a nonempty `//` header on each compiled authored class, interface, enum and record declaration, including partial declarations, nested types, migrations and test helpers. Place it before attributes and XML documentation. The test only checks presence in the active compilation. The reviewer must check purpose, public-method expectations, inline rationale, XML contracts, inactive variants and stale explanations independently.
+
 - **Cyclomatic complexity.** CA1502 is advisory. The implementing and reviewing agents inspect paths that interact, even below 25. Compare an extraction with the original across callers, state, failures and recovery. Keep a cohesive operation when splitting it would make correctness harder to see. Record the reason and a regression check.
 - **Dead code.** IDE0051 and the compiler flag apparently unused private members and unreachable code. Check WPF bindings, generated files, reflection, configuration, client discovery, native callbacks and serialization before removing a candidate. Exercise the first reader and the failure case.
 - **Repeated implementation.** The Roslyn scan compares runs of at least 50 tokens after normalising local names. Inspect both sites before merging. Distinct test scenarios can legitimately share lengthy setup or expectations.

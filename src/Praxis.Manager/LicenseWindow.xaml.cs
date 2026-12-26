@@ -2,6 +2,7 @@ using System.Windows;
 
 namespace Praxis.Desktop;
 
+// Displays packaged licence terms so users can read them offline.
 public partial class LicenseWindow : Window
 {
     public LicenseWindow()

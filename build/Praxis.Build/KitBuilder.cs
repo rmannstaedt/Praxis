@@ -25,7 +25,9 @@ internal sealed class KitBuilder
     public string Id => Digest(files["manifest.json"]);
     private static string Digest(byte[] bytes) => Convert.ToHexString(SHA256.HashData(bytes));
     private static byte[] Encode<T>(T value) => Utf8.GetBytes(JsonSerializer.Serialize(value,Json) + "\n");
+    // Binds a version to its manifest so the archive can detect replacement.
     private sealed record Release(string Version,string ManifestId);
+    // Lists frozen releases for validation before extending the archive.
     private sealed record Index(int SchemaVersion,Release[] Kits);
 
     private static void Plain(string path)
@@ -57,6 +59,7 @@ internal sealed class KitBuilder
         return Utf8.GetBytes(text);
     }
 
+    // Read the complete authoring inventory and fail on unrecognised or missing inputs.
     public static KitBuilder Read(string root) => new(Path.GetFullPath(root));
 
     private KitBuilder(string root)
@@ -126,6 +129,7 @@ internal sealed class KitBuilder
         return owners;
     }
 
+    // Check both the paths and the exact canonical bytes so an added file cannot evade the digest checks.
     public void Verify(string path)
     {
         var names = Inventory(path).Select(file => Path.GetRelativePath(path,file).Replace('\\','/'));
@@ -136,6 +140,7 @@ internal sealed class KitBuilder
                 throw new InvalidDataException($"Different contents in {path}/{name}. Use a fresh release version.");
     }
 
+    // Stage a new kit beside its destination. An existing version must already match exactly.
     public void Save(string path)
     {
         if (Directory.Exists(path)) { Verify(path); return; }
@@ -156,6 +161,7 @@ internal sealed class KitBuilder
         finally { if (Directory.Exists(stage.FullName)) stage.Delete(true); }
     }
 
+    // Verify each archived skill before reporting its history so local edits cannot masquerade as releases.
     public static void History(string directory,string skill)
     {
         if (!Regex.IsMatch(skill,@"\A[a-z][a-z-]*\z")) throw new ArgumentException("Invalid skill name.");
@@ -216,6 +222,7 @@ internal sealed class KitBuilder
             throw new InvalidDataException($"The framework {version} manifest differs from the approved index.");
     }
 
+    // Verification is read-only. Publishing can add a version but never replace a different release.
     public void Archive(string directory,bool publish)
     {
         if (publish) Directory.CreateDirectory(directory);

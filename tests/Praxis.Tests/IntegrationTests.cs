@@ -6,6 +6,7 @@ using static Praxis.Engine.Storage;
 
 namespace Praxis.Tests;
 
+// Exercises client integration and migration paths to protect local guidance.
 public sealed partial class InstallerTests
 {
     const string ClaudeRunner = ".claude/skills/plan-runner/SKILL.md";

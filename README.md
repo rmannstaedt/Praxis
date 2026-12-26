@@ -2,6 +2,8 @@
 
 Praxis Manager is a Windows application for installing and maintaining engineering skills in local projects. It includes a verified framework with nine skills. Once applied, the client can use the project files offline with Manager closed.
 
+New builds include [framework 1.7.1](kits/1.7.1/manifest.json). Start with the [engineering standards](framework/guidance/standards.md), [specialist modules](framework/guidance/modules/) and the [independent skill audit](docs/Skill-Audit-1.7.1.md). The existing 1.8.0 installer includes framework 1.6.2. To use 1.7.1 with that installation, import the new manifest through **Choose bundle** and review the selected project updates.
+
 ## Install
 
 On Windows x64 with the .NET 10 Desktop Runtime, run **PraxisManager-1.8.0-x64.exe** in `releases/1.8.0/`. Setup installs for the current Windows user and offers a desktop shortcut. You can launch Manager or open the user manual when setup finishes. Find both PDF guides under **Settings** in Manager. See the [Manager guide](docs/Manager.md).
@@ -37,4 +39,4 @@ Use [Verification](docs/Verification.md) for checks, [Framework development](doc
 
 Original project — Praxis Manager, designed and developed by Franz Ruben Mannstaedt. Copyright © 2026 Franz Ruben Mannstaedt. [Project repository](https://github.com/rmannstaedt/Praxis)
 
-Praxis Manager is available under the [Community and Professional licenses](LICENSE). The released framework kit has its own [MIT notice](kits/1.6.2/LICENSE).
+Praxis Manager is available under the [Community and Professional licenses](LICENSE). The released framework kit has its own [MIT notice](kits/1.7.1/LICENSE).

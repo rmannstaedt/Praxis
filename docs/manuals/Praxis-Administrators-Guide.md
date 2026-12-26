@@ -2,7 +2,7 @@
 
 ## Deploy the Windows application
 
-This guide covers Praxis Manager 1.8.0 with the included framework 1.6.2. The Windows application installs per user and requires the x64 .NET 10 Desktop Runtime.
+This guide covers Praxis Manager 1.8.0 with the included framework 1.7.1. The Windows application installs per user and requires the x64 .NET 10 Desktop Runtime.
 
 ### Distribute and install
 

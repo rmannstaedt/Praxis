@@ -3,6 +3,7 @@ using static Praxis.Engine.Storage;
 
 namespace Praxis.Engine;
 
+// Records entry points and capabilities so installed routing can be verified.
 internal sealed record Adapter(string Id, string Version, string[] Capabilities, string[] Entries, string[] Shared);
 
 // The JSON reader must reconstruct the same ordering as the writer, regardless of Windows locale.
@@ -14,6 +15,7 @@ internal sealed class ManagedFiles() : SortedDictionary<string,string>(StringCom
     }
 }
 
+// Captures the selected release and file hashes to establish ownership offline.
 internal sealed record Package(int SchemaVersion, string FrameworkVersion, string ManifestId, Contracts Contracts,
     string[] Requested, string[] Modules, ManagedFiles Files, Adapter[] Integrations)
 {
@@ -94,6 +96,7 @@ internal sealed record Package(int SchemaVersion, string FrameworkVersion, strin
     internal string[] ToolIds() => Integrations.Select(a => a.Id).ToArray();
 }
 
+// Binds a package to a project and adoption so updates cannot reuse another adoption's history.
 internal sealed record Pin(int SchemaVersion, Guid ProjectId, Guid AdoptionId, Package Package)
 {
     internal string[] ToolIds => Package.ToolIds();

@@ -4,9 +4,13 @@ using static Praxis.Engine.Storage;
 
 namespace Praxis.Engine;
 
+// Groups provider paths so discovery can associate evidence with a tool.
 public sealed record EnvironmentMarker(string Integration,string Provider,string[] Paths);
+// Preserves matching paths so a tool suggestion can be inspected.
 public sealed record EnvironmentMatch(string Integration,string Provider,string[] Evidence);
+// Identifies the source of a declared model without assuming a live session.
 public sealed record ModelSetting(string Path,string Name);
+// Collects file and tool observations for display without inferring which client is active.
 public sealed record ProjectEvidence(string[] ProjectFiles,EnvironmentMatch[] Environments,string[] SharedGuidance,
     ModelSetting[] Models,string[] Warnings);
 
@@ -21,6 +25,7 @@ public static class EnvironmentDetection
             ".claude/settings.local.json",".claude/skills",".claude/agents"])
     ];
 
+    // Read project markers only. A matching configuration cannot establish a live tool or model.
     public static ProjectEvidence Inspect(string folder,IEnumerable<EnvironmentMarker>? additional = null,
         CancellationToken cancellation = default)
     {

@@ -6,6 +6,7 @@ using static Praxis.Engine.Storage;
 
 namespace Praxis.Tests;
 
+// Checks transitions across releases to keep interrupted changes reversible.
 public sealed partial class InstallerTests
 {
     const string Former = ".ai/skills/Old review/SKILL.md";

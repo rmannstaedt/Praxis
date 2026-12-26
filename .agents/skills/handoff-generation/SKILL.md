@@ -19,6 +19,10 @@ A future session should be able to resume without chat history. Honour explicit 
 
 Skip a tiny self-contained edit unless the user requests a handoff.
 
+## Required standards
+
+Use the [standards index](../../framework/standards.md) and [review policy](../../framework/policy.md) with the matching modules below. Carry applicable standards, declared scope, missing guidance, comment coverage, open violations, verification evidence and required acceptance forward. Keep proposals and independently verified results distinct.
+
 ## Supporting modules
 
 Use the guides to check the assumptions the next session will inherit. Resolve the guides in the `modules/` directory beside the shared `start.md`. Apply every matching rule, including dependencies.
@@ -38,6 +42,8 @@ For work involving `domain-analysis`, link the project record and affected rule 
 2. Read available project setup instructions, current goals, relevant prior handoff, the active plan and its status, decisions, user amendments, progress and verification evidence. Inspect central files, the actual branch, revision, recent commits, Git status and diff, including staged, unstaged and untracked work. For a folder without Git, record the available snapshot and limits.
 3. Compare each completion claim with current files and the proposal actually verified. Distinguish user work, changes made in this session and uncertain ownership. Preserve unrelated work and pending edits. Do not clean up the checkout to simplify the handoff.
 4. Resolve stale references and completed blockers in the active summary. Preserve historical evidence in its owning record. If two sources disagree, reconcile them from evidence, use `documentation-refresh` within authority or name the conflict and affected action. Keep suggestions distinct from accepted decisions.
+
+Inspect completed plans when they are the source of the current acceptance or rollout record. Check the actual setup and branch. Verify the last accepted proposal and each outstanding user check against the relevant plan, results and release conditions.
 
 ## Write for the next person
 

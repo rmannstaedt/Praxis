@@ -22,6 +22,10 @@ Use this skill on request and for changes to screens, windows, navigation, dialo
 
 Include templates, resources, styles, converters, dispatcher work, markup, code behind and UI automation. Check deletion, overwrite, export, permission changes, changes of target, tenant, account or environment and transfers across trust boundaries. A backend change warrants UI review when it affects what the user sees, understands or can do.
 
+## Required standards
+
+Use the [standards index](../../framework/standards.md) and [review policy](../../framework/policy.md) with the matching modules below. Apply UI Design Standards and the matching interaction checks. For WPF cover editor transitions, focus, selection, layout persistence and grouped or virtualised navigation. Compare what users see with stored values and backend outcomes. Check comments explaining non-obvious WPF mechanics.
+
 ## Supporting modules
 
 Identify the UI framework from the profile, project definitions, actual source, bindings and registrations. Inspect each stack in a mixed project. Resolve the guides in the `modules/` directory beside the shared `start.md`. Apply every matching rule, including dependencies.
@@ -147,6 +151,8 @@ Respect desktop availability, live-data restrictions and explicit permission. Us
 For state leakage or unintended edits, the minimum regression is the complete A → B save, switch, inspect, discard and reopen sequence above. Verify the untouched fields before interacting with B and again after reopening. Check both visible values and stored records. Add transitions for shared controls, reused lists and late selection changes. Demonstrate that automatic updates cannot stand in for user intent.
 
 **If reliable automation does not cover that lifecycle, record a mandatory manual acceptance test.** Specify the environment, harmless records, exact actions, expected visible and persisted values, cleanup and evidence. Keep the affected acceptance open until the test passes. If interaction is unavailable, state the blocker and preserve the scenario. Compilation, markup inspection and isolated binding assertions cannot prove the user-visible fix. Record other unverified interactions and their required checks separately.
+
+For any required interaction that cannot be exercised now, describe the exact manual scenario. Include the environment and initial state, actions in order, visible and persisted outcomes where relevant, failure or recovery evidence and cleanup. State what remains open and why. Preserve the stricter record-transition checks above.
 
 ## Severity
 

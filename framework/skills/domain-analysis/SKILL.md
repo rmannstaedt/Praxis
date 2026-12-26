@@ -15,6 +15,10 @@ Before substantial systems design, architecture decisions or refactoring, ask wh
 2. Walk a real case from the initiating person or event through the decision to every visible and durable effect. Check code, tests, data examples and operational instructions. Separate observed behaviour from intended behaviour. A passing test demonstrates an expectation someone encoded. Identify the source that authorises it.
 3. Identify ambiguous terms, missing exceptions and conflicting claims. Check whether each source describes the same context and period. Preserve both sides of any genuine disagreement. Show what would change under each interpretation and who can resolve it. Never promote an inference to a confirmed rule by repetition.
 
+## Required standards
+
+Use the [standards index](../../framework/standards.md) and [review policy](../../framework/policy.md) with the matching modules below. Apply Domain Data Integrity Standards. Capture authoritative identities, historical snapshots, aggregate ownership, units, lifecycle and import assumptions before design. Trace ambiguous relationships to examples and failing boundary cases.
+
 ## Supporting modules
 
 Follow the selection and missing-guide instructions in the shared guidance. Use technical evidence to locate where a rule is enforced or lost.
@@ -77,6 +81,8 @@ Question | Affected choice | Consequence | Owner | Evidence to resume
 ```
 
 Use **confirmed** for authoritative intent, **inferred** for a conclusion from observations, **proposed** for an option awaiting agreement, **disputed** for incompatible claims and **unknown** for missing information. Record unknown owners or dates honestly. Keep rule status separate from the knowledge assessment for a particular decision. Change the record only within an authorised documentation task. Otherwise return the proposed delta to the writer. A missing record alone need not block work supported by other evidence.
+
+In an assigned independent review, report an unresolved rule to the implementer with the affected consequence and the evidence the domain owner would need to supply. Do not start a recursive review or assume authority to contact another party.
 
 ## Carry the rule through delivery
 

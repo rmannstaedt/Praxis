@@ -3,6 +3,7 @@ using System.Windows;
 
 namespace Praxis.Desktop;
 
+// Presents a proposed file effect with the context needed to review it.
 internal record FileRow(FileChange Change)
 {
     public string Name => Change.Path;
@@ -11,6 +12,7 @@ internal record FileRow(FileChange Change)
     public string Fingerprints => $"Before   {Change.Before ?? "Absent"}\nAfter      {Change.After ?? "Absent"}";
 }
 
+// Keeps a project preview or refusal with its explanation for batch review.
 internal record ReviewItem(string Name, string Folder, Preview? Preview, string Detail)
 {
     public bool DiscardsModules { get; init; }
@@ -33,6 +35,7 @@ internal record ReviewItem(string Name, string Folder, Preview? Preview, string 
             : item).ToArray();
     }
 
+    // Keep blocked projects in the review with their reason so a batch cannot silently drop them.
     public static ReviewItem Prepare(Manager manager,ProjectRow row,Operation operation)
     {
         if (operation == Operation.Update && row.Tools.Length == 0)
@@ -134,6 +137,7 @@ internal record ReviewItem(string Name, string Folder, Preview? Preview, string 
     }
 }
 
+// Requests approval for the displayed project and file changes before returning control.
 public partial class ReviewWindow : Window
 {
     private static string MoveLabel(Preview preview) => preview.TargetTools.Count == 1
