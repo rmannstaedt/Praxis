@@ -1,8 +1,8 @@
-# Praxis Manager 1.8.1
+# Praxis Manager 1.8.2
 
 The [installation contract](contracts/Installation.md) applies to this version. The earlier packaged RC1 and published documentation describe the original installer. Build to a separate disposable directory for development trials. The installed workflows used to develop Praxis remain on their own approved pin.
 
-Install the x64 .NET 10 Desktop Runtime first. Run **PraxisManager-1.8.1-x64.exe**. Setup creates the Start menu shortcut for the current Windows user and offers a desktop shortcut. The finish page offers to launch Manager and open the user manual. Manager 1.8.1 includes framework `1.7.1`. Manager performs discovery, preview, application, rollback and recovery in C#. Projects receive instructions and supporting documents. Their build and test commands remain project-owned.
+Install the x64 .NET 10 Desktop Runtime first. Run **PraxisManager-1.8.2-x64.exe**. Setup creates the Start menu shortcut for the current Windows user and offers a desktop shortcut. The finish page offers to launch Manager and open the user manual. Manager 1.8.2 includes framework `1.7.2`. Manager performs discovery, preview, application, rollback and recovery in C#. Projects receive instructions and supporting documents. Their build and test commands remain project-owned.
 
 To upgrade, close Manager and run the new setup from the same Windows account. Setup replaces the existing per-user Manager in its standard installation folder, reusing the Start menu shortcut and the Windows Installed apps entry. Workspace settings and Praxis installations in projects are preserved.
 
@@ -10,15 +10,15 @@ Open **Settings** in Manager for **About**, the [User Manual](manuals/Praxis-Use
 
 Close Manager and run the same setup to repair its files or a newer setup to upgrade. Setup verifies its own installation record and shortcut target before replacing them. If a location belongs to another application, preserve its contents and resolve the conflict first. Use **Settings → Apps → Installed apps → Praxis Manager → Uninstall** to remove the application. This leaves projects, history and workspace preferences intact. The registration and removal steps still require verification on a disposable Windows profile.
 
-Read the [Praxis Community and Professional licenses](../LICENSE) in setup or from **About → View license**. Keep the Praxis terms, [YamlDotNet license](../src/Praxis.Manager/YamlDotNet-LICENSE.txt), PDF guides and checksums with the executable when distributing the installer. The bundled framework installs its [own MIT notice](../kits/1.7.1/LICENSE) at `.agents/framework/LICENSE` inside each project.
+Read the [Praxis Community and Professional licenses](../LICENSE) in setup or from **About → View license**. Keep the Praxis terms, [YamlDotNet license](../src/Praxis.Manager/YamlDotNet-LICENSE.txt), PDF guides and checksums with the executable when distributing the installer. The bundled framework installs its [own MIT notice](../kits/1.7.2/LICENSE) at `.agents/framework/LICENSE` inside each project.
 
 ## Local framework releases
 
-Manager starts with framework 1.7.1. Choose your skills in the project details and use **Review changes** to preview the selected skills and their standards. See the [independent skill audit](Skill-Audit-1.7.1.md) for the framework changes.
+Manager starts with framework 1.7.2. Choose your skills in the project details and use **Review changes** to preview the selected skills and their standards. See the [independent skill audit](Skill-Audit-1.7.1.md) for the framework changes.
 
-For a later approved release, use a stable local copy of its **whole folder** from the [archive](../kits/index.json), outside a checkout that may change branches. Keep a backup and obtain the manifest SHA-256 independently. A registration only remembers where to look. It does not keep a copy.
+Use **Create draft from …** to edit a copy and **Save as new version** to add it to **Choose bundle**. Keep the saved release folder at a stable local path. Manager remembers its location and verifies the files when you select it.
 
-Use **Choose bundle → Import local release**, review the selected projects, then choose **Review changes → Apply**. Restart the coding client after adoption. A later framework can update review guidance without changing the project's analyser configuration. A candidate is for disposable trials until approved. After a restart Manager selects the included framework again. Reselect any later release you wish to use. Preview a deliberate downgrade for one row or use rollback to restore the previous installation from history.
+Use **Choose bundle → Local release** followed by its version. Review the selected projects, then choose **Review changes → Apply**. Restart the coding client after adoption. A later framework can update review guidance without changing the project's analyser configuration. A candidate is for disposable trials until approved. After a restart Manager selects the included framework again. Reselect any saved release you wish to use. Preview a deliberate downgrade for one row or use rollback to restore the previous installation from history.
 
 ## Choose projects
 
@@ -42,7 +42,7 @@ Choose the active model in the coding tool itself. Manager can show simple top-l
 
 - Click a row to inspect its location, installation, skills and previous version. Use its checkbox to include it in a batch.
 - **Updates only** replaces the selection with visible installed projects that have a compatible version update. **Select all** includes all visible rows, including fresh installations. Filtering preserves checks outside the filter. **Clear** removes every check.
-- **Choose bundle** lists the included release and remembered local releases. Select **Import local release** and choose its `manifest.json`. Supply the SHA-256 of that file from an independent, trusted source. Manager checks the digest and validates the package contents, paths and contracts. A second digest for the same registered version requires reconciliation. A saved registration records a path, version and digest. Selecting it checks the files again. Forgetting it removes the registration only. On restart the included release is selected.
+- **Choose bundle** lists the included release and remembered local releases. New entries come from drafts saved in Manager. Previously registered releases stay available and their files are checked when selected. **Forget local release** removes the entry and leaves its files in place. On restart the included release is selected.
 - The installed version comes from `.agents/framework.lock.json`. An unmanaged project can have existing engineering skills. The first-install preview checks for conflicts at managed destinations. Inventory never plans a deployment just to display a pin.
 
 Manager accepts framework 1.6.2 and compatible later 1.x kits. It rejects earlier kits and project locks. The installer reopens each proposed lock before allowing installation. Keep old trials separate from new disposable checkouts.
@@ -117,4 +117,4 @@ A rescan can find an interrupted uninstall within the scan scope even after the 
 
 ## Development checks
 
-Open [Praxis.slnx](../Praxis.slnx) and start **Praxis.Manager**. Follow the [verification guide](Verification.md) for release, integration and isolated setup trials. The framework is embedded from the exact selected [kit](../kits/1.7.1/manifest.json). A trusted compatible kit may update or retire released skills. Preview the resulting project files before applying it.
+Open [Praxis.slnx](../Praxis.slnx) and start **Praxis.Manager**. Follow the [verification guide](Verification.md) for release, integration and isolated setup trials. The framework is embedded from the exact selected [kit](../kits/1.7.2/manifest.json). A trusted compatible kit may update or retire released skills. Preview the resulting project files before applying it.

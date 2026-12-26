@@ -1,12 +1,12 @@
 # Praxis handover
 
-**Development branch · Manager 1.8.1 with framework 1.7.1**
+**Development branch · Manager 1.8.2 with framework 1.7.2**
 
-Open [Praxis.slnx](Praxis.slnx). The application is [Praxis.Manager](src/Praxis.Manager/) and the file management engine is [Praxis.Engine](src/Praxis.Engine/). Start with [the Manager guide](docs/Manager.md), [verification commands](docs/Verification.md) and the [project profile](.agents/project-profile.md). The local Windows setup is `releases/1.8.1/PraxisManager-1.8.1-x64.exe`.
+Open [Praxis.slnx](Praxis.slnx). The application is [Praxis.Manager](src/Praxis.Manager/) and the file management engine is [Praxis.Engine](src/Praxis.Engine/). Start with [the Manager guide](docs/Manager.md), [verification commands](docs/Verification.md) and the [project profile](.agents/project-profile.md). The local Windows setup is `releases/1.8.2/PraxisManager-1.8.2-x64.exe`.
 
 The application installs individually selected skills and all standards supplied by the selected release. The development checkout uses all nine skills. Compiler inputs and the verified release are independent of any previous pilot, lab, external skills pack or historical artifact directory.
 
-Manager 1.8.1 includes the frozen 1.7.1 kit. The development checkout was upgraded separately through the Manager engine. See the [independent skill audit](docs/Skill-Audit-1.7.1.md) and [approval record](.agents/implementation-plans/active/006-praxis-v1.6.0.md#framework-171-skill-audit).
+Manager 1.8.2 includes the frozen [framework 1.7.2 kit](kits/1.7.2/manifest.json). With separate approval, the Manager engine upgraded the development checkout to all nine skills and all standards in that release. See the [Manager 1.8.2 release record](.agents/implementation-plans/active/004-praxis-manager.md#manager-182-local-release).
 
 ## Current decisions
 

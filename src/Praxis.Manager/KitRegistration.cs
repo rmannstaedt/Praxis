@@ -3,13 +3,13 @@ using Praxis.Engine;
 
 namespace Praxis.Desktop;
 
-// Store an explicit local trust decision. A manifest's own file hashes cannot establish its origin.
+// Retains the saved release location and identity so Manager can detect later changes.
 internal sealed record KitRegistration(string Manifest,string Version,string Digest)
 {
     internal static KitRegistration Verify(Bundle kit,string expected)
     {
         if (kit.Source == null || !kit.Id.Equals(expected.Trim(),StringComparison.OrdinalIgnoreCase))
-            throw new InvalidDataException("This manifest does not match the independently supplied SHA-256.");
+            throw new InvalidDataException("The saved framework does not match the reviewed version.");
         return new(kit.Source,kit.Version,kit.Id);
     }
 
@@ -28,7 +28,7 @@ internal sealed record KitRegistration(string Manifest,string Version,string Dig
         Validate();
         var kit = Bundle.Open(Manifest);
         if (kit.Version != Version || kit.Id != Digest)
-            throw new InvalidDataException("The selected release has changed. Check its source and re-import it.");
+            throw new InvalidDataException("The saved release has changed. Restore the original release files and select it again.");
         return kit;
     }
 }

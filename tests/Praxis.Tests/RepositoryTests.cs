@@ -75,6 +75,8 @@ public sealed partial class InstallerTests
             Assert.Throws<InvalidDataException>(() => Trials.DevelopmentPin.Verify(copy));
             File.Copy(Path.Combine(root,path),file,true);
         }
+        manager.Apply(manager.PlanSkills(copy,["code-review"],[CodingTools.Codex]),TestContext.Current.CancellationToken);
+        Assert.Contains("Development settings",Assert.Throws<InvalidDataException>(() => Trials.DevelopmentPin.Verify(copy)).Message);
     }
 
     [Fact]

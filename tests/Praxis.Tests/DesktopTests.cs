@@ -48,12 +48,12 @@ public sealed class DesktopTests
                 var initial = Open(store);
                 Await(initial.StartAsync());
                 Assert.Equal($"v{Repository.ManagerVersion.ToString(3)}",initial.Edition.Text);
-                Assert.Equal("1.7.1",initial.Release.Text);
+                Assert.Equal("1.7.2",initial.Release.Text);
                 Assert.Equal(new[] {"_Coding tools…","_About","_User manual","Administrator's _guide"},
                     initial.SettingsButton.ContextMenu.Items.OfType<MenuItem>().Select(item => (string)item.Header));
                 var about = new AboutWindow();
                 Assert.Contains($"Version {Repository.ManagerVersion.ToString(3)}",about.Versions.Text);
-                Assert.Contains("Included framework 1.7.1",about.Versions.Text);
+                Assert.Contains("Included framework 1.7.2",about.Versions.Text);
                 Assert.Equal("View license",Assert.IsType<Run>(Assert.Single(about.ViewLicense.Inlines)).Text);
                 var licenses = new LicenseWindow();
                 Assert.Equal(File.ReadAllText(Path.Combine(AppContext.BaseDirectory,"LICENSE")),licenses.PraxisLicense.Text);
@@ -355,20 +355,24 @@ public sealed class DesktopTests
                 {
                     var manifest = kitLab.NextKit();
                     var kit = Bundle.Open(manifest);
-                    var local = Open(new WorkspaceStore(Path.Combine(lab,"Settings")));
+                    var localPreferences = new WorkspaceStore(Path.Combine(lab,"Settings"));
+                    var registration = new KitRegistration(manifest,kit.Version,kit.Id);
+                    // Simulate a release registered by a previous Manager installation.
+                    localPreferences.Save(localPreferences.Load() with { Kits = [registration] });
+                    var local = Open(localPreferences);
                     Await(local.StartAsync());
-                    Await(local.ImportAsync(manifest,new string('0',64)));
                     Assert.Equal(Bundle.BuiltIn.Version,local.Release.Text);
-                    Assert.Contains("independently",local.Notice.Text);
-                    Await(local.ImportAsync(manifest,kit.Id));
+                    var actions = local.CreateBundleMenu(new Button()).Items.OfType<MenuItem>().ToArray();
+                    Assert.DoesNotContain(actions,item => item.Header is string title && title.StartsWith("Import",StringComparison.Ordinal));
+                    Assert.Contains(actions,item => Equals(item.Header,$"Local release   {kit.Version}"));
+                    Await(local.SelectKitAsync(registration));
                     Assert.Equal(kit.Version,local.Release.Text);
                     local.SelectUpdates.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     Assert.Equal(project,local.Rows.Items.Cast<ProjectRow>().Single(r => r.Checked).Root);
-                    var imported = new Manager(kit);
-                    imported.Apply(imported.Plan(project));
-                    var registration = new WorkspaceStore(Path.Combine(lab,"Settings")).Load().Kits.Single();
+                    var updated = new Manager(kit);
+                    updated.Apply(updated.Plan(project));
                     var settingsBytes = File.ReadAllBytes(store.Location);
-                    var installedHash = imported.Inspect(project).LockHash;
+                    var installedHash = updated.Inspect(project).LockHash;
                     File.Move(manifest,manifest+".offline");
                     var afterRestart = Open(new WorkspaceStore(Path.Combine(lab,"Settings")));
                     Await(afterRestart.StartAsync());
@@ -682,7 +686,7 @@ public sealed class DesktopTests
         var create = manager.CreateFrameworkDraftAsync(library);
         Await(create);
         var draft = Assert.IsType<FrameworkDraft>(create.GetAwaiter().GetResult());
-        Assert.Equal(Path.Combine(library,"1.7.1-draft"),draft.Folder);
+        Assert.Equal(Path.Combine(library,"1.7.2-draft"),draft.Folder);
         Assert.Equal([draft.Folder],preferences.Load().FrameworkDrafts);
         Directory.Delete(Path.Combine(draft.Folder,"skills","code-review"),true);
         InstallerTests.WriteDraftSkill(draft.Folder,"release-sanity");
@@ -706,7 +710,7 @@ public sealed class DesktopTests
             Await(dialog.PreviewUpdate);
             Assert.False(dialog.Save.IsEnabled);
         }
-        dialog.VersionInput.Text = "1.7.3";
+        dialog.VersionInput.Text = "1.7.4";
         Await(dialog.PreviewUpdate);
         Assert.True(dialog.Save.IsEnabled,dialog.Status.Text);
         dialog.VersionInput.Text = "1.7.";
@@ -714,11 +718,11 @@ public sealed class DesktopTests
         Assert.False(dialog.Save.IsEnabled);
         Assert.Null(dialog.Reviewed);
         Assert.Contains("three-part framework version",dialog.Status.Text);
-        dialog.VersionInput.Text = "1.7.3";
+        dialog.VersionInput.Text = "1.7.4";
         Assert.False(dialog.Save.IsEnabled);
-        dialog.VersionInput.Text = "1.7.2";
+        dialog.VersionInput.Text = "1.7.3";
         Await(dialog.PreviewUpdate);
-        Assert.Equal("1.7.2",dialog.Reviewed!.Version);
+        Assert.Equal("1.7.3",dialog.Reviewed!.Version);
         const string edited = "skills/documentation-refresh/SKILL.md";
         File.AppendAllText(Path.Combine(draft.Folder,edited),"\nVerify the draft reload.\n");
         Assert.DoesNotContain("Update   " + edited,dialog.Changes.Items.Cast<string>());
@@ -727,14 +731,16 @@ public sealed class DesktopTests
         Assert.Contains("Update   " + edited,dialog.Changes.Items.Cast<string>());
         Render(dialog,760,635,"framework-draft");
         Await(manager.SaveFrameworkVersionAsync(dialog.Reviewed!));
-        Assert.Contains("Framework 1.7.2 is ready",manager.Notice.Text);
+        Assert.Contains("Framework 1.7.3 is ready",manager.Notice.Text);
         Assert.Equal(Bundle.BuiltIn.Version,manager.Release.Text);
         var restarted = new MainWindow(preferences,() => [CodingTools.Codex]);
         Await(restarted.StartAsync());
         var registered = Assert.Single(preferences.Load().Kits);
-        Assert.Equal("1.7.2",registered.Version);
+        Assert.Equal("1.7.3",registered.Version);
+        Assert.Contains(restarted.CreateBundleMenu(new Button()).Items.OfType<MenuItem>(),
+            item => Equals(item.Header,"Local release   1.7.3"));
         Await(restarted.SelectKitAsync(registered));
-        Assert.Equal("1.7.2",restarted.Release.Text);
+        Assert.Equal("1.7.3",restarted.Release.Text);
         Assert.Empty(restarted.Rows.Items);
         VerifyDraftPicker(lab,manager,preferences,draft,registered);
         dialog.Close();

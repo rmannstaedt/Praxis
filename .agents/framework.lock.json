@@ -4,8 +4,8 @@
   "adoptionId": "2d8b1a8e-fae6-47da-a3e5-00ebc5782ef1",
   "package": {
     "schemaVersion": 1,
-    "frameworkVersion": "1.7.1",
-    "manifestId": "822602963367F7912DDDD3B65D754245D9465CE98782E0DA3504B8B53FAC88F6",
+    "frameworkVersion": "1.7.2",
+    "manifestId": "9E1AA5D15A2ED77C936E319DC41865B6C5E585C92D6128EEC321F823519FA919",
     "contracts": {
       "manifest": 1,
       "project": 2,
@@ -14,26 +14,40 @@
       "installer": 1
     },
     "requested": [
+      "database",
+      "dotnet",
       "durable-files",
+      "services",
+      "sqlite",
+      "sqlserver",
+      "ui",
       "wpf"
     ],
     "modules": [
       "core",
+      "database",
       "dotnet",
       "durable-files",
+      "services",
+      "sqlite",
+      "sqlserver",
       "ui",
       "wpf"
     ],
     "files": {
       ".agents/framework/LICENSE": "168865D6645E09846497AB9DDEAC427D0E42638976CFC75AAAC47B627770E7C9",
-      ".agents/framework/modules/dotnet.md": "4A72E8C80F3B156541439B01FF85C8B3BF04FCCBFF774845590C6926C3C3DD2C",
+      ".agents/framework/modules/database.md": "8C9FF19AEFC16F1994235B03F9F47C7E009EAA01E18545DBB1FCF5E7F5591810",
+      ".agents/framework/modules/dotnet.md": "91D4C4AB1215DE52972CC04CE3606351DE1F81739BBB22E5C1A10FD15F1F01C7",
       ".agents/framework/modules/durable-files.md": "304A63580B7B2DBD99E239608A2D3745AF9DB8207A7E602A20D8585F0A16D37C",
-      ".agents/framework/modules/ui.md": "BAD0408FAB960C06A1602A5F0B3F3B5A794294FC59D87491FD2B167E9404758E",
+      ".agents/framework/modules/services.md": "6F14C5E504DF7997A968A9C4843B95B1741EA6110A68E186C90A4C9042D53997",
+      ".agents/framework/modules/sqlite.md": "ED409FC0DFBD5B5DF4F6882ACD34118B1D6132A1CA54D53F562F710F7B037D3B",
+      ".agents/framework/modules/sqlserver.md": "ACCA6C3DC7E77F3A94C35A80C8A7E0F539D5DB772B0663868CC06BFD95D7D6B5",
+      ".agents/framework/modules/ui.md": "7C5B74CC12A0BF773D71DB9263705C1EB4063EB4C7CD1D95B986C52C6C6DF389",
       ".agents/framework/modules/wpf.md": "AE96C77212D475071E7774DD7947127B5D0969A16623336EAC990FA3E0E0A4B2",
       ".agents/framework/policy.md": "9A716D075B0EB650924ED0925AD575F9A8E69BF42C8CAB10ED48D1ECCDE9DE45",
       ".agents/framework/project.schema.json": "1E75672A4A3EAF8A14604C843489867B2B2ACC727FF7AA2AD8D97BE259F5901A",
       ".agents/framework/review.schema.json": "9A543DBF525B78F3DB0D93315F7EC6572208718AEDDCDC871BECDF8EF180898F",
-      ".agents/framework/standards.md": "527347F35C0DA0AC3551AB0B0A4019085A7E8C267E5DA9FA471872F65CBA63D8",
+      ".agents/framework/standards.md": "E7C1988AFC5A157F1F52FC0C4D8008B83C3DF7A2D3E62950460447E0C58414BF",
       ".agents/framework/start.md": "30FBD0B82585EDA30E78156A5ADC54DB74373E5B00B87C7E646C598252167630",
       ".agents/skills/architecture-review/SKILL.md": "F02DC6158687789A5CA66EE10619845E78A8AAC22A6276322E55D70F213AC37C",
       ".agents/skills/code-review/SKILL.md": "0B916CA36C66B91286FEEFB564A2B83A8260B33ABA89E238EA40B79C73AA0E2B",
@@ -68,8 +82,12 @@
         ],
         "shared": [
           ".agents/framework/LICENSE",
+          ".agents/framework/modules/database.md",
           ".agents/framework/modules/dotnet.md",
           ".agents/framework/modules/durable-files.md",
+          ".agents/framework/modules/services.md",
+          ".agents/framework/modules/sqlite.md",
+          ".agents/framework/modules/sqlserver.md",
           ".agents/framework/modules/ui.md",
           ".agents/framework/modules/wpf.md",
           ".agents/framework/policy.md",
@@ -79,6 +97,17 @@
           ".agents/framework/start.md"
         ]
       }
+    ],
+    "selectedSkills": [
+      "architecture-review",
+      "code-review",
+      "documentation-refresh",
+      "domain-analysis",
+      "handoff-generation",
+      "implementation-plan",
+      "plan-runner",
+      "refactor-planning",
+      "ui-review"
     ]
   }
 }

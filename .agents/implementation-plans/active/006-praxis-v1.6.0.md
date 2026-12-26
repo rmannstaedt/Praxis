@@ -262,3 +262,24 @@ Verification covers both coding tool layouts, standards-only installation, reten
 - The complete Release run exercised 488 cases. It passed 485 and exposed three assertions for the retired module interface. All three corrected cases passed from the final reviewed snapshot. Application code was identical across the two runs. See `full-release.trx` and `legacy-regressions.trx`.
 
 **Resume.** For interactive verification when authorised, use two disposable projects. Apply different sets of skills, inspect the shared standards and both selected and omitted entries, then reopen Manager and repeat the preview. Exercise a local replacement, rollback and a draft with an added and a retired skill. Review the saved kit by selecting it for either project.
+
+### Remove external framework import
+
+Manager’s bundle menu lists the included release, previously registered releases and releases saved from drafts. The user retired external framework import. Manager verifies a saved release against its recorded identity before selection. Saving a draft continues to verify the reviewed files and register the resulting release. The project pin, file ownership and history contracts continue to use their existing fingerprints.
+
+Local registrations from prior Manager versions remain selectable and can be forgotten explicitly. There is no migration or deletion of workspace data as part of this change.
+
+The independent Focused review accepted proposal `7BD6A54ADB3B2DB5B0310CFBCC6AF9274F214B7A1AD99BC5419480320417CE20` against `c0ec217c83324f71dfff56174e2dc183c27f454a`. The Release build and all 20 affected tests passed. The offscreen test confirmed the import action is gone and both pre-existing registrations and newly saved drafts remain usable. The updated administrator PDF was rendered and the revised pages inspected. The development pin and the archived 1.7.1 kit both verified.
+
+A separate authoring rebuild check reported “Release version already used” on both the working tree and the unchanged parent. The earlier authoring edits differ from the frozen 1.7.1 contents. Evidence is under `artifacts/remove-framework-import/`. Framework publication remains a separate decision.
+
+**Resume.** This change is verified in the development build. On a subsequent package candidate, check **Choose bundle** and verify that a saved draft can still be selected.
+
+### Framework 1.7.2 local release
+
+Ruben authorised freezing the current authoring files as 1.7.2. The release includes the nine skills and the three guidance documents edited on the parent revision. Only the version field changed in the authoring files during this release. The framework archive, Manager’s selected 1.7.1 kit and the 1.7.1 development installation are separate.
+
+- Independent Focused review accepted source proposal `5BAEF3FA6BD18114C1B1043752D6B18E99C698776B29880AECE244EFF6E93DC3` against `c0ec217c83324f71dfff56174e2dc183c27f454a` and candidate manifest `9E1AA5D15A2ED77C936E319DC41865B6C5E585C92D6128EEC321F823519FA919`. All 26 files in [the frozen archive](../../../kits/1.7.2/) match the reviewed candidate. All four archived manifest identities and the development installation verified.
+- The candidate passed disposable fresh installation, upgrade from 1.7.1, unchanged repeat, project-owned companion preservation and exact rollback for Codex, Claude Code and both together. The 26 focused Release tests passed. Packaging preparation now verifies the current authoring files against their frozen release and checks the selected bundle against its own approved archive entry. The 1.7.1 bundle verification passed. Evidence is under `artifacts/framework-1.7.2/`.
+
+**Resume.** Framework 1.7.2 is available in the local archive. Select it for a future Manager build or for the development installation when separately authorised. Recheck the embedded kit and lifecycle before shipping a Manager installer with the new default.

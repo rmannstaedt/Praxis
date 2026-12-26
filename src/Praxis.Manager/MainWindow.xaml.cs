@@ -116,7 +116,7 @@ public partial class MainWindow : Window
         PreferenceError.ToolTip = $"{store?.Location}\n{error.Message}";
     }
 
-    internal Task SaveChoicesAsync(WorkspaceSettings next, bool reset = false, KitRegistration? select = null) =>
+    internal Task SaveChoicesAsync(WorkspaceSettings next, bool reset = false) =>
         RunAsync("Saving workspace choices…",async () =>
         {
             try { next.Validate(); }
@@ -141,7 +141,6 @@ public partial class MainWindow : Window
                     return;
                 }
             }
-            var selected = select == null ? null : new Manager(await Task.Run(select.Open));
             string? backup;
             try { backup = store?.Save(next,archive:reset); }
             catch (Exception e)
@@ -152,7 +151,7 @@ public partial class MainWindow : Window
             }
             PreferenceWarning.Visibility = Visibility.Collapsed;
             settings = next;
-            var active = selected ?? ActiveManager();
+            var active = ActiveManager();
             await LoadAsync(active,!reset && active == manager,active == manager);
             if (backup != null) Notice.Text = $"Preferences reset. Previous file saved at {backup}";
         });
@@ -522,10 +521,8 @@ public partial class MainWindow : Window
 
         Action($"Included release   {Bundle.BuiltIn.Version}",() => SelectKitAsync(null));
         foreach (var known in settings.Kits)
-            Action($"Local release   {known.Version}    ·    {known.Digest[..12]}…",
-                () => SelectKitAsync(known),$"{known.Manifest}\nSHA-256  {known.Digest}");
+            Action($"Local release   {known.Version}",() => SelectKitAsync(known),known.Manifest);
         menu.Items.Add(new Separator());
-        Action("Import local release…",ImportKitAsync);
         Action($"Create draft from {manager.Kit.Version}…",CreateDraftClickAsync,
             "Copy the selected release into an editable framework draft.");
         Action("Resume draft…",ChooseDraftAsync,"Open a saved draft, browse to a folder, or remove a draft.");
@@ -555,47 +552,6 @@ public partial class MainWindow : Window
             return Task.CompletedTask;
         if (known.Digest == manager.Kit.Id && !ConfirmSwitch()) return Task.CompletedTask;
         return SaveChoicesAsync(settings with { Kits = settings.Kits.Except([known]).ToArray() });
-    }
-
-    private async Task ImportKitAsync()
-    {
-        var dialog = new OpenFileDialog { Filter = "Praxis release manifest|manifest.json", Title = "Import a trusted local Praxis release" };
-        if (dialog.ShowDialog(this) != true) return;
-        var digest = new TextBox { Padding = new Thickness(8), MaxLength = 100 };
-        AutomationProperties.SetName(digest,"Expected manifest SHA-256");
-        var confirm = new Button { Content = "Verify and remember", IsDefault = true, IsEnabled = false,
-            ToolTip = "Check the manifest checksum and remember the verified release location.",
-            HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0,14,0,0) };
-        digest.TextChanged += (_,_) => confirm.IsEnabled = digest.Text.Trim().Length == 64 && digest.Text.Trim().All(char.IsAsciiHexDigit);
-        var panel = new StackPanel { Margin = new Thickness(22) };
-        panel.Children.Add(new TextBlock { Text = "Paste the SHA-256 of manifest.json from a source you trust independently of these files.",
-            TextWrapping = TextWrapping.Wrap,FontSize = 16 });
-        panel.Children.Add(new TextBlock { Text = dialog.FileName,TextWrapping = TextWrapping.Wrap,Margin = new Thickness(0,10,0,10) });
-        panel.Children.Add(digest);
-        panel.Children.Add(confirm);
-        var prompt = new Window { Owner = this, Title = "Verify local release", Width = 620, SizeToContent = SizeToContent.Height,
-            WindowStartupLocation = WindowStartupLocation.CenterOwner, Content = panel };
-        confirm.Click += (_,_) => prompt.DialogResult = true;
-        prompt.Loaded += (_,_) => digest.Focus();
-        if (prompt.ShowDialog() != true || !ConfirmSwitch()) return;
-        await ImportAsync(dialog.FileName,digest.Text);
-    }
-
-    internal async Task ImportAsync(string path,string expected)
-    {
-        KitRegistration? registration = null;
-        await RunAsync("Verifying local release…",async () =>
-        {
-            if (path.StartsWith(@"\\",StringComparison.Ordinal)) throw new InvalidDataException("Choose a local manifest.");
-            var kit = await Task.Run(() => Bundle.Open(path));
-            if (kit.Version == Bundle.BuiltIn.Version) throw new InvalidDataException("This version is already included.");
-            if (settings.Kits.Any(k => k.Version == kit.Version && k.Digest != kit.Id))
-                throw new InvalidDataException("A different release already uses this version. Reconcile its origin before import.");
-            registration = KitRegistration.Verify(kit,expected);
-        });
-        if (registration == null) return;
-        var updated = settings with { Kits = [.. settings.Kits.Where(k => k.Version != registration.Version), registration] };
-        await SaveChoicesAsync(updated,select:registration);
     }
 
     private async void AddClick(object sender,RoutedEventArgs e)

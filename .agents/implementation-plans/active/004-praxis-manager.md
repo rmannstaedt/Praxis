@@ -554,3 +554,17 @@ The silent isolated lifecycle passed from 1.6.2 through upgrade, repair, reinsta
 The local installer is `releases/1.8.1/PraxisManager-1.8.1-x64.exe`. Its SHA-256 is `5263C8BD63DE88C41BAB30A290B549C9A5F42ED8BA19730BB93232CC2745C260`. All five listed release checksums passed after packaging. Evidence is under `artifacts/manager-1.8.1/`. This plan entry records the checks performed on the frozen proposal.
 
 **Next step.** Ruben can install 1.8.1 over the existing Manager. In a disposable project, choose individual entries under **Skills**, use **Review changes** and verify that the preview includes the complete shared standards. Interactive Windows acceptance and the merge to master remain separate.
+
+### Manager 1.8.2 local release
+
+Ruben authorised installing framework 1.7.2 in the development checkout, bundling it with Manager 1.8.2, building the local installer and committing the outstanding work on `dev`. This Manager release includes the removal of external framework import. Previously registered releases and releases saved from drafts remain available under **Choose bundle**.
+
+Manager’s transaction updated Praxis to all nine skills and all standards in framework 1.7.2. The project and adoption IDs, Codex integration and project verification declaration were preserved. A repeat preview was empty and Manager reported rollback to 1.7.1. The dedicated verifier supports the project’s individual skill selection and still accepts earlier module-based receipts. The transaction trace is under `artifacts/manager-1.8.2/`.
+
+The independent Focused review accepted the 316-input proposal `564C972AD57A99095E6BB41F5856D9C87E6A8FFA2626865ABB0D7E86F24C1D37` against parent `c0ec217c83324f71dfff56174e2dc183c27f454a`. The archive, bundled kit and 24 managed development files match the verified framework 1.7.2 manifest. A Release build passed with existing complexity advisories. Four groups ran all 489 discovered cases. Of those, 488 passed in the grouped run. The remaining test compared a copied 1.7.1 example receipt with the 1.7.2 result. It passed after refreshing the copied fixture from the corrected documentation. The test inventory and reports are under `artifacts/manager-1.8.2/`.
+
+The final silent isolated setup passed upgrade, repair, reinstall, removal, collision preservation and locked-file refusal. The direct 1.8.1-to-1.8.2 trial reused the directory, shortcuts and single uninstaller. Both trials disabled Windows registration. The final rebuilt package includes two verified PDF manuals for Manager 1.8.2 and framework 1.7.2. All five packaged file checksums passed.
+
+The installer is `releases/1.8.2/PraxisManager-1.8.2-x64.exe`. Its SHA-256 is `6F307779F1D2299A8AE1F45CC41F8A2A1E31FAA9623960CBEDC8CBA250761682`. This entry records verification after the proposal was frozen.
+
+**Next step.** Ruben can run the standard installer to verify Windows shortcuts, Settings registration and the resulting bundle menu on his workstation. User acceptance and the merge to master remain separate.

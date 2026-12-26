@@ -6,7 +6,7 @@ This solution contains the Windows Manager, its project engine, a C# framework b
 
 Run `dotnet run --project tests/Praxis.Trials -c Release -- pin` before using the installed workflows. The check validates the [project receipt](framework.lock.json), verifies every managed byte and checks the [declaration](framework.json) and verification guide. Report failures before relying on affected workflows.
 
-The development pin is 1.7.1 with durable files and WPF, including .NET and UI. It supplies [nine local skills](skills/) and [shared guidance](framework/start.md). The [authoring sources](../framework/) and [archived kit](../kits/) remain separate copies. New framework work must leave the development pin unchanged until its replacement is authorised.
+The development pin is 1.7.2 with all [nine local skills](skills/) and their [shared engineering standards](framework/start.md). The [authoring sources](../framework/) and [archived kit](../kits/) remain separate copies. New framework work must leave the development pin unchanged until its replacement is authorised.
 
 ## Verification and release
 

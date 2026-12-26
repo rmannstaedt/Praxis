@@ -20,9 +20,20 @@ public static class DevelopmentPin
         var profile = Decode<Profile>(Read(root,ProfilePath) ?? throw new InvalidDataException("Missing development profile."));
         Require(profile is { SchemaVersion:1, InteractiveTests:"explicit",IndependentReview:"requiredForImplementation",
                 FinalRequiresFull:false,VerificationGuide:"docs/Verification.md" } &&
-            pin.Requested.SequenceEqual(profile.Modules) && Read(root,profile.VerificationGuide) is { Length:>0 },
+            ApprovedSelection(pin,profile) && Read(root,profile.VerificationGuide) is { Length:>0 },
             "Development settings differ from the approved declaration.");
         return $"Verified {pin.FrameworkVersion}, {pin.Files.Count} files, " +
             $"{pin.Files.Keys.Count(p => p.EndsWith("/SKILL.md",StringComparison.Ordinal))} skills.";
+    }
+
+    // The development checkout uses every released skill and standard when
+    // managed through the skill selector. Older receipts follow their profile.
+    private static bool ApprovedSelection(Pin pin,Profile profile)
+    {
+        if (pin.Package.SelectedSkills is not { } skills)
+            return pin.Requested.SequenceEqual(profile.Modules);
+        var catalog = (pin.Package.Inventory ?? Bundle.Baseline).Modules;
+        return skills.SequenceEqual(FrameworkInventory.SkillModules(catalog).Keys.Order(StringComparer.Ordinal)) &&
+            pin.Modules.SequenceEqual(catalog.Keys.Order(StringComparer.Ordinal));
     }
 }

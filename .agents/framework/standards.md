@@ -863,7 +863,7 @@ For named pipes, sockets, file drops, registry signals, service control, or othe
 
 - Use platform cryptography APIs and well-known algorithms.
 - Do not design custom cryptography.
-- Use SHA-256 or stronger for safety-relevant content hashing unless compatibility requires otherwise.
+- If a transfer or verification is safety-relevant, use SHA-256 or stronger for content hashing unless compatibility or the system designer requires otherwise.
 - Do not use MD5 or SHA-1 for security decisions.
 - A hash proves equality to the hash input, not authenticity.
 - Use HMAC, digital signatures, authenticated encryption, or trusted transport when authenticity matters.

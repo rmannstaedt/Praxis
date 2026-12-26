@@ -2,12 +2,12 @@
 
 ## Deploy the Windows application
 
-This guide covers Praxis Manager 1.8.1 with the included framework 1.7.1. The Windows application installs per user and requires the x64 .NET 10 Desktop Runtime.
+This guide covers Praxis Manager 1.8.2 with the included framework 1.7.2. The Windows application installs per user and requires the x64 .NET 10 Desktop Runtime.
 
 ### Distribute and install
 
 - Keep the installer, SHA256SUMS.txt, the Praxis and YamlDotNet notices, and the two PDF guides together. Compare the installer’s SHA-256 with a checksum obtained from the release owner. The local installer is unsigned.
-- Run **PraxisManager-1.8.1-x64.exe** under the Windows account that will use it. The standard installation is under %LOCALAPPDATA%\Programs\Praxis Manager.
+- Run **PraxisManager-1.8.2-x64.exe** under the Windows account that will use it. The standard installation is under %LOCALAPPDATA%\Programs\Praxis Manager.
 - Setup adds a per-user Start menu shortcut. The desktop shortcut is optional. The completion page offers to launch Manager and open the installed user manual.
 
 ### Upgrade, repair, and remove
@@ -24,7 +24,7 @@ Manager versions and framework versions can advance separately. The installed ap
 
 Praxis Manager is available under Community and Professional terms. Review **Settings → About → View license** before rolling it out. The bundled framework kit carries its own MIT notice.
 
-For another approved compatible release, keep the full kit folder on a stable local path. Use **Choose bundle**, then **Import local release**, select its manifest.json, and enter the manifest SHA-256 from an independent trusted source. The saved registration records the path and identity. Keep the original kit available for later use.
+Use **Choose bundle** to switch between the included release and saved local releases. Keep each saved release folder at a stable local path. Manager confirms that its files match the saved release when you select it.
 
 ### Preview a rollout
 
@@ -36,9 +36,9 @@ When both tools are selected, the project has two sets of client entry points an
 
 ## Maintain a local framework library
 
-Use **Create draft from …** in **Choose bundle** to edit a copy of a verified release. Manager records choices with the draft. **Save as new version** writes the verified release beside the draft and records its path and manifest identity.
+Use **Create draft from …** in **Choose bundle** to edit a copy of a release. **Save as new version** writes the verified release beside the draft and records its path and manifest identity.
 
-Keep both versions available and exchange the complete saved release folder when distributing a new kit. Releases saved this way require Praxis Manager 1.8.0 or a compatible later version.
+Keep earlier versions available if you need to use them again. **Forget local release** removes the saved entry from the menu and leaves the release folder in place.
 
 Preview updates before retiring skills in managed projects. Manager retires unchanged files owned by the earlier release, preserves project-owned companion guidance, and flags local edits for review.
 

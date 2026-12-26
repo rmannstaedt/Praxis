@@ -102,12 +102,12 @@ public sealed partial class InstallerTests
         WriteDraftSkill(draft.Folder,"release-sanity");
         File.AppendAllText(Path.Combine(draft.Folder,"skills","plan-runner","SKILL.md"),"\nConfirm the staged versions.\n");
         draft.SetSkillModule("release-sanity","ui");
-        var review = draft.Review("1.7.2");
+        var review = draft.Review("1.7.3");
         Assert.Contains(new DraftChange("skills/code-review/SKILL.md",Change.Retire),review.Changes);
         Assert.Contains(new DraftChange("skills/release-sanity/SKILL.md",Change.Add),review.Changes);
         Assert.Contains(new DraftChange("skills/plan-runner/SKILL.md",Change.Update),review.Changes);
         var release = review.Save();
-        Assert.Equal(Path.Combine(library,"1.7.2","manifest.json"),release.Source);
+        Assert.Equal(Path.Combine(library,"1.7.3","manifest.json"),release.Source);
         Assert.Equal(release.Id,review.Save().Id);
         Assert.Equal(sourceId,Bundle.BuiltIn.Id);
         Assert.Equal("ui",FrameworkInventory.SkillModules(release.Data.Modules)["release-sanity"]);
@@ -135,8 +135,8 @@ public sealed partial class InstallerTests
 
         // The freshly opened Manager needs only the receipt and local history to roll back.
         Directory.Move(Path.GetDirectoryName(release.Source!)!,Path.Combine(library,"Archived elsewhere"));
-        Assert.Equal("1.7.2",manager.Inspect(project).Version);
-        Assert.Equal("1.7.1",manager.Inspect(project).UndoVersion);
+        Assert.Equal("1.7.3",manager.Inspect(project).Version);
+        Assert.Equal("1.7.2",manager.Inspect(project).UndoVersion);
         var undo = manager.Undo(project);
         Assert.True(undo.CanApply,undo.Issue);
         manager.Apply(undo,TestContext.Current.CancellationToken);
@@ -148,27 +148,27 @@ public sealed partial class InstallerTests
     {
         var library = Directory.CreateDirectory(Path.Combine(lab,"Framework library")).FullName;
         var initial = FrameworkDraft.Create(Bundle.BuiltIn,library);
-        var baseline = initial.Review("1.7.2").Save();
+        var baseline = initial.Review("1.7.3").Save();
         Assert.Equal(library,FrameworkDraft.SiblingParent(baseline));
         var sourceFiles = Snapshot(Path.GetDirectoryName(baseline.Source!)!);
         var draft = FrameworkDraft.Create(baseline,library);
-        Assert.Equal(Path.Combine(library,"1.7.2-draft"),draft.Folder);
+        Assert.Equal(Path.Combine(library,"1.7.3-draft"),draft.Folder);
         WriteDraftSkill(draft.Folder,"release-sanity");
         draft.SetSkillModule("release-sanity","ui");
         var reopened = FrameworkDraft.Create(baseline,library);
         Assert.Equal(draft.Folder,reopened.Folder);
         Assert.Contains(reopened.ReadSkills(),skill => skill.Name == "release-sanity");
         Assert.Contains(new DraftSkill("release-sanity","ui"),reopened.ReadSkills());
-        var selectionReview = reopened.Review("1.7.3");
+        var selectionReview = reopened.Review("1.7.4");
         draft.SetSkillModule("release-sanity","core");
         Assert.Contains("draft changed",Assert.Throws<InvalidDataException>(() => selectionReview.Save()).Message,StringComparison.OrdinalIgnoreCase);
-        var review = reopened.Review("1.7.3");
+        var review = reopened.Review("1.7.4");
         Write(reopened.Folder,"skills/release-sanity/references/checklist.md","Edited after review.");
         Assert.Contains("draft changed",Assert.Throws<InvalidDataException>(() => review.Save()).Message,StringComparison.OrdinalIgnoreCase);
         Assert.False(Directory.Exists(review.ReleaseFolder));
-        var confirmed = reopened.Review("1.7.3").Save();
+        var confirmed = reopened.Review("1.7.4").Save();
         Write(reopened.Folder,"skills/release-sanity/references/checklist.md","Different published content.");
-        var change = reopened.Review("1.7.3");
+        var change = reopened.Review("1.7.4");
         Assert.Contains("already has different contents",Assert.Throws<InvalidDataException>(() => change.Save()).Message);
         Assert.Equal(confirmed.Id,Bundle.Open(confirmed.Source!).Id);
         Assert.Equal(sourceFiles,Snapshot(Path.GetDirectoryName(baseline.Source!)!));
@@ -180,12 +180,12 @@ public sealed partial class InstallerTests
         var draft = FrameworkDraft.Create(Bundle.BuiltIn,lab);
         WriteDraftSkill(draft.Folder,"release-sanity");
         File.Delete(Path.Combine(draft.Folder,"skills","release-sanity","references","checklist.md"));
-        Assert.Throws<InvalidDataException>(() => draft.Review("1.7.2"));
+        Assert.Throws<InvalidDataException>(() => draft.Review("1.7.3"));
         WriteDraftSkill(draft.Folder,"release-sanity");
         Write(draft.Folder,"skills/release-sanity/check.ps1","Write-Output 'Unmanaged fixture'");
         Assert.Contains("supporting Markdown",Assert.Throws<InvalidDataException>(() =>
-            draft.Review("1.7.2")).Message);
-        Assert.False(Directory.Exists(Path.Combine(lab,"1.7.2")));
+            draft.Review("1.7.3")).Message);
+        Assert.False(Directory.Exists(Path.Combine(lab,"1.7.3")));
     }
 
     [Fact]
@@ -193,7 +193,7 @@ public sealed partial class InstallerTests
     {
         var draft = FrameworkDraft.Create(Bundle.BuiltIn,lab);
         WriteDraftSkill(draft.Folder,"release-sanity");
-        var next = new Manager(draft.Review("1.7.2").Save());
+        var next = new Manager(draft.Review("1.7.3").Save());
         var project = Project("Project with local skill");
         Write(project,".codex/skills/local-runner/SKILL.md","---\nname: release-sanity\ndescription: Local project skill.\n---\nKeep this local workflow.");
         var before = Snapshot(project);
@@ -210,7 +210,7 @@ public sealed partial class InstallerTests
     {
         var draft = FrameworkDraft.Create(Bundle.BuiltIn,lab);
         draft.SetSkillModule("code-review","services");
-        var next = new Manager(draft.Review("1.7.2").Save());
+        var next = new Manager(draft.Review("1.7.3").Save());
         var project = Project("Project with legacy skill");
         const string path = ".ai/skills/code-review/SKILL.md";
         const string active = ".agents/skills/code-review/SKILL.md";

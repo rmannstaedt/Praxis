@@ -2,11 +2,11 @@
 
 ## Install and start
 
-Praxis Manager 1.8.1 installs engineering skills and guidance for Codex and Claude Code. The included framework is 1.7.1.
+Praxis Manager 1.8.2 installs engineering skills and guidance for Codex and Claude Code. The included framework is 1.7.2.
 
 ### Install Praxis Manager
 
-- On Windows x64, install the x64 .NET 10 Desktop Runtime if it is missing. Run **PraxisManager-1.8.1-x64.exe** and review the license terms in setup.
+- On Windows x64, install the x64 .NET 10 Desktop Runtime if it is missing. Run **PraxisManager-1.8.2-x64.exe** and review the license terms in setup.
 - Setup always adds **Praxis Manager** to the Start menu for your Windows account. Choose **Create a desktop shortcut** on the Additional Tasks page if you also want a desktop shortcut.
 - On the completed page, choose **Launch Praxis Manager**, **Open the user manual (PDF)**, or both. Select **Finish** to run what you selected.
 

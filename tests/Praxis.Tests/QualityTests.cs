@@ -30,7 +30,7 @@ public sealed partial class InstallerTests
     }
 
     [Fact]
-    public void DefaultKitMatchesTheRebuildAndSupportsFutureUpdatesOnBothClients()
+    public void ArchivedKitsMatchAuthoringAndBundleAndSupportUpdatesOnBothClients()
     {
         var root = new DirectoryInfo(AppContext.BaseDirectory);
         while (root != null && !File.Exists(Path.Combine(root.FullName,"Praxis.slnx"))) root = root.Parent;
@@ -39,9 +39,12 @@ public sealed partial class InstallerTests
         var builder = Path.Combine(AppContext.BaseDirectory,"Praxis.Build.dll");
         Run(root.FullName,"dotnet",builder,"kit",location);
         Run(root.FullName,"dotnet",builder,"verify");
-        var file = Path.Combine(location,"manifest.json");
-        Assert.Equal(manager.Kit.Id,Bundle.Open(file).Id);
-        Assert.Equal("1.7.1",manager.Kit.Version);
+        var rebuilt = Bundle.Open(Path.Combine(location,"manifest.json"));
+        Assert.Equal(Bundle.Open(Path.Combine(root.FullName,"kits",rebuilt.Version,"manifest.json")).Id,rebuilt.Id);
+        Run(root.FullName,"dotnet",builder,"verify-indexed",manager.Kit.Version);
+        var bundledArchive = Bundle.Open(Path.Combine(root.FullName,"kits",manager.Kit.Version,"manifest.json"));
+        Assert.Equal(bundledArchive.Id,manager.Kit.Id);
+        Assert.Equal("1.7.2",manager.Kit.Version);
         var future = NextKit();
         var registration = KitRegistration.Verify(Bundle.Open(future),Hash(File.ReadAllBytes(future)));
         var next = new Manager(registration.Open());
@@ -252,7 +255,7 @@ public sealed partial class InstallerTests
     public void EmbeddedKitIsExactlyTheReviewedInventory()
     {
         var kit = Bundle.BuiltIn;
-        Assert.Equal("822602963367F7912DDDD3B65D754245D9465CE98782E0DA3504B8B53FAC88F6",kit.Id);
+        Assert.Equal("9E1AA5D15A2ED77C936E319DC41865B6C5E585C92D6128EEC321F823519FA919",kit.Id);
         var assembly = typeof(Bundle).Assembly;
         var expected = kit.Data.Files.ToDictionary(entry => entry.Source,entry => entry.Sha256);
         expected.Add("manifest.json",kit.Id);
@@ -277,6 +280,7 @@ public sealed partial class InstallerTests
     [InlineData("1.6.2",true)]
     [InlineData("1.7.0",true)]
     [InlineData("1.7.1",true)]
+    [InlineData("1.7.2",true)]
     [InlineData(NextRelease,true)]
     [InlineData("2.0.0",false)]
     public void ReleaseAndLockShareTheCompatibilityFloor(string version,bool accepted) =>

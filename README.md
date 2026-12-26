@@ -2,11 +2,11 @@
 
 Praxis Manager is a Windows application for installing and maintaining engineering skills in local projects. It includes a verified framework with nine skills. Once applied, the client can use the project files offline with Manager closed.
 
-Manager 1.8.1 includes framework 1.7.1. Use **Skills** in the project details to choose individual skills. Manager includes all framework standards when you apply the selection. See the [framework manifest](kits/1.7.1/manifest.json), [engineering standards](framework/guidance/standards.md) and [independent skill audit](docs/Skill-Audit-1.7.1.md).
+Manager 1.8.2 includes framework 1.7.2. Use **Skills** in the project details to choose individual skills. Manager includes all framework standards when you apply the selection. See the [framework manifest](kits/1.7.2/manifest.json), [engineering standards](framework/guidance/standards.md) and [independent skill audit](docs/Skill-Audit-1.7.1.md).
 
 ## Install
 
-On Windows x64 with the .NET 10 Desktop Runtime, run **PraxisManager-1.8.1-x64.exe** in `releases/1.8.1/`. Setup installs for the current Windows user and offers a desktop shortcut. You can launch Manager or open the user manual when setup finishes. Find both PDF guides under **Settings** in Manager. See the [Manager guide](docs/Manager.md).
+On Windows x64 with the .NET 10 Desktop Runtime, run **PraxisManager-1.8.2-x64.exe** in `releases/1.8.2/`. Setup installs for the current Windows user and offers a desktop shortcut. You can launch Manager or open the user manual when setup finishes. Find both PDF guides under **Settings** in Manager. See the [Manager guide](docs/Manager.md).
 
 ## Develop
 
@@ -39,4 +39,4 @@ Use [Verification](docs/Verification.md) for checks, [Framework development](doc
 
 Original project — Praxis Manager, designed and developed by Franz Ruben Mannstaedt. Copyright © 2026 Franz Ruben Mannstaedt. [Project repository](https://github.com/rmannstaedt/Praxis)
 
-Praxis Manager is available under the [Community and Professional licenses](LICENSE). The released framework kit has its own [MIT notice](kits/1.7.1/LICENSE).
+Praxis Manager is available under the [Community and Professional licenses](LICENSE). The released framework kit has its own [MIT notice](kits/1.7.2/LICENSE).
