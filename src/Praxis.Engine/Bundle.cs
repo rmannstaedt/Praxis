@@ -1,4 +1,3 @@
-using System.Reflection;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
@@ -13,9 +12,8 @@ internal record Profile(int SchemaVersion, string[] Modules, string Verification
 // Verifies kit content and resolves module dependencies before Manager plans any writes.
 public sealed class Bundle
 {
-    private const string Compatibility = "compatibility/";
+    private const string RetiredRelease = "1.6.2";
     private static readonly Lazy<Bundle> Default = new(() => new Bundle(null));
-    private static readonly Lazy<Bundle> Original = new(() => new Bundle(null,Compatibility));
     public static Bundle BuiltIn => Default.Value;
     // Read and validate the whole selected kit before allowing it to supply project content.
     /// <summary>Opens a local manifest and checks the release inventory, ownership and file digests.</summary>
@@ -25,7 +23,7 @@ public sealed class Bundle
     internal static Bundle InspectIncluded(string manifestPath)
     {
         var source = Path.GetFullPath(manifestPath);
-        var read = SourceReader(source,"");
+        var read = SourceReader(source);
         var kit = new Bundle(source,name => Normalize(read(name)),verifyDigests:false,installed:true);
         if (kit.Id != BuiltIn.Id) kit.CheckProjectLayouts();
         return kit;
@@ -33,13 +31,13 @@ public sealed class Bundle
 
     /// <summary>Reads the version to display before inspecting a release for registration.</summary>
     public static string ReadLocalVersion(string manifestPath) =>
-        DecodeReleaseDocument<Manifest>(SourceReader(Path.GetFullPath(manifestPath),"")("manifest.json"),"manifest.json").FrameworkVersion;
+        DecodeReleaseDocument<Manifest>(SourceReader(Path.GetFullPath(manifestPath))("manifest.json"),"manifest.json").FrameworkVersion;
 
     /// <summary>Checks local release structure and link targets for listing. The result cannot supply project files.</summary>
     public static (string Version,string ManifestId) InspectLocal(string manifestPath)
     {
         var source = Path.GetFullPath(manifestPath);
-        var inspected = new Bundle(source,SourceReader(source,""),verifyDigests:false);
+        var inspected = new Bundle(source,SourceReader(source),verifyDigests:false);
         inspected.CheckProjectLayouts();
         return (inspected.Version,inspected.Id);
     }
@@ -71,35 +69,29 @@ public sealed class Bundle
         return Normalize(output.ToArray());
     }
 
-    // The oldest supported ownership contract is independent of the kit offered for new installations.
+    // The bundled release supplies the shared ownership and module contract.
     private static readonly byte[] DefaultManifest = Resource("manifest.json");
-    private static readonly string DefaultVersion = Decode<Manifest>(DefaultManifest).FrameworkVersion;
-    private static readonly string CompatibilityVersion = typeof(Bundle).Assembly
-        .GetCustomAttributes<AssemblyMetadataAttribute>().Single(a => a.Key == "FrameworkCompatibilityVersion").Value!;
-    private static readonly byte[] CompatibilityManifest = DefaultVersion == CompatibilityVersion
-        ? DefaultManifest : Resource(Compatibility + "manifest.json");
-    internal static readonly Manifest Baseline = Decode<Manifest>(CompatibilityManifest);
+    internal static readonly Manifest Baseline = Decode<Manifest>(DefaultManifest);
+    private static readonly string DefaultVersion = Baseline.FrameworkVersion;
     internal static readonly Dictionary<string,Entry> Owners = Baseline.Files
         .Where(e => e.Path != null).ToDictionary(e => e.Path!, StringComparer.Ordinal);
 
     // Only the version range is checked here. Loading must still establish compatibility and integrity.
     public static bool SupportedVersion(string version) =>
+        RecognizedVersion(version) && version != RetiredRelease;
+
+    // Keep saved registrations readable so users can remove the retired release.
+    internal static bool RecognizedVersion(string version) =>
         ValidVersion(version) && version.StartsWith("1.",StringComparison.Ordinal) &&
-        CompareVersions(version,Baseline.FrameworkVersion) >= 0;
+        CompareVersions(version,RetiredRelease) >= 0;
 
-    private static string? EmbeddedId(string version) =>
-        version == DefaultVersion ? Hash(DefaultManifest) :
-        version == Baseline.FrameworkVersion ? Hash(CompatibilityManifest) : null;
+    internal static Bundle? Embedded(string version) => version == DefaultVersion ? BuiltIn : null;
 
-    internal static Bundle? Embedded(string version) =>
-        version == DefaultVersion ? BuiltIn :
-        version == Baseline.FrameworkVersion ? Original.Value : null;
+    private Bundle(string? source) : this(source,SourceReader(source)) { }
 
-    private Bundle(string? source,string resourcePrefix = "") : this(source,SourceReader(source,resourcePrefix)) { }
-
-    private static Func<string,byte[]> SourceReader(string? source,string resourcePrefix)
+    private static Func<string,byte[]> SourceReader(string? source)
     {
-        if (source == null) return name => Resource(resourcePrefix + name);
+        if (source == null) return Resource;
         Require(Path.GetFileName(source) == "manifest.json", "Choose the kit's manifest.json.");
         var folder = Root(Path.GetDirectoryName(source)!);
         return name => Read(folder,name) ?? throw new InvalidDataException($"Missing kit file {name}.");
@@ -130,8 +122,8 @@ public sealed class Bundle
         }
         Id = Hash(ManifestBytes);
         if (installed && Id != BuiltIn.Id) IncludedBase = BuiltIn.Id;
-        if (verifyDigests && EmbeddedId(Version) is { } embedded)
-            Require(Id == embedded, "The bundled version has a different identity.");
+        if (verifyDigests && Version == DefaultVersion)
+            Require(Id == Hash(DefaultManifest), "The bundled version has a different identity.");
     }
 
     private void LoadEntry(Entry entry,byte[] content,bool verifyDigest)
@@ -188,12 +180,17 @@ public sealed class Bundle
             var owned = Baseline.Files.Where(e => e.Module == pair.Key).ToArray();
             var removed = owned.Count(e => manifest.Retired.Contains(e.Path!));
             Require(removed == owned.Length ? !manifest.Modules.ContainsKey(pair.Key) :
-                removed == 0 && manifest.Modules.TryGetValue(pair.Key,out var def) && Encode(def).SequenceEqual(Encode(pair.Value)),
+                removed == 0 && manifest.Modules.TryGetValue(pair.Key,out var def) && MatchesLegacyModule(def,pair.Value),
                 $"Incomplete or incompatible module {pair.Key}.");
         }
         Require(manifest.Modules.Keys.All(Baseline.Modules.ContainsKey),"Unknown technology module.");
         ResolveModules(manifest.Modules,manifest.Modules.Keys);
     }
+
+    // Schema 1 placed domain-analysis after the original workflows. Keep its exact order.
+    private static bool MatchesLegacyModule(Module actual,Module expected) =>
+        actual.Requires.SequenceEqual(expected.Requires) &&
+        actual.Skills.SequenceEqual(expected.Skills.OrderBy(name => name == "domain-analysis"));
 
     private void ValidateCatalogue(byte[] content)
     {

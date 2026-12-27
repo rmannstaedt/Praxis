@@ -165,8 +165,15 @@ public sealed partial class InstallerTests
         var copy = Snapshot(path);
         var copied = manager.Plan(path);
         Assert.False(copied.CanApply);
-        Assert.True(copied.Blocked);
-        Assert.Contains("AGENTS.md",copied.Issue);
+        // A matching Praxis paragraph is already current. Recognising it confers no ownership.
+        Assert.False(copied.Blocked);
+        Assert.Null(copied.Issue);
+        Assert.NotNull(copied.ProjectRouting);
+        Assert.Equal(copied.ProjectRouting.Before,copied.ProjectRouting.After);
+        Assert.All(copied.Changes,change => Assert.Equal(Change.Unchanged,change.Kind));
+        Assert.Throws<InvalidDataException>(() =>
+            manager.PlanSkills(path,manager.Kit.Skills,[CodingTools.Codex],replaceGuidance:true));
+        Assert.Equal(copy,Snapshot(path));
         Assert.False(manager.Inspect(path).CanUninstall);
         Assert.Null(manager.Inspect(path).UndoVersion);
         Assert.Throws<IOException>(() => manager.Undo(path));
@@ -902,7 +909,8 @@ public sealed partial class InstallerTests
     [Fact]
     public void ReproducibleExampleMatchesEverySelectedPathAndTheInstalledReader()
     {
-        var package = Package.Select(manager.Kit,["durable-files","wpf"]);
+        var original = new Manager(Bundle.Open(Path.Combine(Repository.Root,"kits","1.7.2","manifest.json")));
+        var package = Package.Select(original.Kit,["durable-files","wpf"]);
         var pin = new Pin(2,Guid.Parse("11111111-1111-4111-8111-111111111111"),
             Guid.Parse("22222222-2222-4222-8222-222222222222"),package);
         var fixture = File.ReadAllText(Path.Combine(AppContext.BaseDirectory,"example-lock.json"));
@@ -913,7 +921,7 @@ public sealed partial class InstallerTests
         Write(folder,ProfilePath,ProfileText.Replace("sqlite","durable-files"));
         Write(folder,"docs/Verify.md","Project verification");
         Write(folder,Companion,"Application guidance");
-        manager.Apply(manager.Plan(folder), TestContext.Current.CancellationToken);
+        original.Apply(original.Plan(folder), TestContext.Current.CancellationToken);
         Assert.Equal(Encode(package),Encode(InstalledPin(folder).Package));
         Assert.Equal(9,package.Integrations.Single().Entries.Count(p => p.EndsWith("/SKILL.md")));
         foreach (string relative in package.Files.Keys.Where(p => p.EndsWith(".md")))
@@ -928,6 +936,6 @@ public sealed partial class InstallerTests
             if (relative.EndsWith("/SKILL.md")) Assert.Contains("references/project-guidance.md",text);
         }
         Assert.Equal("Application guidance",File.ReadAllText(Path.Combine(folder,Companion)));
-        Assert.False(manager.Plan(folder).CanApply);
+        Assert.False(original.Plan(folder).CanApply);
     }
 }

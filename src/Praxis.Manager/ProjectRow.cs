@@ -9,6 +9,7 @@ internal sealed class ProjectRow : INotifyPropertyChanged
 {
     private readonly Manager manager;
     public ProjectInfo Info { get; }
+    public bool PendingGuidanceReview => Info.PendingGuidance != null;
     public ProjectEvidence Evidence { get; }
     public string Name => Path.GetFileName(Root);
     public string Root => Info.Root;

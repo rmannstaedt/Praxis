@@ -118,9 +118,24 @@ public sealed partial class Manager
         };
     }
 
+    private static bool SameClientReconciliation(Pin? before,Pin? after) =>
+        before != null && after != null && before.ToolIds.SequenceEqual(after.ToolIds);
+
+    private static bool IsReconciledRouting(Journal journal,Pin? before,Pin? after,Image image)
+    {
+        if (!SameClientReconciliation(before,after) || journal.LegacyPaths != null ||
+            journal.Kind is not (JournalKind.Upgrade or JournalKind.Modules or JournalKind.Rollback)) return false;
+        // The inverse transition may restore the exact prior generated variant from the journal.
+        var rollback = journal.Kind == JournalKind.Rollback;
+        var proposed = LegacySkills.PlanProjectRouting(rollback ? image.After : image.Before,after!.ToolIds);
+        var expected = rollback ? image.Before : image.After;
+        return proposed != null && expected != null && proposed.Document.AsSpan().SequenceEqual(expected);
+    }
+
     private static void ValidateTransition(Journal journal, Pin? before, Pin? after)
     {
-        Require(journal.SchemaVersion is 2 or 3 or 4 && (before != null || after != null),"Unknown history format.");
+        Require(journal.SchemaVersion is 2 or 3 or 4 or 5 && (before != null || after != null) &&
+            (journal.SchemaVersion == 5) == (journal.Backup != null),"Unknown history format.");
         Require(journal.Images[^1].PinnedBefore == null &&
             (journal.SchemaVersion == 4) == journal.Images.Any(image => image.PinnedBefore != null),
             "The history format does not match the recorded local changes.");
@@ -144,6 +159,9 @@ public sealed partial class Manager
                 Require(LegacySkills.TrySwitch(image.Before,before.ToolIds,after.ToolIds,out var routed) &&
                     Digest(routed) == Digest(image.After),"Invalid switch of project guidance.");
         }
+        if (SameClientReconciliation(before,after))
+            foreach (var image in journal.Images.Where(i => i.Path == LegacySkills.GuidancePath))
+                Require(IsReconciledRouting(journal,before,after,image),"Invalid replacement of the Praxis section in AGENTS.md.");
         if (journal.Kind == JournalKind.Uninstall)
             Require(before != null && after == null && journal.PreviousId == null,"Invalid uninstall record.");
         else if (journal.Kind == JournalKind.Rollback)
@@ -179,14 +197,17 @@ public sealed partial class Manager
         if (after != null) allowed.UnionWith(after.Files.Keys);
         if (before != null && after != null && !before.ToolIds.SequenceEqual(after.ToolIds) &&
             journal.Images.Any(i => i.Path == LegacySkills.GuidancePath)) allowed.Add(LegacySkills.GuidancePath);
+        if (journal.Images.Any(i => i.Path == LegacySkills.GuidancePath && IsReconciledRouting(journal,before,after,i)))
+            allowed.Add(LegacySkills.GuidancePath);
         allowed.UnionWith(legacy);
-        if (legacy.Count != 0) allowed.Add(LegacySkills.GuidancePath);
+        if (legacy.Count != 0 || journal.Backup != null) allowed.Add(LegacySkills.GuidancePath);
+        allowed.UnionWith(journal.Images.Select(i => i.Path).Where(GuidanceBackup.IsBackup));
         var unique = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { LockPath };
         foreach (var image in journal.Images[..^1])
         {
             cancellation.ThrowIfCancellationRequested();
             Require(unique.Add(image.Path) && allowed.Remove(image.Path), $"Unexpected rollback entry {image.Path}.");
-            if (image.Path == LegacySkills.GuidancePath) continue;
+            if (image.Path == LegacySkills.GuidancePath || GuidanceBackup.IsBackup(image.Path)) continue;
             if (image.PinnedBefore != null)
                 Require(journal.Kind is JournalKind.Upgrade or JournalKind.Modules && image.Before != null && image.After != null &&
                     before?.Files.ContainsKey(image.Path) == true && after?.Files.ContainsKey(image.Path) == true,
@@ -235,7 +256,8 @@ public sealed partial class Manager
     {
         var next = Pin.Read(preview.Images[^1].After)!;
         return Plan(preview.Project,next.Package.SelectedSkills == null ? preview.Requested : null,
-            next,requestedTools:preview.TargetTools,requestedSkills:next.Package.SelectedSkills).RecheckBackups(preview);
+            next.Identity,requestedTools:preview.TargetTools,requestedSkills:next.Package.SelectedSkills,
+            replaceGuidance:preview.ReplacesGuidance).RecheckBackups(preview);
     }
 
     static void Check(byte[]? actual, byte[]? expected, string path) =>
@@ -267,16 +289,17 @@ public sealed partial class Manager
     /// Once publication starts, it runs to completion or attempts restoration on failure.</param>
     public void Apply(Preview preview,CancellationToken cancellation) => Execute(preview,null,cancellation);
 
-    private Preview ConfirmReady(Preview preview)
+    internal Preview ConfirmReady(Preview preview)
     {
         var current = Refresh(preview);
         Require(current.Id == preview.Id, "The preview is stale. Review the project again.");
         Require(current.CanApply, "Preview has conflicts or nothing to apply.");
-        return current;
+        // Keep the reviewed inputs attached through Publish's last pre-write check.
+        return preview.Assessment is { } evidence ? current.WithAssessment(evidence) : current;
     }
 
     internal void Execute(Preview preview, Action<string,int>? checkpoint = null,
-        CancellationToken cancellation = default, Action? beforeReservation = null)
+        CancellationToken cancellation = default, Action? beforeReservation = null,Action<Preview>? admit = null)
     {
         var root = Root(preview.Project);
         Require(preview.CanApply, "Preview has conflicts or nothing to apply.");
@@ -297,6 +320,7 @@ public sealed partial class Manager
         catch (AbandonedMutexException) { } // We acquired it. Re-read all state, including pending journals.
         try
         {
+            admit?.Invoke(preview);
             if (preview.Operation is Operation.Install or Operation.Update or Operation.Downgrade or Operation.Move) Kit.Recheck();
             var current = ConfirmReady(preview);
             cancellation.ThrowIfCancellationRequested();
@@ -337,7 +361,8 @@ public sealed partial class Manager
         var before = Pin.Read(change.Before);
         var after = Pin.Read(change.After);
         var kind = uninstalling ? JournalKind.Uninstall : rollingBack ? JournalKind.Rollback : ForwardKind(before,after!);
-        var format = images.Any(image => image.PinnedBefore != null) ? 4 : 3;
+        var format = images.Any(image => GuidanceBackup.IsBackup(image.Path)) ? 5 :
+            images.Any(image => image.PinnedBefore != null) ? 4 : 3;
         var journal = new Journal(format,root,current.Checkout.Id,current.Checkout.Revision,Guid.NewGuid().ToString("N"),kind,previousId,
             images,current.LegacyPaths);
         ValidateTransition(journal,before,after);
@@ -561,7 +586,9 @@ public sealed partial class Manager
     /// <remarks>Each project must appear once. Multi-project batches support installation, update and rollback.
     /// Previews that require individual review must be submitted alone. An invalid batch is refused before writing.
     /// A failed project can require recovery and does not undo successful changes in other projects.</remarks>
-    public Outcome[] ApplyBatch(IReadOnlyList<Preview> plans)
+    public Outcome[] ApplyBatch(IReadOnlyList<Preview> plans) => ApplyBatch(plans,null);
+
+    internal Outcome[] ApplyBatch(IReadOnlyList<Preview> plans,Action<Preview>? admit)
     {
         Require(plans.Count <= 1 || plans.All(p => !p.RequiresIndividualReview),
             "Use an individual preview for this operation.");
@@ -572,7 +599,7 @@ public sealed partial class Manager
         {
             try
             {
-                Apply(plan);
+                Execute(plan,admit:admit);
                 string detail = plan.Operation switch
                 {
                     Operation.Move => $"Moved to {string.Join(" + ",plan.TargetTools)}. Start a fresh client session.",

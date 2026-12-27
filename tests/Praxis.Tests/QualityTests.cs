@@ -44,7 +44,7 @@ public sealed partial class InstallerTests
         Run(root.FullName,"dotnet",builder,"verify-indexed",manager.Kit.Version);
         var bundledArchive = Bundle.Open(Path.Combine(root.FullName,"kits",manager.Kit.Version,"manifest.json"));
         Assert.Equal(bundledArchive.Id,manager.Kit.Id);
-        Assert.Equal("1.7.2",manager.Kit.Version);
+        Assert.Equal("1.7.5",manager.Kit.Version);
         var future = NextKit();
         var registration = KitRegistration.Verify(Bundle.Open(future),Hash(File.ReadAllBytes(future)));
         var next = new Manager(registration.Open());
@@ -255,16 +255,10 @@ public sealed partial class InstallerTests
     public void EmbeddedKitIsExactlyTheReviewedInventory()
     {
         var kit = Bundle.BuiltIn;
-        Assert.Equal("9E1AA5D15A2ED77C936E319DC41865B6C5E585C92D6128EEC321F823519FA919",kit.Id);
+        Assert.Equal("7616A8877AAF1A07FCBD6F74ED08671A53CEEA5AAB7D3D21FA69310840C83A34",kit.Id);
         var assembly = typeof(Bundle).Assembly;
         var expected = kit.Data.Files.ToDictionary(entry => entry.Source,entry => entry.Sha256);
         expected.Add("manifest.json",kit.Id);
-        // Keep the older ownership baseline independently verifiable after changing the default.
-        const string original = "CDB7F0B9BC0B2D3136039EFA21C63BFA43A57C20A91E789E37AE2FF177D88FF5";
-        Assert.Equal("1.6.2",Bundle.Baseline.FrameworkVersion);
-        expected.Add("compatibility/manifest.json",original);
-        foreach (var entry in Bundle.Baseline.Files)
-            expected.Add("compatibility/" + entry.Source,entry.Sha256);
         foreach (var name in assembly.GetManifestResourceNames())
         {
             using var stream = assembly.GetManifestResourceStream(name)!;
@@ -277,7 +271,8 @@ public sealed partial class InstallerTests
 
     [Theory]
     [InlineData("1.6.2-rc.1",false)]
-    [InlineData("1.6.2",true)]
+    [InlineData("1.6.2",false)]
+    [InlineData("1.6.3",true)]
     [InlineData("1.7.0",true)]
     [InlineData("1.7.1",true)]
     [InlineData("1.7.2",true)]

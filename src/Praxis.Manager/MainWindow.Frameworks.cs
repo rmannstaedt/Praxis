@@ -8,7 +8,9 @@ namespace Praxis.Desktop;
 public partial class MainWindow
 {
     internal string CurrentFrameworkVersion => manager.Kit.Version;
-    internal KitRegistration[] LocalFrameworks => settings.Kits;
+    internal KitRegistration[] LocalFrameworks => settings.Kits.Where(kit => kit.Version != Bundle.BuiltIn.Version).ToArray();
+    internal bool HasConflictingFramework => settings.Kits.Any(kit =>
+        kit.Version == Bundle.BuiltIn.Version && kit.Digest != Bundle.BuiltIn.Id);
 
     internal string? GetFrameworkAlias(string version) => version == Bundle.BuiltIn.Version
         ? settings.IncludedAlias is { } included && included.Version == version ? included.Alias : null
@@ -62,21 +64,41 @@ public partial class MainWindow
 
     internal async Task SelectKitAsync(KitRegistration? known,Window? owner = null)
     {
+        if (known != null) CheckRegistration(known);
         var kit = await OpenFrameworkAsync(known,owner);
-        await LoadAsync(new Manager(kit),cancellable:false);
+        await LoadAsync(new Manager(kit),cancellable:false,beforePublish:() =>
+        {
+            if (settings.CurrentFrameworkId != known?.Digest)
+                SaveFrameworkChoices(settings with { CurrentFrameworkId = known?.Digest });
+            savedFrameworkIssue = null;
+        });
     }
 
     internal async Task RemoveFrameworkAsync(KitRegistration known,Window? owner = null)
     {
-        if (!settings.Kits.Any(kit => kit.Version == known.Version && kit.Manifest == known.Manifest && kit.Digest == known.Digest))
-            throw new InvalidDataException($"Framework {known.Version} is no longer in the list.");
+        CheckRegistration(known);
         var removingCurrent = known.Version == CurrentFrameworkVersion;
-        var next = removingCurrent ? new Manager(await OpenFrameworkAsync(null,owner)) : null;
-        var choices = settings with { Kits = settings.Kits.Where(kit => kit.Version != known.Version).ToArray() };
-        if (removingCurrent)
-            await LoadAsync(next!,cancellable:false,beforePublish:() => SaveFrameworkChoices(choices));
+        var clearingChoice = settings.CurrentFrameworkId == known.Digest;
+        var next = removingCurrent ? new Manager(await OpenFrameworkAsync(null,owner)) : manager;
+        var choices = settings with
+        {
+            Kits = settings.Kits.Where(kit => kit.Version != known.Version).ToArray(),
+            CurrentFrameworkId = clearingChoice ? null : settings.CurrentFrameworkId
+        };
+        if (removingCurrent || clearingChoice)
+            await LoadAsync(next,cancellable:false,beforePublish:() =>
+            {
+                SaveFrameworkChoices(choices);
+                savedFrameworkIssue = null;
+            });
         else
             SaveFrameworkChoices(choices);
+    }
+
+    private void CheckRegistration(KitRegistration known)
+    {
+        if (!LocalFrameworks.Any(kit => kit.Version == known.Version && kit.Manifest == known.Manifest && kit.Digest == known.Digest))
+            throw new InvalidDataException($"Framework {known.Version} is no longer in the list.");
     }
 
     internal void AddFramework(KitRegistration registration,string? alias)
@@ -92,10 +114,20 @@ public partial class MainWindow
         return draft;
     }
 
+    internal string? EditedFrameworkLibrary(FrameworkDraft.ReleaseEdits source)
+    {
+        CheckFrameworkPreferences();
+        if (store == null) return null;
+        var parent = Path.GetDirectoryName(source.Folder)!;
+        return Projects.IsProtectedReleasePath(parent) ? store.OpenFrameworkLibrary() : parent;
+    }
+
     internal async Task<FrameworkDraft> CreateEditedFrameworkDraftAsync(FrameworkDraft.ReleaseEdits source,string parent)
     {
         CheckFrameworkPreferences();
-        var draft = await Task.Run(() => source.CreateDraft(parent));
+        Func<string>? alternateLibrary = store != null &&
+            parent.Equals(Path.GetDirectoryName(source.Folder),StringComparison.OrdinalIgnoreCase) ? store.OpenFrameworkLibrary : null;
+        var draft = await Task.Run(() => source.CreateDraft(parent,alternateLibrary));
         RememberDraft(draft);
         return draft;
     }

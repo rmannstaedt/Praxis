@@ -2,12 +2,12 @@
 
 ## Deploy the Windows application
 
-This guide covers Praxis Manager 1.8.9 with the included framework 1.7.2. The Windows application installs per user and requires the x64 .NET 10 Desktop Runtime.
+This guide covers Praxis Manager 1.9.5 with the included framework 1.7.5. The Windows application installs per user and requires the x64 .NET 10 Desktop Runtime.
 
 ### Distribute and install
 
 - Keep the installer, SHA256SUMS.txt, the Praxis and YamlDotNet notices, and the two PDF guides together. Compare the installer’s SHA-256 with a checksum obtained from the release owner. The local installer is unsigned.
-- Run **PraxisManager-1.8.9-x64.exe** under the Windows account that will use it. The standard installation is under %LOCALAPPDATA%\Programs\Praxis Manager.
+- Run **PraxisManager-1.9.5-x64.exe** under the Windows account that will use it. The standard installation is under %LOCALAPPDATA%\Programs\Praxis Manager.
 - Setup adds a per-user Start menu shortcut. The desktop shortcut is optional. The completion page offers to launch Manager and open the installed user manual.
 
 ### Upgrade, repair, and remove
@@ -24,7 +24,7 @@ Manager versions and framework versions can advance separately. The installed ap
 
 Praxis Manager is available under Community and Professional terms. Review **Settings → About → View license** before rolling it out. The bundled framework kit carries its own MIT notice.
 
-Use **Manage frameworks** to switch between the included release and local releases. Select a version and choose **Use as current**. **Open folder** shows the framework files Manager reads. The included release is in `frameworks/1.7.2` under the Manager installation folder. Keep each local release folder at a stable path.
+Use **Manage frameworks** to switch releases. **Use as current** remembers your choice and verifies it on restart. If the saved release is unavailable, Manager uses the included 1.7.5 kit. **Open folder** shows the selected release. Keep each local release folder at a stable path.
 
 Manager asks before using edits to the included framework. Setup preserves edited framework files during repair and removal.
 
@@ -36,15 +36,25 @@ Manager asks before using edits to the included framework. Setup preserves edite
 
 When both tools are selected, the project has two sets of client entry points and one copy of the shared guidance. For an installed project, apply skill changes separately from tool changes. Keep the matching release and the adoption history available.
 
+Manager lists projects that would replace local workflows. **Accept and apply** confirms the displayed changes for the ready projects in a batch. The developer can review details or defer projects first. The optional assessment keeps copies of the guidance and reports under %LOCALAPPDATA%\Praxis\Manager\assessments. Treat this folder as private project material. Recovery of a committed framework change continues to use the project's adoption history.
+
 ## Maintain a local framework library
 
 Use **Create draft** in **Manage frameworks** to edit a copy of a release. Enter a newer version and an optional alias, then choose **Add framework**. Manager checks the draft and saves the release beside it.
 
 **Add existing release** checks the selected manifest, the framework structure and local Markdown links, including heading targets. **Remove from list** leaves the release folder in place. Aliases are workspace preferences.
 
+Manager opens an edited release for review in its existing library when it can write there. Otherwise it uses %LOCALAPPDATA%\Praxis\Manager\frameworks. Review the excluded files before saving the new version.
+
 Preview updates before retiring skills in managed projects. Manager retires unchanged files owned by the earlier release, preserves project-owned companion guidance, and flags local edits for review.
 
 ## Preserve history and handle failures
+
+### Protect project instructions
+
+Preserving AGENTS.md is the default. On first installation a developer can explicitly replace it for individual projects. The preview names a new AGENTS.bak or numbered backup in the project root. Project rules in that file become inactive. Review the backup before committing or sharing the project. The original is also in private history.
+
+Manager 1.9.3 and later record these replacements in history format 5. Use a compatible Manager for recovery. Keep the backup intact for rollback. The **Pending guidance review** reminder belongs to this checkout. The optional merge skill proposes changes for approval. Remove the skill or mark the files reviewed before another Praxis operation.
 
 ### Protect the recovery records
 

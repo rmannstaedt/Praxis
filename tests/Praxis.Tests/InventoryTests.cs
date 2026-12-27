@@ -278,7 +278,10 @@ public sealed partial class InstallerTests
         manager.Apply(manager.Undo(path), TestContext.Current.CancellationToken);
         Assert.Equal("Not installed",new ProjectRow(manager,path).Installed);
         Write(path,Runner,LegacyEntry("plan-runner"));
-        Assert.True(ReviewItem.Prepare(manager,new ProjectRow(manager,path),Operation.Update).Ready);
+        var adoption = ReviewItem.Prepare(manager,new ProjectRow(manager,path),Operation.Update);
+        Assert.True(adoption.Preview!.CanApply);
+        Assert.True(adoption.AffectsLocalWorkflows);
+        Assert.True(adoption.Ready);
     }
 
     [Fact]

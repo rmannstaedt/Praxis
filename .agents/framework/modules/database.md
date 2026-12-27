@@ -153,6 +153,7 @@ When using SQLite:
 - Apply row/account/tenant scoping at the query/application boundary where relevant.
 - Do not log raw SQL parameters when they may contain secrets or personal data.
 - Encrypt at rest only when the project risk model requires it and the technology supports it correctly.
+- For a new [encryption decision](../standards.md#before-introducing-cryptography), identify which layer protects which data. Account for key custody and test restoring an older backup after key rotation.
 
 ### Test guidance
 

@@ -14,8 +14,8 @@ public sealed partial class InstallerTests : IDisposable
 {
     readonly string lab = Directory.CreateTempSubdirectory("Praxis Installer ").FullName;
     readonly Manager manager = new(Bundle.BuiltIn);
-    const string NextRelease = "1.7.3";
-    const string LaterRelease = "1.7.4";
+    internal const string NextRelease = "1.200.0";
+    internal const string LaterRelease = "1.200.1";
     const string Companion = ".agents/skills/code-review/references/project-guidance.md";
     const string Policy = ".agents/framework/policy.md";
     const string Runner = ".agents/skills/plan-runner/SKILL.md";
@@ -170,7 +170,8 @@ public sealed partial class InstallerTests : IDisposable
     {
         var folder = Directory.CreateDirectory(Path.Combine(lab,"New Kit")).FullName;
         var data = Decode<Manifest>(Bundle.Resource("manifest.json"));
-        var modules = data.Modules;
+        // Keep the legacy manifest contract even when the current release orders its skills differently.
+        var modules = Bundle.Open(Path.Combine(Repository.Root,"kits","1.7.2","manifest.json")).Data.Modules;
         if (retire) modules.Remove("services");
         var files = new List<Entry>();
         foreach (var item in data.Files.Where(f => !retire || f.Module != "services"))
@@ -187,16 +188,21 @@ public sealed partial class InstallerTests : IDisposable
             File.WriteAllBytes(path,bytes);
             files.Add(item with { Sha256 = Hash(bytes) });
         }
-        var manifest = data with { FrameworkVersion=version, Files=files.ToArray(), Modules=modules,
+        var manifest = data with { SchemaVersion=1, FrameworkVersion=version, Files=files.ToArray(), Modules=modules,
             Retired=retire ? [".agents/framework/modules/services.md"] : [] };
         var file = Path.Combine(folder,"manifest.json");
         File.WriteAllBytes(file,Encode(manifest));
         return file;
     }
 
-    [Fact]
-    public void AdoptionAndRollbackRestoreAllLegacyLocationsAndOnlyThoseFiles()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void AdoptionAndRollbackRestoreAllLegacyLocationsAndOnlyThoseFiles(bool legacyInference)
     {
+        var writer = legacyInference
+            ? new Manager(Bundle.Open(Path.Combine(Repository.Root,"kits","1.7.2","manifest.json")))
+            : manager;
         var folder = Project();
         const string alternate = ".ai/skills/Legacy workflows/Editor check/SKILL.md";
         const string alternateAsset = ".ai/skills/Legacy workflows/Editor check/references/old guide.md";
@@ -217,15 +223,15 @@ public sealed partial class InstallerTests : IDisposable
         Write(folder,"docs/Review.md","Project gate.");
         var original = Snapshot(folder);
 
-        var preview = manager.Plan(folder);
+        var preview = legacyInference ? writer.Plan(folder) : writer.PlanSkills(folder,writer.Kit.Skills,[CodingTools.Codex]);
         Assert.False(preview.Blocked,preview.Issue);
         Assert.Contains("ui",preview.Modules);
         Assert.Equal(6,preview.LegacyFileCount);
         Assert.Contains(preview.Changes,c => c.Path == Runner && c.Kind == Change.Archive);
         Assert.Equal(original,Snapshot(folder));
-        manager.Apply(preview, TestContext.Current.CancellationToken);
+        writer.Apply(preview, TestContext.Current.CancellationToken);
 
-        Assert.Equal(manager.Kit.Files[Runner],Read(folder,Runner));
+        Assert.Equal(writer.Kit.Files[Runner],Read(folder,Runner));
         Assert.Null(Read(folder,alternate));
         Assert.Null(Read(folder,alternateAsset));
         Assert.Null(Read(folder,flat));
@@ -233,7 +239,7 @@ public sealed partial class InstallerTests : IDisposable
         Assert.Equal("Current application guidance.",File.ReadAllText(Path.Combine(folder,Companion)));
         Assert.Equal(LegacyEntry("story-drafts"),File.ReadAllText(Path.Combine(folder,unrelated)));
         Assert.Equal("Personal notes.",File.ReadAllText(Path.Combine(folder,unrelatedGuide)));
-        Assert.False(manager.Plan(folder).CanApply);
+        Assert.False(writer.Plan(folder).CanApply);
 
         var restarted = new Manager(Bundle.BuiltIn);
         var undo = restarted.Undo(folder);
@@ -386,7 +392,7 @@ public sealed partial class InstallerTests : IDisposable
 
         var restarted = new Manager(Bundle.BuiltIn);
         var previous = restarted.Undo(folder);
-        Assert.Equal("1.7.2",previous.Target);
+        Assert.Equal(manager.Kit.Version,previous.Target);
         Assert.Equal(0,previous.LegacyFileCount);
         restarted.Apply(previous, TestContext.Current.CancellationToken);
         Assert.Equal(firstInstallation,Snapshot(folder));
@@ -439,7 +445,7 @@ public sealed partial class InstallerTests : IDisposable
         var recovery = presentation.Preview!;
         if (rollback)
         {
-            Assert.Contains("Restore the installed Praxis 1.7.2 skills and their AGENTS.md routing",presentation.Detail);
+            Assert.Contains($"Restore the installed Praxis {manager.Kit.Version} skills and their AGENTS.md routing",presentation.Detail);
             Assert.DoesNotContain("Restore the original engineering skills",presentation.Detail);
             Assert.Contains(recovery.Changes,c => c.Path == retired && c.Kind == Change.Retire && c.After == null);
         }
@@ -479,6 +485,7 @@ public sealed partial class InstallerTests : IDisposable
 
     [Theory]
     [InlineData("1.6.2-rc.1")]
+    [InlineData("1.6.2")]
     [InlineData("2.0.0")]
     public void UnsupportedVersionsAreRejectedAtImport(string version)
     {
@@ -488,6 +495,8 @@ public sealed partial class InstallerTests : IDisposable
         Assert.Throws<InvalidDataException>(() => Pin.Read(Encode(pin)));
         var saved = new KitRegistration(path,version,Hash(File.ReadAllBytes(path)));
         Assert.Throws<InvalidDataException>(saved.Validate);
+        if (version == "1.6.2")
+            Assert.Equal(saved,Assert.Single((WorkspaceSettings.Empty with { Kits = [saved] }).Validate().Kits));
         File.AppendAllText(path,"\n");
         Assert.Throws<InvalidDataException>(() => Bundle.Open(path));
     }
@@ -495,10 +504,10 @@ public sealed partial class InstallerTests : IDisposable
     [Fact]
     public void IncludedReleaseMatchesVerifiedKitAndPilotRules()
     {
-        Assert.Equal("1.7.2",manager.Kit.Version);
+        Assert.Equal("1.7.5",manager.Kit.Version);
         Assert.Equal(Repository.ManagerVersion,typeof(Bundle).Assembly.GetName().Version);
         Assert.Equal(Repository.ManagerVersion,typeof(MainWindow).Assembly.GetName().Version);
-        Assert.Equal("9E1AA5D15A2ED77C936E319DC41865B6C5E585C92D6128EEC321F823519FA919",manager.Kit.Id);
+        Assert.Equal("7616A8877AAF1A07FCBD6F74ED08671A53CEEA5AAB7D3D21FA69310840C83A34",manager.Kit.Id);
         Assert.Equal(24,manager.Kit.Files.Count);
         using var json = JsonDocument.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory,"Cases.json")));
         var cases = json.RootElement.GetProperty("fileCases");
@@ -595,7 +604,7 @@ public sealed partial class InstallerTests : IDisposable
         Assert.Equal(original,Snapshot(folder));
         Assert.False(Directory.Exists(Manager.History(folder)));
         manager.Apply(plan, TestContext.Current.CancellationToken);
-        Assert.Equal("1.7.2", manager.Inspect(folder).Version);
+        Assert.Equal(manager.Kit.Version,manager.Inspect(folder).Version);
         Assert.False(manager.Plan(folder).CanApply);
         Assert.Throws<InvalidDataException>(() => manager.Apply(plan, TestContext.Current.CancellationToken));
         Assert.Equal("Not installed",manager.Inspect(folder).UndoVersion);
@@ -654,7 +663,7 @@ public sealed partial class InstallerTests : IDisposable
         Assert.All(next.ApplyBatch(projects.Select(p => next.Plan(p)).ToArray()),r => Assert.True(r.Succeeded,r.Detail));
         var batch = projects.Take(2).Select(p => next.Undo(p)).ToArray();
         Assert.All(next.ApplyBatch(batch),r => Assert.True(r.Succeeded,r.Detail));
-        Assert.Equal(["1.7.2","1.7.2",NextRelease],projects.Select(p => next.Inspect(p).Version));
+        Assert.Equal([manager.Kit.Version,manager.Kit.Version,NextRelease],projects.Select(p => next.Inspect(p).Version));
     }
 
     [Fact]
@@ -907,7 +916,7 @@ public sealed partial class InstallerTests : IDisposable
         }, TestContext.Current.CancellationToken));
         manager.Apply(manager.Undo(folder,true), TestContext.Current.CancellationToken);
         Assert.Equal(original,Snapshot(folder));
-        Assert.Equal("1.7.2",manager.Inspect(folder).UndoVersion);
+        Assert.Equal(manager.Kit.Version,manager.Inspect(folder).UndoVersion);
     }
 
     [Fact]

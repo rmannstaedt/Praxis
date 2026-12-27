@@ -13,7 +13,7 @@ public sealed partial class InstallerTests
     public void EditedFrameworkDraftKeepsTheRegisteredReleaseAndRechecksTheReviewedBytes()
     {
         var library = Directory.CreateDirectory(Path.Combine(lab,"Edited framework library")).FullName;
-        var original = FrameworkDraft.Create(Bundle.BuiltIn,library).Review("1.7.3").Save();
+        var original = FrameworkDraft.Create(Bundle.BuiltIn,library).Review(NextRelease).Save();
         var registration = Praxis.Desktop.KitRegistration.FromLocal(original);
         var folder = Path.GetDirectoryName(original.Source!)!;
         const string guidance = "guidance/modules/ui.md";
@@ -29,13 +29,19 @@ public sealed partial class InstallerTests
         Assert.Equal([guidance,skill],edits.Changes);
         Assert.Equal([backup],edits.Unlisted);
         Write(folder,skill,Utf8.GetString(original.Sources[skill]) + "\nThe source changed again.\n");
-        Assert.Contains("changed again",Assert.Throws<InvalidDataException>(() => edits.CreateDraft(library)).Message);
+        Assert.Contains("changed again",Assert.Throws<InvalidDataException>(() =>
+            edits.CreateDraft(library,() => throw new InvalidOperationException("The source changed. Do not retry."))).Message);
         Write(folder,skill,Utf8.GetString(original.Sources[skill]) + "\nCheck the highlighted row.\n");
-        var draft = edits.CreateDraft(library);
+        var blocked = Path.Combine(library,"Blocked library");
+        File.WriteAllText(blocked,"An existing file occupies the destination.");
+        var fallback = Directory.CreateDirectory(Path.Combine(lab,"Fallback library")).FullName;
+        var draft = edits.CreateDraft(blocked,() => fallback);
+        Assert.Equal(fallback,Path.GetDirectoryName(draft.Folder));
+        Assert.Equal("An existing file occupies the destination.",File.ReadAllText(blocked));
         Assert.False(File.Exists(Path.Combine(draft.Folder,backup)));
         Assert.Throws<InvalidDataException>(() => draft.Review(original.Version));
-        var saved = draft.Review("1.7.4").Save();
-        Assert.Equal("1.7.4",Bundle.Open(saved.Source!).Version);
+        var saved = draft.Review(LaterRelease).Save();
+        Assert.Equal(LaterRelease,Bundle.Open(saved.Source!).Version);
         Assert.Equal(File.ReadAllBytes(Path.Combine(folder,skill)),saved.Sources[skill]);
         Assert.Equal(File.ReadAllBytes(Path.Combine(folder,guidance)),saved.Sources[guidance]);
         Assert.Equal(before,Snapshot(folder));
@@ -46,7 +52,7 @@ public sealed partial class InstallerTests
     public void EditedFrameworkDraftRequiresTheSavedManifestAndAllDeclaredFiles()
     {
         var library = Directory.CreateDirectory(Path.Combine(lab,"Incomplete framework library")).FullName;
-        var original = FrameworkDraft.Create(Bundle.BuiltIn,library).Review("1.7.3").Save();
+        var original = FrameworkDraft.Create(Bundle.BuiltIn,library).Review(NextRelease).Save();
         var registration = Praxis.Desktop.KitRegistration.FromLocal(original);
         var folder = Path.GetDirectoryName(original.Source!)!;
         const string guidance = "guidance/modules/ui.md";
@@ -59,7 +65,7 @@ public sealed partial class InstallerTests
         File.WriteAllBytes(Path.Combine(folder,guidance),original.Sources[guidance]);
         Write(folder,"catalog.json","{}");
         Assert.Contains("catalogue",Assert.Throws<InvalidDataException>(() => registration.InspectEdits()).Message);
-        Assert.False(Directory.Exists(Path.Combine(library,"1.7.4")));
+        Assert.False(Directory.Exists(Path.Combine(library,LaterRelease)));
     }
 
     [Fact]
@@ -156,12 +162,12 @@ public sealed partial class InstallerTests
         WriteDraftSkill(draft.Folder,"release-sanity");
         File.AppendAllText(Path.Combine(draft.Folder,"skills","plan-runner","SKILL.md"),"\nConfirm the staged versions.\n");
         draft.SetSkillModule("release-sanity","ui");
-        var review = draft.Review("1.7.3");
+        var review = draft.Review(NextRelease);
         Assert.Contains(new DraftChange("skills/code-review/SKILL.md",Change.Retire),review.Changes);
         Assert.Contains(new DraftChange("skills/release-sanity/SKILL.md",Change.Add),review.Changes);
         Assert.Contains(new DraftChange("skills/plan-runner/SKILL.md",Change.Update),review.Changes);
         var release = review.Save();
-        Assert.Equal(Path.Combine(library,"1.7.3","manifest.json"),release.Source);
+        Assert.Equal(Path.Combine(library,NextRelease,"manifest.json"),release.Source);
         Assert.Equal(release.Id,review.Save().Id);
         Assert.Equal(sourceId,Bundle.BuiltIn.Id);
         Assert.Equal("ui",FrameworkInventory.SkillModules(release.Data.Modules)["release-sanity"]);
@@ -189,8 +195,8 @@ public sealed partial class InstallerTests
 
         // The freshly opened Manager needs only the receipt and local history to roll back.
         Directory.Move(Path.GetDirectoryName(release.Source!)!,Path.Combine(library,"Archived elsewhere"));
-        Assert.Equal("1.7.3",manager.Inspect(project).Version);
-        Assert.Equal("1.7.2",manager.Inspect(project).UndoVersion);
+        Assert.Equal(NextRelease,manager.Inspect(project).Version);
+        Assert.Equal(manager.Kit.Version,manager.Inspect(project).UndoVersion);
         var undo = manager.Undo(project);
         Assert.True(undo.CanApply,undo.Issue);
         manager.Apply(undo,TestContext.Current.CancellationToken);
@@ -202,27 +208,27 @@ public sealed partial class InstallerTests
     {
         var library = Directory.CreateDirectory(Path.Combine(lab,"Framework library")).FullName;
         var initial = FrameworkDraft.Create(Bundle.BuiltIn,library);
-        var baseline = initial.Review("1.7.3").Save();
+        var baseline = initial.Review(NextRelease).Save();
         Assert.Equal(library,FrameworkDraft.SiblingParent(baseline));
         var sourceFiles = Snapshot(Path.GetDirectoryName(baseline.Source!)!);
         var draft = FrameworkDraft.Create(baseline,library);
-        Assert.Equal(Path.Combine(library,"1.7.3-draft"),draft.Folder);
+        Assert.Equal(Path.Combine(library,$"{NextRelease}-draft"),draft.Folder);
         WriteDraftSkill(draft.Folder,"release-sanity");
         draft.SetSkillModule("release-sanity","ui");
         var reopened = FrameworkDraft.Create(baseline,library);
         Assert.Equal(draft.Folder,reopened.Folder);
         Assert.Contains(reopened.ReadSkills(),skill => skill.Name == "release-sanity");
         Assert.Contains(new DraftSkill("release-sanity","ui"),reopened.ReadSkills());
-        var selectionReview = reopened.Review("1.7.4");
+        var selectionReview = reopened.Review(LaterRelease);
         draft.SetSkillModule("release-sanity","core");
         Assert.Contains("draft changed",Assert.Throws<InvalidDataException>(() => selectionReview.Save()).Message,StringComparison.OrdinalIgnoreCase);
-        var review = reopened.Review("1.7.4");
+        var review = reopened.Review(LaterRelease);
         Write(reopened.Folder,"skills/release-sanity/references/checklist.md","Edited after review.");
         Assert.Contains("draft changed",Assert.Throws<InvalidDataException>(() => review.Save()).Message,StringComparison.OrdinalIgnoreCase);
         Assert.False(Directory.Exists(review.ReleaseFolder));
-        var confirmed = reopened.Review("1.7.4").Save();
+        var confirmed = reopened.Review(LaterRelease).Save();
         Write(reopened.Folder,"skills/release-sanity/references/checklist.md","Different published content.");
-        var change = reopened.Review("1.7.4");
+        var change = reopened.Review(LaterRelease);
         Assert.Contains("already has different contents",Assert.Throws<InvalidDataException>(() => change.Save()).Message);
         Assert.Equal(confirmed.Id,Bundle.Open(confirmed.Source!).Id);
         Assert.Equal(sourceFiles,Snapshot(Path.GetDirectoryName(baseline.Source!)!));
@@ -234,12 +240,12 @@ public sealed partial class InstallerTests
         var draft = FrameworkDraft.Create(Bundle.BuiltIn,lab);
         WriteDraftSkill(draft.Folder,"release-sanity");
         File.Delete(Path.Combine(draft.Folder,"skills","release-sanity","references","checklist.md"));
-        Assert.Throws<InvalidDataException>(() => draft.Review("1.7.3"));
+        Assert.Throws<InvalidDataException>(() => draft.Review(NextRelease));
         WriteDraftSkill(draft.Folder,"release-sanity");
         Write(draft.Folder,"skills/release-sanity/check.ps1","Write-Output 'Unmanaged fixture'");
         Assert.Contains("supporting Markdown",Assert.Throws<InvalidDataException>(() =>
-            draft.Review("1.7.3")).Message);
-        Assert.False(Directory.Exists(Path.Combine(lab,"1.7.3")));
+            draft.Review(NextRelease)).Message);
+        Assert.False(Directory.Exists(Path.Combine(lab,NextRelease)));
     }
 
     [Fact]
@@ -247,8 +253,8 @@ public sealed partial class InstallerTests
     {
         var draft = FrameworkDraft.Create(Bundle.BuiltIn,lab);
         WriteDraftSkill(draft.Folder,"release-sanity");
-        var release = draft.Review("1.7.3").Save();
-        var skill = Path.Combine(lab,"1.7.3","skills","release-sanity","SKILL.md");
+        var release = draft.Review(NextRelease).Save();
+        var skill = Path.Combine(lab,NextRelease,"skills","release-sanity","SKILL.md");
         var original = File.ReadAllText(skill);
         File.AppendAllText(skill,"\nA small wording change.\n");
         Assert.Equal((release.Version,release.Id),Bundle.InspectLocal(release.Source!));
@@ -272,11 +278,11 @@ public sealed partial class InstallerTests
         File.AppendAllText(Path.Combine(draft.Folder,relative),"[Checklist](references/checklist.md#review-points)\n");
         File.AppendAllText(Path.Combine(draft.Folder,relative),"\n~~~markdown\n[Example](#sample-heading)\n~~~\n\n"
             + "Use \u0060[Text](#example)\u0060 for a same-page reference.\n\n    [Indented](#sample-indent)\n");
-        var release = draft.Review("1.7.3").Save();
+        var release = draft.Review(NextRelease).Save();
         Assert.Equal(release.Version,Bundle.InspectLocal(release.Source!).Version);
         var broken = $"\n[Broken]({target})\n";
         File.AppendAllText(Path.Combine(draft.Folder,relative),broken);
-        Assert.Contains("No heading or anchor #missing-heading",Assert.Throws<InvalidDataException>(() => draft.Review("1.7.4")).Message);
+        Assert.Contains("No heading or anchor #missing-heading",Assert.Throws<InvalidDataException>(() => draft.Review(LaterRelease)).Message);
         File.AppendAllText(Path.Combine(lab,release.Version,relative),broken);
         Assert.Contains("No heading or anchor #missing-heading",Assert.Throws<InvalidDataException>(() => Bundle.InspectLocal(release.Source!)).Message);
     }
@@ -286,7 +292,7 @@ public sealed partial class InstallerTests
     [InlineData("modules")]
     public void LocalInspectionReportsNullManifestEntriesAsInvalidData(string collection)
     {
-        var release = FrameworkDraft.Create(Bundle.BuiltIn,lab).Review("1.7.3").Save();
+        var release = FrameworkDraft.Create(Bundle.BuiltIn,lab).Review(NextRelease).Save();
         var manifest = JsonNode.Parse(File.ReadAllText(release.Source!))!.AsObject();
         if (collection == "files") manifest["files"]!.AsArray()[0] = null;
         else manifest["modules"]!["core"] = null;
@@ -298,7 +304,7 @@ public sealed partial class InstallerTests
     [Fact]
     public void LocalInspectionReportsAnInvalidUtf8File()
     {
-        var release = FrameworkDraft.Create(Bundle.BuiltIn,lab).Review("1.7.3").Save();
+        var release = FrameworkDraft.Create(Bundle.BuiltIn,lab).Review(NextRelease).Save();
         var path = Path.Combine(lab,release.Version,"guidance","start.md");
         File.WriteAllBytes(path,[0xff]);
 
@@ -310,7 +316,7 @@ public sealed partial class InstallerTests
     {
         var draft = FrameworkDraft.Create(Bundle.BuiltIn,lab);
         WriteDraftSkill(draft.Folder,"release-sanity");
-        var next = new Manager(draft.Review("1.7.3").Save());
+        var next = new Manager(draft.Review(NextRelease).Save());
         var project = Project("Project with local skill");
         Write(project,".codex/skills/local-runner/SKILL.md","---\nname: release-sanity\ndescription: Local project skill.\n---\nKeep this local workflow.");
         var before = Snapshot(project);
@@ -327,7 +333,7 @@ public sealed partial class InstallerTests
     {
         var draft = FrameworkDraft.Create(Bundle.BuiltIn,lab);
         draft.SetSkillModule("code-review","services");
-        var next = new Manager(draft.Review("1.7.3").Save());
+        var next = new Manager(draft.Review(NextRelease).Save());
         var project = Project("Project with legacy skill");
         const string path = ".ai/skills/code-review/SKILL.md";
         const string active = ".agents/skills/code-review/SKILL.md";

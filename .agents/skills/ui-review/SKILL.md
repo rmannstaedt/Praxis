@@ -100,6 +100,7 @@ Test each point against the actual behaviour and its contract.
 - Technical IDs, internal enum names, artifact paths, raw exceptions, and implementation details stay out of the primary user path unless needed for action.
 - Errors say what failed, what can be done, and where detail is available.
 - Privacy, account, environment, tenant, destination, and trust boundaries are visible where relevant.
+- Compare “Verified” or “Trusted” with the [evidence the operation actually requires](../../framework/standards.md#before-introducing-cryptography). A file that matches its supplied checksum may still have an unknown publisher. Check what the user sees and can do when evidence is missing or fails.
 - The UI remains responsive during background work.
 - Large lists/tables are virtualized or otherwise bounded where necessary.
 - Layout survives expected window sizes, zoom levels, density, localization, and text expansion.
@@ -112,6 +113,7 @@ Test each point against the actual behaviour and its contract.
 | First launch, then a slow refresh with cached results | Distinguish loading, empty, stale and failed states. Keep existing work visible when safe. Confirm the user knows what can be done. |
 | Open A, edit and save. Open B without touching its fields, discard and reopen. Repeat after discarding A. | Compare the visible values, identity, dirty state and stored records at every step. Loading B must preserve B. |
 | Start a search or validation on A, switch to B, finish B then A | Late work cannot overwrite B, steal focus, enable an invalid action or report completion for the wrong request. |
+| Select an eligible row by mouse and keyboard with every checkbox clear, then check a batch and select a different row | The primary action for the row becomes available on selection. If the action also handles batches, show which selection takes precedence and verify that the preview names the same targets, including any outside the filter. |
 | Sort, filter, refresh or recycle a row between selecting it and acting | The action still addresses the intended identity. Check hidden selections, multi-select and a target removed elsewhere. |
 | Use Enter on a selected row, inside text input and during editing | The intended action fires once. Text entry, composition, navigation and explicit cancellation still work. |
 | Close a modal with keyboard only, return to its trigger, then remove the trigger and repeat | Focus returns to a meaningful, visible location. Verify the accessible name, role, value, state and announced result. |

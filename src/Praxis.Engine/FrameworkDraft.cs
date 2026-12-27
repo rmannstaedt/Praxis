@@ -102,14 +102,24 @@ public sealed class FrameworkDraft
         internal ImmutableArray<string> Changes => changes;
         internal ImmutableArray<string> Unlisted => unlisted;
 
-        internal FrameworkDraft CreateDraft(string parent)
+        internal FrameworkDraft CreateDraft(string parent,Func<string>? alternateLibrary = null)
         {
-            parent = LibraryParent(parent);
             var current = InspectReleaseEdits(Resolve(folder,"manifest.json"),version,Hash(manifest));
             Require(current != null && current.Matches(files,unlisted),
                 "The saved framework files changed again. Review the current file list before creating a draft.");
             var name = version + "-edited-" + Guid.NewGuid().ToString("N")[..8] + "-draft";
-            WriteDraft(parent,name,new DraftOrigin(1,manifest),new(files,StringComparer.Ordinal));
+            try
+            {
+                parent = LibraryParent(parent);
+                WriteDraft(parent,name,new DraftOrigin(1,manifest),new(files,StringComparer.Ordinal));
+            }
+            catch (Exception error) when (alternateLibrary != null && error is (IOException or UnauthorizedAccessException))
+            {
+                // Retry only a destination I/O failure, before reopening any published draft.
+                var alternate = alternateLibrary();
+                if (alternate.Equals(parent,StringComparison.OrdinalIgnoreCase)) throw;
+                return CreateDraft(alternate);
+            }
             return Open(Resolve(parent,name));
         }
 

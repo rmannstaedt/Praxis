@@ -2,11 +2,11 @@
 
 ## Install and start
 
-Praxis Manager 1.8.9 installs engineering skills and guidance for Codex and Claude Code. The included framework is 1.7.2.
+Praxis Manager 1.9.5 installs engineering skills and guidance for Codex and Claude Code. The included framework is 1.7.5.
 
 ### Install Praxis Manager
 
-- On Windows x64, install the x64 .NET 10 Desktop Runtime if it is missing. Run **PraxisManager-1.8.9-x64.exe** and review the license terms in setup.
+- On Windows x64, install the x64 .NET 10 Desktop Runtime if it is missing. Run **PraxisManager-1.9.5-x64.exe** and review the license terms in setup.
 - Setup always adds **Praxis Manager** to the Start menu for your Windows account. Choose **Create a desktop shortcut** on the Additional Tasks page if you also want a desktop shortcut.
 - On the completed page, choose **Launch Praxis Manager**, **Open the user manual (PDF)**, or both. Select **Finish** to run what you selected.
 
@@ -44,6 +44,40 @@ A project marked **On hold** has earlier choices to review. Open **Apply framewo
 
 Use **Updates only** to select visible projects that can use a newer release. Choose a verified release first, then preview and apply as you would for a fresh installation. If an operation was interrupted and Manager offers **Preview recovery**, read the recovery plan before applying another change.
 
+## Review existing workflows
+
+If Praxis would replace local workflows, **Apply framework** shows the affected projects and files. Choose **Accept and apply** to confirm the displayed changes for every ready project. You can defer a project or choose **Review project workflows** for a closer look and select any local workflows to keep. Use **Review manually** to return to the file preview.
+
+To ask your coding assistant for an assessment, open **Assistant assessment**. Manager prepares the prompt and skill for the selected client. Copy the prompt, open the project in that client, confirm it selects the displayed skill and run the prompt.
+
+Use **Import assessment** to read the report and its cited evidence. Make the project decisions yourself, then review the final file preview. If a local rule needs to move, preserve it in project-owned guidance and prepare a fresh preview. You can also review guidance changes during an upgrade or full uninstall when Manager can prepare that operation.
+
+Use **Cancel assessment** to remove the temporary skill. Manager reports any modified files it preserved. Close and reopen the review to resume a prepared assessment later. The reports stay in the private Manager assessment folder.
+
+Choose **View AGENTS.md** in the update preview to read the full file. If the Praxis section will change, the viewer shows the whole file before and after the update. Use **Go to Praxis section** to find the affected text and **Open project folder** to inspect the file yourself. Close the viewer to return to the preview. **Accept and apply** confirms the update. Full uninstall requires the original installation history.
+
+## Keep or replace project instructions
+
+### Decide for each project
+
+On first installation Manager preserves the project’s existing AGENTS.md by default. When Praxis replaces older engineering workflows, Manager adds a section explaining where to find the new skills. You can defer any project that needs more work.
+
+If existing instructions conflict with Praxis, you can select **Replace AGENTS.md and back up the original** for that project. Check the backup name in the preview. Manager uses AGENTS.bak or a free numbered name such as AGENTS.bak.1. **Accept and apply** confirms the displayed choices for every ready project.
+
+The new AGENTS.md contains only the Praxis section. Instructions found only in the backup, including any project-specific testing or release rules, will be inactive until you merge them. Other files can still block installation.
+
+### Bring back the rules you need
+
+1. Select the project marked **Pending guidance review**. Choose **Review and merge AGENTS.md** to compare the original and active files.
+2. Edit AGENTS.md yourself or choose **Copy merge prompt**. Run the prompt in the selected coding assistant in this project. The temporary Framework Adoption skill identifies conflicts, obsolete links and duplicate rules. Check its proposed merge before approving edits. Keep the Praxis section intact.
+3. Choose **Refresh files** to check the result. **Mark reviewed** removes the temporary skill and clears the reminder. Both files stay in place.
+
+To finish later, choose **Remove temporary skill** before closing so you can continue applying other Praxis changes. You can return to the comparison from Project details.
+
+### Undo the installation
+
+Keep the original backup unchanged. Rolling back the first installation or uninstalling the framework restores the original and removes that backup. If you edited the active instructions, Manager saves your edits in a separate backup named in the preview.
+
 ## Edit and save a framework version
 
 1. Select the source release under **Manage frameworks**, then choose **Create draft**. Manager creates a draft beside a local release. For the included release or a protected source, choose a writable library.
@@ -53,7 +87,9 @@ Use **Updates only** to select visible projects that can use a newer release. Ch
 
 Use **Manage frameworks → Add from draft** to select a saved draft. Click **Install** to review it. Manager checks the draft’s structure and local links before adding it. Use **Browse** to find a draft elsewhere. **Open folder** shows the selected draft in Explorer. **Remove from list** forgets a saved path and leaves the files in place. **Delete draft** permanently deletes the chosen draft after confirmation.
 
-Use **Add existing release** for a local release you already have. Select its manifest file and enter an alias if you want one. Removing a release from the list keeps its files and installed project copies.
+Use **Add existing release** for a local release you already have. Select its manifest and enter an optional alias. **Use as current** remembers your choice when Manager restarts. Removing a release keeps its files and installed project copies.
+
+If **Use as current** detects edits, choose **Yes** to open the review. Check the changed and excluded files, enter a newer version, and choose **Add and use framework**.
 
 Select the new release and use **Apply framework** when you are ready to apply it to a project. Check skill retirements and any conflicts in the preview.
 

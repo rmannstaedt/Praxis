@@ -1,4 +1,5 @@
 using Praxis.Engine;
+using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 
@@ -26,13 +27,24 @@ internal record ReviewItem(string Name, string Folder, Preview? Preview, string 
     public bool NeedsChoice => HasPendingChoices && !Ready;
     public bool HoldsSkills { get; init; }
     public bool HoldsTools { get; init; }
-    public bool Ready => Preview?.CanApply == true;
-    public string State => NeedsChoice ? "On hold" : Ready ? Preview!.Operation.ToString() : "Skipped";
+    internal ProjectRow? GuidanceSource { get; init; }
+    public bool CanChooseGuidance => GuidanceSource != null && !HasPreparedAssessment;
+    public bool ReplaceGuidance => Preview?.ReplacesGuidance == true;
+    public bool OffersAssessment => Preview?.SupportsAssessment == true && PreparedAssessment?.Merge == null;
+    internal AssessmentSession? PreparedAssessment { get; init; }
+    public bool HasPreparedAssessment => PreparedAssessment != null;
+    public bool HasWorkflowActions => OffersAssessment || HasPreparedAssessment || ReviewsProjectRouting || CanChooseGuidance;
+    public bool AffectsLocalWorkflows => Preview is { ReplacesLocalWorkflows: true };
+    public bool ReviewsProjectRouting => Preview?.ProjectRouting != null;
+    public bool CanDeferWorkflowChange => AffectsLocalWorkflows || ReviewsProjectRouting || CanChooseGuidance;
+    public bool Ready => Preview?.CanApply == true && !HasPreparedAssessment;
+    public string State => HasPreparedAssessment ? "Assessment prepared" : NeedsChoice ? "On hold" :
+        Ready ? Preview!.Operation.ToString() : "Skipped";
     public string Colour => Ready ? "#076D65" : "#92500C";
     public FileRow[] Files => Preview?.Changes.Where(c => c.Kind != Change.Unchanged)
         .Select(c => new FileRow(c) { CanResolve = Preview.Operation != Operation.Recover }).ToArray() ?? [];
     public bool HasFiles => Files.Length > 0;
-    public bool Expanded => Preview?.Blocked == true;
+    public bool Expanded => Preview?.Blocked == true || AffectsLocalWorkflows;
     public string Header => $"Inspect {Files.Length} file decisions";
 
     internal static ReviewItem[] PrepareSelection(Manager manager,IEnumerable<ProjectRow> rows,Operation operation) =>
@@ -40,15 +52,20 @@ internal record ReviewItem(string Name, string Folder, Preview? Preview, string 
 
     internal static ReviewItem[] ForBatch(ReviewItem[] reviews)
     {
-        if (reviews.Count(item => item.Ready) <= 1) return reviews;
-        return reviews.Select(item => item.Ready && item.Preview!.RequiresIndividualReview
+        var multiplePlanned = reviews.Count(item => item.Preview?.CanApply == true) > 1;
+        if (!multiplePlanned) return reviews;
+        return reviews.Select(item => item.Preview is { CanApply: true, RequiresIndividualReview: true }
             ? item with { Preview = null, HoldsSkills = false, HoldsTools = false,
                 Detail = "Review this project individually. Close this review and uncheck the other projects before trying again." }
             : item).ToArray();
     }
 
+    private static ProjectRow? GuidanceChoice(ProjectRow row,Operation operation) =>
+        operation == Operation.Update && row.Info.Version == null && !row.Info.Recovery &&
+        File.Exists(Path.Combine(row.Root,"AGENTS.md")) ? row.CopyForReview() : null;
+
     // Keep blocked projects in the review with their reason so a batch cannot silently drop them.
-    public static ReviewItem Prepare(Manager manager,ProjectRow row,Operation operation)
+    public static ReviewItem Prepare(Manager manager,ProjectRow row,Operation operation,bool replaceGuidance = false,InstallationIdentity? proposal = null)
     {
         if (row.ChoicesOnHold && operation is Operation.Update or Operation.Move or Operation.Downgrade)
             return new(row.Name,row.Root,null,"Choose Apply framework to review the pending choices for this project.");
@@ -57,6 +74,7 @@ internal record ReviewItem(string Name, string Folder, Preview? Preview, string 
         if (operation == Operation.Update && row.HasToolEdits && row.HasPendingSkillChange)
             return new(row.Name,row.Root,null,
                 "For an installed project, apply skill and coding tool changes separately. Restore the installed tool selection, apply the skills, then choose the new tools.");
+        var source = GuidanceChoice(row,operation);
         try
         {
             var plan = operation switch
@@ -65,7 +83,7 @@ internal record ReviewItem(string Name, string Folder, Preview? Preview, string 
                 Operation.Move => manager.ChangeTools(row.Root,row.HasToolEdits ? row.Tools : [row.Destination]),
                 Operation.Downgrade => manager.DowngradeSkills(row.Root),
                 Operation.Uninstall => manager.Uninstall(row.Root),
-                _ => manager.PlanSkills(row.Root,row.Skills,row.Tools)
+                _ => manager.PlanSkills(row.Root,row.Skills,row.Tools,replaceGuidance,proposal)
             };
             if (plan.CheckoutToken != row.Info.CheckoutToken || plan.InstalledHash != row.Info.LockHash ||
                 (operation != Operation.Recover && plan.ProfileHash != row.Info.ProfileHash))
@@ -91,11 +109,11 @@ internal record ReviewItem(string Name, string Folder, Preview? Preview, string 
             }
             return new(row.Name,row.Root,plan,$"{versions}\n{detail}")
             {
-                HoldsSkills = plan.CanApply && holdsSkills,
+                GuidanceSource = source, HoldsSkills = plan.CanApply && holdsSkills,
                 HoldsTools = plan.CanApply && holdsTools
             };
         }
-        catch (Exception e) { return new(row.Name,row.Root,null,e.Message); }
+        catch (Exception e) { return new(row.Name,row.Root,null,e.Message) { GuidanceSource = source }; }
     }
 
     internal static (string Versions,string Detail) DescribeOperation(Preview plan,Operation operation)
@@ -109,6 +127,11 @@ internal record ReviewItem(string Name, string Folder, Preview? Preview, string 
             "Install the selected skills and framework standards.");
         if (plan.CanApply && operation == Operation.Uninstall)
             detail = $"Remove the active {ProjectRow.ToolNames(plan.SourceTools)} installation and restore the pre-adoption files in one operation.";
+        if (plan is { CanApply: true, ProjectRouting: not null })
+            detail += (plan.Changes.Any(change => change.Path == LegacySkills.GuidancePath)
+                ? "\nApplying updates where the Praxis section points your coding assistant. The rest of AGENTS.md stays as it is."
+                : "\nAGENTS.md already points to the right Praxis skills. Applying leaves this file as it is.") +
+                " Full uninstall still requires the original installation history.";
         if (plan.SwitchesIntegration)
         {
             var source = ProjectRow.ToolNames(plan.SourceTools);
@@ -127,11 +150,23 @@ internal record ReviewItem(string Name, string Folder, Preview? Preview, string 
         }
         if (plan.CanApply && operation is (Operation.Update or Operation.Downgrade) && !plan.Configured)
             detail += "\nPraxis has no project verification guide configured.";
+        return (versions,detail + DescribeGuidance(plan,operation));
+    }
+
+    private static string DescribeGuidance(Preview plan,Operation operation)
+    {
+        var detail = "";
         if (plan.LegacyFileCount > 0 && plan.CanApply && operation != Operation.Recover)
             detail += operation == Operation.Update
-                ? $"\nArchive {plan.LegacyFileCount} legacy engineering {(plan.LegacyFileCount == 1 ? "file" : "files")} and add Praxis routing to AGENTS.md."
+                ? $"\nArchive {plan.LegacyFileCount} legacy engineering {(plan.LegacyFileCount == 1 ? "file" : "files")}" +
+                    (plan.ReplacesGuidance ? "." : " and add Praxis routing to AGENTS.md.")
                 : $"\nRestore {plan.LegacyFileCount} legacy engineering files and the original project routing.";
-        return (versions,detail);
+        if (plan.ReplacesGuidance)
+            detail += $"\nSave the original as {plan.BackupPath} in this project. Only Praxis instructions will be active in AGENTS.md until you merge the project rules. Review them later in Project details.";
+        else if (plan.CanApply && operation is (Operation.Rollback or Operation.Uninstall) && plan.Images.Any(i => GuidanceBackup.IsBackup(i.Path)))
+            detail += (plan.BackupPath == null ? "" : $"\nSave the edited AGENTS.md as {plan.BackupPath}.") +
+                "\nRestore the original AGENTS.md and remove the unchanged installation backup.";
+        return detail;
     }
 
     private static string RecoveryDetail(Preview plan)
@@ -155,6 +190,8 @@ public partial class ReviewWindow : Window
     private readonly Action<FrameworkDraft>? rememberDraft;
     private readonly Func<ReviewItem,bool,Task<ReviewItem?>>? choosePending;
     private readonly List<ReviewItem> entries;
+    private readonly Manager? assessmentManager;
+    private readonly AssessmentStore? assessments;
     private bool choosing;
     internal ReviewItem[] Reviews { get; private set; } = [];
 
@@ -164,14 +201,17 @@ public partial class ReviewWindow : Window
 
     internal ReviewWindow(ReviewItem[] items, Operation operation, string kitId,
         Bundle? bundle = null,Action<FrameworkDraft>? rememberDraft = null,
-        Func<ReviewItem,bool,Task<ReviewItem?>>? choosePending = null)
+        Func<ReviewItem,bool,Task<ReviewItem?>>? choosePending = null,
+        Manager? assessmentManager = null,AssessmentStore? assessments = null)
     {
-        entries = [..items];
         this.operation = operation;
         this.kitId = kitId;
         this.bundle = bundle;
         this.rememberDraft = rememberDraft;
         this.choosePending = choosePending;
+        this.assessmentManager = assessmentManager;
+        this.assessments = assessments;
+        entries = items.Select(WithPreparedAssessment).ToList();
         InitializeComponent();
         Closing += (_,e) => e.Cancel = choosing;
         Style = (Style)FindResource(typeof(Window));
@@ -196,6 +236,7 @@ public partial class ReviewWindow : Window
         int n = items.Count(r => r.Ready);
         var projects = n == 1 ? "1 project" : $"{n} projects";
         var held = items.Count(item => item.NeedsChoice);
+        var confirmsWorkflowChanges = items.Any(item => item.Ready && item.CanDeferWorkflowChange);
         Summary.Text = $"{n} ready   ·   {items.Length - n - held} skipped   ·   {items.Where(i => i.Ready).Sum(i => i.Files.Length)} file changes";
         if (held > 0) Summary.Text += $"   ·   {held} on hold";
         if (operation is Operation.Update or Operation.Downgrade or Operation.Move) Summary.Text += $"   ·   Manifest {kitId[..12]}…";
@@ -203,6 +244,8 @@ public partial class ReviewWindow : Window
             Summary.Text += "\nPending choices will be available for review after the operation.";
         Summary.ToolTip = operation is Operation.Update or Operation.Downgrade or Operation.Move ? kitId : null;
         Footer.Text = n == 0 && held > 0 ? "Choose how to handle a project’s pending choices to continue." :
+            confirmsWorkflowChanges ? "Accept and apply confirms the changes shown for every ready project. You can inspect details or defer a project before applying." :
+            items.Any(item => item.HasPreparedAssessment) ? "Complete or cancel a prepared assessment before applying to that project." :
             n == 0 ? "No changes can be applied. Close this preview to return to the project list." :
             operation == Operation.Move ? "Only this project will move. Credentials, conversations and subscriptions stay with their respective clients." :
             operation == Operation.Uninstall ? "This ends the adoption for the project shown above. Manager and your other projects stay in place." :
@@ -215,16 +258,67 @@ public partial class ReviewWindow : Window
             Operation.Uninstall => "Uninstall Praxis",
             Operation.Downgrade => "Install older release",
             Operation.Recover => "Restore previous state",
+            _ when confirmsWorkflowChanges => $"Accept and apply to {projects}",
             _ => $"Apply to {projects}"
         };
         Confirm.IsEnabled = n > 0;
         Dismiss.Content = items.Length == 0 ? "Close" : "Cancel";
     }
 
+    private void ReviewProjectRoutingClick(object sender,RoutedEventArgs e)
+    {
+        if (sender is not FrameworkElement { DataContext: ReviewItem { Preview: { ProjectRouting: not null } preview } item }) return;
+        new ProjectRoutingWindow(item.Name,preview,item.Ready) { Owner = this }.ShowDialog();
+    }
+
+    private void DeferWorkflowChangeClick(object sender,RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { DataContext: ReviewItem item }) DeferWorkflowChange(item);
+    }
+
+    internal void DeferWorkflowChange(ReviewItem item)
+    {
+        var index = EntryIndex(item);
+        if (index < 0 || !entries[index].CanDeferWorkflowChange) return;
+        entries[index] = item with { Preview = null, GuidanceSource = null, Detail = "Deferred. This project will stay as it is." };
+        RefreshReview();
+    }
+
+    private int EntryIndex(ReviewItem item) => entries.FindIndex(review =>
+        review.Folder.Equals(item.Folder,StringComparison.OrdinalIgnoreCase));
+
     private async void PendingChoiceClick(object sender,RoutedEventArgs e)
     {
         if (sender is Button { DataContext: ReviewItem item } button)
             await ChoosePendingAsync(item,button.Tag is "Restore");
+    }
+
+    private async void GuidanceChoiceClick(object sender,RoutedEventArgs e)
+    {
+        if (sender is CheckBox { DataContext: ReviewItem item } box)
+            await ChooseGuidanceAsync(item,box.IsChecked == true);
+    }
+
+    internal async Task ChooseGuidanceAsync(ReviewItem item,bool replace)
+    {
+        if (choosing || assessmentManager == null || !item.CanChooseGuidance || item.GuidanceSource == null) return;
+        var index = EntryIndex(item);
+        if (index < 0) return;
+        choosing = true;
+        Items.IsEnabled = Dismiss.IsEnabled = Confirm.IsEnabled = false;
+        try
+        {
+            var row = item.GuidanceSource.CopyForReview();
+            if (item.Preview is { } plan) row.SetSkills(plan.TargetSkills);
+            entries[index] = WithPreparedAssessment(await Task.Run(() => ReviewItem.Prepare(assessmentManager,row,operation,replace)));
+        }
+        catch (Exception error) { entries[index] = item with { Preview = null, Detail = error.Message }; }
+        finally
+        {
+            choosing = false;
+            Items.IsEnabled = Dismiss.IsEnabled = true;
+            RefreshReview();
+        }
     }
 
     internal async Task ChoosePendingAsync(ReviewItem item,bool restore)
@@ -238,7 +332,7 @@ public partial class ReviewWindow : Window
         {
             var decision = await choosePending(item,restore);
             if (decision == null) entries.RemoveAt(index);
-            else entries[index] = decision;
+            else entries[index] = WithPreparedAssessment(decision);
         }
         catch (Exception error)
         {
@@ -259,12 +353,110 @@ public partial class ReviewWindow : Window
         var dialog = new FileConflictWindow(preview,file.Name,bundle,rememberDraft) { Owner = this };
         if (dialog.ShowDialog() != true || dialog.Resolved is not { } resolved) return;
         var (versions,detail) = ReviewItem.DescribeOperation(resolved,operation);
-        entries[entries.IndexOf(item)] = item with
+        entries[EntryIndex(item)] = item with
         {
             Preview = resolved,
             Detail = $"{versions}\n{detail}\nLocal copies have been saved for approved replacements."
         };
         RefreshReview();
+    }
+
+    private async void AssessClick(object sender,RoutedEventArgs e)
+    {
+        if (choosing || assessmentManager == null ||
+            sender is not FrameworkElement { DataContext: ReviewItem item } || item.Preview is not { } preview) return;
+        var index = EntryIndex(item);
+        if (index < 0) return;
+        choosing = true;
+        Items.IsEnabled = Dismiss.IsEnabled = Confirm.IsEnabled = false;
+        try
+        {
+            var (session,evidence,problem) = await Task.Run(() => assessments == null
+                ? (null,AdoptionEvidence.Capture(preview),null) : assessments.OpenForReview(preview));
+            var dialog = new AdoptionReviewWindow(assessmentManager,assessments,preview,evidence,session,problem) { Owner = this };
+            if (dialog.ShowDialog() != true || dialog.Reviewed is not { } reviewed)
+            {
+                var inspected = WithPreparedAssessment(item);
+                entries[index] = item.HasPreparedAssessment && !inspected.HasPreparedAssessment
+                    ? await RefreshAfterAssessmentAsync(inspected) : inspected;
+                return;
+            }
+            var (versions,detail) = ReviewItem.DescribeOperation(reviewed,operation);
+            entries[index] = item with
+            {
+                Preview = reviewed, PreparedAssessment = null,
+                Detail = $"{versions}\n{detail}\nProject workflow review completed."
+            };
+        }
+        catch (Exception error)
+        {
+            // Keep the preview and make a failed or inaccessible review visible.
+            entries[index] = item with { Detail = error.Message };
+        }
+        finally
+        {
+            choosing = false;
+            Items.IsEnabled = Dismiss.IsEnabled = true;
+            RefreshReview();
+        }
+    }
+
+    private ReviewItem WithPreparedAssessment(ReviewItem item)
+    {
+        if (assessments == null) return item;
+        try
+        {
+            var session = item.Preview is { } plan ? assessments.Resume(plan) : assessments.Resume(item.Folder);
+            if (session?.ProposedInstall is { } saved && item.GuidanceSource != null && assessmentManager != null)
+            {
+                // This display still includes the temporary skill. Only after cleanup can
+                // AdoptionReviewWindow compare the refreshed preview and original evidence.
+                item = ReviewItem.Prepare(assessmentManager,item.GuidanceSource,operation,session.ReplaceGuidance,saved);
+            }
+            if (session?.Merge != null)
+                return item with { PreparedAssessment = session,
+                    Detail = "A temporary merge skill is active. Review and merge AGENTS.md in Project details, or cancel the temporary skill here." };
+            return item with { PreparedAssessment = session };
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidDataException or System.Text.Json.JsonException)
+        {
+            return item with { Preview = null, PreparedAssessment = null, Detail = error.Message };
+        }
+    }
+
+    private async void CancelPreparedClick(object sender,RoutedEventArgs e)
+    {
+        if (choosing || assessments == null ||
+            sender is not FrameworkElement { DataContext: ReviewItem item } || item.PreparedAssessment is not { } active) return;
+        var index = EntryIndex(item);
+        if (index < 0) return;
+        choosing = true;
+        Items.IsEnabled = Dismiss.IsEnabled = Confirm.IsEnabled = false;
+        try
+        {
+            var cleanup = await Task.Run(() => assessments.Cancel(active));
+            var refreshed = await RefreshAfterAssessmentAsync(item with { PreparedAssessment = null });
+            entries[index] = refreshed with { Detail = $"{refreshed.Detail}\n{cleanup}" };
+        }
+        catch (Exception error) { entries[index] = WithPreparedAssessment(item with { Detail = error.Message }); }
+        finally
+        {
+            choosing = false;
+            Items.IsEnabled = Dismiss.IsEnabled = true;
+            RefreshReview();
+        }
+    }
+
+    private async Task<ReviewItem> RefreshAfterAssessmentAsync(ReviewItem item)
+    {
+        if (assessmentManager == null || item.Preview is not { } original) return item;
+        try
+        {
+            var preview = await Task.Run(() => assessmentManager.Refresh(original));
+            var (versions,detail) = ReviewItem.DescribeOperation(preview,operation);
+            return item with { Preview = preview, Detail = $"{versions}\n{detail}" };
+        }
+        catch (Exception error) { return item with { Preview = null, Detail = error.Message }; }
     }
 
     private void ConfirmClick(object sender,RoutedEventArgs e) => DialogResult = true;

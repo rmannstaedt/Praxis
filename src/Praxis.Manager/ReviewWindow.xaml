@@ -21,6 +21,23 @@
                                     </DockPanel>
                                     <TextBlock Text="{Binding Folder}" Foreground="{StaticResource Muted}" FontSize="12" TextWrapping="Wrap"/>
                                     <TextBlock Text="{Binding Detail}" Margin="0,6,0,0" TextWrapping="Wrap"/>
+                                    <StackPanel Margin="0,10,0,0" Visibility="{Binding CanChooseGuidance,Converter={StaticResource Visible}}">
+                                        <CheckBox x:Name="ReplaceGuidanceChoice" Content="Replace AGENTS.md and back up the original" FontWeight="Bold"
+                                                  IsChecked="{Binding ReplaceGuidance,Mode=OneWay}"
+                                                  Click="GuidanceChoiceClick" VerticalContentAlignment="Center"/>
+                                        <TextBlock Text="Leave unchecked to preserve the project’s instructions and integrate Praxis where possible."
+                                                   TextWrapping="Wrap" Margin="20,3,0,0" Foreground="{StaticResource Muted}"/>
+                                    </StackPanel>
+                                    <WrapPanel Margin="0,8,0,0" Visibility="{Binding HasWorkflowActions,Converter={StaticResource Visible}}">
+                                        <Button Content="View _AGENTS.md…" Click="ReviewProjectRoutingClick" Margin="0,0,8,0"
+                                                Visibility="{Binding ReviewsProjectRouting,Converter={StaticResource Visible}}"/>
+                                        <Button Content="_Review project workflows…" Click="AssessClick" Margin="0,0,8,0"
+                                                Visibility="{Binding OffersAssessment,Converter={StaticResource Visible}}"/>
+                                        <Button Content="Cancel prepared assess_ment" Click="CancelPreparedClick" Margin="0,0,8,0"
+                                                Visibility="{Binding HasPreparedAssessment,Converter={StaticResource Visible}}"/>
+                                        <Button Content="_Defer this project" Click="DeferWorkflowChangeClick"
+                                                Visibility="{Binding CanDeferWorkflowChange,Converter={StaticResource Visible}}"/>
+                                    </WrapPanel>
                                     <StackPanel Margin="0,10,0,0" Visibility="{Binding HasPendingChoices,Converter={StaticResource Visible}}">
                                         <Grid>
                                             <Grid.ColumnDefinitions>

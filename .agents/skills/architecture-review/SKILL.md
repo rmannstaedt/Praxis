@@ -244,6 +244,8 @@ Check the promised consistency model. A delayed projection can be acceptable for
 
 ## Runtime topology and trust
 
+For a [cryptographic design](../../framework/standards.md#before-introducing-cryptography), trace the required guarantee from the source of trust to the decision that relies on it. Identify any added protection beyond what the platform already provides. Check which consumers, stored formats and recovery paths would have to change together. Flag a speculative dependency before it becomes a public contract.
+
 For multiple processes, workers, machines, endpoints, queues, plugins or other runtime roles, test these boundaries.
 
 - Runtime roles are clearly named and documented.

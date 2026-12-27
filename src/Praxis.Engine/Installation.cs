@@ -122,9 +122,13 @@ internal sealed record Package(int SchemaVersion, string FrameworkVersion, strin
     internal string[] ToolIds() => Integrations.Select(a => a.Id).ToArray();
 }
 
+// Only these generated IDs need to survive a restart while an installation is under review.
+internal sealed record InstallationIdentity(Guid ProjectId,Guid AdoptionId);
+
 // Binds a package to a project and adoption so updates cannot reuse another adoption's history.
 internal sealed record Pin(int SchemaVersion, Guid ProjectId, Guid AdoptionId, Package Package)
 {
+    internal InstallationIdentity Identity => new(ProjectId,AdoptionId);
     internal string[] ToolIds => Package.ToolIds();
     internal string FrameworkVersion => Package.FrameworkVersion;
     internal string ManifestId => Package.ManifestId;
@@ -135,8 +139,9 @@ internal sealed record Pin(int SchemaVersion, Guid ProjectId, Guid AdoptionId, P
     internal string[] ResolveModules(IEnumerable<string> modules) =>
         Bundle.ResolveModules(Package.Inventory?.Modules ?? Bundle.Baseline.Modules,modules);
 
-    internal static Pin Create(Package package, Pin? previous = null) =>
-        new(2,previous?.ProjectId ?? Guid.NewGuid(),previous?.AdoptionId ?? Guid.NewGuid(),package);
+    internal static Pin Create(Package package, Pin? previous = null,InstallationIdentity? proposed = null) =>
+        new(2,previous?.ProjectId ?? proposed?.ProjectId ?? Guid.NewGuid(),
+            previous?.AdoptionId ?? proposed?.AdoptionId ?? Guid.NewGuid(),package);
 
     internal static Pin? Read(byte[]? bytes)
     {

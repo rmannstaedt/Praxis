@@ -39,4 +39,4 @@ Use [Verification](docs/Verification.md) for checks, [Framework development](doc
 
 Original project — Praxis Manager, designed and developed by Franz Ruben Mannstaedt. Copyright © 2026 Franz Ruben Mannstaedt. [Project repository](https://github.com/rmannstaedt/Praxis)
 
-Praxis Manager is available under the [Community and Professional licenses](LICENSE). The released framework kit has its own [MIT notice](kits/1.7.2/LICENSE).
+Praxis Manager is available under the [Community and Professional licenses](LICENSE). The released framework kit has its own [MIT notice](kits/1.7.5/LICENSE).

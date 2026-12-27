@@ -41,6 +41,8 @@ public partial class FrameworkManagerWindow : Window
         Height = Math.Min(Height,SystemParameters.WorkArea.Height - 24);
         Width = Math.Min(Width,SystemParameters.WorkArea.Width - 24);
         RefreshFrameworks();
+        if (manager.HasConflictingFramework)
+            Status.Text = $"A saved framework also uses version {Bundle.BuiltIn.Version}. Manager uses the included release for this version.";
         Loaded += (_,_) => Frameworks.Focus();
         Closing += (_,e) => e.Cancel = working ||
             (Frameworks.IsKeyboardFocusWithin && Keyboard.FocusedElement is TextBox editor && !CommitAlias(editor));
@@ -147,18 +149,19 @@ public partial class FrameworkManagerWindow : Window
         }
     }
 
-    internal async Task<bool> UseAsync(FrameworkListEntry row,Func<FrameworkDraft.ReleaseEdits,Task>? reviewEdits = null)
+    internal async Task<bool> UseAsync(FrameworkListEntry row,Func<FrameworkDraft.ReleaseEdits,bool>? confirmEdits = null,
+        Func<FrameworkDraftWindow,bool>? presentReview = null)
     {
         bool handled = false;
         await RunAsync("Checking framework files…",async () =>
         {
             try { await manager.SelectKitAsync(row.Registration,this); }
-            catch (InvalidDataException) when (row.Registration != null && reviewEdits != null)
+            catch (InvalidDataException) when (row.Registration != null && confirmEdits != null)
             {
                 var edits = await Task.Run(row.Registration.InspectEdits);
                 if (edits == null) throw;
+                await ReviewEditedFrameworkAsync(edits,confirmEdits,presentReview ?? ShowEditedReview);
                 handled = true;
-                await reviewEdits(edits);
                 return;
             }
             RefreshFrameworks(row.Version);
@@ -178,36 +181,53 @@ public partial class FrameworkManagerWindow : Window
     private async void UseCurrentClick(object sender,RoutedEventArgs e)
     {
         if (working || Selected is not { } row) return;
-        if (await UseAsync(row,ReviewEditedFrameworkAsync) || row.Registration is not { } local) return;
+        if (await UseAsync(row,ConfirmEditedFrameworkReview) || row.Registration is not { } local) return;
         var message = $"{Status.Text}\n\nOpen the saved framework folder to inspect the files?";
         if (MessageBox.Show(this,message,"Framework unavailable",MessageBoxButton.YesNo,MessageBoxImage.Question,
             MessageBoxResult.No) == MessageBoxResult.Yes)
             OpenFolder(Path.GetDirectoryName(local.Manifest)!);
     }
 
-    private async Task ReviewEditedFrameworkAsync(FrameworkDraft.ReleaseEdits edits)
+    private bool ConfirmEditedFrameworkReview(FrameworkDraft.ReleaseEdits edits)
     {
         var list = string.Join("\n",edits.Changes.Take(8));
         int more = edits.Changes.Length - 8;
         if (more > 0) list += $"\n… and {more} more in the review.";
         var excluded = edits.Unlisted.Length == 0 ? "" : $"\n\nThe draft will omit {edits.Unlisted.Length} unlisted files.";
-        var result = MessageBox.Show(this,$"Framework {edits.Version} has changed.\n\n{list}{excluded}\n\nReview these edits as a new framework version?",
-            "Framework files changed",MessageBoxButton.YesNo,MessageBoxImage.Warning,MessageBoxResult.No);
-        if (result != MessageBoxResult.Yes)
+        return MessageBox.Show(this,$"Framework {edits.Version} has changed.\n\n{list}{excluded}\n\nReview these edits as a new framework version?",
+            "Framework files changed",MessageBoxButton.YesNo,MessageBoxImage.Warning,MessageBoxResult.No) == MessageBoxResult.Yes;
+    }
+
+    private async Task ReviewEditedFrameworkAsync(FrameworkDraft.ReleaseEdits edits,Func<FrameworkDraft.ReleaseEdits,bool> confirm,
+        Func<FrameworkDraftWindow,bool> present)
+    {
+        if (!confirm(edits))
         {
             Status.Text = "Review cancelled.";
             return;
         }
-        var location = new OpenFolderDialog { Title = "Choose a writable folder for the new framework", InitialDirectory = Path.GetDirectoryName(edits.Folder) };
-        if (location.ShowDialog(this) != true)
+        Status.Text = "Preparing the framework review…";
+        var parent = manager.EditedFrameworkLibrary(edits);
+        if (parent == null)
         {
-            Status.Text = "Review cancelled.";
-            return;
+            var location = new OpenFolderDialog { Title = "Choose a library for the framework draft" };
+            if (location.ShowDialog(this) != true)
+            {
+                Status.Text = "Review cancelled.";
+                return;
+            }
+            parent = location.FolderName;
         }
-        var draft = await manager.CreateEditedFrameworkDraftAsync(edits,location.FolderName);
-        var window = new FrameworkDraftWindow(draft,SaveAndUseEditedFrameworkAsync,edits) { Owner = this };
-        if (window.ShowDialog() != true)
+        var draft = await manager.CreateEditedFrameworkDraftAsync(edits,parent);
+        var window = new FrameworkDraftWindow(draft,SaveAndUseEditedFrameworkAsync,edits);
+        if (!present(window))
             Status.Text = $"Draft from {draft.BaseVersion} is available.";
+    }
+
+    private bool ShowEditedReview(FrameworkDraftWindow window)
+    {
+        window.Owner = this;
+        return window.ShowDialog() == true;
     }
 
     internal async Task SaveAndUseEditedFrameworkAsync(FrameworkDraft.FrameworkDraftReview review,string? alias)

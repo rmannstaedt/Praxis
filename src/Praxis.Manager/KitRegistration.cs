@@ -29,10 +29,20 @@ internal sealed record KitRegistration(string Manifest,string Version,string Dig
 
     internal void Validate()
     {
+        ValidateSavedChoice();
+        if (!Bundle.SupportedVersion(Version))
+            throw new InvalidDataException($"Framework {Version} is no longer supported.");
+        if (Version == Bundle.BuiltIn.Version)
+            throw new InvalidDataException("This version is included with Manager.");
+    }
+
+    // Older Manager versions could register a release that is now included.
+    internal void ValidateSavedChoice()
+    {
         if (string.IsNullOrWhiteSpace(Manifest) || !Path.IsPathFullyQualified(Manifest) ||
             Manifest.StartsWith(@"\\",StringComparison.Ordinal) || Manifest != Path.GetFullPath(Manifest) ||
             Path.GetFileName(Manifest) != "manifest.json" || string.IsNullOrWhiteSpace(Version) ||
-            !Bundle.SupportedVersion(Version) || Version == Bundle.BuiltIn.Version ||
+            !Bundle.RecognizedVersion(Version) ||
             Digest is not {Length:64} || !Digest.All(char.IsAsciiHexDigitUpper))
             throw new InvalidDataException("Invalid local release registration.");
     }

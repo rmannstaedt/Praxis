@@ -77,5 +77,6 @@
     <File Path="Praxis-Handover.md" />
     <File Path=".agents/project-profile.md" />
     <File Path=".agents/implementation-plans/active/006-praxis-v1.6.0.md" />
+    <File Path=".agents/implementation-plans/active/007-framework-adoption.md" />
   </Folder>
 </Solution>

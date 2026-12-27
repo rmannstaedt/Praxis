@@ -238,6 +238,10 @@ internal static class IntegrationRoutes
         }
     }
 
+    internal static IEnumerable<string> AssessmentLinks(string text,string path) =>
+        Destinations(text,CancellationToken.None)
+            .SelectMany(link => LocalNames(text[link.Start..link.End],path,false,link.Import));
+
     // Bounds route checks to affected skills and clients within one project.
     private sealed record Scope(HashSet<string> Names,bool Claude,HashSet<string> Changing,string ProjectRoot,
         CancellationToken Cancellation);
@@ -295,7 +299,11 @@ internal static class IntegrationRoutes
                 if (path == LegacySkills.GuidancePath)
                 {
                     var route = images.Single(i => i.Path == path);
-                    foreach (var side in new[] { route.Before,route.After })
+                    // The archived document is active only on the side without Praxis.
+                    var sides = images.Any(i => GuidanceBackup.IsBackup(i.Path))
+                        ? new[] { images.Single(i => i.Path == LockPath).Before == null ? route.After : route.Before }
+                        : new[] { route.Before,route.After };
+                    foreach (var side in sides)
                         if (side != null) CheckInstructions(path,side,true);
                 }
                 continue;

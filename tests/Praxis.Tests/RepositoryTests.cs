@@ -84,17 +84,20 @@ public sealed partial class InstallerTests
     {
         var cancellation = TestContext.Current.CancellationToken;
         var source = Project("Praxis source");
-        CopyDevelopmentSetup(source);
+        Write(source,ProfilePath,File.ReadAllText(Path.Combine(Repository.Root,ProfilePath)));
+        Write(source,"docs/Verification.md",File.ReadAllText(Path.Combine(Repository.Root,"docs/Verification.md")));
         Write(source,"Praxis.slnx","<Solution/>");
         Write(source,"src/Praxis.Engine/Praxis.Engine.csproj","<Project/>");
         string[] retained = ["framework/payload.md","kits/1.6.2/manifest.json","releases/Setup.txt"];
         foreach (var path in retained) Write(source,path,"Retained release material.");
+        var pinned = new Manager(Bundle.Open(Path.Combine(Repository.Root,"kits","1.7.2","manifest.json")));
+        pinned.Apply(pinned.PlanSkills(source,pinned.Kit.Skills,[CodingTools.Codex]),cancellation);
         var before = Snapshot(source);
         var installed = Pin.Read(Read(source,LockPath))!;
         Assert.Equal([source],Projects.Discover([lab],cancellation:cancellation).Projects);
         Assert.Null(manager.Inspect(source).Conflict);
-        Assert.False(manager.Plan(source).CanApply);
-        var upgrade = new Manager(Bundle.Open(NextKit()));
+        Assert.False(pinned.Plan(source).CanApply);
+        var upgrade = manager;
         var preview = upgrade.Plan(source);
         Assert.True(preview.CanApply,preview.Issue);
         upgrade.Apply(preview,cancellation);

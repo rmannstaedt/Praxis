@@ -79,7 +79,7 @@ public sealed partial class InstallerTests
         Assert.Null(Read(path,".claude/skills/implementation-plan/SKILL.md"));
         var current = Snapshot(path);
 
-        var previous = new Manager(Bundle.Embedded("1.6.2")!);
+        var previous = new Manager(Bundle.Open(Path.Combine(Repository.Root,"kits","1.7.2","manifest.json")));
         var downgrade = previous.DowngradeSkills(path);
         Assert.Equal(["refactor-planning"],downgrade.TargetSkills);
         previous.Apply(downgrade,cancellation);

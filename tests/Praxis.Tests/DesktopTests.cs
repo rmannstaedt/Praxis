@@ -50,7 +50,7 @@ public sealed class DesktopTests
                 Await(initial.StartAsync());
                 Assert.True(initial.UsingIncludedFramework,initial.Notice.Text);
                 Assert.Equal($"v{Repository.ManagerVersion.ToString(3)}",initial.Edition.Text);
-                Assert.Equal("1.7.2",initial.Release.Text);
+                Assert.Equal(Bundle.BuiltIn.Version,initial.Release.Text);
                 Assert.Equal("Framework release",initial.ReleaseSource.Text);
                 Assert.Equal("Appl_y framework…",initial.Review.Content);
                 Assert.StartsWith("Included framework\n",Assert.IsType<string>(initial.Release.Tag));
@@ -59,7 +59,7 @@ public sealed class DesktopTests
                     initial.SettingsButton.ContextMenu.Items.OfType<MenuItem>().Select(item => (string)item.Header));
                 var about = new AboutWindow();
                 Assert.Contains($"Version {Repository.ManagerVersion.ToString(3)}",about.Versions.Text);
-                Assert.Contains("Included framework 1.7.2",about.Versions.Text);
+                Assert.Contains($"Included framework {Bundle.BuiltIn.Version}",about.Versions.Text);
                 Assert.Equal("View license",Assert.IsType<Run>(Assert.Single(about.ViewLicense.Inlines)).Text);
                 var licenses = new LicenseWindow();
                 Assert.Equal(File.ReadAllText(Path.Combine(AppContext.BaseDirectory,"LICENSE")),licenses.PraxisLicense.Text);
@@ -445,6 +445,12 @@ public sealed class DesktopTests
                     Assert.False(frameworks.RemoveFramework.IsEnabled);
                     Await(frameworks.UseAsync(localRelease));
                     Assert.Equal(kit.Version,local.Release.Text);
+                    Assert.Equal(kit.Id,localPreferences.Load().CurrentFrameworkId);
+                    var restoredFramework = Open(new WorkspaceStore(Path.Combine(lab,"Settings")));
+                    Await(restoredFramework.StartAsync());
+                    Assert.Equal(kit.Version,restoredFramework.Release.Text);
+                    Assert.False(restoredFramework.UsingIncludedFramework);
+                    restoredFramework.Close();
                     local.SelectUpdates.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     Assert.Equal(project,local.Rows.Items.Cast<ProjectRow>().Single(r => r.Checked).Root);
                     var updated = new Manager(kit);
@@ -455,6 +461,8 @@ public sealed class DesktopTests
                     var afterRestart = Open(new WorkspaceStore(Path.Combine(lab,"Settings")));
                     Await(afterRestart.StartAsync());
                     Assert.Equal(Bundle.BuiltIn.Version,afterRestart.Release.Text);
+                    Assert.Contains("Saved framework unavailable",afterRestart.Notice.Text);
+                    Assert.Contains("manifest.json",Assert.IsType<string>(afterRestart.Notice.ToolTip));
                     var offlineFrameworks = new FrameworkManagerWindow(afterRestart);
                     Await(offlineFrameworks.UseAsync(localRelease));
                     Assert.Contains("manifest.json",offlineFrameworks.Status.Text);
@@ -489,6 +497,7 @@ public sealed class DesktopTests
                     Assert.Equal(kit.Version,manager.Inspect(project).Version);
                     Await(offlineFrameworks.RemoveAsync(registration));
                     Assert.Empty(localPreferences.Load().Kits);
+                    Assert.Null(localPreferences.Load().CurrentFrameworkId);
                     Assert.True(File.Exists(manifest));
                     Assert.Equal(Bundle.BuiltIn.Version,afterRestart.Release.Text);
                     Assert.Equal(installedHash,manager.Inspect(project).LockHash);
@@ -664,10 +673,14 @@ public sealed class DesktopTests
                 Assert.Equal("{damaged",File.ReadAllText(Directory.GetFiles(Path.GetDirectoryName(store.Location)!,"*.bak").Single()));
                 Assert.True(File.Exists(Path.Combine(project,".agents/framework.lock.json")));
                 VerifyBatchAndFailedRefresh(lab,manager);
+                VerifyAdoptionReview(lab,manager);
+                VerifyGuidanceBackupReview(lab,manager);
                 VerifySelectionWithReplacement(lab);
                 VerifySkillChoicesWithUnreadableSource(lab);
                 VerifyFrameworkDraftWorkflow(lab);
-                VerifyEditedFrameworkSelection(lab);
+                VerifyEditedFrameworkSelection(lab,inArchive:false);
+                VerifyEditedFrameworkSelection(lab,inArchive:true);
+                VerifyPromotedFrameworkRegistration(lab);
                 VerifyIncludedChanges(lab,manager);
                 app.Shutdown();
             }
@@ -752,6 +765,213 @@ public sealed class DesktopTests
         row.Checked = false;
         updated.Checked = false;
         window.Close();
+    }
+
+    private static void VerifyGuidanceBackupReview(string lab,Manager manager)
+    {
+        var path = Directory.CreateDirectory(Path.Combine(lab,"Local guidance")).FullName;
+        var other = Directory.CreateDirectory(Path.Combine(lab,"Other guidance")).FullName;
+        File.WriteAllText(Path.Combine(path,"AGENTS.md"),"See .agents/skills/code-review/SKILL.md for local rules.");
+        File.WriteAllText(Path.Combine(other,"AGENTS.md"),"Keep other rules.");
+        var store = new AssessmentStore(Path.Combine(lab,"Merge sessions"));
+        var rows = new[] { new ProjectRow(manager,path),new ProjectRow(manager,other) };
+        var review = new ReviewWindow(ReviewItem.PrepareSelection(manager,rows,Operation.Update),Operation.Update,
+            manager.Kit.Id,assessmentManager:manager,assessments:store);
+        Assert.False(review.Reviews[0].Ready);
+        Assert.True(review.Reviews[0].CanChooseGuidance);
+        Assert.True(review.Reviews[1].Ready);
+        Render(review,870,685,"guidance-replacement-checkbox");
+        var row = Assert.IsType<ContentPresenter>(review.Items.ItemContainerGenerator.ContainerFromIndex(0));
+        var replace = Assert.IsType<CheckBox>(review.Items.ItemTemplate.FindName("ReplaceGuidanceChoice",row));
+        Assert.Equal("Replace AGENTS.md and back up the original",replace.Content);
+        Assert.Equal(FontWeights.Bold,replace.FontWeight);
+        Assert.True(replace.Focusable);
+        Assert.False(replace.IsChecked);
+        Await(review.ChooseGuidanceAsync(review.Reviews[0],true));
+        Assert.True(review.Reviews[0].Ready,review.Reviews[0].Detail);
+        Assert.True(review.Reviews[0].ReplaceGuidance);
+        Assert.Contains("AGENTS.bak",review.Reviews[0].Detail);
+        Assert.False(review.Reviews[1].ReplaceGuidance);
+        Assert.Equal("Accept and apply to 2 projects",review.Confirm.Content);
+        Await(review.ChooseGuidanceAsync(review.Reviews[0],false));
+        Assert.False(review.Reviews[0].Ready);
+        Await(review.ChooseGuidanceAsync(review.Reviews[0],true));
+        review.DeferWorkflowChange(review.Reviews[1]);
+        Assert.False(review.Reviews[1].Ready);
+        Assert.False(review.Reviews[1].CanChooseGuidance);
+        Assert.False(File.Exists(Path.Combine(path,"AGENTS.bak")));
+        var plan = review.Reviews[0].Preview!;
+        var prepared = store.Prepare(plan,AdoptionEvidence.Capture(plan),CodingTools.Codex);
+        Assert.Equal(Pin.Read(plan.Images[^1].After)!.Identity,prepared.ProposedInstall);
+        var resumed = new ReviewWindow([ReviewItem.Prepare(manager,rows[0],Operation.Update)],Operation.Update,
+            manager.Kit.Id,assessmentManager:manager,assessments:store);
+        Assert.True(resumed.Reviews[0].ReplaceGuidance);
+        Assert.False(resumed.Reviews[0].Ready);
+        Assert.True(resumed.Reviews[0].OffersAssessment);
+        var displayed = resumed.Reviews[0].Preview!;
+        var assessment = store.OpenForReview(displayed);
+        Assert.Equal(prepared.Id,assessment.Session!.Id);
+        var continuing = new AdoptionReviewWindow(manager,store,displayed,assessment.Evidence,assessment.Session);
+        Await(continuing.ReviewChoices());
+        Assert.Equal(plan.Id,continuing.Reviewed!.Id);
+        Assert.Null(store.Resume(path));
+        continuing.Close();
+        resumed.Close();
+        manager.Apply(continuing.Reviewed);
+        var installed = new ProjectRow(manager,path);
+        Assert.True(installed.PendingGuidanceReview);
+        Assert.False(ReviewItem.Prepare(manager,installed,Operation.Update).CanChooseGuidance);
+        var pair = GuidanceDocuments.Open(manager,installed.Info);
+        var dialog = new GuidanceReviewWindow(manager,store,pair,null);
+        Assert.Contains("local rules",dialog.Original.Text);
+        Assert.Contains("## Praxis engineering workflows",dialog.Active.Text);
+        Assert.Equal(CodingTools.Codex,dialog.Clients.SelectedValue);
+        Assert.Null(store.Resume(path));
+        dialog.Close();
+        review.Close();
+    }
+
+    private static void VerifyAdoptionReview(string lab,Manager manager)
+    {
+        var path = Directory.CreateDirectory(Path.Combine(lab,"Adoption review")).FullName;
+        var skill = Directory.CreateDirectory(Path.Combine(path,".agents","skills","code-review")).FullName;
+        File.WriteAllText(Path.Combine(path,"Fixture.slnx"),"<Solution/>");
+        File.WriteAllText(Path.Combine(path,"AGENTS.md"),"Keep project requirements. See [policy](Policy.md).\n");
+        var policy = Path.Combine(path,"Policy.md");
+        File.WriteAllText(policy,"Project verification requirements.");
+        File.WriteAllText(Path.Combine(skill,"SKILL.md"),"---\nname: code-review\ndescription: Local review\n---\nRun the migration checks.\n");
+        var window = new MainWindow(null,() => [CodingTools.Codex]);
+        Await(window.SaveChoicesAsync(WorkspaceSettings.Empty with { Projects = [path] }));
+        window.Rows.SelectedIndex = 0;
+        var prepared = window.CreateApplyReviewAsync();
+        Await(prepared);
+        var review = prepared.Result;
+        var item = Assert.Single(review.Reviews);
+        Assert.True(item.AffectsLocalWorkflows);
+        Assert.True(item.Ready);
+        Assert.True(review.Confirm.IsEnabled);
+        Assert.Equal("Accept and apply to 1 project",review.Confirm.Content);
+        var pendingReview = new ReviewWindow([item with { Pending = new("Saved","Current") }],Operation.Update,manager.Kit.Id);
+        Assert.Contains("0 skipped",pendingReview.Summary.Text);
+        pendingReview.Close();
+        VerifyApplyAllWorkflowChanges(lab,manager,item);
+        var plan = item.Preview!;
+        var evidence = AdoptionEvidence.Capture(plan);
+        var store = new AssessmentStore(Path.Combine(lab,"Adoption assessment evidence"));
+        var dialog = new AdoptionReviewWindow(manager,store,plan,evidence,null);
+        Assert.Contains("Keep project requirements.",dialog.Before.Text);
+        Assert.Contains("Praxis engineering workflows",dialog.After.Text);
+        Assert.Contains("code-review",dialog.Keep.Items.Cast<string>());
+        Assert.Null(store.Resume(plan));
+        dialog.ReviewTabs.SelectedItem = dialog.AssistantTab;
+        Await(dialog.EnsureAssessmentAsync());
+        Assert.Equal(VerticalAlignment.Center,dialog.Clients.VerticalContentAlignment);
+        Assert.True(dialog.Copy.IsEnabled);
+        var automatic = store.Resume(plan)!;
+        Assert.Contains("$" + automatic.Name,dialog.AssistantText.Text);
+        Render(dialog,950,740,"framework-adoption-review");
+        Assert.False(File.Exists(Path.Combine(path,".agents","framework.lock.json")));
+        store.Cancel(automatic);
+        dialog.Close();
+
+        var session = store.Prepare(plan,evidence,CodingTools.Codex);
+        var current = manager.Refresh(plan);
+        var preparedReview = new ReviewWindow([item with { Preview = current }],Operation.Update,manager.Kit.Id,
+            assessmentManager:manager,assessments:store);
+        Assert.True(Assert.Single(preparedReview.Reviews).HasPreparedAssessment);
+        Assert.False(preparedReview.Confirm.IsEnabled);
+        var withoutPreview = new ReviewWindow([item with { Preview = null, Detail = "Resolve AGENTS.override.md." }],
+            Operation.Update,manager.Kit.Id,assessmentManager:manager,assessments:store);
+        Assert.True(Assert.Single(withoutPreview.Reviews).HasPreparedAssessment);
+        Assert.False(withoutPreview.Confirm.IsEnabled);
+        withoutPreview.Close();
+        var report = new AssessmentReport(1,session.Id,"Old assessment summary.",[]);
+        File.WriteAllBytes(store.ReportPath(session),Storage.Encode(report));
+        var assessed = new AdoptionReviewWindow(manager,store,current,evidence,session);
+        Await(assessed.ImportReport(session,store.ReportPath(session)));
+        Assert.Contains("Old assessment summary.",assessed.AssistantText.Text);
+        File.AppendAllText(policy," New local condition.");
+        Assert.Throws<InvalidDataException>(() => Await(assessed.ReviewChoices()));
+        Assert.Null(assessed.Reviewed);
+        Assert.DoesNotContain("Old assessment summary.",assessed.AssistantText.Text);
+        Assert.Equal("_Review manually",assessed.Accept.Content);
+        assessed.Close();
+        preparedReview.Close();
+        review.Close();
+        window.Close();
+    }
+
+    private static void VerifyApplyAllWorkflowChanges(string lab,Manager manager,ReviewItem adoption)
+    {
+        var copy = Directory.CreateDirectory(Path.Combine(lab,"Copied framework receipt")).FullName;
+        File.WriteAllText(Path.Combine(copy,"Fixture.slnx"),"<Solution/>");
+        var older = new Manager(Bundle.Open(Path.Combine(Repository.Root,"kits","1.7.2","manifest.json")));
+        foreach (var image in older.Plan(copy).Images)
+        {
+            var file = Storage.Resolve(copy,image.Path);
+            Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+            File.WriteAllBytes(file,image.After!);
+        }
+        var instructions = Path.Combine(copy,"AGENTS.md");
+        var bytes = LegacySkills.WithRouting("Project instructions.\n"u8.ToArray(),CodingTools.Codex);
+        File.WriteAllBytes(instructions,bytes);
+        var update = ReviewItem.Prepare(manager,new ProjectRow(manager,copy),Operation.Update);
+        Assert.True(update.ReviewsProjectRouting,update.Detail);
+        VerifyProjectRoutingViewer(manager,copy,update,bytes);
+        var blocked = new ReviewItem("Conflicting project",Path.Combine(lab,"Conflict"),null,"Reconcile the overriding AGENTS.override.md.");
+        var mixed = new ReviewWindow([adoption,update,blocked],Operation.Update,manager.Kit.Id);
+        Assert.Equal("Accept and apply to 2 projects",mixed.Confirm.Content);
+        Assert.Contains("2 ready   ·   1 skipped",mixed.Summary.Text);
+        Assert.True(mixed.Confirm.IsEnabled);
+        Assert.Equal([adoption.Folder,update.Folder],mixed.Reviews.Where(item => item.Ready).Select(item => item.Folder));
+        Assert.Equal(bytes,File.ReadAllBytes(instructions));
+        mixed.DeferWorkflowChange(update);
+        Assert.Equal("Accept and apply to 1 project",mixed.Confirm.Content);
+        Assert.Equal(adoption.Folder,Assert.Single(mixed.Reviews,item => item.Ready).Folder);
+        mixed.Close();
+    }
+
+    private static void VerifyProjectRoutingViewer(Manager manager,string folder,ReviewItem unchanged,byte[] instructions)
+    {
+        var path = Path.Combine(folder,"AGENTS.md");
+        var view = new ProjectRoutingWindow(unchanged.Name,unchanged.Preview!,unchanged.Ready);
+        Assert.Equal(path,view.FilePath.Text);
+        Assert.Equal(Storage.Utf8.GetString(instructions),view.Current.Text);
+        Assert.True(view.Current.IsReadOnly);
+        Assert.Equal(Visibility.Collapsed,view.ProposedPanel.Visibility);
+        Assert.Contains("leaves AGENTS.md as it is",view.Summary.Text);
+        Assert.Contains("Accept and apply",view.NextStep.Text);
+        Render(view,840,560,"project-routing-unchanged");
+        view.GoToSection();
+        Assert.Equal(view.Current.Text.IndexOf("## Praxis engineering workflows",StringComparison.Ordinal),view.Current.CaretIndex);
+        view.Close();
+        Assert.Equal(instructions,File.ReadAllBytes(path));
+
+        byte[] before = [..LegacySkills.WithRouting("# Local instructions\r\n"u8.ToArray(),CodingTools.ClaudeCode),.."\r\n## Verification\r\nBuild before release.\r\n"u8];
+        File.WriteAllBytes(path,before);
+        try
+        {
+            var changed = ReviewItem.Prepare(manager,new ProjectRow(manager,folder),Operation.Update);
+            Assert.True(changed.Ready,changed.Detail);
+            var comparison = new ProjectRoutingWindow(changed.Name,changed.Preview!,changed.Ready);
+            Assert.Equal(Visibility.Visible,comparison.ProposedPanel.Visibility);
+            Assert.True(comparison.Proposed.IsReadOnly);
+            Assert.Contains(".claude/skills/",comparison.Current.Text);
+            Assert.Contains(".agents/skills/",comparison.Proposed.Text);
+            Assert.Contains("changes only the Praxis section",comparison.Summary.Text);
+            Assert.Contains("Codex",comparison.Explanation.Text);
+            Assert.StartsWith("# Local instructions",comparison.Proposed.Text);
+            Assert.EndsWith("Build before release.\r\n",comparison.Proposed.Text);
+            Render(comparison,670,460,"project-routing-comparison");
+            comparison.GoToSection();
+            Assert.Equal(comparison.Proposed.Text.IndexOf("## Praxis engineering workflows",StringComparison.Ordinal),comparison.Proposed.CaretIndex);
+            comparison.Close();
+            Assert.Equal(before,File.ReadAllBytes(path));
+        }
+        finally
+        {
+            File.WriteAllBytes(path,instructions);
+        }
     }
 
     private static void VerifyBatchAndFailedRefresh(string lab,Manager manager)
@@ -968,7 +1188,7 @@ public sealed class DesktopTests
         var create = manager.CreateFrameworkDraftAsync(Bundle.BuiltIn,library);
         Await(create);
         var draft = Assert.IsType<FrameworkDraft>(create.GetAwaiter().GetResult());
-        Assert.Equal(Path.Combine(library,"1.7.2-draft"),draft.Folder);
+        Assert.Equal(Path.Combine(library,$"{Bundle.BuiltIn.Version}-draft"),draft.Folder);
         Assert.Equal([draft.Folder],preferences.Load().FrameworkDrafts);
         Directory.Delete(Path.Combine(draft.Folder,"skills","code-review"),true);
         InstallerTests.WriteDraftSkill(draft.Folder,"release-sanity");
@@ -992,7 +1212,7 @@ public sealed class DesktopTests
             Await(dialog.PreviewUpdate);
             Assert.False(dialog.Save.IsEnabled);
         }
-        dialog.VersionInput.Text = "1.7.4";
+        dialog.VersionInput.Text = InstallerTests.LaterRelease;
         Await(dialog.PreviewUpdate);
         Assert.True(dialog.Save.IsEnabled,dialog.Status.Text);
         dialog.VersionInput.Text = "1.7.";
@@ -1000,11 +1220,11 @@ public sealed class DesktopTests
         Assert.False(dialog.Save.IsEnabled);
         Assert.Null(dialog.Reviewed);
         Assert.Contains("three-part framework version",dialog.Status.Text);
-        dialog.VersionInput.Text = "1.7.4";
+        dialog.VersionInput.Text = InstallerTests.LaterRelease;
         Assert.False(dialog.Save.IsEnabled);
-        dialog.VersionInput.Text = "1.7.3";
+        dialog.VersionInput.Text = InstallerTests.NextRelease;
         Await(dialog.PreviewUpdate);
-        Assert.Equal("1.7.3",dialog.Reviewed!.Version);
+        Assert.Equal(InstallerTests.NextRelease,dialog.Reviewed!.Version);
         const string edited = "skills/documentation-refresh/SKILL.md";
         var skillPath = Path.Combine(draft.Folder,edited);
         var validSkill = File.ReadAllText(skillPath);
@@ -1012,7 +1232,7 @@ public sealed class DesktopTests
         dialog.Save.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         Await(dialog.SaveUpdate);
         Assert.Contains("link",dialog.Status.Text,StringComparison.OrdinalIgnoreCase);
-        Assert.False(Directory.Exists(Path.Combine(library,"1.7.3")));
+        Assert.False(Directory.Exists(Path.Combine(library,InstallerTests.NextRelease)));
         Assert.Empty(preferences.Load().Kits);
         dialog.ReloadFiles.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         Await(dialog.PreviewUpdate);
@@ -1041,7 +1261,7 @@ public sealed class DesktopTests
         var restarted = new MainWindow(preferences,() => [CodingTools.Codex]);
         Await(restarted.StartAsync());
         var registered = Assert.Single(preferences.Load().Kits);
-        Assert.Equal("1.7.3",registered.Version);
+        Assert.Equal(InstallerTests.NextRelease,registered.Version);
         Assert.Equal("Project guidance",registered.Alias);
         VerifyDraftPicker(lab,manager,preferences,draft,registered);
         Await(restarted.StartAsync());
@@ -1051,11 +1271,19 @@ public sealed class DesktopTests
         restarted.Close();
     }
 
-    private static void VerifyEditedFrameworkSelection(string lab)
+    private static void VerifyEditedFrameworkSelection(string lab,bool inArchive)
     {
-        var library = Directory.CreateDirectory(Path.Combine(lab,"Edited release selection")).FullName;
-        var baseline = FrameworkDraft.Create(Bundle.BuiltIn,library).Review("1.7.4").Save();
-        var store = new WorkspaceStore(Path.Combine(library,"Preferences"));
+        var fixture = Directory.CreateDirectory(Path.Combine(lab,inArchive ? "Edited archive release" : "Edited local release")).FullName;
+        var library = Directory.CreateDirectory(Path.Combine(fixture,"kits")).FullName;
+        var baseline = FrameworkDraft.Create(Bundle.BuiltIn,library).Review(InstallerTests.NextRelease).Save();
+        if (inArchive)
+        {
+            File.WriteAllText(Path.Combine(fixture,"Praxis.slnx"),"<Solution/>");
+            var engine = Directory.CreateDirectory(Path.Combine(fixture,"src","Praxis.Engine"));
+            File.WriteAllText(Path.Combine(engine.FullName,"Praxis.Engine.csproj"),"<Project/>");
+        }
+        var preferences = Path.Combine(fixture,"Preferences");
+        var store = new WorkspaceStore(preferences);
         var manager = new MainWindow(store,() => [CodingTools.Codex]);
         Await(manager.StartAsync());
         var window = new FrameworkManagerWindow(manager);
@@ -1072,41 +1300,109 @@ public sealed class DesktopTests
         File.AppendAllText(Path.Combine(source,skill),"\nVerify the highlighted project.\n");
         File.WriteAllBytes(Path.Combine(source,skill + ".bak"),baseline.Sources[skill]);
 
-        FrameworkDraft.ReleaseEdits? edits = null;
-        Await(window.UseAsync(row,review =>
-        {
-            edits = review;
-            return Task.CompletedTask;
-        }));
-        var offered = Assert.IsType<FrameworkDraft.ReleaseEdits>(edits);
+        var managedLibrary = Path.Combine(preferences,"frameworks");
+        var destination = inArchive ? managedLibrary : library;
+        var offered = Assert.IsType<FrameworkDraft.ReleaseEdits>(saved.InspectEdits());
         Assert.Equal([guidance,skill],offered.Changes);
-        Assert.Equal(saved.Version,manager.CurrentFrameworkVersion);
-        Assert.Equal(saved,Assert.Single(store.Load().Kits));
+        var temporary = new MainWindow(null,() => [CodingTools.Codex]);
+        Assert.Null(temporary.EditedFrameworkLibrary(offered));
+        temporary.Close();
+        Await(window.UseAsync(row,_ => false,_ => throw new InvalidOperationException("Review was declined.")));
+        Assert.Equal("Review cancelled.",window.Status.Text);
         Assert.Empty(store.Load().FrameworkDrafts);
-        var creating = manager.CreateEditedFrameworkDraftAsync(offered,library);
-        Await(creating);
-        var draft = creating.GetAwaiter().GetResult();
-        var dialog = new FrameworkDraftWindow(draft,window.SaveAndUseEditedFrameworkAsync,offered);
-        Assert.Equal(["Edited source   " + guidance,"Edited source   " + skill,"Excluded   " + skill + ".bak"],
-            dialog.Changes.Items.Cast<string>());
-        dialog.RaiseEvent(new RoutedEventArgs(FrameworkElement.LoadedEvent));
-        Await(dialog.PreviewUpdate);
-        Assert.True(dialog.Save.IsEnabled,dialog.Status.Text);
-        Assert.Equal("_Add and use framework",dialog.Save.Content);
-        Assert.Equal(["Update   " + guidance,"Update   " + skill,"Excluded   " + skill + ".bak"],
-            dialog.Changes.Items.Cast<string>());
-        Assert.Equal(saved.Version,manager.CurrentFrameworkVersion);
-        Render(dialog,760,635,"edited-framework");
+        if (inArchive)
+        {
+            Assert.Contains("protected",Assert.Throws<InvalidDataException>(() => offered.CreateDraft(library)).Message);
+            File.WriteAllText(managedLibrary,"This file blocks creation of the draft library.");
+            var blocked = window.UseAsync(row,_ => true,_ => throw new InvalidOperationException("The library was unavailable."));
+            Await(blocked);
+            Assert.False(blocked.GetAwaiter().GetResult());
+            Assert.Contains(managedLibrary,window.Status.Text,StringComparison.OrdinalIgnoreCase);
+            Assert.Empty(store.Load().FrameworkDrafts);
+            Assert.Equal(saved.Version,manager.CurrentFrameworkVersion);
+            File.Delete(managedLibrary);
+        }
 
-        Await(window.SaveAndUseEditedFrameworkAsync(dialog.Reviewed!,null));
-        Assert.Equal("1.7.5",manager.CurrentFrameworkVersion);
-        Assert.Equal("Framework 1.7.5 is current.",window.Status.Text);
+        var opened = window.UseAsync(row,edits =>
+        {
+            Assert.Equal([guidance,skill],edits.Changes);
+            Assert.Equal(saved.Version,manager.CurrentFrameworkVersion);
+            Assert.Equal(saved,Assert.Single(store.Load().Kits));
+            Assert.Empty(store.Load().FrameworkDrafts);
+            return true;
+        },dialog =>
+        {
+            Assert.Equal(destination,Path.GetDirectoryName(Assert.Single(store.Load().FrameworkDrafts)));
+            Assert.Equal(["Edited source   " + guidance,"Edited source   " + skill,"Excluded   " + skill + ".bak"],
+                dialog.Changes.Items.Cast<string>());
+            dialog.RaiseEvent(new RoutedEventArgs(FrameworkElement.LoadedEvent));
+            Await(dialog.PreviewUpdate);
+            Assert.True(dialog.Save.IsEnabled,dialog.Status.Text);
+            Assert.Equal("_Add and use framework",dialog.Save.Content);
+            Assert.Equal(["Update   " + guidance,"Update   " + skill,"Excluded   " + skill + ".bak"],
+                dialog.Changes.Items.Cast<string>());
+            Assert.Equal(saved.Version,manager.CurrentFrameworkVersion);
+            Render(dialog,760,635,inArchive ? "edited-archive-framework" : "edited-framework");
+            Await(window.SaveAndUseEditedFrameworkAsync(dialog.Reviewed!,null));
+            dialog.Close();
+            return true;
+        });
+        Await(opened);
+        Assert.True(opened.GetAwaiter().GetResult(),window.Status.Text);
+
+        Assert.Equal(InstallerTests.LaterRelease,manager.CurrentFrameworkVersion);
+        Assert.Equal($"Framework {InstallerTests.LaterRelease} is current.",window.Status.Text);
         Assert.Contains(saved,store.Load().Kits);
-        Assert.Equal("1.7.5",store.Load().Kits.Single(kit => kit.Version == "1.7.5").Open().Version);
+        var published = store.Load().Kits.Single(kit => kit.Version == InstallerTests.LaterRelease).Open();
+        Assert.Equal(published.Id,store.Load().CurrentFrameworkId);
+        Assert.Equal(Path.Combine(destination,InstallerTests.LaterRelease,"manifest.json"),published.Source);
+        Assert.Equal(File.ReadAllBytes(Path.Combine(source,guidance)),published.Sources[guidance]);
+        Assert.DoesNotContain(skill + ".bak",published.Sources.Keys);
         Assert.Throws<InvalidDataException>(() => saved.Open());
-        dialog.Close();
         window.Close();
         manager.Close();
+    }
+
+    private static void VerifyPromotedFrameworkRegistration(string lab)
+    {
+        var included = Bundle.BuiltIn;
+        var project = Directory.CreateDirectory(Path.Combine(lab,"Promotion project")).FullName;
+        File.WriteAllText(Path.Combine(project,"Project.slnx"),"<Solution/>");
+        var other = new KitRegistration(Path.Combine(lab,"Other","manifest.json"),InstallerTests.NextRelease,new string('B',64));
+        foreach (bool matches in new[] { true,false })
+        {
+            var profile = Directory.CreateDirectory(Path.Combine(lab,matches ? "Promoted kit" : "Conflicting kit"));
+            var store = new WorkspaceStore(profile.FullName);
+            var saved = new KitRegistration(Path.Combine(lab,"Moved library","manifest.json"),included.Version,
+                matches ? included.Id : new string('A',64)) { Alias = "Local framework" };
+            var prior = WorkspaceSettings.Empty with
+            {
+                Projects = [project], Kits = [saved,other], CurrentFrameworkId = matches ? included.Id : null
+            };
+            File.WriteAllText(store.Location,JsonSerializer.Serialize(prior,new JsonSerializerOptions
+            {
+                PropertyNamingPolicy = JsonNamingPolicy.CamelCase
+            }));
+            var manager = new MainWindow(store,() => [CodingTools.Codex]);
+            Await(manager.StartAsync());
+            Assert.Equal(Visibility.Collapsed,manager.PreferenceWarning.Visibility);
+            Assert.Equal(project,Assert.IsType<ProjectRow>(Assert.Single(manager.Rows.Items)).Root);
+            Assert.Equal(included.Version,manager.CurrentFrameworkVersion);
+            var dialog = new FrameworkManagerWindow(manager);
+            var row = Assert.Single(dialog.Frameworks.Items.Cast<FrameworkListEntry>(),entry => entry.Version == included.Version);
+            Assert.Null(row.Registration);
+            Assert.Equal(matches ? saved.Alias : null,row.Alias);
+            Assert.Equal(matches ? "" : $"A saved framework also uses version {included.Version}. Manager uses the included release for this version.",
+                dialog.Status.Text);
+            Assert.Equal(other,Assert.Single(manager.LocalFrameworks));
+            manager.SetFrameworkAlias(included.Version,matches ? null : "Included framework");
+            var loaded = store.Load();
+            Assert.Equal(matches ? new[] { other } : [saved,other],loaded.Kits);
+            Assert.Null(loaded.CurrentFrameworkId);
+            Assert.Equal(matches ? null : "Included framework",loaded.IncludedAlias?.Alias);
+            dialog.Close();
+            manager.Close();
+        }
     }
 
     private static void VerifyFrameworkManagement(MainWindow restarted,WorkspaceStore preferences,KitRegistration registered)
@@ -1125,7 +1421,7 @@ public sealed class DesktopTests
         Assert.Equal("Standard toolkit",included.Alias);
         Assert.Equal("Framework release: Standard toolkit",restarted.ReleaseSource.Text);
         Assert.Contains("Standard toolkit",frameworks.Current.Text);
-        var release = Assert.Single(frameworks.Frameworks.Items.Cast<FrameworkListEntry>(),row => row.Version == "1.7.3");
+        var release = Assert.Single(frameworks.Frameworks.Items.Cast<FrameworkListEntry>(),row => row.Version == InstallerTests.NextRelease);
         Assert.Equal("Project guidance",release.Alias);
         Assert.Equal(Path.GetDirectoryName(registered.Manifest),release.Folder);
         frameworks.Frameworks.SelectedItem = release;
@@ -1134,7 +1430,7 @@ public sealed class DesktopTests
         Assert.True(frameworks.RemoveFramework.IsEnabled);
         Render(frameworks,730,495,"manage-frameworks");
         Await(frameworks.UseAsync(release));
-        Assert.Equal("1.7.3",restarted.Release.Text);
+        Assert.Equal(InstallerTests.NextRelease,restarted.Release.Text);
         Assert.Equal("Framework release: Project guidance",restarted.ReleaseSource.Text);
         Render(restarted,980,660,"framework-header");
         Assert.Empty(restarted.Rows.Items);
@@ -1166,7 +1462,7 @@ public sealed class DesktopTests
         Assert.Equal(added,Assert.Single(preferences.Load().Kits));
         Await(frameworks.UseAsync(Assert.IsType<FrameworkListEntry>(frameworks.Frameworks.SelectedItem)));
         Assert.Equal("Framework release",restarted.ReleaseSource.Text);
-        Assert.Equal("1.7.3",restarted.Release.Text);
+        Assert.Equal(InstallerTests.NextRelease,restarted.Release.Text);
         Render(frameworks,730,495,"manage-frameworks-empty-alias");
         using (File.Open(preferences.Location,FileMode.Open,FileAccess.Read,FileShare.None))
         {
@@ -1178,8 +1474,21 @@ public sealed class DesktopTests
         frameworks.Close();
         var next = new MainWindow(preferences,() => [CodingTools.Codex]);
         Await(next.StartAsync());
-        Assert.Equal("Framework release: Standard toolkit",next.ReleaseSource.Text);
+        Assert.Equal(InstallerTests.NextRelease,next.Release.Text);
+        Assert.Equal("Framework release",next.ReleaseSource.Text);
         Assert.Null(Assert.Single(preferences.Load().Kits).Alias);
+        var afterRestart = new FrameworkManagerWindow(next);
+        using (File.Open(preferences.Location,FileMode.Open,FileAccess.Read,FileShare.None))
+        {
+            Await(afterRestart.UseAsync(included));
+            Assert.Contains("Could not save",afterRestart.Status.Text);
+            Assert.Equal(InstallerTests.NextRelease,next.Release.Text);
+        }
+        Await(next.StartAsync());
+        Await(afterRestart.UseAsync(included));
+        Assert.Equal("Framework release: Standard toolkit",next.ReleaseSource.Text);
+        Assert.Null(preferences.Load().CurrentFrameworkId);
+        afterRestart.Close();
         next.Close();
     }
 

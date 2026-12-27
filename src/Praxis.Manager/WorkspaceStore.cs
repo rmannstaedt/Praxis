@@ -1,6 +1,7 @@
 using System.IO;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Praxis.Engine;
 
 namespace Praxis.Desktop;
 
@@ -15,6 +16,8 @@ internal sealed record WorkspaceSettings(int SchemaVersion,string[] Folders,stri
 {
     public KitRegistration[] Kits { get; init; } = [];
     public string[] FrameworkDrafts { get; init; } = [];
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? CurrentFrameworkId { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public IncludedFrameworkAcceptance? AcceptedIncluded { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -35,6 +38,8 @@ internal sealed record WorkspaceSettings(int SchemaVersion,string[] Folders,stri
         if (IncludedAlias is { } named &&
             (!Praxis.Engine.Bundle.ValidVersion(named.Version) || string.IsNullOrWhiteSpace(named.Alias)))
             throw new InvalidDataException("Invalid included framework alias.");
+        if (CurrentFrameworkId != null && !Storage.IsHash(CurrentFrameworkId))
+            throw new InvalidDataException("Invalid current framework identity.");
         CodingTools.Validate();
         foreach (var list in new[] { Folders, Projects, Excluded, FrameworkDrafts })
         {
@@ -48,10 +53,25 @@ internal sealed record WorkspaceSettings(int SchemaVersion,string[] Folders,stri
             Kits.Select(k => k.Version).Distinct(StringComparer.Ordinal).Count() != Kits.Length ||
             Kits.Select(k => k.Digest).Distinct(StringComparer.Ordinal).Count() != Kits.Length)
             throw new InvalidDataException("Invalid list of local releases.");
-        foreach (var kit in Kits) kit.Validate();
+        foreach (var kit in Kits) kit.ValidateSavedChoice();
         if (Projects.Intersect(Excluded,StringComparer.OrdinalIgnoreCase).Any())
             throw new InvalidDataException("Conflicting saved project choices.");
         return this;
+    }
+
+    // Carry a known release's alias forward even if its old library path has moved.
+    internal WorkspaceSettings AdoptIncludedRelease()
+    {
+        var included = Bundle.BuiltIn;
+        var saved = Kits.SingleOrDefault(kit => kit.Version == included.Version && kit.Digest == included.Id);
+        if (saved == null && CurrentFrameworkId != included.Id) return this;
+        return this with
+        {
+            Kits = saved == null ? Kits : Kits.Where(kit => kit != saved).ToArray(),
+            CurrentFrameworkId = CurrentFrameworkId == included.Id ? null : CurrentFrameworkId,
+            IncludedAlias = IncludedAlias?.Version != included.Version && saved?.Alias is { } alias && !string.IsNullOrWhiteSpace(alias)
+                ? new(included.Version,alias) : IncludedAlias
+        };
     }
 }
 
@@ -70,6 +90,16 @@ internal sealed class WorkspaceStore(string directory)
     private byte[]? observed;
     private bool loaded, valid;
     internal bool CanReset => loaded && !valid && observed != null;
+
+    // Keep drafts of protected releases in the same profile that owns their registrations.
+    internal string OpenFrameworkLibrary()
+    {
+        CheckDirectory();
+        var library = Praxis.Engine.Storage.Resolve(directory,"frameworks");
+        if (Praxis.Engine.Projects.IsProtectedReleasePath(library))
+            throw new IOException($"The Manager framework library is inside a protected folder. {library}");
+        return Directory.CreateDirectory(library).FullName;
+    }
 
     private void CheckDirectory()
     {
@@ -99,7 +129,7 @@ internal sealed class WorkspaceStore(string directory)
         loaded = true;
         var settings = observed == null ? WorkspaceSettings.Empty :
             (JsonSerializer.Deserialize<WorkspaceSettings>(observed,Json)
-                ?? throw new InvalidDataException("Empty preferences.")).Validate();
+                ?? throw new InvalidDataException("Empty preferences.")).Validate().AdoptIncludedRelease();
         valid = true;
         return settings;
     }

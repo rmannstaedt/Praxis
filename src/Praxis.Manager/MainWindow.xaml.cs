@@ -22,6 +22,7 @@ public partial class MainWindow : Window
     private bool busy;
     private bool stale = true;
     private bool includedUnavailable;
+    private string? savedFrameworkIssue;
     private string[] scanNotes = [];
     private string? ScanDetails => scanNotes.Length == 0 ? null : string.Join("\n",scanNotes);
     private Dictionary<string,string> lastSeen = new(StringComparer.OrdinalIgnoreCase);
@@ -110,13 +111,33 @@ public partial class MainWindow : Window
 
     private async Task<Manager> ActiveManagerAsync(CancellationToken cancel = default)
     {
-        if (settings.Kits.Any(k => k.Digest == manager.Kit.Id && k.Manifest == manager.Kit.Source)) return manager;
+        savedFrameworkIssue = null;
+        if (settings.CurrentFrameworkId is { } selected)
+        {
+            var registered = LocalFrameworks.SingleOrDefault(kit => kit.Digest == selected);
+            if (registered == null)
+                savedFrameworkIssue = "The saved framework is no longer in the list.";
+            else
+            {
+                if (registered.Digest == manager.Kit.Id && registered.Manifest == manager.Kit.Source) return manager;
+                try
+                {
+                    var kit = await OpenFrameworkAsync(registered,cancel:cancel);
+                    cancel.ThrowIfCancellationRequested();
+                    return new Manager(kit);
+                }
+                catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidDataException or JsonException)
+                {
+                    savedFrameworkIssue = $"Framework {registered.Version} could not be restored. {error.Message}";
+                }
+            }
+        }
         var installed = await OpenFrameworkAsync(null,cancel:cancel);
         return UsingIncludedFramework && manager.Kit.Id == installed.Id ? manager : new Manager(installed);
     }
 
     internal bool UsingIncludedFramework => manager.Kit.Installed;
-    internal bool CanSelectIncluded => !UsingIncludedFramework || stale;
+    internal bool CanSelectIncluded => !UsingIncludedFramework || stale || settings.CurrentFrameworkId != null;
 
     private void PreferenceIssue(Exception error,bool loading = true)
     {
@@ -354,6 +375,7 @@ public partial class MainWindow : Window
         if (preserve) RecordDetachedEdits(scan,old.Values);
         else detachedEdits.Clear();
         scan.Errors.AddRange(detachedEdits);
+        if (savedFrameworkIssue != null) scan.Errors.Insert(0,savedFrameworkIssue);
         deferred = scan.Held;
         lastSeen = scan.Observed;
         scanNotes = scan.Errors.ToArray();
@@ -374,7 +396,8 @@ public partial class MainWindow : Window
         Folders.ToolTip = roots.Length == 0 ? Folders.Text : string.Join("\n",roots);
         Locations.IsEnabled = roots.Length + settings.Excluded.Length > 0;
         Filter(active);
-        Notice.Text = ReviewableHolds.Any() ? "Choose Apply framework to review projects on hold." :
+        Notice.Text = savedFrameworkIssue != null ? "Saved framework unavailable. Using the included release." :
+            ReviewableHolds.Any() ? "Choose Apply framework to review projects on hold." :
             detachedEdits.Count > 0 ? "The scan notice has reference notes about earlier choices." :
             scanNotes.Length > 0 ? "Scan incomplete. Hover here for details about unavailable or excluded locations." :
             roots.Length == 0 ? "Scanning is read-only. You can review each project before making changes." :
@@ -490,8 +513,9 @@ public partial class MainWindow : Window
         DetailsText.Text = row.Message;
         Managed.Text = row.Managed;
         Evidence.Text = row.Root + "\n" + row.EvidenceText;
-        if (settings.Kits.Length > 0) Evidence.Text += "\nSaved releases (verified when selected)  —  " +
-            string.Join(", ",settings.Kits.Select(k => k.Version));
+        var localFrameworks = LocalFrameworks;
+        if (localFrameworks.Length > 0) Evidence.Text += "\nSaved releases (verified when selected)  —  " +
+            string.Join(", ",localFrameworks.Select(k => k.Version));
         Previous.Text = row.Info.UndoIssue ?? row.Info.UndoVersion switch
         {
             null => "No matching local rollback point.",
@@ -724,6 +748,20 @@ public partial class MainWindow : Window
     }
 
     private async void RefreshClick(object sender,RoutedEventArgs e) => await ScanAsync(rediscover:true);
+
+    private async void ReviewGuidanceClick(object sender,RoutedEventArgs e)
+    {
+        if (Rows.SelectedItem is not ProjectRow { PendingGuidanceReview: true } row || store == null) return;
+        await RunAsync("Reading project instructions…",async () =>
+        {
+            var assessments = AssessmentStore.For(store);
+            var pair = await Task.Run(() => GuidanceDocuments.Open(manager,row.Info));
+            var session = await Task.Run(() => assessments.Resume(row.Root));
+            var dialog = new GuidanceReviewWindow(manager,assessments,pair,session) { Owner = this };
+            dialog.ShowDialog();
+            await LoadAsync(null);
+        });
+    }
     private void SearchChanged(object sender,TextChangedEventArgs e) => Filter();
     private void RowChanged(object sender,SelectionChangedEventArgs e)
     {
@@ -777,7 +815,8 @@ public partial class MainWindow : Window
                 Pending = new(DescribeChoices(deferred[row.Root]),DescribeChoices(row))
             }).ToArray();
         var reviews = await Task.Run(() => chosen.Select(row => ReviewItem.Prepare(manager,row,Operation.Update)).ToArray());
-        return new([..held,..reviews],Operation.Update,manager.Kit.Id,manager.Kit,RememberDraft,ChooseHeldReviewAsync);
+        return new([..held,..reviews],Operation.Update,manager.Kit.Id,manager.Kit,RememberDraft,ChooseHeldReviewAsync,
+            manager,store == null ? null : AssessmentStore.For(store));
     }
 
     private static string DescribeChoices(ProjectRow row) =>
@@ -818,12 +857,13 @@ public partial class MainWindow : Window
             ProjectRow[] chosen = operation is Operation.Move or Operation.Recover or Operation.Downgrade or Operation.Uninstall
                 ? [(ProjectRow)Rows.SelectedItem] : projects.Where(p => p.Checked).ToArray();
             var preview = await Task.Run(() => ReviewItem.PrepareSelection(manager,chosen,operation));
-            window = new ReviewWindow(preview,operation,manager.Kit.Id,manager.Kit,RememberDraft);
+            window = new ReviewWindow(preview,operation,manager.Kit.Id,manager.Kit,RememberDraft,
+                assessmentManager:manager,assessments:store == null ? null : AssessmentStore.For(store));
         }
         window.Owner = this;
         if (window.ShowDialog() != true)
         {
-            Notice.Text = "Preview closed. No files changed.";
+            Notice.Text = "Framework preview closed. Reopen it to resume a prepared assessment.";
             return;
         }
         active = await ActiveManagerAsync();
@@ -836,7 +876,8 @@ public partial class MainWindow : Window
         var reviews = window.Reviews;
         var eligible = reviews.Where(r => r.Ready).Select(r => r.Preview!).ToArray();
         Notice.Text = "Applying reviewed changes…";
-        var results = await Task.Run(() => manager.ApplyBatch(eligible));
+        var assessments = store == null ? null : AssessmentStore.For(store);
+        var results = await Task.Run(() => manager.ApplyBatch(eligible,assessments == null ? null : assessments.AdmitApply));
         await PresentApplyResultsAsync(results,reviews,ShowReport);
     });
 

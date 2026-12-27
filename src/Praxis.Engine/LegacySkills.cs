@@ -186,21 +186,43 @@ internal sealed class LegacySkills
     internal static bool TrySwitch(byte[]? active,string[] from,string[] to,out byte[]? result)
     {
         result = active;
-        if (active == null || from.SequenceEqual(to)) return false;
+        if (active == null || from.SequenceEqual(to) || LocateRouting(active,from) is not { } route) return false;
+        var replacement = WithRouting(route.Prefix,to).AsSpan(route.Prefix.Length);
+        result = [..active.AsSpan(0,route.Start), ..replacement, ..active.AsSpan(route.Start+route.Length)];
+        return true;
+    }
+
+    internal static bool HasExactRouting(byte[]? active,string[] tools) =>
+        active != null && LocateRouting(active,tools) != null;
+
+    // Delimit one complete generated paragraph and leave the project's other bytes intact.
+    internal static ProjectRoutingChange? PlanProjectRouting(byte[]? active,string[] expected)
+    {
+        if (active == null) return null;
+        foreach (var binding in new string[][] { [CodingTools.Codex], [CodingTools.ClaudeCode], [..CodingTools.Supported] })
+        {
+            if (LocateRouting(active,binding) is not { } route) continue;
+            var before = active.AsSpan(route.Start,route.Length);
+            var after = WithRouting(route.Prefix,expected).AsSpan(route.Prefix.Length);
+            return new(Utf8.GetString(before).Trim(),Utf8.GetString(after).Trim(),
+                [..active.AsSpan(0,route.Start), ..after, ..active.AsSpan(route.Start+route.Length)]);
+        }
+        return null;
+    }
+
+    private static (int Start,int Length,byte[] Prefix)? LocateRouting(byte[] active,string[] tools)
+    {
         const string heading = "## Praxis engineering workflows";
         var text = Utf8.GetString(active);
-        if (text.IndexOf(heading,StringComparison.Ordinal) != text.LastIndexOf(heading,StringComparison.Ordinal)) return false;
+        if (text.IndexOf(heading,StringComparison.Ordinal) != text.LastIndexOf(heading,StringComparison.Ordinal)) return null;
         foreach (var prefix in new[] { "", "\r\n" })
         {
             var bytes = Utf8.GetBytes(prefix);
-            var section = WithRouting(bytes,from).AsSpan(bytes.Length);
+            var section = WithRouting(bytes,tools).AsSpan(bytes.Length);
             int start = active.AsSpan().IndexOf(section);
-            if (start < 0) continue;
-            var replacement = WithRouting(bytes,to).AsSpan(bytes.Length);
-            result = [..active.AsSpan(0,start), ..replacement, ..active.AsSpan(start+section.Length)];
-            return true;
+            if (start >= 0) return (start,section.Length,bytes);
         }
-        return false;
+        return null;
     }
 
     internal static bool ReverseGuidance(Image step,byte[]? active,Pin? from,Pin? to,out byte[]? restored)
@@ -260,8 +282,12 @@ internal sealed class LegacySkills
     // Validate the archive against the old entry points before restoring any path.
     internal static HashSet<string> Validate(Journal journal, bool priorIsOriginal, bool nextIsOriginal)
     {
-        if (journal.LegacyPaths == null) return new(StringComparer.Ordinal);
-        Require(priorIsOriginal != nextIsOriginal && journal.LegacyPaths.Length > 0 &&
+        if (journal.LegacyPaths == null)
+        {
+            Require(journal.Backup == null,"Unexpected guidance backup.");
+            return new(StringComparer.Ordinal);
+        }
+        Require(priorIsOriginal != nextIsOriginal && (journal.LegacyPaths.Length > 0 || journal.Backup != null) &&
             journal.LegacyPaths.Distinct(StringComparer.OrdinalIgnoreCase).Count() == journal.LegacyPaths.Length,
             "Invalid adoption history.");
         var images = journal.Images.ToDictionary(i => i.Path,StringComparer.OrdinalIgnoreCase);
@@ -291,8 +317,12 @@ internal sealed class LegacySkills
         var guidance = images[GuidancePath];
         var active = priorIsOriginal ? guidance.After : guidance.Before;
         var tools = Pin.Read(priorIsOriginal ? journal.Images[^1].After : journal.Images[^1].Before)!.ToolIds;
-        Require(priorIsOriginal ? Digest(active) == Digest(WithRouting(Original(guidance),tools)) :
+        if (journal.Backup != null) GuidanceBackup.Validate(journal,priorIsOriginal,guidance,tools);
+        else Require(priorIsOriginal ? Digest(active) == Digest(WithRouting(Original(guidance),tools)) :
             ValidRestoration(active,Original(guidance),tools),"Adoption routing differs from the original guidance.");
         return allowed;
     }
 }
+
+// Holds the reviewable paragraph and its proposed document without assigning ownership.
+internal sealed record ProjectRoutingChange(string Before,string After,byte[] Document);
