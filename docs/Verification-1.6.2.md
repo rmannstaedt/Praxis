@@ -24,7 +24,7 @@ The source snapshot at `ee3dc51eb77dcc1cdd2d441bef9e49b93b175c2d` contained 64 P
 | Previous group | Count | Current disposition |
 | --- | ---: | --- |
 | Root and src | 14 | [Praxis.Engine](../src/Praxis.Engine/) owns project inspection, planning, application and recovery. [Praxis.Build](../build/Praxis.Build/) constructs and verifies kits. C# trials exercise review contracts, history and disposable repositories. Retired the parallel pilot installer and wrappers. |
-| tools | 8 | The C# builder, [development verifier](../tests/Praxis.Trials/DevelopmentPin.cs), [quality tests](../tests/Praxis.Tests/SourceQualityTests.cs) and review checks replace active maintenance tasks. Removed the three old engineering scripts with the approved development set. |
+| tools | 8 | The C# builder, [development verifier](../tests/Praxis.Trials/DevelopmentPin.cs), [quality tests](../tests/Praxis.Tests/Verification/SourceQualityTests.cs) and review checks replace active maintenance tasks. Removed the three old engineering scripts with the approved development set. |
 | tests | 14 | [xUnit tests](../tests/Praxis.Tests/) and [C# trials](../tests/Praxis.Trials/) cover current release, quality, project operations, review history, clients and interruption scenarios. Historical pilot runs, fixtures and one-time comparisons remain archived. |
 | installer/setup | 2 | [MSBuild](../setup/Package.targets) publishes and runs Inno Setup 6. [SetupTrial](../tests/Praxis.Trials/SetupTrial.cs) exercises the installed application. |
 | kits/1.6.1 | 6 | Preserved the entire old kit in the source snapshot. The current [kit](../kits/1.6.2/) carries passive content. |
@@ -76,7 +76,7 @@ The normal installer still needs the real Windows Start, Settings and uninstall 
 
 The [test project](../tests/Praxis.Tests/Praxis.Tests.csproj) now uses xUnit.net v3 through `xunit.v3.mtp-off` 4.0.4, the Visual Studio adapter 4.0.2 and Microsoft.NET.Test.Sdk 18.13.0. It keeps the VSTest commands in the [verification guide](Verification.md). The explicit test-only pin of Microsoft.Bcl.AsyncInterfaces 11.0.1 updates a dependency of xUnit. The Manager still targets .NET 10 and ships YamlDotNet 18.1.2, already current. The existing installer and notices matched their original checksums.
 
-The new xUnit analyser code fix added 486 runner cancellation arguments across eight test source files. A Roslyn syntax comparison after removing those arguments matched the previous test code. The [quality checks](../tests/Praxis.Tests/SourceQualityTests.cs) reconcile the restored package versions and the xUnit runner sources. Both runner versions discovered 445 cases across the same 186 methods.
+The new xUnit analyser code fix added 486 runner cancellation arguments across eight test source files. A Roslyn syntax comparison after removing those arguments matched the previous test code. The [quality checks](../tests/Praxis.Tests/Verification/SourceQualityTests.cs) reconcile the restored package versions and the xUnit runner sources. Both runner versions discovered 445 cases across the same 186 methods.
 
 On 25 December 2026 the full Release run passed all 445 cases with zero skips. The isolated Debug and Release quality runs each passed five. Clean builds retained the eight existing CA1502 findings. The updated clone report places all 116 matches within tests. NuGet reported no outdated, deprecated or vulnerable dependencies in any of the five projects, including transitive packages, against the configured sources.
 

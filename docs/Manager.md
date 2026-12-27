@@ -1,24 +1,24 @@
-# Praxis Manager 1.8.9
+# Praxis by Mannstaedt 1.9.7
 
 The [installation contract](contracts/Installation.md) applies to this version. The earlier packaged RC1 and published documentation describe the original installer. Build to a separate disposable directory for development trials. The installed workflows used to develop Praxis remain on their own approved pin.
 
-Install the x64 .NET 10 Desktop Runtime first. Run **PraxisManager-1.8.9-x64.exe**. Setup creates the Start menu shortcut for the current Windows user and offers a desktop shortcut. The finish page offers to launch Manager and open the user manual. Manager 1.8.9 includes framework `1.7.2`. Manager performs discovery, preview, application, rollback and recovery in C#. Projects receive instructions and supporting documents. Their build and test commands remain project-owned.
+Install the x64 .NET 10 Desktop Runtime first. Run **PraxisManager-1.9.7-x64.exe**. Setup creates the **Praxis Manager** Start menu shortcut for the current Windows user and offers a desktop shortcut. The finish page offers **Launch Praxis by Mannstaedt** and **Open the user manual (PDF)**. The application includes framework `1.7.6`. Manager performs discovery, preview, application, rollback and recovery in C#. Projects receive instructions and supporting documents. Their build and test commands remain project-owned.
 
 To upgrade, close Manager and run the new setup from the same Windows account. Setup replaces the existing per-user Manager in its standard installation folder, reusing the Start menu shortcut and the Windows Installed apps entry. Workspace settings and Praxis installations in projects are preserved.
 
 Open **Settings** in Manager for **About**, the [User Manual](manuals/Praxis-User-Manual.pdf) and the [Administrator’s Guide](manuals/Praxis-Administrators-Guide.pdf). About shows the application and included kit versions and both full license notices. Both guides are installed as offline PDF files beside the application.
 
-Close Manager and run the same setup to repair its files or a newer setup to upgrade. Setup verifies its own installation record and shortcut target before replacing them. If a location belongs to another application, preserve its contents and resolve the conflict first. Use **Settings → Apps → Installed apps → Praxis Manager → Uninstall** to remove the application. This leaves projects, history and workspace preferences intact. The registration and removal steps still require verification on a disposable Windows profile.
+Close Manager and run the same setup to repair its files or a newer setup to upgrade. Setup verifies its own installation record and shortcut target before replacing them. If a location belongs to another application, preserve its contents and resolve the conflict first. Use **Settings → Apps → Installed apps → Praxis by Mannstaedt → Uninstall** to remove the application. This leaves projects, history and workspace preferences intact. The registration and removal steps still require verification on a disposable Windows profile.
 
-Read the [Praxis Community and Professional licenses](../LICENSE) in setup or from **About → View license**. Keep the Praxis terms, [YamlDotNet license](../src/Praxis.Manager/YamlDotNet-LICENSE.txt), PDF guides and checksums with the executable when distributing the installer. The bundled framework installs its [own MIT notice](../kits/1.7.2/LICENSE) at `.agents/framework/LICENSE` inside each project.
+Read the [Praxis Community and Professional licenses](../LICENSE) in setup or from **About → View license**. Keep the Praxis terms, [YamlDotNet license](../src/Praxis.Manager/YamlDotNet-LICENSE.txt), PDF guides and checksums with the executable when distributing the installer. The bundled framework installs its [own MIT notice](../kits/1.7.6/LICENSE) at `.agents/framework/LICENSE` inside each project.
 
 ## Local framework releases
 
-Manager starts with framework 1.7.2. Choose your skills in the project details and use **Apply framework** to preview the selected skills and their standards. See the [independent skill audit](Skill-Audit-1.7.1.md) for the framework changes.
+Framework 1.7.6 is the only release included with Manager 1.9.7. Choose your skills in the project details and use **Apply framework** to preview the selected skills and their standards. See the [independent skill audit](Skill-Audit-1.7.1.md) for the framework changes.
 
 Open **Manage frameworks** to edit a copy with **Create draft** and save it with **Add framework**. Keep the saved release folder at a stable local path. Manager remembers its location and checks that its files match the release when you select it.
 
-Under **Manage frameworks**, select the version and choose **Use as current**. Review the selected projects, then choose **Apply framework → Apply**. Restart the coding client after adoption. A later framework can update review guidance without changing the project's analyser configuration. A candidate is for disposable trials until approved. After a restart Manager selects the included framework again. Preview a deliberate downgrade for one row or use rollback to restore the previous installation from history.
+Under **Manage frameworks**, select the version and choose **Use as current**. Manager remembers the choice and verifies the release when it restarts. If the saved release is unavailable, the notice explains the fallback to the included release. Review the selected projects, then choose **Apply framework → Apply**. Restart the coding client after adoption. A later framework can update review guidance without changing the project's analyser configuration. A candidate is for disposable trials until approved. Preview a deliberate downgrade for one row or use rollback to restore the previous installation from history.
 
 ## Choose projects
 
@@ -42,13 +42,13 @@ Choose the active model in the coding tool itself. Manager can show simple top-l
 
 - Select a row to inspect the project and open **Apply framework** for it. If any boxes are checked, **Apply framework** previews the checked batch, including checks outside the filter.
 - **Updates only** replaces the selection with visible installed projects that have a compatible version update. **Select all** includes all visible rows, including fresh installations. Filtering preserves checks outside the filter. **Clear** removes every check.
-- **Manage frameworks** lists the included release and local releases by version and optional alias. **Add existing release** reads the version from a local `manifest.json`, then checks the structure and local Markdown links when you confirm. **Open folder** shows the framework files Manager reads. Setup places the included release under `frameworks\1.7.2` in the Manager installation folder. Use **Create draft** to make an editable copy. **Remove from list** leaves the release folder and installed project copies in place. Removing the current local release returns Manager to the included release.
-- Use **Use as current** to verify a local release again, even if it is already selected. If Manager finds edits, it lists the changed files and offers a draft for review. Choose a library folder and a new version, then select **Add and use framework** to save and select the verified release. The preview identifies unlisted files such as editor backups that stay outside the new bundle. Restore any changed manifest or catalogue and any missing declared file before reviewing these edits.
+- **Manage frameworks** lists the included release and local releases by version and optional alias. **Add existing release** reads the version from a local `manifest.json`, then checks the structure and local Markdown links when you confirm. **Open folder** shows the framework files Manager reads. Setup places the included release under `frameworks\1.7.6` in the Manager installation folder. Use **Create draft** to make an editable copy. **Remove from list** leaves the release folder and installed project copies in place. Removing the current local release returns Manager to the included release.
+- Use **Use as current** to verify a local release again, even if it is already selected. If Manager finds edits, click **Yes** to open the review. Manager uses the existing library when it can write there and otherwise uses `%LOCALAPPDATA%\Praxis\Manager\frameworks`. Review the changed and excluded files, enter a new version, and choose **Add and use framework** to save and select the verified release. Restore any changed manifest or catalogue and any missing declared file before reviewing these edits.
 - When the included framework changes, Manager checks its structure and links and asks whether to use the changed files. You can apply accepted changes to projects through the usual review, including projects on the same release version. Setup and removal preserve edited framework files.
 - Edit a name directly in the **Alias** column. Press Enter or leave the field to save, or press Escape to cancel the edit. Clear the field to remove the alias. Manager stores aliases in its local workspace preferences.
 - The installed version comes from `.agents/framework.lock.json`. An unmanaged project can have existing engineering skills. The first-install preview checks for conflicts at managed destinations. Inventory never plans a deployment just to display a pin.
 
-Manager accepts framework 1.6.2 and compatible later 1.x kits. It rejects earlier kits and project locks. The installer reopens each proposed lock before allowing installation. Keep old trials separate from new disposable checkouts.
+Manager accepts compatible 1.x frameworks newer than 1.6.2. The installer reopens each proposed lock before allowing installation. Keep old trials separate from new disposable checkouts.
 
 ### Edit a framework in Manager
 
@@ -73,7 +73,29 @@ A retained instruction can depend on an ordinary file from an old skill. For exa
 
 Before adopting a replacement, compare the outgoing skills and references with the selected release and list any binding local clauses. Move each still-applicable unmatched rule into project-owned guidance with the maintainer's authority. Verify the selected client reaches that source, including required setup, manual acceptance, exact commands and plan bookkeeping. Review the resulting scope before confirming the adoption.
 
-Confirming an adoption archives the old files outside the project, retires their old entry points and installs the pinned Praxis skills. The preview also includes the routing change to `AGENTS.md`. Existing project standards and gate commands continue to apply. Deselect a skill before adoption to leave the corresponding local skill under project ownership.
+Confirming an adoption archives the old files outside the project, retires their old entry points and installs the pinned Praxis skills. By default, Manager preserves existing project instructions and adds a Praxis section when adopting legacy workflows.
+
+### Replace project instructions and merge later
+
+On first installation, select **Replace AGENTS.md and back up the original** only for the projects where you want a fresh start. This can resolve conflicting instructions in the root file. Other conflicts still require attention. Each preview names a free backup path, starting with `AGENTS.bak`, then `AGENTS.bak.1` and so on. The original also goes into private history. **Accept and apply** activates the Praxis section alone in that file. Project rules present only in the backup are inactive until restored.
+
+Select a project marked **Pending guidance review** and choose **Review and merge AGENTS.md**. Compare the files, edit the active file yourself or choose **Copy merge prompt**. Run the prompt in the selected assistant in that project. The temporary Framework Adoption skill proposes a merge for your approval. Keep the Praxis section intact. **Refresh files** reloads your edits. **Mark reviewed** clears the reminder and removes the temporary merge skill while keeping both files. **Remove temporary skill** lets you postpone review without holding up other Praxis operations.
+
+Full uninstall and rollback of the original adoption restore the old file and remove its unchanged project backup. Manager saves subsequent edits to the active file under a fresh backup name. A changed backup, a missing backup or a damaged Praxis section requires reconciliation first.
+
+### Review project workflows
+
+The **Apply framework** preview lists the projects and files affected when Praxis would replace local workflows. Choose **Accept and apply** to confirm the displayed changes for every ready project in one click. You can defer individual projects or open **Review project workflows** to compare guidance and choose which local workflows to keep. Choose **Review manually** to return to the file preview with your choices. Move any missing requirements into project-owned guidance separately, then reopen the preview. Upgrades and full uninstall also offer the comparison when Manager can compute their proposed states.
+
+To ask your coding assistant for advice, open **Assistant assessment**. Manager prepares the prompt and temporary skill for the selected client. Inspect the displayed skill path, copy the prompt, and run it in the project. Verify that your client selects the displayed skill. When a project name is already in use, Manager chooses a numbered suffix. You can reopen the same review to resume a prepared assessment after restarting Manager. Finish or cancel the assessment before applying to that checkout, including from a temporary session. In a batch, other ready projects can still apply. Recovery of an interrupted write can proceed when it leaves the assessment files safe.
+
+Close older Manager windows before upgrading. In the updated Manager you can resume or cancel an existing assessment from the same checkout. Finish or cancel outstanding assessments before going back to an older Manager. If a checkout has been renamed, restore its previous location before cancelling so Manager can verify the original assessment files.
+
+Choose **Import assessment** to read the advisory report. Manager checks the report against the captured inputs and refreshes the proposal before you confirm. If the project or selected framework changes, review the new proposal. **Cancel assessment** removes the temporary skill files Manager still owns and identifies modified or extra files it preserves. Evidence and reports stay in your private Manager assessment folder for inspection. The framework receipt and rollback history track the confirmed framework operation separately.
+
+An existing installation can have a recognizable Praxis section in `AGENTS.md` and lack its original installation history. In the update preview, choose **View AGENTS.md…** to read the whole file. If Manager proposes a change, the entire file after applying appears alongside the current file. Use **Go to Praxis section** to find the affected text, or **Open project folder** to inspect the file in your editor. If you edit it, open a fresh preview.
+
+Close the viewer to return to the preview. **Accept and apply** approves the displayed update. Manager updates only the Praxis section if it needs to point to a different coding tool’s skills. It leaves the file as it is when the existing section already matches. A successful update creates a rollback point for that update. Full uninstall requires the original installation history.
 
 ## Review and apply
 
@@ -102,7 +124,7 @@ A personal command or project guidance file can link directly to a skill that wi
 
 ## Change versions or uninstall Praxis
 
-Choose a release first. Use **Apply framework** to preview a newer release for the selected project or the checked batch. To return to an earlier supported release (1.6.2 or later), select one row and choose **Preview downgrade**. This can install a release the working copy has never used. Manager keeps the installed skills available in the older release and shows the file changes before confirmation. Rolling it back restores the installation from before the downgrade.
+Choose a release first. Use **Apply framework** to preview a newer release for the selected project or the checked batch. To return to an earlier supported release newer than 1.6.2, select one row and choose **Preview downgrade**. This can install a release the working copy has never used. Manager keeps the installed skills available in the older release and shows the file changes before confirmation. Rolling it back restores the installation from before the downgrade.
 
 To return directly to the original project after several changes, select one row and choose **Uninstall Praxis** in the project details. Check the paths and confirm the individual preview. The installer verifies the complete history and restores displaced files at their original locations. It removes the unique guidance section it installed while preserving text added around it. Conflicting destinations and ambiguous guidance stop the change. A later adoption starts a new history.
 
@@ -122,4 +144,4 @@ A rescan can find an interrupted uninstall within the scan scope even after the 
 
 ## Development checks
 
-Open [Praxis.slnx](../Praxis.slnx) and start **Praxis.Manager**. Follow the [verification guide](Verification.md) for release, integration and isolated setup trials. The framework is embedded from the exact selected [kit](../kits/1.7.2/manifest.json). A trusted compatible kit may update or retire released skills. Preview the resulting project files before applying it.
+Open [Praxis.slnx](../Praxis.slnx) and start **Praxis.Manager**. Follow the [verification guide](Verification.md) for release, integration and isolated setup trials. The framework is embedded from the exact selected [kit](../kits/1.7.6/manifest.json). A trusted compatible kit may update or retire released skills. Preview the resulting project files before applying it.

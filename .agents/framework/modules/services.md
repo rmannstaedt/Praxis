@@ -167,6 +167,8 @@ Before accepting a service/worker/job change, ask:
 
 Apply this contract to orchestrated, staged file transfers. For each deployment draw the actual topology. A UI, orchestrator and local endpoint can share a machine while a remote endpoint owns its own roots. Co-location grants no extra authority. For other jobs verify the equivalent guarantees where the same risk exists. These examples do not require a service deployment.
 
+Preserve the required signatures and checksum checks for these transfers. Before extending them to a different workflow, apply the [cryptography decision](../standards.md#before-introducing-cryptography) to that workflow's participants, risks and recovery needs.
+
 The UI controls and observes.
 
 The Orchestrator service owns sync policy, approvals, safety gates, durable jobs, preparation

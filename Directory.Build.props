@@ -1,9 +1,8 @@
 <Project>
   <PropertyGroup>
     <TargetFramework>net10.0-windows</TargetFramework>
-    <Version>1.8.9</Version>
-    <FrameworkVersion>1.7.2</FrameworkVersion>
-    <FrameworkCompatibilityVersion>1.6.2</FrameworkCompatibilityVersion>
+    <Version>1.9.7</Version>
+    <FrameworkVersion>1.7.6</FrameworkVersion>
     <NuGetAuditMode>all</NuGetAuditMode>
     <Copyright>Copyright (c) 2026 Ruben Mannstaedt</Copyright>
     <Nullable>enable</Nullable>

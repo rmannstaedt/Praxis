@@ -700,3 +700,109 @@ The authoring changes require a fresh framework identity. In the disposable draf
 The broader Release run on the first proposal matched all 497 discovered cases by assembly, name and multiplicity. It passed 495 cases in 8 minutes 13 seconds with zero skips. The two archive tests rejected the unpublished authoring bytes under the existing version. Both passed in the separate draft rehearsal. Only the Manager source and offscreen test changed in the correction. The seven current checks cover that delta.
 
 **Resume.** For the live Windows check, open a development build with disposable projects and all boxes clear. Select a row by mouse and by keyboard and confirm **Apply framework** names that project in the preview. Check another row, filter it out and confirm the preview still identifies the checked project. Close the preview and verify project files are unchanged. Installer publication and framework archive approval remain separate.
+
+### Manager 1.8.10 edited framework review
+
+Ruben authorised a local Windows installer to test the edited-framework review. Use the reviewed Manager changes in `9427b64`, increment the product version, and update the shipped guides. Manager bundles the indexed 1.7.2 kit. The development pin has separate approval and remains at 1.7.2.
+
+**Preflight.** The working authoring folder includes two draft UI documents that differ from frozen 1.7.3. Stage the exact indexed 1.7.3 authoring inputs only in the package export and run the ordinary packaging verification there. Review the version, guide, export, package and setup changes in a Focused review. Run the noninteractive inventory and exercise isolated setup and in-place upgrade from 1.8.9. Ruben owns the normal installed-app test.
+
+**Focused review.** The independent reviewer approved the exact 380-input package proposal `032ffad236921cf52b4e7148c3fd5cf54d87f3ebf62953d6756f44f332762f75` against `9427b648814ab10dc9ff7885b07373189eff52dd`. The two authoring files in this export match their frozen 1.7.3 archive bytes. The working draft, release archive and development pin retain their existing files. The reviewer also verified the generated installer sets and isolated upgrade evidence.
+
+**Verification.** The exact export passed the 1.7.3 authoring and 1.7.2 pin checks. The Release build completed with 13 existing complexity warnings and zero errors. All 499 discovered tests passed, including the offscreen framework review. The isolated setup passed installation, upgrade from 1.6.2, repair, locked-file cases, removal, reinstall and shortcut checks. The direct isolated upgrade from 1.8.9 matched all 31 installed payload files and confirmed the new review action in the executable. Evidence is under `artifacts/manager-1.8.10/`.
+
+The local Windows installer is `releases/1.8.10/PraxisManager-1.8.10-x64.exe`. Its SHA-256 is `3716436F54E8F63C201BEBC3D08166474D467379055A8678A5E2C361F0647DB4`. All five package checksums were verified at the final path.
+
+**Resume.** Ruben can run the standard 1.8.10 installer over 1.8.9, then choose the edited 1.7.4 under **Manage frameworks → Use as current**. Verify that the warning lists the changed paths, then review the contents, choose a new version and select **Add and use framework**. Live installed-app acceptance and standard Windows registration are pending.
+
+### Manager 1.8.11 edited framework library
+
+Ruben reached the edited-file warning in the installed 1.8.10. His local 1.7.4 registration points into the protected Praxis kit archive. Choosing that library was rejected while creating a draft, before the review window opened. The failure went to the Manage frameworks footer.
+
+**Correction.** Continue directly to the draft review after approval. Reuse an ordinary writable source library. Use the Manager profile library for a protected source or a draft destination that fails with an I/O or access error. Show failed review preparation through the existing unavailable-framework dialog. Keep the approved file inventory, source recheck, separate version publication and normal registration and selection. Check the affected workflow with disposable libraries and keep installed-app acceptance with Ruben.
+
+**Focused review history.** The read-only reviewer confirmed the archive path fix in proposal `983ac26dd53e3cdc5ed28f6c201e1ccbef12ffae5df0ec79e1c6fb2e80c4d266` and raised PL-01 because an ordinary library without create access lost its former alternate destination. The correction in `4d47ce2cf35e0083cf510fefb2fa36b63fd418292772b24ab64dfdcedbc7a4f3` adds a destination-only retry with a fresh source check, and tests both the alternate destination and refusal of stale approval.
+
+**Focused disposition.** The independent reviewer closed PL-01 on `f72220f3a0cf07ca70880fb6dd2c8cb17d10f2518d4a739e5ed0b42de2909c06` against `9427b648814ab10dc9ff7885b07373189eff52dd`. The final correction retains destination selection in temporary sessions, where Manager has no profile library. The reviewer verified all 380 proposal inputs and checked the two generated setup roles, checksums and isolated upgrade evidence.
+
+**Verification.** The Release export passed the 1.7.2 pin and frozen 1.7.3 authoring checks and built with 13 existing complexity advisories. All 499 discovered noninteractive tests passed. The offscreen check reviewed and saved a new current version from ordinary and protected libraries. It also checked cancellation, temporary destination resolution and a blocked profile destination. The source-change check refused stale approval before the alternate destination was consulted. The isolated setup passed installation, upgrade, repair, locked-file checks, removal and reinstall. The direct isolated 1.8.10 upgrade matched 31 installed payload files and both shortcuts. Evidence is under `artifacts/manager-1.8.11/`.
+
+The standard package is `releases/1.8.11/PraxisManager-1.8.11-x64.exe`. Its SHA-256 is `E4A799480120B4EAD8AB3D364962FF0C56FD02ACA45D506118BBFE1950E0B6F2`. All five package checksums passed at the final path. The installer bundles framework 1.7.2.
+
+**Resume.** Ruben can upgrade the installed Manager from 1.8.10 to 1.8.11, select his registered 1.7.4 and choose **Use as current → Yes**. The review should open directly with a draft under `%LOCALAPPDATA%\Praxis\Manager\frameworks`. Review both changed files and the excluded files, choose an unused version such as 1.7.5 and select **Add and use framework**. Confirm that the new release appears as current. Installed-app acceptance and standard Windows registration are pending.
+
+### Manager 1.8.12 bundled framework 1.7.5
+
+Ruben confirmed the installed 1.8.11 review works and requested a new Manager with 1.7.5 as the default. He moved the saved release into `kits/1.7.5`. Its manifest matches the ID registered by Manager. Check the exact release inventory and keep its existing bytes when adding the index entry. Build against 1.7.5 as the bundled default and retain the independent 1.6.2 compatibility baseline and 1.7.2 development pin. Use the indexed 1.7.3 authoring files for packaging verification in the isolated export, where the working authoring folder has separate draft edits.
+
+**Upgrade scope.** An older Manager can have the new included release in its saved workspace. Adopt the alias when the registration identity matches the default. Keep other registrations and project choices. A conflicting identity for the same version cannot supply files and remains in workspace preferences. Check first launch and the registration transition offscreen. Verify an existing 1.7.2 project can move to 1.7.5 and roll back exactly. Run the package checks, noninteractive suite and isolated setup lifecycle. Use a Focused independent review of the kit, default selection, migrations and affected tests.
+
+**Restart correction.** Before the 1.8.12 installer was delivered, Ruben reported that **Use as current** was forgotten on restart. Save the verified local release identity alongside other workspace preferences. Check it against the registered release on startup. If verification fails, use the included kit and report the reason while keeping the saved choice available for a later retry. Choosing the included kit or removing the saved release clears the choice. Save the choice before swapping the project view so a failed settings write leaves the current release intact. The included 1.7.5 is the startup default for workspaces without a usable local choice.
+
+**Earlier review history.** The independent reviewer found BF-01 and BF-02 in `88db00b84267a5361e8898f827a612783f4882a7aee3c057f3d90d4c401ac27e`. The legacy fixture copied schema-2 module ordering, and the historical example's no-op used the new default. The reviewer closed both on `e75c134f445165dbd663db928235234e81cc6d7d70c903f6a25953a3b808ddab`, which passed nine focused checks and both isolated setup trials. Its broader inventory passed 498 cases with one legacy-adoption failure, BF-03. The tentative `00cebf7a9ea879412ec866fc57796fd51de2924ff7d29ea62b85d7ddd14962a2` did not compile because the explicit skill selection omitted the coding tool. Keep legacy inference coverage on 1.7.2 and check explicit selection on the new 1.7.5 default. Re-export and verify the combined package after the runtime correction.
+
+**Focused disposition.** The independent reviewer approved the exact 406-input proposal `e90aadb11ccc8088e3e9b3501ffae0d007d5960bcd4297f43547ae35e1b69da1` against `9427b648814ab10dc9ff7885b07373189eff52dd`. BF-03 closed with separate legacy inference on 1.7.2 and explicit Codex skill selection on 1.7.5. The reviewer checked the persisted choice, restart verification, fallback, removal, reset, alias promotion and the save boundary between workspace settings and the project view. BF-01 and BF-02 stayed resolved.
+
+**Verification.** All 500 noninteractive cases passed on the exact proposal, including the offscreen restart, failed settings write, missing release fallback and registration upgrade. The Release build had 13 existing complexity advisories. The packaged 1.7.5 kit has manifest identity `7616A8877AAF1A07FCBD6F74ED08671A53CEEA5AAB7D3D21FA69310840C83A34` and all 26 files match Ruben's archive. Both client layouts, the frozen authoring inputs and the 1.7.2 development pin verified. The files-only isolated lifecycle passed. The direct isolated 1.8.11 to 1.8.12 upgrade checked all 31 installed payload files, both shortcuts, the 1.7.5 default and the preserved 1.7.2 manifest. Evidence is under `artifacts/manager-1.8.12/`.
+
+The local standard installer is `releases/1.8.12/PraxisManager-1.8.12-x64.exe`. Its SHA-256 is `4DB64B31846946CDFED04245D67BD770ACA953A75AE0490F3C34070AFE5F665D`. All five package checksums passed at the final path.
+
+**Resume.** Ruben can upgrade from 1.8.11 and confirm the startup default is 1.7.5. Select a different verified local release, choose **Use as current**, and close and reopen Manager. The same release should be current. Select the included version to return to the default. Live installed-app acceptance and standard Windows registration are pending.
+
+### Manager 1.8.13 single framework delivery
+
+Ruben requested framework 1.7.5 as the sole framework shipped with Manager and approved replacing the Praxis development pin. Use the already indexed 1.7.5 archive without changes. The 1.8.12 preview for this checkout showed 18 managed file updates and the updated receipt, with zero additions, removals or conflicts. Applying it through Manager preserved the project and adoption IDs. The pin verified 1.7.5 with 24 files and all nine skills, and a repeat preview offered no changes. The prior independently verified disposable upgrade and rollback covered the same releases.
+
+Remove the full 1.6.2 framework from the executable. Manager rejects a 1.6.2 kit or project receipt and can still read its saved registration metadata. The 1.7.5 manifest provides the shared ownership contract. Preserve the existing identity checks for the included kit and the exact schema-1 module ordering for the other supported 1.x releases. Verify the executable has exactly the 26 current framework resources and the setup payload has the same framework bytes. Keep the 1.7.2 checkout upgrade and restore scenario in a disposable test. Use a Focused independent review, the noninteractive suite and isolated setup trials. The 1.6.2 installer used by a historical setup test is a separate fixture.
+
+**Focused disposition.** The independent reviewer verified all 406 inputs in `3981de71db4ec2626009f507754bb28e6ef0db18173a259f08376d951e1bbf60` against parent `9427b648814ab10dc9ff7885b07373189eff52dd`. SF-01 closed after the Manager guide was corrected to describe the retired release accurately. The reviewer independently checked the managed development files, archive bytes, schema-1 module validation, package resource inventory, binaries, manuals and isolated setup logs.
+
+**Verification.** All 502 discovered noninteractive tests passed on the exact proposal. The new engine verified the actual 1.7.5 development receipt, all 24 managed files and all nine skills. Its repeat preview found no pending changes. Package verification checked that the published executable contains the exact checked engine and all 26 embedded 1.7.5 resources. The isolated payload has one framework directory and the same 26 files. The files-only lifecycle and direct 1.8.12 upgrade passed, including 31 payload comparisons, shortcuts and removal. Evidence is under `artifacts/manager-1.8.13/`.
+
+The standard local installer is `releases/1.8.13/PraxisManager-1.8.13-x64.exe`. Its SHA-256 is `64202A48466315F8B5049D473B1F7DD30721B17EB7470822CDD75D65ED8FE4E2`. All five package checksums passed at the final path.
+
+**Resume.** Ruben can run the standard 1.8.13 setup over 1.8.12 and verify the included release in **About** and the Praxis checkout's installed version on its project row. Standard Windows registration and installed-app acceptance remain separate.
+
+
+## Manager 1.9.6 with framework 1.7.6
+
+Ruben authorised 1.7.6 as the only kit shipped with Manager 1.9.6 and as the development pin for the Praxis checkout. The ordinary engine preview and apply updated the Architecture Review skill and the receipt in the checkout. The receipt preserved the existing project and adoption IDs and the Codex selection. The repeated preview found nothing to apply. The pin verified all 24 managed files and nine skills against the approved 1.7.6 kit. The kit review and rehearsal are in [Plan 005](005-praxis-code-quality.md#framework-176--source-organisation-in-architecture-review).
+
+- **Focused review** Independent static review accepted `e9dca51b96eb6417c9a08074778699aac27350aa6d585a514b0d89960d35aa89` and verified all 447 inputs. Test, normal package and trial exports matched all inputs. The kit manifest is `3866F5AED5D1E16B52C4ED0F1CAAE732CB28D128ADDE1BC121D248E46762E987`. Its publication and the prior suite cover the unchanged operations. The 1.9.6 verification covers the new default, external library selection, project upgrades, pin, adapters, offscreen Manager and source checks.
+- **Tests and setup** All 45 selected Release cases passed with none skipped. The files-only isolated test upgraded from the established 1.6.2 baseline and passed installation, repair and removal, including collision and edited-file checks. The installer used a temporary profile with Windows registration disabled. Verified all 26 exact embedded framework resources in the trial application published from the same inputs and exactly one framework directory with those same 26 files in setup. The normal packaging target verified only 1.7.6 is embedded and refused unexpected payload paths by design. Archived kits stay available for historical verification and explicit local selection.
+- **Local installer** The standard x64 installation set is in `releases/1.9.6/`. All five payload checksums match. The installer reports 1.9.6 and has SHA-256 `653D6AEC839DC7A77AC147DDDC018F92F4EEE8C3DE171A0A3C8D5CE522BAF525`. Setup and build verification records are under `artifacts/manager-1.9.6/`. Both updated PDFs were rendered and the revised pages inspected.
+- **Resume** Run the standard installer when ready for the workstation trial. Check the application version in **About** and select the included 1.7.6 release in **Manage frameworks** if the workspace already uses a selected local release. Live Manager acceptance and publication remain pending.
+
+## Praxis by Mannstaedt
+
+On 27 December 2026, Ruben chose **Praxis by Mannstaedt** as the application display name. The title, About dialog, setup display labels and [current application guide](../../../docs/Manager.md) use the new name. Setup continues to recognise the existing per-user location and Start menu shortcut. The original project credit remains in About and the README.
+
+The Release build and all 23 focused checks passed. Both bundled PDF guides were regenerated from their current Markdown sources and visually checked. Independent Focused review accepted the scoped proposal. The isolated files-only setup passed the upgrade from 1.6.2, repair and removal with Windows registration disabled. Evidence is under `artifacts/praxis-brand/`.
+
+The existing standard 1.9.6 installer was published before this display-name change. Verify the setup name, installed window title, About and the offline guides in the next authorised standard Windows acceptance trial.
+
+
+## Praxis by Mannstaedt 1.9.7
+
+The [user manual](../../../docs/manuals/Praxis-User-Manual.pdf) and [administrator's guide](../../../docs/manuals/Praxis-Administrators-Guide.pdf) use screenshots from 1.9.7 and are included in the standard Windows setup. The [product brochure](../../../docs/marketing/Praxis-Product-Brochure.pdf) is a separate publication. All 19 pages were rendered and inspected. Navigation, links and published PDF bytes passed verification.
+
+**Focused review and verification.** The independent reviewer found no blocking issues in proposal `0D0EBA0808D0C84EF02A35BFE96F8F8695151A0AD3A30B09A46284D5368873A2`. The Release build and all 26 selected tests passed. The development pin verified all 24 managed files and nine skills at 1.7.6. Standard packaging checked the single embedded 1.7.6 framework, and all 26 framework files in the isolated setup matched the archive. The files-only trial passed installation, upgrade, repair, reinstall and removal with Windows registration disabled. Evidence is under `artifacts/praxis-1.9.7/`.
+
+**Local installer.** All five payload checksums match at `releases/1.9.7/`. The installer reports Praxis by Mannstaedt 1.9.7 and has SHA-256 `4E3E97A9F0FA63F7B26088EB24DA7D7B4A978CC97A99C70B3297995B2785A27F`.
+
+**Resume.** Ruben can run `releases/1.9.7/PraxisManager-1.9.7-x64.exe` to check the setup, installed window title, **Settings → About** and both guides in **Settings**. Normal Windows registration and installed-app acceptance are pending.
+
+
+### Restore the main window header height
+
+Ruben’s installed 1.9.7 comparison showed that the two-line brand had raised the main header from 74 to 87 device-independent pixels. Reduce the vertical padding and use a 74-DIP minimum. The brand, byline and header controls fit within the restored height at the default and minimum window widths, and the header can grow for larger content.
+
+**Focused review and verification.** The offscreen regression assertion reproduced 87 DIP before the XAML correction. Both height assertions passed on the updated proposal. The independent Focused reviewer found no blocking issues in MainWindow.xaml (F19778CB2A1614C4D0A623351F19804B4F11B6B743C32AD414342A9E31D93CC1) and DesktopTests.cs (C64BCA2BA2F33A60ED42C4FBDD489070F30490DD4D9FA48EB270514AAD3E38CB). Seven initial cases encountered file-permission failures under the sandbox. The same 24 desktop and source checks passed with standard permissions in the disposable workspace, with zero skipped. Evidence is under `artifacts/praxis-1.9.7/compact-header/`.
+
+**Same-version installation set.** Ruben authorised a new normal Windows install set at 1.9.7. Independent Focused review approved proposal `5CFF0ADB29CA1B90E378F472A81BF34620099AB5B95364BCA54AE6A051CCF3E3`. Across both frozen exports, the prior 433 other source paths match byte for byte, and only the two approved header files differ. The exact-source builds verified the 1.7.6 kit and both guides.
+
+**Setup verification.** The files-only lifecycle passed with Windows registration disabled. A separate disposable reinstall from the previous 1.9.7 to the compact-header 1.9.7 replaced the executable with the expected new bytes, reused the uninstaller and removed the application through it. Evidence is under `artifacts/praxis-1.9.7/compact-header/`.
+
+**Local installer.** The normal x64 installer is `releases/1.9.7/PraxisManager-1.9.7-x64.exe` with SHA-256 `27FF70A4AE2BBEE8D22234E0E46DF857D436FC52B292BCFD3EA42384CC14FD58`. The previous set is retained at `releases/1.9.7.previous-17c0e6dbd95c4f5fa44719310d320fe5/`. All five payload checksums match in both sets.
+
+**Resume.** Close the running Manager and run the revised standard installer over the current 1.9.7 installation. Open Manager and compare the shorter navy header with Ruben’s 1.9.6 reference. The two-line branding should fit above the project list. **Settings → About** should continue to show 1.9.7. Normal Windows registration and installed-app acceptance remain pending.

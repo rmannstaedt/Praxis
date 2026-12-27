@@ -118,6 +118,8 @@ Write a comparison of the baseline and proposed results before planning the move
 - Tests or scenarios that should pass before and after.
 - Behavior intentionally allowed to change.
 
+For cryptographic checks compare the evidence, its source, when it is checked and what it permits before and after the move. Turning a diagnostic checksum into a reason to reject a file changes behaviour. Record that as a separate [design decision](../../framework/standards.md#before-introducing-cryptography) and preserve the existing guarantees during the refactor.
+
 Include identity and history, null and default values, ordering, timing, cancellation, retry precedence, partial effects, access checks, resource ownership, progress and observability. Separate intentional behaviour changes from the structural move. If current behaviour contradicts a binding requirement, document the defect and its own expected correction. Avoid enshrining the defect as a guarantee.
 
 ## Sequence the change

@@ -84,6 +84,18 @@ Use the project's own roles and constraints. For each applicable check, look for
 | Cohesion and change cost | Pick a plausible rule change. List the components that must change together and the unrelated responsibilities each carries. | Would splitting or combining them reduce coordination and failure paths, or just move complexity into callers? What real substitution or test does an abstraction enable? |
 | Enforcement and drift | Compare documented boundaries with build rules, integration tests, deployment settings and operational evidence. | Which check would fail if a forbidden dependency appeared or an alternate route skipped validation? Can the test exercise the real boundary with the current configuration? |
 
+## Source layout and navigation
+
+Inspect the actual source tree of each project in scope. Follow a representative workflow or maintenance task from its entry point to its implementation, supporting files and tests. Check whether a developer browsing the tree can tell which files belong together, where a new file belongs and which code owns the decision. Include the affected neighbouring folders when reviewing a change that crosses them.
+
+For each existing source folder in scope, compare its intended purpose with the current responsibilities of its files. Use entry points, callers, dependencies and related changes as evidence. Look for files whose role has changed, features spread across unrelated folders and folders that now mix several responsibilities. Identify files that belong elsewhere and name their destination. Propose renaming, merging or splitting folders when that makes their ownership clearer.
+
+**Require useful subfolders when they would clearly improve navigation or make ownership visible.** Compare the current layout with a concrete alternative. Look for independent groups of work mixed in a flat root, related files scattered across generic folders, or a hierarchy that obscures a feature. Choose shallow groupings named for actual features or responsibilities. Keep a simple flat layout when related files and their owners are already easy to find. Base the decision on observed work and dependencies. File counts, naming preferences and folder depth alone are insufficient.
+
+Report a demonstrated improvement as a required finding. Name the affected projects, show the proposed folder tree and map representative files to their destinations. Explain which task becomes easier and where shared code, paired files and entry points belong. If the assignment covers the layout, require the correction before accepting it. Track a pre-existing issue outside the change as required follow-up under the review policy.
+
+Check what the move affects, including build inputs, linked sources, resource paths, tests and documentation. Folder moves can improve navigation while preserving namespaces, project references and behaviour. Any change to those contracts needs its own justification. Verify the proposed layout by repeating the navigation task and checking the affected build and runtime paths after an authorised move.
+
 ## Follow the evidence
 
 For each consequential workflow, trace the normal path and relevant failure paths from the entry point to the first reader that acts on the result. Continue through later decisions while the effect propagates. Work backwards from what each reader assumes to what the writer actually guarantees.
@@ -118,7 +130,7 @@ Look for **duplicated knowledge** even when implementations share no text. Trace
 
 ### Minimum coverage areas
 
-- **Structure and dependencies.** Solution and project structure, layer and namespace boundaries, dependency
+- **Structure and dependencies.** Solution and project structure, physical source layout, layer and namespace boundaries, dependency
   direction, composition roots, registrations, interfaces, and ownership.
 - **Workflow and safety.** Policy ownership, entry points including UI and CLI, state transitions, preconditions,
   verification, finalization, destructive actions, and user-visible outcomes.
@@ -243,6 +255,8 @@ Look for these inconsistencies.
 Check the promised consistency model. A delayed projection can be acceptable for browsing. If dispatch, deletion, payment or a permissions check uses it, require evidence that the decision sees sufficiently fresh, complete state or safely declines. Check the recovery owner, the permitted delay and what happens if repair never runs.
 
 ## Runtime topology and trust
+
+For a [cryptographic design](../../framework/standards.md#before-introducing-cryptography), trace the required guarantee from the source of trust to the decision that relies on it. Identify any added protection beyond what the platform already provides. Check which consumers, stored formats and recovery paths would have to change together. Flag a speculative dependency before it becomes a public contract.
 
 For multiple processes, workers, machines, endpoints, queues, plugins or other runtime roles, test these boundaries.
 
@@ -371,7 +385,7 @@ List tests and their scope inspected as source evidence, prior results checked a
 ## Report the result
 
 - Lead with findings in order of consequence. For each, give its stable ID, the governing rule, the actual path with source locations, a triggering scenario, the affected consumer and the observable impact. Propose the smallest correction and a check that distinguishes it from the failing behaviour.
-- Include a concise map of responsibilities and dependencies. Show where the design holds as well as where it breaks. Distinguish demonstrated defects, suspected risks, missing evidence and optional improvements. Never invent issues to fill the report. A folder name, method count or preferred pattern alone cannot establish a violation.
+- Include a concise map of responsibilities and dependencies. Record the source layout decision and the evidence for requiring a regrouping or retaining the current tree. Show where the design holds as well as where it breaks. Distinguish demonstrated defects, suspected risks, missing evidence and optional improvements. Never invent issues to fill the report. A folder name, method count or preferred pattern alone cannot establish a violation.
 - State the scope, evidence inspected, checks actually run and outstanding verification. Explain any unexamined area and limit the conclusion accordingly. On correction, account for prior blockers and coverage under the review policy.
 - Resolve routine engineering questions from the evidence. Refer material trade-offs to the project owner with options and consequences.
 - Give the reviewed baseline, scope, coverage status and overall verdict. State the architectural strengths. Group findings by severity. Identify each as needing documentation, local code review, refactor planning or immediate repair.

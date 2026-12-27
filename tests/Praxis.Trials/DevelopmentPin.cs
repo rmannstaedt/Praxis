@@ -33,7 +33,7 @@ public static class DevelopmentPin
         if (pin.Package.SelectedSkills is not { } skills)
             return pin.Requested.SequenceEqual(profile.Modules);
         var catalog = (pin.Package.Inventory ?? Bundle.Baseline).Modules;
-        return skills.SequenceEqual(FrameworkInventory.SkillModules(catalog).Keys.Order(StringComparer.Ordinal)) &&
+        return skills.SequenceEqual(KitInventory.SkillModules(catalog).Keys.Order(StringComparer.Ordinal)) &&
             pin.Modules.SequenceEqual(catalog.Keys.Order(StringComparer.Ordinal));
     }
 }

@@ -1,9 +1,9 @@
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
-using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 using Praxis.Engine;
+using static Praxis.Engine.KitInventory;
 
 namespace Praxis.Build;
 
@@ -11,20 +11,11 @@ namespace Praxis.Build;
 // Source and archived kits use the same relative names and canonical text.
 internal sealed class KitBuilder
 {
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.General)
-    {
-        PropertyNamingPolicy = JsonNamingPolicy.CamelCase, AllowDuplicateProperties = false,
-        UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
-        RespectNullableAnnotations = true, RespectRequiredConstructorParameters = true,
-        WriteIndented = true, NewLine = "\n"
-    };
-
     private static readonly UTF8Encoding Utf8 = new(false,true);
     private readonly SortedDictionary<string,byte[]> files = new(StringComparer.Ordinal);
     public string Version { get; }
     public string Id => Digest(files["manifest.json"]);
     private static string Digest(byte[] bytes) => Convert.ToHexString(SHA256.HashData(bytes));
-    private static byte[] Encode<T>(T value) => Utf8.GetBytes(JsonSerializer.Serialize(value,Json) + "\n");
     // Binds a version to its manifest so the archive can detect replacement.
     private sealed record Release(string Version,string ManifestId);
     // Lists frozen releases for validation before extending the archive.
@@ -66,13 +57,27 @@ internal sealed class KitBuilder
     {
         var folder = Path.Combine(root,"framework");
         var paths = Inventory(folder).Select(p => Path.GetRelativePath(folder,p).Replace('\\','/')).ToArray();
-        var catalog = JsonSerializer.Deserialize<Catalog>(Text(Path.Combine(folder,"catalog.json")),Json)!;
+        var catalog = JsonSerializer.Deserialize<Catalog>(Text(Path.Combine(folder,"catalog.json")),Json)
+            ?? throw new InvalidDataException("Empty framework catalogue.");
         Version = catalog.FrameworkVersion;
-        if (catalog.Contracts != Contracts.Current || catalog.SchemaVersion != 1 ||
+        if (catalog.Contracts != Contracts.Current || catalog.SchemaVersion is not (1 or 2) ||
             !Regex.IsMatch(Version,@"\A1\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\z") ||
             !System.Version.TryParse(Version,out _))
             throw new InvalidDataException("Invalid catalogue or release version.");
-        var owners = Ownership(catalog.Modules);
+        if (catalog.SchemaVersion == KitInventory.Version)
+        {
+            foreach (var path in paths) files.Add(path,Text(Path.Combine(folder,path)));
+            var manifest = Describe(catalog,files.Select(file => KeyValuePair.Create(file.Key,Digest(file.Value))));
+            foreach (var entry in manifest.Files.Where(entry => entry.Source.EndsWith("/SKILL.md",StringComparison.Ordinal)))
+                KitInventory.ValidateSkill(entry.Path!,Utf8.GetString(files[entry.Source]));
+            var destinations = manifest.Files.Where(entry => entry.Path != null)
+                .ToDictionary(entry => entry.Path!,entry => files[entry.Source],StringComparer.Ordinal);
+            MarkdownAnchors.CheckClientLayouts(destinations);
+            MarkdownAnchors.CheckTargets(destinations);
+            files.Add("manifest.json",EncodeDocument(manifest));
+            return;
+        }
+        var owners = LegacyOwnership(catalog.Modules);
         if (!owners.Keys.ToHashSet(StringComparer.Ordinal).SetEquals(paths))
             throw new InvalidDataException("Incomplete or unexpected framework files: " +
                 string.Join(", ",owners.Keys.Except(paths).Concat(paths.Except(owners.Keys))));
@@ -81,21 +86,25 @@ internal sealed class KitBuilder
         {
             var bytes = Text(Path.Combine(folder,source));
             if (source.EndsWith("/SKILL.md",StringComparison.Ordinal))
-            {
-                var name = source.Split('/')[1];
-                var skill = Utf8.GetString(bytes);
-                if (!skill.StartsWith($"---\nname: {name}\ndescription: ",StringComparison.Ordinal) ||
-                    !skill.Contains("](../../framework/start.md)",StringComparison.Ordinal) ||
-                    !skill.Contains("references/project-guidance.md",StringComparison.Ordinal))
-                    throw new InvalidDataException($"Missing skill contract in {source}.");
-            }
+                ValidateLegacySkill(source,bytes);
             files.Add(source,bytes);
             entries.Add(new(source,module,destination,Digest(bytes)));
         }
-        files.Add("manifest.json",Encode(new Manifest(1,Version,Contracts.Current,catalog.Modules,entries.ToArray(),[])));
+        files.Add("manifest.json",EncodeDocument(new Manifest(catalog.SchemaVersion,Version,Contracts.Current,catalog.Modules,entries.ToArray(),[])));
     }
 
-    private static Dictionary<string,(string? Module,string? Destination)> Ownership(Dictionary<string,Module> modules)
+    private static void ValidateLegacySkill(string source,byte[] bytes)
+    {
+        var name = source.Split('/')[1];
+        var skill = Utf8.GetString(bytes);
+        if (!skill.StartsWith($"---\nname: {name}\ndescription: ",StringComparison.Ordinal) ||
+            !skill.Contains("](../../framework/start.md)",StringComparison.Ordinal) ||
+            !skill.Contains("references/project-guidance.md",StringComparison.Ordinal))
+            throw new InvalidDataException($"Missing skill contract in {source}.");
+    }
+
+    // Schema 1 archives use fixed paths and preserve their original inventory and ordering.
+    private static Dictionary<string,(string? Module,string? Destination)> LegacyOwnership(Dictionary<string,Module> modules)
     {
         var owners = new Dictionary<string,(string?,string?)>(StringComparer.Ordinal)
         {
@@ -164,7 +173,7 @@ internal sealed class KitBuilder
     // Verify each archived skill before reporting its history so local edits cannot masquerade as releases.
     public static void History(string directory,string skill)
     {
-        if (!Regex.IsMatch(skill,@"\A[a-z][a-z-]*\z")) throw new ArgumentException("Invalid skill name.");
+        if (!IsSkillName(skill)) throw new ArgumentException("Invalid skill name.");
         Plain(directory);
         var index = ReadIndex(Path.Combine(directory,"index.json"));
         var rows = new List<string>();
@@ -248,7 +257,7 @@ internal sealed class KitBuilder
             var temp = Path.Combine(directory,".index-" + Guid.NewGuid().ToString("N"));
             try
             {
-                File.WriteAllBytes(temp,Encode(index with { Kits = [.. index.Kits,entry] }));
+                File.WriteAllBytes(temp,EncodeDocument(index with { Kits = [.. index.Kits,entry] }));
                 File.Move(temp,indexPath,original != null);
             }
             finally { File.Delete(temp); }

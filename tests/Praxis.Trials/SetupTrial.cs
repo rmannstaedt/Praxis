@@ -10,6 +10,8 @@ namespace Praxis.Trials;
 // disable registration and create a private shortcut with --temporary-session.
 internal sealed class SetupTrial(string root,string lab,bool launch)
 {
+    private const string PreviousVersion = "1.6.2";
+    private const string ProductName = "Praxis by Mannstaedt";
     private string App => Path.Combine(lab,"Trial profile","Programs","Praxis Manager");
     private string Shortcut => Path.Combine(lab,"Trial profile","Start Menu","Praxis Manager.lnk");
     private string DesktopShortcut => Path.Combine(lab,"Trial profile","Desktop","Praxis Manager.lnk");
@@ -79,7 +81,10 @@ internal sealed class SetupTrial(string root,string lab,bool launch)
         }
         if (guides)
             Require(Bundle.Open(FrameworkManifest).Id == Bundle.BuiltIn.Id,"Installed framework differs from the included release.");
-        Require(FileVersionInfo.GetVersionInfo(exe).FileVersion?.Trim() == version+".0","Application version mismatch.");
+        var executable = FileVersionInfo.GetVersionInfo(exe);
+        Require(executable.FileVersion?.Trim() == version+".0","Application version mismatch.");
+        if (version != PreviousVersion)
+            Require(executable.ProductName == ProductName,"Application product name mismatch.");
         Require(Directory.GetFiles(App,"unins*.exe").SequenceEqual([Uninstaller]) &&
             Directory.GetFiles(App,"unins*.dat").SequenceEqual([Path.ChangeExtension(Uninstaller,".dat")]),
             "The upgrade must reuse the existing installation's uninstaller.");
@@ -94,10 +99,10 @@ internal sealed class SetupTrial(string root,string lab,bool launch)
                 (string)link.Arguments == "--temporary-session","Unexpected desktop shortcut.");
         }
         Console.WriteLine($"PASS {version} installed bytes, notices, guides and shortcut selections");
-        if (launch) CheckLaunch(exe);
+        if (launch) CheckLaunch(exe,version == PreviousVersion ? "Praxis Manager" : ProductName);
     }
 
-    private void CheckLaunch(string exe)
+    private void CheckLaunch(string exe,string title)
     {
         using var app = Process.Start(new ProcessStartInfo(exe,"--temporary-session")
         {
@@ -109,7 +114,7 @@ internal sealed class SetupTrial(string root,string lab,bool launch)
             {
                 app.Refresh();
                 Require(!app.HasExited,"Manager exited during launch.");
-                if (app.MainWindowTitle != "Praxis Manager" || !app.Responding) return false;
+                if (app.MainWindowTitle != title || !app.Responding) return false;
                 var window = AutomationElement.FromHandle(app.MainWindowHandle);
                 AutomationElement? Find(string id) => window.FindFirst(TreeScope.Descendants,
                     new PropertyCondition(AutomationElement.AutomationIdProperty,id));
@@ -205,10 +210,9 @@ internal sealed class SetupTrial(string root,string lab,bool launch)
     {
         var version = typeof(Manager).Assembly.GetName().Version!;
         var current = version.ToString(3);
-        const string previous = "1.6.2";
         RefuseCollisions(current);
-        Execute(CopyTrial(previous,lab),"install-previous");
-        Check(previous,guides: false,desktop: false);
+        Execute(CopyTrial(PreviousVersion,lab),"install-previous");
+        Check(PreviousVersion,guides: false,desktop: false);
         var manager = new Manager(Bundle.BuiltIn);
         foreach (var client in new[] {"codex","claude-code"})
         {

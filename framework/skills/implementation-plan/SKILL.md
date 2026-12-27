@@ -122,6 +122,7 @@ Resolve routine choices from evidence. Check prior answers before raising a mate
 - Durable artifact formats.
 - Database schemas or migrations.
 - Security/trust boundaries.
+- New or expanded [cryptography and checksum decisions](../../framework/standards.md#before-introducing-cryptography), including prototypes. Put the decision before the first dependent edit. Compare options, explain the cost of changing course and specify tests for valid, missing and incorrect evidence.
 - Destructive actions.
 - Performance/resource tradeoffs.
 - New production dependencies.

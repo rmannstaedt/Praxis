@@ -10,6 +10,8 @@ Read the project's `AGENTS.md`, `.agents/project-profile.md`, active decisions a
 
 ## Required standards
 
+Before introducing cryptography or giving a checksum a new role, apply the [cryptography decision](standards.md#before-introducing-cryptography). This includes prototypes and direct edits without a plan. Reuse an explicit decision for the same purpose and scope. Resolve any new choice with the project owner before implementing it.
+
 Discover the repository’s own standards, including `.agents/standards/`, earlier `.ai/standards/`, local instructions and decision records, even when no companion links to them. Establish which are current, compare each applicable requirement and preserve stricter obligations. Read an authoritative legacy `.ai/project-profile.md` where the project uses that layout. Compare it with current declarations if both exist, and report any conflicting rule with its owner. Record and resolve conflicts with the owning authority before accepting affected work.
 
 Discover the project and `.agents/README.md` entry points and existing context records for architecture, constraints, important decisions, progress and handoff. Check the current `.agents/context/` or legacy `.ai/context/` when present. Follow the project’s numbered and named rule catalogues, domain records, UI and CLI contracts, release holds and verification evidence as applicable. Read the latest matching record and note what remains unknown if a document is absent or outdated.

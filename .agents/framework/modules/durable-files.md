@@ -129,6 +129,8 @@ Format changes should include tests for old, current, malformed, unknown, and fu
 
 Imported files are external input and must be validated for size, structure, version, encoding, required fields, enum values, and path/resource references.
 
+For each import step, state what the reader may do with the result. Check the [cryptography decision](../standards.md#before-introducing-cryptography) before adding a digest field or making a match a condition of acceptance. Trace where the expected value comes from. Test a malformed file with a matching digest and a well-formed file that changed after review. Each required check must still catch its own failure.
+
 Do not partially apply imports unless the contract clearly supports partial application and reports it truthfully.
 
 Export deterministic output where practical so users can diff and test it.

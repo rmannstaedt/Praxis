@@ -51,6 +51,8 @@ Use `domain-analysis` for affected business decisions during preflight. Reuse co
 
 At the start of each run, review every remaining stage in the requested scope, including its reviews and verification. Look through open questions, stated input requirements, assumptions, and conditional branches for choices the user needs to make. Include choices that affect only a later stage.
 
+Check the [cryptography decision](../../framework/standards.md#before-introducing-cryptography) before introducing a mechanism or extending its role. Include unresolved uses in Decision Points. If a new use first arises during implementation, pause only that work and follow the unexpected decision procedure. Keep an experiment within its approved limits.
+
 Ask for a decision only when all three conditions hold.
 
 1. A stage in scope depends on a material choice about what to implement.

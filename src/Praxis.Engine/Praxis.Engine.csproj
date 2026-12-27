@@ -2,10 +2,6 @@
   <ItemGroup>
     <EmbeddedResource Include="../../kits/$(FrameworkVersion)/**/*" WithCulture="false"
                       LogicalName="%(RecursiveDir)%(Filename)%(Extension)" />
-    <EmbeddedResource Include="../../kits/$(FrameworkCompatibilityVersion)/**/*"
-                      Condition="'$(FrameworkVersion)' != '$(FrameworkCompatibilityVersion)'"
-                      WithCulture="false" LogicalName="compatibility/%(RecursiveDir)%(Filename)%(Extension)" />
-    <AssemblyMetadata Include="FrameworkCompatibilityVersion" Value="$(FrameworkCompatibilityVersion)" />
     <InternalsVisibleTo Include="Praxis.Tests" />
     <InternalsVisibleTo Include="Praxis.Trials" />
     <InternalsVisibleTo Include="Praxis.Manager" />
@@ -14,7 +10,5 @@
   <Target Name="RequireFrameworkKit" BeforeTargets="PrepareForBuild">
     <Error Condition="!Exists('$(MSBuildProjectDirectory)/../../kits/$(FrameworkVersion)/manifest.json')"
            Text="Missing framework $(FrameworkVersion) manifest. Verify the selected kit before building Praxis." />
-    <Error Condition="!Exists('$(MSBuildProjectDirectory)/../../kits/$(FrameworkCompatibilityVersion)/manifest.json')"
-           Text="Missing the framework $(FrameworkCompatibilityVersion) compatibility baseline." />
   </Target>
 </Project>

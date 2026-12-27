@@ -17,11 +17,13 @@ public partial class MainWindow : Window
     private readonly Func<Bundle> readIncluded;
     private readonly Func<Bundle,bool>? confirmIncluded;
     private WorkspaceSettings settings = WorkspaceSettings.Empty;
+    internal FrameworkWorkspace FrameworkLibrary { get; }
     private Manager manager = new(Bundle.BuiltIn);
     private ProjectRow[] projects = [];
     private bool busy;
     private bool stale = true;
     private bool includedUnavailable;
+    private string? savedFrameworkIssue;
     private string[] scanNotes = [];
     private string? ScanDetails => scanNotes.Length == 0 ? null : string.Join("\n",scanNotes);
     private Dictionary<string,string> lastSeen = new(StringComparer.OrdinalIgnoreCase);
@@ -43,11 +45,13 @@ public partial class MainWindow : Window
         this.detectTools = detectTools ?? CodingToolDetection.Inspect;
         this.readIncluded = readIncluded ?? IncludedFramework.Open;
         this.confirmIncluded = confirmIncluded;
+        FrameworkLibrary = new(store,() => settings,next => settings = next,
+            () => PreferenceWarning.Visibility == Visibility.Visible,error => PreferenceIssue(error,false));
         InitializeComponent();
         Style = (Style)FindResource(typeof(Window));
         Height = Math.Min(Height,SystemParameters.WorkArea.Height - 24);
         Width = Math.Min(Width,SystemParameters.WorkArea.Width - 24);
-        Edition.Text = $"v{typeof(MainWindow).Assembly.GetName().Version!.ToString(3)}" +
+        Edition.Text = $"v. {typeof(MainWindow).Assembly.GetName().Version!.ToString(3)}" +
             (store == null ? "   ·   Temporary session" : "");
         Loaded += async (_,_) => await StartAsync();
     }
@@ -77,7 +81,7 @@ public partial class MainWindow : Window
         try { ManagerDocuments.OpenGuide(filename); }
         catch (FileNotFoundException)
         {
-            MessageBox.Show(this,"The PDF is missing. Run Praxis Manager setup again to restore it.",
+            MessageBox.Show(this,"The PDF is missing. Run setup for Praxis by Mannstaedt again to restore it.",
                 title,MessageBoxButton.OK,MessageBoxImage.Warning);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or Win32Exception or InvalidOperationException)
@@ -110,13 +114,14 @@ public partial class MainWindow : Window
 
     private async Task<Manager> ActiveManagerAsync(CancellationToken cancel = default)
     {
-        if (settings.Kits.Any(k => k.Digest == manager.Kit.Id && k.Manifest == manager.Kit.Source)) return manager;
-        var installed = await OpenFrameworkAsync(null,cancel:cancel);
-        return UsingIncludedFramework && manager.Kit.Id == installed.Id ? manager : new Manager(installed);
+        savedFrameworkIssue = null;
+        var restored = await FrameworkLibrary.RestoreAsync(manager,registered => OpenFrameworkAsync(registered,cancel:cancel),cancel);
+        savedFrameworkIssue = restored.Issue;
+        return restored.Manager;
     }
 
     internal bool UsingIncludedFramework => manager.Kit.Installed;
-    internal bool CanSelectIncluded => !UsingIncludedFramework || stale;
+    internal bool CanSelectIncluded => !UsingIncludedFramework || stale || FrameworkLibrary.HasSavedSelection;
 
     private void PreferenceIssue(Exception error,bool loading = true)
     {
@@ -204,6 +209,7 @@ public partial class MainWindow : Window
 
     private void ClosingWindow(object? sender, CancelEventArgs e)
     {
+        if (!IsVisible) return;
         if (!busy)
         {
             e.Cancel = !ConfirmClose(() => MessageBox.Show(this,
@@ -354,6 +360,7 @@ public partial class MainWindow : Window
         if (preserve) RecordDetachedEdits(scan,old.Values);
         else detachedEdits.Clear();
         scan.Errors.AddRange(detachedEdits);
+        if (savedFrameworkIssue != null) scan.Errors.Insert(0,savedFrameworkIssue);
         deferred = scan.Held;
         lastSeen = scan.Observed;
         scanNotes = scan.Errors.ToArray();
@@ -374,7 +381,8 @@ public partial class MainWindow : Window
         Folders.ToolTip = roots.Length == 0 ? Folders.Text : string.Join("\n",roots);
         Locations.IsEnabled = roots.Length + settings.Excluded.Length > 0;
         Filter(active);
-        Notice.Text = ReviewableHolds.Any() ? "Choose Apply framework to review projects on hold." :
+        Notice.Text = savedFrameworkIssue != null ? "Saved framework unavailable. Using the included release." :
+            ReviewableHolds.Any() ? "Choose Apply framework to review projects on hold." :
             detachedEdits.Count > 0 ? "The scan notice has reference notes about earlier choices." :
             scanNotes.Length > 0 ? "Scan incomplete. Hover here for details about unavailable or excluded locations." :
             roots.Length == 0 ? "Scanning is read-only. You can review each project before making changes." :
@@ -490,8 +498,9 @@ public partial class MainWindow : Window
         DetailsText.Text = row.Message;
         Managed.Text = row.Managed;
         Evidence.Text = row.Root + "\n" + row.EvidenceText;
-        if (settings.Kits.Length > 0) Evidence.Text += "\nSaved releases (verified when selected)  —  " +
-            string.Join(", ",settings.Kits.Select(k => k.Version));
+        var localFrameworks = FrameworkLibrary.LocalFrameworks;
+        if (localFrameworks.Length > 0) Evidence.Text += "\nSaved releases (verified when selected)  —  " +
+            string.Join(", ",localFrameworks.Select(k => k.Version));
         Previous.Text = row.Info.UndoIssue ?? row.Info.UndoVersion switch
         {
             null => "No matching local rollback point.",
@@ -724,6 +733,20 @@ public partial class MainWindow : Window
     }
 
     private async void RefreshClick(object sender,RoutedEventArgs e) => await ScanAsync(rediscover:true);
+
+    private async void ReviewGuidanceClick(object sender,RoutedEventArgs e)
+    {
+        if (Rows.SelectedItem is not ProjectRow { PendingGuidanceReview: true } row) return;
+        await RunAsync("Reading project instructions…",async () =>
+        {
+            var assessments = AssessmentStore.For(store);
+            var pair = await Task.Run(() => GuidanceDocuments.Open(manager,row.Info));
+            var session = await Task.Run(() => assessments.Resume(row.Root));
+            var dialog = new GuidanceReviewWindow(manager,assessments,pair,session) { Owner = this };
+            dialog.ShowDialog();
+            await LoadAsync(null);
+        });
+    }
     private void SearchChanged(object sender,TextChangedEventArgs e) => Filter();
     private void RowChanged(object sender,SelectionChangedEventArgs e)
     {
@@ -777,7 +800,8 @@ public partial class MainWindow : Window
                 Pending = new(DescribeChoices(deferred[row.Root]),DescribeChoices(row))
             }).ToArray();
         var reviews = await Task.Run(() => chosen.Select(row => ReviewItem.Prepare(manager,row,Operation.Update)).ToArray());
-        return new([..held,..reviews],Operation.Update,manager.Kit.Id,manager.Kit,RememberDraft,ChooseHeldReviewAsync);
+        return new([..held,..reviews],Operation.Update,manager.Kit.Id,manager.Kit,FrameworkLibrary.RememberDraft,ChooseHeldReviewAsync,
+            manager,AssessmentStore.For(store));
     }
 
     private static string DescribeChoices(ProjectRow row) =>
@@ -818,12 +842,13 @@ public partial class MainWindow : Window
             ProjectRow[] chosen = operation is Operation.Move or Operation.Recover or Operation.Downgrade or Operation.Uninstall
                 ? [(ProjectRow)Rows.SelectedItem] : projects.Where(p => p.Checked).ToArray();
             var preview = await Task.Run(() => ReviewItem.PrepareSelection(manager,chosen,operation));
-            window = new ReviewWindow(preview,operation,manager.Kit.Id,manager.Kit,RememberDraft);
+            window = new ReviewWindow(preview,operation,manager.Kit.Id,manager.Kit,FrameworkLibrary.RememberDraft,
+                assessmentManager:manager,assessments:AssessmentStore.For(store));
         }
         window.Owner = this;
         if (window.ShowDialog() != true)
         {
-            Notice.Text = "Preview closed. No files changed.";
+            Notice.Text = "Framework preview closed. Reopen it to resume a prepared assessment.";
             return;
         }
         active = await ActiveManagerAsync();

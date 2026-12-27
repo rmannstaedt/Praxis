@@ -53,6 +53,8 @@ The versioned [exchange schema](review.schema.json) describes the evidence to ch
 
 Before a fix, stage, refactor, tooling or test change, run the configured preflight. Record behaviour, owner, authoritative mutation, consequential reader and boundaries to preserve. Find existing policy and tests. Name the invariant, a failure example and a regression check. Characterise behaviour before restructuring. Resolve all five SOLID questions using the design decisions. Only unresolved material product or design choices need the owner. The implementing agent owns verification and fixes.
 
+For new or expanded uses of cryptography or checksums, trace the [decision](standards.md#before-introducing-cryptography) to the exact operation it covers. Reviewers should flag an unapproved addition as well as a lost guarantee. When recommending a new control, cite the unmet requirement and the failure it prevents. A preference for a particular mechanism alone cannot make its absence a defect.
+
 | Principle | Required evidence |
 | --- | --- |
 | Single responsibility | Name the owner, reason to change and lifetime of state. Reject a second authority for a decision. |

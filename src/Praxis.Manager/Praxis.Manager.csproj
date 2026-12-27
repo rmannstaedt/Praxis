@@ -4,7 +4,7 @@
     <UseWPF>true</UseWPF>
     <AssemblyName>Praxis.Manager</AssemblyName>
     <RootNamespace>Praxis.Desktop</RootNamespace>
-    <Product>Praxis Manager</Product>
+    <Product>Praxis by Mannstaedt</Product>
     <Company>Ruben Mannstaedt</Company>
     <Version Condition="'$(ManagerVersion)' != ''">$(ManagerVersion)</Version>
     <ApplicationManifest>$(BaseIntermediateOutputPath)$(Configuration)/$(TargetFramework)/$(RuntimeIdentifier)/Praxis.Manager.manifest</ApplicationManifest>
@@ -14,6 +14,7 @@
     <ProjectReference Include="../Praxis.Engine/Praxis.Engine.csproj" />
     <InternalsVisibleTo Include="Praxis.Tests" />
     <Resource Include="$(ApplicationIcon)" />
+    <EmbeddedResource Include="Adoption/FrameworkAdoption.md" LogicalName="Praxis.FrameworkAdoption.md" />
     <None Include="../../LICENSE" Link="LICENSE" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
     <None Update="YamlDotNet-LICENSE.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
     <None Include="../../docs/manuals/*.pdf" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest"

@@ -233,6 +233,6 @@ The standards pack was a temporary source for this comparison. Praxis can be bui
 ## Repeat the check
 
 1. Compare the changed Praxis skills, checklist and modules with the previous Praxis revision in Git and the obligations recorded above. Check trigger, authority, required action, expected proof, exceptions and reporting separately. Update the destination references when guidance moves.
-2. Follow the real installed path from skill to common guidance and optional modules. Test a minimal selection and a complete selection. Where applicable, check both clients and preservation of local companions. The [compatibility checks](../tests/Praxis.Tests/AdapterLayoutTests.cs) verify guide names, selection and link availability.
+2. Follow the real installed path from skill to common guidance and optional modules. Test a minimal selection and a complete selection. Where applicable, check both clients and preservation of local companions. The [compatibility checks](../tests/Praxis.Tests/Frameworks/AdapterLayoutTests.cs) verify guide names, selection and link availability.
 3. Exercise cases that distinguish the rules, including a general UI review with one area emphasised, stale state crossing records, a missing platform guide, a late-stage choice known before implementation and a review checkpoint without a user hold.
 4. Revisit coverage whenever a check moves. A complete line map establishes traceability. Behavioural review must still establish that the agent receives an actionable instruction.

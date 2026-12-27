@@ -59,16 +59,7 @@ switch (args)
         break;
 
     case ["package",var selectedVersion]:
-        var included = Bundle.BuiltIn;
-        var archive = Bundle.Open(Path.Combine(root,"kits",selectedVersion,"manifest.json"));
-        Require(included.Version == selectedVersion && included.Id == archive.Id,"Embedded release differs from the archive.");
-        var compatibility = Bundle.Embedded(Bundle.Baseline.FrameworkVersion)!;
-        var olderArchive = Bundle.Open(Path.Combine(root,"kits",compatibility.Version,"manifest.json"));
-        Require(compatibility.Id == olderArchive.Id,"Embedded compatibility kit differs from the archive.");
-        foreach (var id in new[] {"codex","claude-code"})
-        foreach (var choices in new[] { Array.Empty<string>(),included.Options })
-            _ = AdapterLayout.For(included,choices,id);
-        Console.WriteLine($"Verified packaged {included.Version} for both clients.");
+        VerifyPackage(root,selectedVersion);
         break;
 
     case ["example"]:
@@ -125,3 +116,26 @@ switch (args)
         return 2;
 }
 return 0;
+
+static void VerifyPackage(string root,string selectedVersion)
+{
+    var included = Bundle.BuiltIn;
+    var archive = Bundle.Open(Path.Combine(root,"kits",selectedVersion,"manifest.json"));
+    Require(included.Version == selectedVersion && included.Id == archive.Id,"Embedded release differs from the archive.");
+    var assembly = typeof(Bundle).Assembly;
+    var names = assembly.GetManifestResourceNames().ToDictionary(name => name.Replace('\\','/'),StringComparer.Ordinal);
+    var expected = archive.Sources.Keys.Append("manifest.json").ToHashSet(StringComparer.Ordinal);
+    Require(expected.SetEquals(names.Keys),"The executable must embed only the selected kit.");
+    foreach (var name in expected)
+    {
+        using var resource = assembly.GetManifestResourceStream(names[name])!;
+        using var bytes = new MemoryStream();
+        resource.CopyTo(bytes);
+        var approved = name == "manifest.json" ? archive.ManifestBytes : archive.Sources[name];
+        Require(bytes.ToArray().AsSpan().SequenceEqual(approved),$"Embedded file differs at {name}.");
+    }
+    foreach (var id in new[] {"codex","claude-code"})
+    foreach (var choices in new[] { Array.Empty<string>(),included.Options })
+        _ = AdapterLayout.For(included,choices,id);
+    Console.WriteLine($"Verified only the {included.Version} kit is embedded and both client layouts work.");
+}

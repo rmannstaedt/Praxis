@@ -70,16 +70,7 @@ internal static class Storage
         return path;
     }
 
-    internal static bool IsFileComponent(string part) =>
-        part.Length != 0 && !part.EndsWith('.') && !part.EndsWith(' ') &&
-        !part.Any(c => c is '/' or '\\' || char.IsControl(c) || "<>:\"|?*".Contains(c)) &&
-        !IsDeviceName(part.Split('.')[0].TrimEnd().ToUpperInvariant());
-
-    private static bool IsDeviceName(string name) =>
-        name is "CON" or "PRN" or "AUX" or "NUL" or "CONIN$" or "CONOUT$" ||
-        (name.Length == 4 && (name.StartsWith("COM",StringComparison.Ordinal) ||
-                              name.StartsWith("LPT",StringComparison.Ordinal)) &&
-         "0123456789¹²³".Contains(name[3]));
+    internal static bool IsFileComponent(string part) => KitInventory.IsFileComponent(part);
 
     // Only a missing file or directory yields null. Access failures must block the caller's decision.
     public static byte[]? Read(string root,string relative) => ReadCancellable(root,relative,CancellationToken.None);

@@ -100,6 +100,7 @@ Test each point against the actual behaviour and its contract.
 - Technical IDs, internal enum names, artifact paths, raw exceptions, and implementation details stay out of the primary user path unless needed for action.
 - Errors say what failed, what can be done, and where detail is available.
 - Privacy, account, environment, tenant, destination, and trust boundaries are visible where relevant.
+- Compare “Verified” or “Trusted” with the [evidence the operation actually requires](../../framework/standards.md#before-introducing-cryptography). A file that matches its supplied checksum may still have an unknown publisher. Check what the user sees and can do when evidence is missing or fails.
 - The UI remains responsive during background work.
 - Large lists/tables are virtualized or otherwise bounded where necessary.
 - Layout survives expected window sizes, zoom levels, density, localization, and text expansion.

@@ -63,6 +63,7 @@ Use the local template when present. Put the immediate resume point near the top
 
 ## Handle common pause points
 
+- **Cryptography decision.** Link the [decision and its scope](../../framework/standards.md#before-introducing-cryptography). If it is open, name the affected step and what can proceed. Preserve limits on experiments so a later session cannot mistake a prototype for approval to ship.
 - **Mid-stage.** State what is already applied and what would be unsafe to repeat. For an interrupted write, identify the authoritative receipt or state to inspect before retry. Record the current owning stage.
 - **After a rejection.** Preserve every open finding and the rejected proposal. Link the correction, proof still required and the last accepted coverage. Keep the plan active where a stage remains open.
 - **Pending acceptance.** Identify the precise artifact and checks already performed. Keep the required user scenario, prerequisites, expected outcome and dependent release action visible. Never infer acceptance from a build or a lack of response.

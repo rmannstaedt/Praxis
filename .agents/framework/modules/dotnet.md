@@ -333,6 +333,8 @@ or otherwise handles external resources.
 
 ### Hashing, Verification, and Finalization
 
+Apply the [cryptography decision](../standards.md#before-introducing-cryptography) before adding a new use of a cryptographic API. The algorithm rules below govern content hashing where required. Ordinary use of `GetHashCode()` for dictionary keys falls outside this decision and provides no durable verification.
+
 - When a workflow distinguishes attempted work, copied work, queued work, verified work, committed work, published work,
   or finalized work, those states must remain distinct.
 - Do not report verified, committed, finalized, published, or successful work unless the contractually required proof
@@ -347,9 +349,7 @@ or otherwise handles external resources.
 - Ready markers must not make incomplete work appear complete.
 - Finalization must not hide partial failure.
 - Retry, resume, and cancellation must preserve truthful durable state.
-- A hash proves only the property stated by the contract. A content hash can prove that two byte streams match the
-  hash input. It does not prove authenticity unless the hash is protected by a trusted channel, signature, HMAC, or
-  equivalent trust mechanism.
+- A digest match supports a claim about content. For an origin claim, verify how the expected digest is bound to the trusted source.
 - If a transfer or verification is safety-relevant, use SHA-256 or stronger for content hashing unless compatibility or the system designer requires otherwise.
   Do not use MD5 or SHA-1 for safety/security decisions.
 - When adversarial tampering is in scope, use an authenticity mechanism such as HMAC or digital signatures rather than
@@ -533,7 +533,7 @@ A change should be blocked when it can produce false success, hide partial failu
 - Treat files that change during scan, hash, transfer, import, or verification as unstable and not verified.
 - Dispose streams, file handles, locks, timers, transactions, and other resources correctly.
 - Retry, resume, cancellation, and shutdown must preserve truthful durable state.
-- A hash proves only the property stated by the contract. A content hash can prove that two byte streams match the hash input. It does not prove authenticity unless protected by a trusted channel, signature, HMAC, or equivalent trust mechanism.
+- Check the source of the expected digest and the precise claim it supports under [Hashing, Verification, and Finalization](#hashing-verification-and-finalization).
 - Do not use MD5 or SHA-1 for safety or security decisions.
 - Record per-item errors where practical.
 - Do not allow one per-item failure to abort an entire job unless the failure is structurally blocking.
