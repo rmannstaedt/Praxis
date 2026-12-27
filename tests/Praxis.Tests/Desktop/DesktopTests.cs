@@ -76,6 +76,7 @@ public sealed class DesktopTests(DesktopFixture fixture) : IClassFixture<Desktop
         Assert.False(initial.Review.IsEnabled);
         Assert.False(File.Exists(store.Location));
         Render(initial,1190,720,"first-start");
+        Assert.InRange(initial.Surface.RowDefinitions[0].ActualHeight,73.5,74.5);
         Await(initial.SaveChoicesAsync(WorkspaceSettings.Empty with { Folders = [lab] }));
         Assert.Equal(names.Length,initial.Rows.Items.Count);
         initial.Rows.SelectedItem = initial.Rows.Items.Cast<ProjectRow>().Single(r => r.Root == project);
@@ -1514,6 +1515,7 @@ public sealed class DesktopTests(DesktopFixture fixture) : IClassFixture<Desktop
         Assert.Equal(InstallerTests.NextRelease,restarted.Release.Text);
         Assert.Equal("Framework release: Project guidance",restarted.ReleaseSource.Text);
         Render(restarted,980,660,"framework-header");
+        Assert.InRange(restarted.Surface.RowDefinitions[0].ActualHeight,73.5,74.5);
         Assert.Empty(restarted.Rows.Items);
         Assert.Contains("Project guidance",frameworks.Current.Text);
         var current = Assert.IsType<FrameworkListEntry>(frameworks.Frameworks.SelectedItem);

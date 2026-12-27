@@ -780,3 +780,29 @@ On 27 December 2026, Ruben chose **Praxis by Mannstaedt** as the application dis
 The Release build and all 23 focused checks passed. Both bundled PDF guides were regenerated from their current Markdown sources and visually checked. Independent Focused review accepted the scoped proposal. The isolated files-only setup passed the upgrade from 1.6.2, repair and removal with Windows registration disabled. Evidence is under `artifacts/praxis-brand/`.
 
 The existing standard 1.9.6 installer was published before this display-name change. Verify the setup name, installed window title, About and the offline guides in the next authorised standard Windows acceptance trial.
+
+
+## Praxis by Mannstaedt 1.9.7
+
+The [user manual](../../../docs/manuals/Praxis-User-Manual.pdf) and [administrator's guide](../../../docs/manuals/Praxis-Administrators-Guide.pdf) use screenshots from 1.9.7 and are included in the standard Windows setup. The [product brochure](../../../docs/marketing/Praxis-Product-Brochure.pdf) is a separate publication. All 19 pages were rendered and inspected. Navigation, links and published PDF bytes passed verification.
+
+**Focused review and verification.** The independent reviewer found no blocking issues in proposal `0D0EBA0808D0C84EF02A35BFE96F8F8695151A0AD3A30B09A46284D5368873A2`. The Release build and all 26 selected tests passed. The development pin verified all 24 managed files and nine skills at 1.7.6. Standard packaging checked the single embedded 1.7.6 framework, and all 26 framework files in the isolated setup matched the archive. The files-only trial passed installation, upgrade, repair, reinstall and removal with Windows registration disabled. Evidence is under `artifacts/praxis-1.9.7/`.
+
+**Local installer.** All five payload checksums match at `releases/1.9.7/`. The installer reports Praxis by Mannstaedt 1.9.7 and has SHA-256 `4E3E97A9F0FA63F7B26088EB24DA7D7B4A978CC97A99C70B3297995B2785A27F`.
+
+**Resume.** Ruben can run `releases/1.9.7/PraxisManager-1.9.7-x64.exe` to check the setup, installed window title, **Settings → About** and both guides in **Settings**. Normal Windows registration and installed-app acceptance are pending.
+
+
+### Restore the main window header height
+
+Ruben’s installed 1.9.7 comparison showed that the two-line brand had raised the main header from 74 to 87 device-independent pixels. Reduce the vertical padding and use a 74-DIP minimum. The brand, byline and header controls fit within the restored height at the default and minimum window widths, and the header can grow for larger content.
+
+**Focused review and verification.** The offscreen regression assertion reproduced 87 DIP before the XAML correction. Both height assertions passed on the updated proposal. The independent Focused reviewer found no blocking issues in MainWindow.xaml (F19778CB2A1614C4D0A623351F19804B4F11B6B743C32AD414342A9E31D93CC1) and DesktopTests.cs (C64BCA2BA2F33A60ED42C4FBDD489070F30490DD4D9FA48EB270514AAD3E38CB). Seven initial cases encountered file-permission failures under the sandbox. The same 24 desktop and source checks passed with standard permissions in the disposable workspace, with zero skipped. Evidence is under `artifacts/praxis-1.9.7/compact-header/`.
+
+**Same-version installation set.** Ruben authorised a new normal Windows install set at 1.9.7. Independent Focused review approved proposal `5CFF0ADB29CA1B90E378F472A81BF34620099AB5B95364BCA54AE6A051CCF3E3`. Across both frozen exports, the prior 433 other source paths match byte for byte, and only the two approved header files differ. The exact-source builds verified the 1.7.6 kit and both guides.
+
+**Setup verification.** The files-only lifecycle passed with Windows registration disabled. A separate disposable reinstall from the previous 1.9.7 to the compact-header 1.9.7 replaced the executable with the expected new bytes, reused the uninstaller and removed the application through it. Evidence is under `artifacts/praxis-1.9.7/compact-header/`.
+
+**Local installer.** The normal x64 installer is `releases/1.9.7/PraxisManager-1.9.7-x64.exe` with SHA-256 `27FF70A4AE2BBEE8D22234E0E46DF857D436FC52B292BCFD3EA42384CC14FD58`. The previous set is retained at `releases/1.9.7.previous-17c0e6dbd95c4f5fa44719310d320fe5/`. All five payload checksums match in both sets.
+
+**Resume.** Close the running Manager and run the revised standard installer over the current 1.9.7 installation. Open Manager and compare the shorter navy header with Ruben’s 1.9.6 reference. The two-line branding should fit above the project list. **Settings → About** should continue to show 1.9.7. Normal Windows registration and installed-app acceptance remain pending.

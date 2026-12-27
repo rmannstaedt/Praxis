@@ -1,8 +1,8 @@
-# Praxis by Mannstaedt 1.9.6
+# Praxis by Mannstaedt 1.9.7
 
 The [installation contract](contracts/Installation.md) applies to this version. The earlier packaged RC1 and published documentation describe the original installer. Build to a separate disposable directory for development trials. The installed workflows used to develop Praxis remain on their own approved pin.
 
-Install the x64 .NET 10 Desktop Runtime first. Run **PraxisManager-1.9.6-x64.exe**. Setup creates the **Praxis Manager** Start menu shortcut for the current Windows user and offers a desktop shortcut. The finish page offers **Launch Praxis by Mannstaedt** and **Open the user manual (PDF)**. The application includes framework `1.7.6`. Manager performs discovery, preview, application, rollback and recovery in C#. Projects receive instructions and supporting documents. Their build and test commands remain project-owned.
+Install the x64 .NET 10 Desktop Runtime first. Run **PraxisManager-1.9.7-x64.exe**. Setup creates the **Praxis Manager** Start menu shortcut for the current Windows user and offers a desktop shortcut. The finish page offers **Launch Praxis by Mannstaedt** and **Open the user manual (PDF)**. The application includes framework `1.7.6`. Manager performs discovery, preview, application, rollback and recovery in C#. Projects receive instructions and supporting documents. Their build and test commands remain project-owned.
 
 To upgrade, close Manager and run the new setup from the same Windows account. Setup replaces the existing per-user Manager in its standard installation folder, reusing the Start menu shortcut and the Windows Installed apps entry. Workspace settings and Praxis installations in projects are preserved.
 
@@ -14,7 +14,7 @@ Read the [Praxis Community and Professional licenses](../LICENSE) in setup or fr
 
 ## Local framework releases
 
-Framework 1.7.6 is the only release included with Manager 1.9.6. Choose your skills in the project details and use **Apply framework** to preview the selected skills and their standards. See the [independent skill audit](Skill-Audit-1.7.1.md) for the framework changes.
+Framework 1.7.6 is the only release included with Manager 1.9.7. Choose your skills in the project details and use **Apply framework** to preview the selected skills and their standards. See the [independent skill audit](Skill-Audit-1.7.1.md) for the framework changes.
 
 Open **Manage frameworks** to edit a copy with **Create draft** and save it with **Add framework**. Keep the saved release folder at a stable local path. Manager remembers its location and checks that its files match the release when you select it.
 

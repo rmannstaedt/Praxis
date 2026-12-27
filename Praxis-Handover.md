@@ -1,12 +1,12 @@
 # Praxis handover
 
-**Development branch · Manager 1.9.6 with framework 1.7.6**
+**Development branch · Praxis by Mannstaedt 1.9.7 with framework 1.7.6**
 
-Open [Praxis.slnx](Praxis.slnx). The application is **Praxis by Mannstaedt** in [Praxis.Manager](src/Praxis.Manager/). The file management engine is [Praxis.Engine](src/Praxis.Engine/). Start with [the application guide](docs/Manager.md), [verification commands](docs/Verification.md) and the [project profile](.agents/project-profile.md). The existing local install set in `releases/1.9.6/` predates the display-name update. Plan 004 records the installer checks. Plan 007 records the workflow acceptance.
+Open [Praxis.slnx](Praxis.slnx). The application is **Praxis by Mannstaedt** in [Praxis.Manager](src/Praxis.Manager/). The file management engine is [Praxis.Engine](src/Praxis.Engine/). Start with [the application guide](docs/Manager.md), [verification commands](docs/Verification.md) and the [project profile](.agents/project-profile.md). The 1.9.7 installation set goes in `releases/1.9.7/`. It includes the illustrated user and administrator guides. The [product brochure](docs/marketing/Praxis-Product-Brochure.pdf) is available separately. Plan 004 records the installer checks. Plan 007 records the workflow acceptance.
 
 The application installs individually selected skills and all standards supplied by the selected release. The approved development declaration calls for all nine skills. Compiler inputs and the verified release are independent of any previous pilot, lab, external skills pack or historical artifact directory.
 
-Manager 1.9.6 ships the [framework 1.7.6 kit](kits/1.7.6/manifest.json). The development checkout uses the same release with all nine skills and standards.
+Praxis by Mannstaedt 1.9.7 ships the [framework 1.7.6 kit](kits/1.7.6/manifest.json). The development checkout uses the same release with all nine skills and standards.
 
 ## Current decisions
 

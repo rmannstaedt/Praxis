@@ -9,7 +9,7 @@
             <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition/>
             <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
-        <Border Background="#122C40" Padding="26,17">
+        <Border Background="#122C40" MinHeight="74" Padding="26,10">
             <DockPanel>
                 <Button x:Name="SettingsButton" DockPanel.Dock="Right" Content="_Settings ▾" Click="SettingsClick"
                     AutomationProperties.Name="Settings" VerticalAlignment="Center" ToolTip="Open coding tool preferences, licenses and guides."
