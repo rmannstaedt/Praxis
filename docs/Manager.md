@@ -40,7 +40,7 @@ An unavailable tool can still have guidance installed in a project for use elsew
 
 Choose the active model in the coding tool itself. Manager can show simple top-level `model` settings from `.codex/config.toml`, `.claude/settings.json` and `.claude/settings.local.json` up to 64 KiB each. Expand **Project and tool evidence** for sources and detected tool markers. Shared instructions such as `AGENTS.md` alone leave the tool unknown.
 
-- Click a row to inspect its location, installation, skills and previous version. Use its checkbox to include it in a batch.
+- Select a row to inspect the project and open **Apply framework** for it. If any boxes are checked, **Apply framework** previews the checked batch, including checks outside the filter.
 - **Updates only** replaces the selection with visible installed projects that have a compatible version update. **Select all** includes all visible rows, including fresh installations. Filtering preserves checks outside the filter. **Clear** removes every check.
 - **Manage frameworks** lists the included release and local releases by version and optional alias. **Add existing release** reads the version from a local `manifest.json`, then checks the structure and local Markdown links when you confirm. **Open folder** shows the framework files Manager reads. Setup places the included release under `frameworks\1.7.2` in the Manager installation folder. Use **Create draft** to make an editable copy. **Remove from list** leaves the release folder and installed project copies in place. Removing the current local release returns Manager to the included release.
 - When the included framework changes, Manager checks its structure and links and asks whether to use the changed files. You can apply accepted changes to projects through the usual review, including projects on the same release version. Setup and removal preserve edited framework files.
@@ -101,7 +101,7 @@ A personal command or project guidance file can link directly to a skill that wi
 
 ## Change versions or uninstall Praxis
 
-Choose a release first. A newer release can be applied to checked projects through **Apply framework**. To return to an earlier supported release (1.6.2 or later), select one row and choose **Preview downgrade**. This can install a release the working copy has never used. Manager keeps the installed skills available in the older release and shows the file changes before confirmation. Rolling it back restores the installation from before the downgrade.
+Choose a release first. Use **Apply framework** to preview a newer release for the selected project or the checked batch. To return to an earlier supported release (1.6.2 or later), select one row and choose **Preview downgrade**. This can install a release the working copy has never used. Manager keeps the installed skills available in the older release and shows the file changes before confirmation. Rolling it back restores the installation from before the downgrade.
 
 To return directly to the original project after several changes, select one row and choose **Uninstall Praxis** in the project details. Check the paths and confirm the individual preview. The installer verifies the complete history and restores displaced files at their original locations. It removes the unique guidance section it installed while preserving text added around it. Conflicting destinations and ambiguous guidance stop the change. A later adoption starts a new history.
 

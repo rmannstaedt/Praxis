@@ -22,7 +22,7 @@ Praxis Manager 1.8.9 installs engineering skills and guidance for Codex and Clau
 
 ### Find your projects
 
-Use **Add folder** to scan a workspace or **Add project** to add one exact folder. Click a row to inspect it. Check its box to include it in a batch.
+Use **Add folder** to scan a workspace or **Add project** to add one exact folder. Select a row to inspect it and open **Apply framework**. Checked boxes take precedence and include projects outside the filter.
 
 **Remove** hides the checked projects in the current view, or the highlighted row. The confirmation shows saved settings and pending choices. Add a project again manually or use **Rescan** to rediscover it from a saved scan folder.
 

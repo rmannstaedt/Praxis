@@ -58,21 +58,64 @@ public sealed class FrameworkDraft
         var metadata = new DraftOrigin(1,source.ManifestBytes);
         if (!Directory.Exists(folder))
         {
-            var copy = new Dictionary<string,byte[]>(source.Sources,StringComparer.Ordinal)
-            {
-                [FrameworkInventory.DraftMarker] = Encode(metadata)
-            };
+            var copy = new Dictionary<string,byte[]>(source.Sources,StringComparer.Ordinal);
             if (sourcePath != null) copy[sourcePath] = local!;
-            Stage(parent,name,copy,stage =>
-            {
-                foreach (var (path,bytes) in copy)
-                    Require(Digest(Read(stage,path)) == Hash(bytes),$"The draft copy differs at {path}.");
-            });
+            WriteDraft(parent,name,metadata,copy);
         }
         else Require(sourcePath == null,"A draft already exists there. Choose another folder to keep both drafts.");
         var draft = Open(folder);
         Require(draft.originId == source.Id,"That draft belongs to another source release. Open it separately or choose another folder.");
         return draft;
+    }
+
+    // Reads authoring material only after establishing which registered release it belongs to.
+    internal static ReleaseEdits? InspectReleaseEdits(string manifestPath,string version,string identity)
+    {
+        var folder = Root(Path.GetDirectoryName(manifestPath)!);
+        var manifest = Read(folder,"manifest.json");
+        if (manifest == null || Hash(manifest) != identity) return null;
+        var source = Decode<Manifest>(manifest);
+        Bundle.ValidateManifest(source);
+        Require(source.FrameworkVersion == version,"The registered version and manifest disagree.");
+        var files = new Dictionary<string,byte[]>(StringComparer.Ordinal);
+        var changes = ImmutableArray.CreateBuilder<string>();
+        foreach (var entry in source.Files)
+        {
+            var bytes = Read(folder,entry.Source);
+            Require(bytes != null,$"Missing framework file {entry.Source}. Restore it before reviewing these edits.");
+            files.Add(entry.Source,bytes!);
+            if (Hash(bytes!) == entry.Sha256) continue;
+            Require(entry.Source != "catalog.json","The framework catalogue changed. Restore it before reviewing the file edits.");
+            changes.Add(entry.Source);
+        }
+        var unlisted = FrameworkInventory.FilesAt(folder).Where(path => path != "manifest.json" && !files.ContainsKey(path))
+            .Order(StringComparer.Ordinal).ToImmutableArray();
+        return changes.Count == 0 ? null : new(folder,version,manifest,files,changes.ToImmutable(),unlisted);
+    }
+
+    // Keeps edited source bytes available for authoring without exposing a loadable release.
+    internal sealed class ReleaseEdits(string folder,string version,byte[] manifest,Dictionary<string,byte[]> files,
+        ImmutableArray<string> changes,ImmutableArray<string> unlisted)
+    {
+        internal string Folder => folder;
+        internal string Version => version;
+        internal ImmutableArray<string> Changes => changes;
+        internal ImmutableArray<string> Unlisted => unlisted;
+
+        internal FrameworkDraft CreateDraft(string parent)
+        {
+            parent = LibraryParent(parent);
+            var current = InspectReleaseEdits(Resolve(folder,"manifest.json"),version,Hash(manifest));
+            Require(current != null && current.Matches(files,unlisted),
+                "The saved framework files changed again. Review the current file list before creating a draft.");
+            var name = version + "-edited-" + Guid.NewGuid().ToString("N")[..8] + "-draft";
+            WriteDraft(parent,name,new DraftOrigin(1,manifest),new(files,StringComparer.Ordinal));
+            return Open(Resolve(parent,name));
+        }
+
+        private bool Matches(Dictionary<string,byte[]> earlier,ImmutableArray<string> earlierUnlisted) =>
+            unlisted.SequenceEqual(earlierUnlisted) && files.Count == earlier.Count &&
+            files.All(entry => earlier.TryGetValue(entry.Key,out var bytes) && entry.Value.AsSpan().SequenceEqual(bytes));
     }
 
     private static string? DraftSource(Bundle source,Preview preview,string path) =>
@@ -311,6 +354,16 @@ public sealed class FrameworkDraft
         Require(!absolute.StartsWith(@"\\",StringComparison.Ordinal) && !Projects.IsProtectedReleasePath(absolute),
             "Choose a writable framework library outside protected sources and drafts.");
         return absolute;
+    }
+
+    private static void WriteDraft(string parent,string name,DraftOrigin origin,Dictionary<string,byte[]> files)
+    {
+        files.Add(FrameworkInventory.DraftMarker,Encode(origin));
+        Stage(parent,name,files,stage =>
+        {
+            foreach (var (path,bytes) in files)
+                Require(Digest(Read(stage,path)) == Hash(bytes),$"The draft copy differs at {path}.");
+        });
     }
 
     private static void Stage(string parent,string name,IReadOnlyDictionary<string,byte[]> files,Action<string> verify)

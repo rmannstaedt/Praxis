@@ -101,7 +101,7 @@
                         <TextBlock Grid.Column="3" Style="{StaticResource Label}" Text="STATUS"/>
                         <TextBlock Grid.Column="4" Style="{StaticResource Label}" Text="CODING TOOLS"/>
                     </Grid>
-                    <ListBox x:Name="Rows" Grid.Row="2" BorderThickness="0" ItemContainerStyle="{StaticResource Row}"
+                    <ListBox x:Name="Rows" Grid.Row="2" BorderThickness="0" ItemContainerStyle="{StaticResource Row}" IsSynchronizedWithCurrentItem="False"
                         ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Visible"
                         ScrollViewer.CanContentScroll="False" SelectionChanged="RowChanged" AutomationProperties.Name="Projects">
                         <ListBox.ItemTemplate>
@@ -194,10 +194,11 @@
         <Border Grid.Row="4" Background="White" BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0" Padding="26,14">
             <DockPanel>
                 <Button DockPanel.Dock="Right" x:Name="Review" Content="Appl_y framework…" Style="{StaticResource Primary}" Click="ReviewClick" Padding="22,10"
-                    ToolTip="Review pending choices and preview the files and settings that would change."/>
+                    ToolTip="Preview checked projects or the selected row when no boxes are checked. Review projects on hold here too."/>
                 <Button DockPanel.Dock="Right" x:Name="Undo" Content="Roll _back…" Click="RollbackClick" Margin="0,0,12,0"
                     ToolTip="Preview restoring the previous Praxis state for checked projects."/>
-                <TextBlock x:Name="Selection" VerticalAlignment="Center" FontWeight="SemiBold" FontSize="15"/>
+                <TextBlock x:Name="Selection" VerticalAlignment="Center" FontWeight="SemiBold" FontSize="15"
+                           TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
             </DockPanel>
         </Border>
     </Grid>

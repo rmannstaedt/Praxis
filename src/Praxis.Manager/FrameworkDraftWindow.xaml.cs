@@ -12,22 +12,31 @@ public partial class FrameworkDraftWindow : Window
 {
     private readonly FrameworkDraft draft;
     private readonly Func<FrameworkDraft.FrameworkDraftReview,string?,Task> save;
+    private readonly string[] unlisted;
     private bool started, closed, refreshing, previewRequested, reloadRequested, saving;
     private long revision;
     internal FrameworkDraft.FrameworkDraftReview? Reviewed { get; private set; }
     internal Task PreviewUpdate { get; private set; } = Task.CompletedTask;
     internal Task SaveUpdate { get; private set; } = Task.CompletedTask;
 
-    internal FrameworkDraftWindow(FrameworkDraft draft,Func<FrameworkDraft.FrameworkDraftReview,string?,Task> save)
+    internal FrameworkDraftWindow(FrameworkDraft draft,Func<FrameworkDraft.FrameworkDraftReview,string?,Task> save,
+        IEnumerable<string>? editedReleaseUnlisted = null)
     {
         this.draft = draft;
         this.save = save;
+        unlisted = editedReleaseUnlisted?.ToArray() ?? [];
         InitializeComponent();
         Style = (Style)FindResource(typeof(Window));
         Height = Math.Min(Height,SystemParameters.WorkArea.Height - 24);
         Width = Math.Min(Width,SystemParameters.WorkArea.Width - 24);
         Heading.Text = $"Draft from framework {draft.BaseVersion}";
         Folder.Text = draft.Folder;
+        if (editedReleaseUnlisted != null)
+        {
+            Heading.Text = $"Review edits to framework {draft.BaseVersion}";
+            Save.Content = "_Add and use framework";
+            Save.ToolTip = "Save a verified new release and select it as current.";
+        }
         var previous = Version.Parse(draft.BaseVersion.Split('-')[0]);
         if (previous.Build < int.MaxValue) VersionInput.Text = $"{previous.Major}.{previous.Minor}.{previous.Build + 1}";
         Loaded += async (_,_) => await ReloadDraftAsync();
@@ -102,7 +111,8 @@ public partial class FrameworkDraftWindow : Window
     {
         Skills.ItemsSource = review.Skills;
         Reviewed = review;
-        Changes.ItemsSource = review.Changes.Select(change => $"{change.Kind}   {change.Path}").ToArray();
+        Changes.ItemsSource = review.Changes.Select(change => $"{change.Kind}   {change.Path}")
+            .Concat(unlisted.Select(path => $"Excluded   {path}")).ToArray();
         Status.Text = review.Changes.Length == 0 ? "The skill and guidance files match the source release." :
             $"{review.Changes.Length} file changes · {review.Version}";
         Save.IsEnabled = true;

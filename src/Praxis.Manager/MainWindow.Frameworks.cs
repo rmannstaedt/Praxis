@@ -92,6 +92,14 @@ public partial class MainWindow
         return draft;
     }
 
+    internal async Task<FrameworkDraft> CreateEditedFrameworkDraftAsync(FrameworkDraft.ReleaseEdits source,string parent)
+    {
+        CheckFrameworkPreferences();
+        var draft = await Task.Run(() => source.CreateDraft(parent));
+        RememberDraft(draft);
+        return draft;
+    }
+
     internal FrameworkDraftPicker CreateDraftPicker() => new(() => settings.FrameworkDrafts,ForgetDraft);
 
     private bool ForgetDraft(string folder)

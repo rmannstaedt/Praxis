@@ -45,4 +45,10 @@ internal sealed record KitRegistration(string Manifest,string Version,string Dig
             throw new InvalidDataException("The saved release has changed. Restore the original release files and select it again.");
         return kit;
     }
+
+    internal FrameworkDraft.ReleaseEdits? InspectEdits()
+    {
+        Validate();
+        return FrameworkDraft.InspectReleaseEdits(Manifest,Version,Digest);
+    }
 }

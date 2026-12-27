@@ -339,7 +339,7 @@ public partial class MainWindow : Window
 
     private async Task ReadProjectsAsync(Manager next,bool preserve,bool rediscover,CancellationToken token,Action? beforePublish)
     {
-        string? active = (Rows.SelectedItem as ProjectRow)?.Root;
+        var active = Rows.SelectedItem as ProjectRow;
         var old = projects.ToDictionary(p => p.Root,StringComparer.OrdinalIgnoreCase);
         foreach (var pair in deferred) old[pair.Key] = pair.Value;
         bool includeRemoved = rediscover && settings.Excluded.Length > 0 && PreferenceWarning.Visibility != Visibility.Visible;
@@ -378,7 +378,7 @@ public partial class MainWindow : Window
             detachedEdits.Count > 0 ? "The scan notice has reference notes about earlier choices." :
             scanNotes.Length > 0 ? "Scan incomplete. Hover here for details about unavailable or excluded locations." :
             roots.Length == 0 ? "Scanning is read-only. You can review each project before making changes." :
-            "Check projects to include them. Select a row to inspect the detected guidance and installed version.";
+            "Select a row, then choose Apply framework. Check boxes to review a batch.";
         Notice.ToolTip = ScanDetails;
     }
 
@@ -444,13 +444,17 @@ public partial class MainWindow : Window
         ReleaseSource.Text = string.IsNullOrWhiteSpace(alias) ? "Framework release" : $"Framework release: {alias}";
     }
 
-    private void Filter(string? active = null)
+    private void Filter(ProjectRow? active = null)
     {
         if (Rows == null) return;
+        active ??= Rows.SelectedItem as ProjectRow;
         Hint.Visibility = Search.Text.Length == 0 ? Visibility.Visible : Visibility.Hidden;
         var visible = projects.Where(p => p.Root.Contains(Search.Text.Trim(),StringComparison.OrdinalIgnoreCase)).ToArray();
         Rows.ItemsSource = visible;
-        Rows.SelectedItem = visible.FirstOrDefault(p => p.Root == active) ?? visible.FirstOrDefault();
+        // A replacement checkout at the same path needs its own selection.
+        Rows.SelectedItem = visible.FirstOrDefault(p => p == active ||
+            active is { Info.CheckoutToken: { } token } && p.Info.CheckoutToken == token &&
+            p.Root.Equals(active.Root,StringComparison.OrdinalIgnoreCase));
         ListLabel.Text = $"PROJECT   ({visible.Length})";
         Empty.Text = settings.Folders.Length + settings.Projects.Length == 0 ? "Add a scan folder or an individual project to begin." :
             projects.Length == 0 ? "No projects found. Add a folder containing a Git repository, solution or project file."
@@ -464,10 +468,12 @@ public partial class MainWindow : Window
     private void UpdateCount()
     {
         var selected = projects.Where(p => p.Checked).ToArray();
+        var targets = ApplyTargets(selected);
         var hidden = selected.Count(p => !Rows.Items.Contains(p));
-        Selection.Text = $"{selected.Length} of {projects.Length} selected" + (hidden > 0 ? $"   ·   {hidden} outside filter" : "");
+        Selection.Text = !stale && selected.Length == 0 && targets.Length > 0 ? $"Preview for {targets[0].Name}" :
+            $"{selected.Length} of {projects.Length} selected" + (hidden > 0 ? $"   ·   {hidden} outside filter" : "");
         if (deferred.Count > 0) Selection.Text += $"   ·   {deferred.Count} on hold";
-        Review.IsEnabled = !stale && (selected.Any(p => p.Tools.Length > 0) || ReviewableHolds.Any());
+        Review.IsEnabled = !stale && (targets.Any(p => !p.ChoicesOnHold && p.Tools.Length > 0) || ReviewableHolds.Any());
         Undo.IsEnabled = !stale && selected.Any(p => p.Info.CanPreviewRollback);
         SelectUpdates.IsEnabled = Rows.Items.Cast<ProjectRow>().Any(p => p.IsUpdate);
         RemoveProjects.IsEnabled = RemovalTargets().Length > 0;
@@ -722,7 +728,7 @@ public partial class MainWindow : Window
     private void RowChanged(object sender,SelectionChangedEventArgs e)
     {
         UpdateDetails();
-        RemoveProjects.IsEnabled = RemovalTargets().Length > 0;
+        UpdateCount();
     }
     private void SelectClick(object sender,RoutedEventArgs e)
     {
@@ -757,9 +763,14 @@ public partial class MainWindow : Window
 
     private IEnumerable<ProjectRow> ReviewableHolds => projects.Where(row => row.ChoicesOnHold && row.Selectable);
 
+    // Keep an explicit batch intact, including checks outside the filter.
+    private ProjectRow[] ApplyTargets(ProjectRow[] checkedRows) =>
+        checkedRows.Length > 0 ? checkedRows :
+        Rows.SelectedItem is ProjectRow { Selectable: true, ChoicesOnHold: false, Tools.Length: > 0 } row ? [row] : [];
+
     internal async Task<ReviewWindow> CreateApplyReviewAsync()
     {
-        var chosen = projects.Where(row => row.Checked && !row.ChoicesOnHold).ToArray();
+        var chosen = ApplyTargets(projects.Where(row => row.Checked).ToArray()).Where(row => !row.ChoicesOnHold).ToArray();
         var held = ReviewableHolds.Select(row =>
             new ReviewItem(row.Name,row.Root,null,"")
             {

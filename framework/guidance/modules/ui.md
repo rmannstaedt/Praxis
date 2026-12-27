@@ -298,6 +298,8 @@ Data-dense views should support scanning, comparison, and safe action.
 - Preserve selection, scroll position, sort, filters, expanded groups, and visible columns where practical.
 - Do not let late detail loads overwrite the current selection.
 - Show row-level status, warnings, and failures where the user makes row-level decisions.
+- Make the ordinary action for an eligible row available when the user selects it by mouse, keyboard or assistive technology. When a list uses checkboxes for batches, make clear which selection takes precedence. Use the same targets for availability, preview and execution. Indicate any hidden batch members in the scope summary and identify them in the preview.
+- When a filter or refresh hides or removes the selected row, clear its action target. Restore a selection by stable identity when it remains available.
 - Keep bulk actions visibly scoped to the selected or filtered set.
 - Make dangerous bulk actions disclose count, scope, and consequence before execution.
 - Provide copy/export paths for data users may need in reports or diagnostics.

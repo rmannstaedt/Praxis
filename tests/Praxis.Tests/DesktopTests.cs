@@ -83,6 +83,8 @@ public sealed class DesktopTests
                 Directory.Move(history,movedHistory);
                 Await(initial.ScanAsync());
                 Assert.Equal(project,Assert.IsType<ProjectRow>(initial.Rows.SelectedItem).Root);
+                Assert.True(initial.Review.IsEnabled);
+                Assert.Equal($"Preview for {names[0]}",initial.Selection.Text);
                 Assert.Contains("Full uninstall requires the original installation history",initial.Previous.Text);
                 Assert.Equal(Visibility.Collapsed,initial.Uninstall.Visibility);
                 Assert.Null(initial.FindName("Locate"));
@@ -101,7 +103,7 @@ public sealed class DesktopTests
                 var rows = window.Rows.Items.Cast<ProjectRow>().ToArray();
                 Assert.Equal("Standards update",rows[0].Status);
                 Assert.Equal("Conflict",rows[3].Status);
-                Assert.False(window.Review.IsEnabled);
+                VerifyApplyTargets(window,rows);
                 window.SelectAll.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                 Assert.All(rows,row => Assert.True(row.Checked));
                 Assert.True(window.Undo.IsEnabled);
@@ -392,6 +394,13 @@ public sealed class DesktopTests
                 kept.Checked = false;
                 switched.Search.Text = " ";
                 Assert.True(switched.Review.IsEnabled);
+                var mixedTask = switched.CreateApplyReviewAsync();
+                Await(mixedTask);
+                var mixedReview = mixedTask.GetAwaiter().GetResult();
+                Assert.Equal(project,Assert.Single(mixedReview.Reviews,item => item.NeedsChoice).Folder);
+                Assert.Equal(manual,Assert.Single(mixedReview.Reviews,item => item.Ready).Folder);
+                mixedReview.Close();
+                switched.Rows.SelectedItem = restoredRow;
                 var keepTask = switched.CreateApplyReviewAsync();
                 Await(keepTask);
                 var keepWindow = keepTask.GetAwaiter().GetResult();
@@ -597,6 +606,8 @@ public sealed class DesktopTests
                 Assert.Empty(withoutOverride.CodingTools.ManualTools);
                 Assert.Empty(withoutOverride.CodingTools.Enabled);
                 Await(afterOverride.SaveChoicesAsync(withoutOverride));
+                afterOverride.Rows.SelectedItem = Assert.Single(afterOverride.Rows.Items);
+                Assert.False(afterOverride.Review.IsEnabled);
                 Assert.Empty(Assert.IsType<ProjectRow>(Assert.Single(afterOverride.Rows.Items)).ToolChoices);
                 suggestion.Checked = true;
                 suggestion.SetSkills(["domain-analysis"]);
@@ -653,6 +664,7 @@ public sealed class DesktopTests
                 Assert.Equal("{damaged",File.ReadAllText(Directory.GetFiles(Path.GetDirectoryName(store.Location)!,"*.bak").Single()));
                 Assert.True(File.Exists(Path.Combine(project,".agents/framework.lock.json")));
                 VerifyBatchAndFailedRefresh(lab,manager);
+                VerifySelectionWithReplacement(lab);
                 VerifySkillChoicesWithUnreadableSource(lab);
                 VerifyFrameworkDraftWorkflow(lab);
                 VerifyIncludedChanges(lab,manager);
@@ -863,6 +875,69 @@ public sealed class DesktopTests
         Assert.False(Row(second).ChoicesOnHold);
         Assert.False(Row(second).Checked);
         choicesWindow.Close();
+        window.Close();
+    }
+
+    private static void VerifyApplyTargets(MainWindow window,ProjectRow[] rows)
+    {
+        window.Rows.SelectedItem = rows[1];
+        Assert.True(window.Review.IsEnabled);
+        Assert.All(rows,row => Assert.False(row.Checked));
+        Assert.Equal($"Preview for {rows[1].Name}",window.Selection.Text);
+        AssertOnlyTarget(rows[1]);
+        Assert.False(File.Exists(Path.Combine(rows[1].Root,".agents/framework.lock.json")));
+
+        window.Rows.SelectedItem = rows[2];
+        AssertOnlyTarget(rows[2]);
+        window.Search.Text = rows[2].Name;
+        Assert.Same(rows[2],window.Rows.SelectedItem);
+        window.SelectAll.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        window.Search.Text = rows[1].Name;
+        window.Rows.SelectedItem = rows[1];
+        Assert.Contains("1 outside filter",window.Selection.Text);
+        AssertOnlyTarget(rows[2]);
+
+        window.ClearSelection.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        AssertOnlyTarget(rows[1]);
+        window.Search.Text = rows[2].Name;
+        Assert.Null(window.Rows.SelectedItem);
+        Assert.False(window.Review.IsEnabled);
+        window.Search.Clear();
+        Assert.Null(window.Rows.SelectedItem);
+        Assert.False(window.Review.IsEnabled);
+
+        void AssertOnlyTarget(ProjectRow expected)
+        {
+            var pending = window.CreateApplyReviewAsync();
+            Await(pending);
+            var preview = pending.GetAwaiter().GetResult();
+            Assert.Equal(expected.Root,Assert.Single(preview.Reviews).Folder);
+            Assert.True(preview.Confirm.IsEnabled);
+            preview.Close();
+        }
+    }
+
+    private static void VerifySelectionWithReplacement(string lab)
+    {
+        var path = Directory.CreateDirectory(Path.Combine(lab,"Selected checkout")).FullName;
+        File.WriteAllText(Path.Combine(path,"Project.csproj"),"<Project/>");
+        var window = new MainWindow(null,() => [CodingTools.Codex]);
+        Await(window.SaveChoicesAsync(WorkspaceSettings.Empty with { Projects = [path] }));
+        var original = Assert.IsType<ProjectRow>(Assert.Single(window.Rows.Items));
+        window.Rows.SelectedItem = original;
+        Assert.True(window.Review.IsEnabled);
+
+        Directory.Move(path,Path.Combine(lab,"Previous selected checkout"));
+        Directory.CreateDirectory(path);
+        File.WriteAllText(Path.Combine(path,"Project.csproj"),"<Project/>");
+        Await(window.ScanAsync());
+        var replacement = Assert.IsType<ProjectRow>(Assert.Single(window.Rows.Items));
+        Assert.Equal(original.Root,replacement.Root);
+        Assert.NotEqual(original.Info.CheckoutToken,replacement.Info.CheckoutToken);
+        Assert.Null(window.Rows.SelectedItem);
+        Assert.False(window.Review.IsEnabled);
+        window.Rows.SelectedItem = replacement;
+        Assert.True(window.Review.IsEnabled);
         window.Close();
     }
 

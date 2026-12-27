@@ -21,7 +21,7 @@ This plan covers Windows setup, the desktop application and project lifecycle ma
 ## A complete user journey
 
 1. Install Manager from Windows setup. On first launch choose workspace folders. Manager remembers them, scans automatically on startup and offers **Rescan**. Use **Add project** to point directly at a project root, even inside a larger repository.
-2. Select a project to see its full path, project type, detected guidance, active Praxis integration, installed framework version, available compatible releases and recovery status. A checkbox selects it for a batch. Opening details alone never includes it in an operation.
+2. Select a project to see its full path, project type, detected guidance, active Praxis integration, installed framework version, available compatible releases and recovery status. **Apply framework** previews the selected row when all boxes are clear. Checked projects define the batch even when filtered out. Confirm the preview before applying.
 3. Preview first adoption for Codex. See the existing engineering skills to archive, instructions to preserve and files Praxis will own. Confirm once. Reopen the project in a fresh session and verify which guidance is active.
 4. Upgrade the project, deliberately select an older compatible release, then move that installation to Claude Code. Each preview identifies the version, integration and file changes. **Roll back** reverses the most recent change. **Uninstall Praxis** restores the pre-adoption state in one reviewed operation, even after several changes.
 5. Update or remove the Windows application. The selected project keeps its pinned guidance and its rollback archive. Reinstall Manager, add the folder and rediscover the actual state from disk.
@@ -682,3 +682,21 @@ The isolated Windows setup lifecycle and direct upgrade from 1.8.8 passed. The u
 The local trial installer is `releases/1.8.9/PraxisManager-1.8.9-x64.exe`. Its SHA-256 is `B50D59AB56509D0DD70701203C6F50497A9EE166154707E6D01F5B5322318FBC`. The 1.8.8 installer retains its recorded checksum.
 
 **Resume.** Ruben can run the standard 1.8.9 installer over 1.8.8 and select a managed project missing its original installation history. The details should explain the full uninstall requirement. Standard Windows interaction and registration are pending, and any merge to `master` follows Ruben's acceptance.
+
+### Apply framework from the selected project row
+
+Ruben reported that selecting a project left **Apply framework** disabled until he checked its box. With all boxes clear, selection of an eligible row now enables a preview for that project. Explicit checks still define the batch, including checks outside the filter. Projects on hold still require a choice in the preview. Retain the selected project across refreshes by identity and clear the target when a filter removes it.
+
+**Verification scope.** WPF owns the selection and sends its targets to the existing Manager preview, confirmation and apply paths. Check the footer and preview together as selection changes, through filtering and a rescan, and with a hidden batch check. Keep rollback selection and existing preview eligibility rules in force. Use a Focused independent review of the interaction, tests, documentation and the new UI guidance.
+
+The UI review skill and UI standards describe this pattern in the framework authoring sources. The next framework release and the installed development pin have separate approval.
+
+**Focused review.** Proposal `381f84107190d710cd5a89f7af4c74d0741e86667c6ad5ec2017d9e00e1db2ea` was blocked on RS-01 because a replacement checkout could inherit the selected path. The correction restores selection by both root and checkout token. The read-only reviewer resolved RS-01 and approved proposal `9b86311bf39398cb424ce9c7b7837a81229598fbc1a204dfed8fe071f0188168` against parent `5de6dcafda9afad8fbc825595f0bbf7362929836`. The two corrected files were reviewed again and the remaining coverage was carried forward. The 352 reviewed inputs matched the working tree before this record was added.
+
+**Verification.** The added offscreen assertion reproduced the disabled action on the baseline. The corrected Release export built with 13 existing complexity advisories and passed seven offscreen and source quality tests. The offscreen check covered the row preview, a hidden checked project, held choices, absent tools and a same-path checkout replacement. The 1.7.2 development pin and bundled archive identity verified. The regenerated user manual matched the build output and only its project selection page changed visually. Evidence is under `artifacts/project-row-apply/`.
+
+The authoring changes require a fresh framework identity. In the disposable draft rehearsal, the builder generated and verified a fresh kit, Manager checked its links and all nine skill layouts, and both archive tests passed. The rehearsal used a test-only version and archive. Use the reviewed 1.7.4 guidance as the baseline when preparing the next release so its cryptography decisions carry forward.
+
+The broader Release run on the first proposal matched all 497 discovered cases by assembly, name and multiplicity. It passed 495 cases in 8 minutes 13 seconds with zero skips. The two archive tests rejected the unpublished authoring bytes under the existing version. Both passed in the separate draft rehearsal. Only the Manager source and offscreen test changed in the correction. The seven current checks cover that delta.
+
+**Resume.** For the live Windows check, open a development build with disposable projects and all boxes clear. Select a row by mouse and by keyboard and confirm **Apply framework** names that project in the preview. Check another row, filter it out and confirm the preview still identifies the checked project. Close the preview and verify project files are unchanged. Installer publication and framework archive approval remain separate.
