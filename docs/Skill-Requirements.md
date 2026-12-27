@@ -1,5 +1,9 @@
 # Praxis skill requirements and the Windows standards pack
 
+For the independent follow-up covering all nine skills, project companions and practical scenarios, see [the 1.7.1 audit](Skill-Audit-1.7.1.md).
+
+For the separate document-by-document comparison and restored requirements in framework 1.7.0, use the [standards reconciliation](Standards-Reconciliation.md). The earlier skill comparison below describes historical sources and line numbers. Its comment row did not establish that Praxis required type headers by default.
+
 The [initial comparison](history/Skill-Reconciliation.md) selected material from five development histories. This second check follows the requirements of the eight standards-pack skills, the Code Review checklist and each project companion into the [current authoring source](../framework/skills/). It covers the texts used to instruct the agent. Published kits and the separate skills used to develop Praxis have their own versions.
 
 The ninth skill, [Domain Analysis](../framework/skills/domain-analysis/SKILL.md), originated in Praxis. The [workflow map](Shared-Source.md#domain-analysis-in-162) explains its links to these eight skills. The historical comparison counts below cover the original eight and their checklist.
@@ -205,7 +209,7 @@ The standards pack was a temporary source for this comparison. Praxis can be bui
 | --- | --- | --- | --- |
 | 1–41 | Extended | 1–66 | Retain the general checklist and add investigation prompts, counterexamples and scope tracking. |
 | 42–63 | Relocated | 63–66, .NET 9–41 | Apply all language and runtime checks in the managed-code guide. |
-| 64–83 | Preserved | 67–86 | Review comments, missing rationale, type headers and XML contracts. |
+| 64–83 | Corrected in 1.7.0 | 67–86 | Review missing rationale and XML contracts. The earlier conditional check lost mandatory C# type headers. Shared standards and Code Review now require them. |
 | 84–94 | Preserved | 87–97 | Check dependencies, tooling, build inputs and environment. |
 | 95–130 | Preserved | 98–133 | Challenge timing assumptions, scheduler passes and machine speed. |
 | 131–167 | Preserved | 134–170 | Check contract meaning and compatibility across implementations and consumers. |

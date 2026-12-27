@@ -66,9 +66,9 @@ Use the module directory identified by [shared guidance](../../../framework/star
 
 ## Comments and XML Documentation
 
-Review comments alongside the implementation throughout the requested scope. Apply the project's requirements for
-authored type headers, including nested types, authored migrations, and test helpers where the standard covers them.
-Check that each required header accurately explains the type's responsibility and purpose.
+**Hard requirement.** Inventory all authored C# classes, interfaces, enums and records in scope, including each partial declaration, nested types, authored migrations and test helpers. Verify a meaningful `//` responsibility and purpose header for each. Report missing or stale comments as violations. Include coverage counts, exclusions, file, line, symbol and repair. Check non-trivial public methods, inline reasoning, XML contracts and changed data flow. Do this even if the project profile says nothing about comments.
+
+Apply the [shared standards](../../../framework/standards.md) even when the .NET module is absent. Compare every authored declaration in the solution for Full review, or each changed and affected declaration for Focused review. A generated designer file may be excluded. Include its authored counterpart. Verify intent manually even after a syntax check. A name repeated in prose, a region label and XML documentation alone all fail the header check.
 
 - Check comments on public methods where a caller needs to understand purpose, preconditions, meaningful side
   effects, or guarantees. A trivial method with a clear name and body can stand on its own.

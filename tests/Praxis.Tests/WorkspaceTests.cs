@@ -5,6 +5,7 @@ using Xunit;
 
 namespace Praxis.Tests;
 
+// Checks local preference persistence without relying on the user's settings.
 public sealed class WorkspaceTests : IDisposable
 {
     private readonly string lab = Directory.CreateTempSubdirectory("Praxis preferences ").FullName;

@@ -4,6 +4,7 @@ using static Praxis.Engine.Storage;
 
 namespace Praxis.Engine;
 
+// Restricts rollback data to trusted identities because it contains project file copies.
 internal static class HistoryAccess
 {
     private static readonly SecurityIdentifier SystemAccount = new(WellKnownSidType.LocalSystemSid,null);

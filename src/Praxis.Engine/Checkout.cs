@@ -136,6 +136,7 @@ internal sealed record Checkout(string Id, string History, string? Revision, ulo
         catch (DirectoryNotFoundException) { return false; }
     }
 
+    // Combines volume and file identifiers to recognise a replaced checkout at the same path.
     [StructLayout(LayoutKind.Sequential)]
     private readonly record struct FileIdentity(ulong Volume, ulong Low, ulong High);
 

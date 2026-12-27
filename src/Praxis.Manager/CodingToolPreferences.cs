@@ -3,6 +3,7 @@ using Praxis.Engine;
 
 namespace Praxis.Desktop;
 
+// Validates the default against enabled tools to keep new project selections usable.
 internal sealed record CodingToolPreferences(string Default,string[] Enabled)
 {
     public string[] ManualTools { get; init; } = [];

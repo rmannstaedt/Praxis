@@ -1,6 +1,6 @@
 using Praxis.Build;
 
-if (args is not [("publish-manager" or "clean-manager-work" or "verify-indexed" or "kit" or "freeze" or "verify" or "history"), ..])
+if (args is not [("publish-manager" or "clean-manager-work" or "manager-framework-checks" or "verify-indexed" or "kit" or "freeze" or "verify" or "history"), ..])
 {
     Console.Error.WriteLine("Use kit [new-directory], freeze, history <skill> or verify [selected-version] from the Praxis root.");
     return 2;
@@ -33,12 +33,17 @@ static int Run(string[] args)
 
     var root = Directory.GetCurrentDirectory();
     var archive = Path.Combine(root,"kits");
+    if (args is ["manager-framework-checks",var framework, var folder,var script])
+    {
+        ManagerPackage.WriteFrameworkChecks(archive,framework,folder,script);
+        return 0;
+    }
     if (args is ["verify-indexed",var compatibilityVersion])
     {
         KitBuilder.VerifyIndexedManifest(archive,compatibilityVersion);
         return 0;
     }
-    if (args[0] is "publish-manager" or "clean-manager-work" or "verify-indexed" || args.Length > 2)
+    if (args[0] is "publish-manager" or "clean-manager-work" or "manager-framework-checks" or "verify-indexed" || args.Length > 2)
         throw new ArgumentException("Invalid build tool arguments.");
     if (args[0] == "history")
     {

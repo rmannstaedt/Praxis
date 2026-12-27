@@ -2,8 +2,10 @@ using static Praxis.Engine.Storage;
 
 namespace Praxis.Engine;
 
+// Reports each project independently so batch failures cannot hide completed writes.
 public record Outcome(string Project, bool Succeeded, string Detail);
 
+// Revalidates approved previews under a writer reservation and recovers interrupted changes.
 public sealed partial class Manager
 {
     internal static string History(string root) => Checkout.Inspect(root).History;
@@ -11,6 +13,7 @@ public sealed partial class Manager
     static string JournalFile(string history, bool pending) => Resolve(history,pending ? "pending.json" : "previous.json");
     static string Slot(string history, Journal journal, Image image, string suffix) =>
         Resolve(history, $"{journal.Id}-{Hash(Utf8.GetBytes(image.Path))}.{suffix}");
+    // Selects recovery steps from observed states to avoid overwriting unrelated edits.
     enum Restoration { AlreadyRestored, ParkPublished, RestoreOriginal, Conflict }
 
     static Restoration RecoveryState(string history, Journal journal, Image image, byte[]? actual)
@@ -117,7 +120,10 @@ public sealed partial class Manager
 
     private static void ValidateTransition(Journal journal, Pin? before, Pin? after)
     {
-        Require(journal.SchemaVersion is 2 or 3 && (before != null || after != null),"Unknown history format.");
+        Require(journal.SchemaVersion is 2 or 3 or 4 && (before != null || after != null),"Unknown history format.");
+        Require(journal.Images[^1].PinnedBefore == null &&
+            (journal.SchemaVersion == 4) == journal.Images.Any(image => image.PinnedBefore != null),
+            "The history format does not match the recorded local changes.");
         if (journal.SchemaVersion == 2)
             Require(journal.Images.All(image => image.BeforeAccess == null && image.RestoreAccess == null),
                 "Project file permissions require history format 3.");
@@ -128,8 +134,10 @@ public sealed partial class Manager
         {
             Require(journal.Kind is JournalKind.Move or JournalKind.Rollback && journal.PreviousId != null &&
                 before.ManifestId == after.ManifestId && before.FrameworkVersion == after.FrameworkVersion &&
-                before.Requested.SequenceEqual(after.Requested) && before.Modules.SequenceEqual(after.Modules),
-                "A move cannot change the framework, module selection or adoption history.");
+                before.Requested.SequenceEqual(after.Requested) && before.Modules.SequenceEqual(after.Modules) &&
+                ((before.Package.SelectedSkills == null) == (after.Package.SelectedSkills == null)) &&
+                before.Package.SkillNames().SequenceEqual(after.Package.SkillNames()),
+                "A move cannot change the framework, installed skills or adoption history.");
             foreach (var path in before.Package.Integrations[0].Shared)
                 Require(after.Files.GetValueOrDefault(path) == before.Files[path],"A move cannot change shared files.");
             foreach (var image in journal.Images.Where(i => i.Path == LegacySkills.GuidancePath))
@@ -179,7 +187,11 @@ public sealed partial class Manager
             cancellation.ThrowIfCancellationRequested();
             Require(unique.Add(image.Path) && allowed.Remove(image.Path), $"Unexpected rollback entry {image.Path}.");
             if (image.Path == LegacySkills.GuidancePath) continue;
-            VerifySide(before,image.Before,image.Path);
+            if (image.PinnedBefore != null)
+                Require(journal.Kind is JournalKind.Upgrade or JournalKind.Modules && image.Before != null && image.After != null &&
+                    before?.Files.ContainsKey(image.Path) == true && after?.Files.ContainsKey(image.Path) == true,
+                    $"Invalid archived local change for {image.Path}.");
+            VerifySide(before,image.PinnedBefore ?? image.Before,image.Path);
             VerifySide(after,image.After,image.Path);
         }
         Require(allowed.Count == 0, "Incomplete project history.");
@@ -211,12 +223,20 @@ public sealed partial class Manager
     internal Preview Refresh(Preview preview) => preview.Operation switch
     {
         Operation.Move => ChangeTools(preview.Project,preview.TargetTools),
-        Operation.Downgrade => Downgrade(preview.Project),
+        Operation.Downgrade => Pin.Read(preview.Images[^1].After)!.Package.SelectedSkills == null
+            ? Downgrade(preview.Project) : DowngradeSkills(preview.Project),
         Operation.Uninstall => Uninstall(preview.Project),
         Operation.Rollback => Undo(preview.Project),
         Operation.Recover => Undo(preview.Project,true),
-        _ => Plan(preview.Project,preview.Requested,Pin.Read(preview.Images[^1].After),requestedTools:preview.TargetTools)
+        _ => RefreshInstall(preview)
     };
+
+    private Preview RefreshInstall(Preview preview)
+    {
+        var next = Pin.Read(preview.Images[^1].After)!;
+        return Plan(preview.Project,next.Package.SelectedSkills == null ? preview.Requested : null,
+            next,requestedTools:preview.TargetTools,requestedSkills:next.Package.SelectedSkills).RecheckBackups(preview);
+    }
 
     static void Check(byte[]? actual, byte[]? expected, string path) =>
         Require(Digest(actual) == Digest(expected), $"Changed outside Praxis. Check {path}.");
@@ -234,8 +254,17 @@ public sealed partial class Manager
         }
     }
 
+    // A stale approval must fail before publication, including after waiting for another writer.
+    /// <summary>Revalidates the confirmed preview under a writer reservation, then applies it.</summary>
+    /// <remarks>A failed write can leave a pending transaction if the original files cannot be restored.
+    /// Review recovery before trying another change to that project.</remarks>
     public void Apply(Preview preview) => Execute(preview);
 
+    // Do not abandon a partially published checkout when cancellation arrives.
+    /// <inheritdoc cref="Apply(Preview)"/>
+    /// <param name="preview">The confirmed preview for this checkout.</param>
+    /// <param name="cancellation">Cancels before publication, including while waiting for the writer.
+    /// Once publication starts, it runs to completion or attempts restoration on failure.</param>
     public void Apply(Preview preview,CancellationToken cancellation) => Execute(preview,null,cancellation);
 
     private Preview ConfirmReady(Preview preview)
@@ -308,7 +337,8 @@ public sealed partial class Manager
         var before = Pin.Read(change.Before);
         var after = Pin.Read(change.After);
         var kind = uninstalling ? JournalKind.Uninstall : rollingBack ? JournalKind.Rollback : ForwardKind(before,after!);
-        var journal = new Journal(3,root,current.Checkout.Id,current.Checkout.Revision,Guid.NewGuid().ToString("N"),kind,previousId,
+        var format = images.Any(image => image.PinnedBefore != null) ? 4 : 3;
+        var journal = new Journal(format,root,current.Checkout.Id,current.Checkout.Revision,Guid.NewGuid().ToString("N"),kind,previousId,
             images,current.LegacyPaths);
         ValidateTransition(journal,before,after);
         LegacySkills.Validate(journal,before == null,after == null);
@@ -526,9 +556,14 @@ public sealed partial class Manager
         }
     }
 
+    // Projects commit independently so callers must inspect every outcome.
+    /// <summary>Applies confirmed previews independently and returns one outcome per project in input order.</summary>
+    /// <remarks>Each project must appear once. Multi-project batches support installation, update and rollback.
+    /// Previews that require individual review must be submitted alone. An invalid batch is refused before writing.
+    /// A failed project can require recovery and does not undo successful changes in other projects.</remarks>
     public Outcome[] ApplyBatch(IReadOnlyList<Preview> plans)
     {
-        Require(plans.Count <= 1 || plans.All(p => p.Operation is Operation.Install or Operation.Update or Operation.Rollback),
+        Require(plans.Count <= 1 || plans.All(p => !p.RequiresIndividualReview),
             "Use an individual preview for this operation.");
         Require(plans.Select(p => p.Project).Distinct(StringComparer.OrdinalIgnoreCase).Count() == plans.Count,
             "The same project was selected twice.");

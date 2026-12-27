@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 
 namespace Praxis.Engine;
 
+// Checks paths and file handles to keep writes in the intended checkout.
 internal static class ProjectFileAccess
 {
     // Older history records contain the displaced bytes but no original permissions.

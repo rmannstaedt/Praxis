@@ -1,25 +1,62 @@
 using System.Reflection;
+using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using static Praxis.Engine.Storage;
 
 namespace Praxis.Engine;
 
+// Records project-owned module and verification choices so updates preserve local policy.
 internal record Profile(int SchemaVersion, string[] Modules, string VerificationGuide,
     string InteractiveTests, string IndependentReview, bool FinalRequiresFull = false);
 
+// Verifies kit content and resolves module dependencies before Manager plans any writes.
 public sealed class Bundle
 {
     private const string Compatibility = "compatibility/";
     private static readonly Lazy<Bundle> Default = new(() => new Bundle(null));
     private static readonly Lazy<Bundle> Original = new(() => new Bundle(null,Compatibility));
     public static Bundle BuiltIn => Default.Value;
+    // Read and validate the whole selected kit before allowing it to supply project content.
+    /// <summary>Opens a local manifest and checks the release inventory, ownership and file digests.</summary>
     public static Bundle Open(string manifestPath) => new(Path.GetFullPath(manifestPath));
+
+    /// <summary>Reads the installed framework and assigns changed content its own identity for user review.</summary>
+    internal static Bundle InspectIncluded(string manifestPath)
+    {
+        var source = Path.GetFullPath(manifestPath);
+        var read = SourceReader(source,"");
+        var kit = new Bundle(source,name => Normalize(read(name)),verifyDigests:false,installed:true);
+        if (kit.Id != BuiltIn.Id) kit.CheckProjectLayouts();
+        return kit;
+    }
+
+    /// <summary>Reads the version to display before inspecting a release for registration.</summary>
+    public static string ReadLocalVersion(string manifestPath) =>
+        DecodeReleaseDocument<Manifest>(SourceReader(Path.GetFullPath(manifestPath),"")("manifest.json"),"manifest.json").FrameworkVersion;
+
+    /// <summary>Checks local release structure and link targets for listing. The result cannot supply project files.</summary>
+    public static (string Version,string ManifestId) InspectLocal(string manifestPath)
+    {
+        var source = Path.GetFullPath(manifestPath);
+        var inspected = new Bundle(source,SourceReader(source,""),verifyDigests:false);
+        inspected.CheckProjectLayouts();
+        return (inspected.Version,inspected.Id);
+    }
+
     public string? Source { get; }
     public string Version => Data.FrameworkVersion;
     public string Id { get; }
+    internal string? IncludedBase { get; }
+    internal bool CanRevise(Pin pin) =>
+        (IncludedBase != null && IncludedBase == (pin.Package.IncludedBase ?? pin.ManifestId)) ||
+        pin.Package.IncludedBase == Id;
+    internal bool Installed { get; }
     public string[] Options => Data.Modules.Keys.Where(m => m != "core").Order(StringComparer.Ordinal).ToArray();
+    public string[] Skills => FrameworkInventory.SkillModules(Data.Modules).Keys.Order(StringComparer.Ordinal).ToArray();
     internal Manifest Data { get; }
+    internal byte[] ManifestBytes { get; }
+    internal Dictionary<string,byte[]> Sources { get; } = new(StringComparer.Ordinal);
     internal Dictionary<string, byte[]> Files { get; } = new(StringComparer.Ordinal);
     internal static readonly Contracts Supported = Contracts.Current;
 
@@ -45,6 +82,7 @@ public sealed class Bundle
     internal static readonly Dictionary<string,Entry> Owners = Baseline.Files
         .Where(e => e.Path != null).ToDictionary(e => e.Path!, StringComparer.Ordinal);
 
+    // Only the version range is checked here. Loading must still establish compatibility and integrity.
     public static bool SupportedVersion(string version) =>
         ValidVersion(version) && version.StartsWith("1.",StringComparison.Ordinal) &&
         CompareVersions(version,Baseline.FrameworkVersion) >= 0;
@@ -57,63 +95,129 @@ public sealed class Bundle
         version == DefaultVersion ? BuiltIn :
         version == Baseline.FrameworkVersion ? Original.Value : null;
 
-    private Bundle(string? source,string resourcePrefix = "")
+    private Bundle(string? source,string resourcePrefix = "") : this(source,SourceReader(source,resourcePrefix)) { }
+
+    private static Func<string,byte[]> SourceReader(string? source,string resourcePrefix)
+    {
+        if (source == null) return name => Resource(resourcePrefix + name);
+        Require(Path.GetFileName(source) == "manifest.json", "Choose the kit's manifest.json.");
+        var folder = Root(Path.GetDirectoryName(source)!);
+        return name => Read(folder,name) ?? throw new InvalidDataException($"Missing kit file {name}.");
+    }
+
+    private Bundle(string? source,Func<string,byte[]> load,bool verifyDigests = true,bool installed = false)
     {
         Source = source;
-        var folder = source == null ? null : Root(Path.GetDirectoryName(source)!);
-        if (source != null) Require(Path.GetFileName(source) == "manifest.json", "Choose the kit's manifest.json.");
-        byte[] Load(string name) => folder == null ? Resource(resourcePrefix + name) :
-            Read(folder, name) ?? throw new InvalidDataException($"Missing kit file {name}.");
-        var bytes = Load("manifest.json");
-        Data = Decode<Manifest>(bytes);
-        Id = Hash(bytes);
-        Require(Data.SchemaVersion == 1 && Data.Contracts == Supported &&
-                SupportedVersion(Version), "Unsupported release or contract version.");
-        Require(Data.Retired.Distinct().Count() == Data.Retired.Length &&
-                Data.Retired.All(p => Owners.TryGetValue(p, out var item) && item.Module != "core"),
-                "Invalid retirement or attempted retirement of a core file.");
-        var layout = Baseline;
-        var expected = layout.Files.Where(e => e.Path == null || !Data.Retired.Contains(e.Path))
-            .ToDictionary(e => e.Source);
-        foreach (var entry in Data.Files)
+        Installed = installed;
+        ManifestBytes = load("manifest.json");
+        Data = DecodeReleaseDocument<Manifest>(ManifestBytes,"manifest.json");
+        ValidateManifest(Data);
+        if (Data.SchemaVersion == FrameworkInventory.Version)
+            Require(ManifestBytes.AsSpan().SequenceEqual(FrameworkInventory.EncodeDocument(Data)),"Expected a canonical framework manifest.");
+        if (source != null && (installed || Data.SchemaVersion == FrameworkInventory.Version))
+            Require(FrameworkInventory.FilesAt(Path.GetDirectoryName(source)!).ToHashSet(StringComparer.Ordinal)
+                .SetEquals(Data.Files.Select(file => file.Source).Append("manifest.json")),"Unexpected or missing framework files.");
+        foreach (var entry in Data.Files) LoadEntry(entry,load(entry.Source),verifyDigests);
+        if (installed)
         {
-            if (!expected.Remove(entry.Source, out var spec) || entry.Path != spec.Path || entry.Module != spec.Module)
-                throw new InvalidDataException($"Unknown or duplicate ownership in {entry.Source}.");
-            var content = Load(entry.Source);
-            Require(Hash(content) == entry.Sha256, $"Content differs from the manifest in {entry.Source}.");
-            // The kit builder requires canonical UTF-8 for every source. A valid
-            // digest alone cannot establish that the referenced guidance is readable.
-            var text = Utf8.GetString(content);
-            Require(!string.IsNullOrWhiteSpace(text) && text[0] != '\uFEFF' && !text.Contains('\r') && !text.Contains('\0'),
-                $"Empty or noncanonical release text in {entry.Source}.");
-            if (entry.Path != null)
+            Require(Version == DefaultVersion,$"The installed folder must contain framework {DefaultVersion}.");
+            var actual = Data.Files.Select(entry => entry with { Sha256 = Hash(Sources[entry.Source]) }).ToArray();
+            if (!ManifestBytes.AsSpan().SequenceEqual(DefaultManifest) || !Data.Files.SequenceEqual(actual))
             {
-                ValidateManagedContent(entry.Source,entry.Path,content,text);
-                Files.Add(entry.Path, content);
+                Data = Data with { Files = actual };
+                ManifestBytes = FrameworkInventory.EncodeDocument(Data);
             }
-            else if (entry.Source == "catalog.json")
-                ValidateCatalogue(layout,content);
         }
-        Require(expected.Count == 0, "Incomplete kit. A missing file needs an explicit retirement.");
-        if (EmbeddedId(Version) is { } embedded)
+        Id = Hash(ManifestBytes);
+        if (installed && Id != BuiltIn.Id) IncludedBase = BuiltIn.Id;
+        if (verifyDigests && EmbeddedId(Version) is { } embedded)
             Require(Id == embedded, "The bundled version has a different identity.");
     }
 
-    private void ValidateCatalogue(Manifest layout,byte[] content)
+    private void LoadEntry(Entry entry,byte[] content,bool verifyDigest)
     {
-        var catalog = Decode<Catalog>(content);
-        Require(catalog.SchemaVersion == 1 && catalog.Contracts == Supported && catalog.FrameworkVersion == Version &&
-            Encode(catalog.Modules).SequenceEqual(Encode(Data.Modules)), "The module catalogue and manifest disagree.");
-        foreach (var pair in layout.Modules)
+        if (verifyDigest)
+            Require(Hash(content) == entry.Sha256,$"Content differs from the manifest in {entry.Source}.");
+        var text = ReadReleaseText(content,entry.Source);
+        Require(!string.IsNullOrWhiteSpace(text) && text[0] != '\uFEFF' && !text.Contains('\r') && !text.Contains('\0'),
+            $"Empty or noncanonical release text in {entry.Source}.");
+        if (entry.Path != null)
         {
-            var owned = layout.Files.Where(e => e.Module == pair.Key).ToArray();
-            var removed = owned.Count(e => Data.Retired.Contains(e.Path!));
-            Require(removed == owned.Length ? !Data.Modules.ContainsKey(pair.Key) :
-                removed == 0 && Data.Modules.TryGetValue(pair.Key, out var def) && Encode(def).SequenceEqual(Encode(pair.Value)),
+            ValidateManagedContent(entry.Source,entry.Path,content,text);
+            Files.Add(entry.Path,content);
+        }
+        else if (entry.Source == "catalog.json") ValidateCatalogue(content);
+        Sources.Add(entry.Source,content);
+    }
+
+    // Both clients must accept shared guidance and links for each individually selectable skill.
+    internal void CheckProjectLayouts()
+    {
+        _ = AdapterLayout.ForSkills(this,[],[..CodingTools.Supported]);
+        foreach (var skill in Skills) _ = AdapterLayout.ForSkills(this,[skill],[..CodingTools.Supported]);
+        AdapterLayout.CheckLinkTargets(this);
+    }
+
+    internal static Bundle Assemble(Manifest manifest,IReadOnlyDictionary<string,byte[]> files) =>
+        new(null,name => name == "manifest.json" ? FrameworkInventory.EncodeDocument(manifest) : files[name]);
+
+    internal static void ValidateManifest(Manifest manifest)
+    {
+        Require(manifest.Files.All(entry => entry != null) && manifest.Retired.All(path => path != null) &&
+            manifest.Modules.Values.All(module => module != null &&
+                module.Requires.All(name => name != null) && module.Skills.All(name => name != null)),
+            "The framework manifest contains an empty entry.");
+        Require(manifest.SchemaVersion is 1 or FrameworkInventory.Version && manifest.Contracts == Supported &&
+            SupportedVersion(manifest.FrameworkVersion),"Unsupported release or contract version.");
+        if (manifest.SchemaVersion == FrameworkInventory.Version)
+        {
+            FrameworkInventory.Validate(manifest);
+            return;
+        }
+        Require(manifest.Retired.Distinct().Count() == manifest.Retired.Length &&
+                manifest.Retired.All(path => Owners.TryGetValue(path,out var item) && item.Module != "core"),
+                "Invalid retirement or attempted retirement of a core file.");
+        var expected = Baseline.Files.Where(entry => entry.Path == null || !manifest.Retired.Contains(entry.Path))
+            .ToDictionary(entry => entry.Source,StringComparer.Ordinal);
+        foreach (var entry in manifest.Files)
+            Require(expected.Remove(entry.Source,out var spec) && entry.Path == spec.Path && entry.Module == spec.Module,
+                $"Unknown or duplicate ownership in {entry.Source}.");
+        Require(expected.Count == 0,"Incomplete kit. A missing file needs an explicit retirement.");
+        foreach (var pair in Baseline.Modules)
+        {
+            var owned = Baseline.Files.Where(e => e.Module == pair.Key).ToArray();
+            var removed = owned.Count(e => manifest.Retired.Contains(e.Path!));
+            Require(removed == owned.Length ? !manifest.Modules.ContainsKey(pair.Key) :
+                removed == 0 && manifest.Modules.TryGetValue(pair.Key,out var def) && Encode(def).SequenceEqual(Encode(pair.Value)),
                 $"Incomplete or incompatible module {pair.Key}.");
         }
-        Require(Data.Modules.Keys.All(layout.Modules.ContainsKey), "Unknown technology module.");
-        ResolveModules(Data.Modules.Keys);
+        Require(manifest.Modules.Keys.All(Baseline.Modules.ContainsKey),"Unknown technology module.");
+        ResolveModules(manifest.Modules,manifest.Modules.Keys);
+    }
+
+    private void ValidateCatalogue(byte[] content)
+    {
+        var catalog = DecodeReleaseDocument<Catalog>(content,"catalog.json");
+        Require(catalog.SchemaVersion == Data.SchemaVersion && catalog.Contracts == Supported && catalog.FrameworkVersion == Version &&
+            Encode(catalog.Modules).SequenceEqual(Encode(Data.Modules)), "The module catalogue and manifest disagree.");
+    }
+
+    private static T DecodeReleaseDocument<T>(byte[] bytes,string path)
+    {
+        try { return Decode<T>(bytes); }
+        catch (Exception error) when (error is JsonException or DecoderFallbackException)
+        {
+            throw new InvalidDataException($"Invalid framework document {path}. {error.Message}",error);
+        }
+    }
+
+    private static string ReadReleaseText(byte[] bytes,string path)
+    {
+        try { return Utf8.GetString(bytes); }
+        catch (DecoderFallbackException error)
+        {
+            throw new InvalidDataException($"Invalid UTF-8 in {path}.",error);
+        }
     }
 
     private static void ValidateManagedContent(string source,string path,byte[] content,string text)
@@ -121,9 +225,9 @@ public sealed class Bundle
         if (path.EndsWith("/SKILL.md",StringComparison.Ordinal))
         {
             var name = path.Split('/')[2];
-            Require(LegacySkills.Name(content,requireDescription:true) == name,$"The declared skill name does not match {path}.");
+            Require(LegacySkills.DeclaredName(content,requireDescription:true) == name,$"The declared skill name does not match {path}.");
             Require(text.StartsWith($"---\nname: {name}\ndescription: ",StringComparison.Ordinal) &&
-                Regex.IsMatch(text,@"\A---\nname: [a-z-]+\ndescription: [^\s\n][^\n]*\n---\n",RegexOptions.NonBacktracking) &&
+                Regex.IsMatch(text,@"\A---\nname: [a-z][a-z0-9-]*\ndescription: [^\s\n][^\n]*\n---\n",RegexOptions.NonBacktracking) &&
                 Regex.IsMatch(text,@"\]\(\.\./\.\./framework/start\.md(?:#[^)]*)?\)",RegexOptions.NonBacktracking) &&
                 Regex.IsMatch(text,@"(?:^|[\s`(])references/project-guidance\.md(?:$|[\s`)]|\.(?:\s|$))",RegexOptions.NonBacktracking),
                 $"Incomplete skill header or project guidance in {path}.");
@@ -163,12 +267,10 @@ public sealed class Bundle
         return label != 0 ? label : int.Parse(x[1]).CompareTo(int.Parse(y[1]));
     }
 
+    // Include required dependencies even when the caller supplied only the optional module names.
     public string[] ResolveModules(IEnumerable<string> modules) => ResolveModules(Data.Modules,modules);
 
-    internal static string[] ResolveReceiptModules(IEnumerable<string> modules) =>
-        ResolveModules(Baseline.Modules,modules);
-
-    private static string[] ResolveModules(Dictionary<string,Module> catalogue,IEnumerable<string> modules)
+    internal static string[] ResolveModules(Dictionary<string,Module> catalogue,IEnumerable<string> modules)
     {
         var result = new SortedSet<string>(StringComparer.Ordinal);
         void Add(string name)
@@ -184,7 +286,7 @@ public sealed class Bundle
     internal Bundle Recheck()
     {
         if (Source == null) return this;
-        var current = Open(Source);
+        var current = Installed ? InspectIncluded(Source) : Open(Source);
         Require(current.Id == Id, "The kit changed. Select it again and review a new preview.");
         return current;
     }

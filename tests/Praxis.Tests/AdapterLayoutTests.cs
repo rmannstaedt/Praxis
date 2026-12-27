@@ -6,6 +6,7 @@ using static Praxis.Engine.Storage;
 
 namespace Praxis.Tests;
 
+// Checks client-specific placement so routing changes cannot strand skills.
 public sealed partial class InstallerTests
 {
     [Theory]

@@ -9,6 +9,7 @@ using static Praxis.Engine.Storage;
 
 namespace Praxis.Tests;
 
+// Checks package and receipt contracts to reject invalid ownership before writing.
 public sealed partial class InstallerTests
 {
     static Pin InstalledPin(string folder) => Pin.Read(Read(folder,LockPath))!;
@@ -842,9 +843,10 @@ public sealed partial class InstallerTests
         var text = Utf8.GetString(original);
         Write(path,Runner,edit switch { "crlf" => text.Replace("\n","\r\n"), "bom" => "\uFEFF" + text, _ => text + "edit" });
         var row = new ProjectRow(manager,path);
-        Assert.Equal(edit == "edit" ? "Conflict" : "Current",row.Status);
+        Assert.Equal(edit == "edit" ? "Conflict" : "Standards update",row.Status);
         Assert.Equal(manager.Kit.Version,row.Installed);
         Assert.Null(row.Info.UndoVersion);
+        Assert.True(row.Info.CanPreviewRollback);
         Assert.Contains(Runner,row.Info.UndoIssue);
         Assert.True(manager.Undo(path).Blocked);
         File.WriteAllBytes(file,original);

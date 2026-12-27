@@ -6,6 +6,7 @@ using static Praxis.Engine.Storage;
 
 namespace Praxis.Tests;
 
+// Checks transitions across releases to keep interrupted changes reversible.
 public sealed partial class InstallerTests
 {
     const string Former = ".ai/skills/Old review/SKILL.md";
@@ -347,7 +348,7 @@ public sealed partial class InstallerTests
     }
 
     [Fact]
-    public void FullLifecyclePreviewNamesRecoveryTargetModules()
+    public void FullLifecyclePreviewNamesRecoveryTargetSkills()
     {
         var path = Project();
         manager.Apply(manager.Plan(path,["wpf"]), TestContext.Current.CancellationToken);
@@ -355,8 +356,8 @@ public sealed partial class InstallerTests
         InterruptAtLock(update);
         var recovery = ReviewItem.Prepare(manager,new ProjectRow(manager,path),Operation.Recover);
         Assert.True(recovery.Ready,recovery.Detail);
-        Assert.Contains("Requested modules   wpf",recovery.Detail);
-        Assert.Contains("Resolved modules   core, dotnet, ui, wpf",recovery.Detail);
+        Assert.Contains("Praxis skills   Architecture Review",recovery.Detail);
+        Assert.Contains("UI Review",recovery.Detail);
         manager.Apply(recovery.Preview!, TestContext.Current.CancellationToken);
         Assert.Equal(["wpf"],manager.Inspect(path).Modules);
     }

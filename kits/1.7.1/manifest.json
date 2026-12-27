@@ -1,0 +1,230 @@
+{
+  "schemaVersion": 1,
+  "frameworkVersion": "1.7.1",
+  "contracts": {
+    "manifest": 1,
+    "project": 2,
+    "policy": 1,
+    "review": 2,
+    "installer": 1
+  },
+  "modules": {
+    "core": {
+      "requires": [],
+      "skills": [
+        "architecture-review",
+        "code-review",
+        "documentation-refresh",
+        "handoff-generation",
+        "implementation-plan",
+        "plan-runner",
+        "refactor-planning",
+        "domain-analysis"
+      ]
+    },
+    "database": {
+      "requires": [
+        "core"
+      ],
+      "skills": []
+    },
+    "dotnet": {
+      "requires": [
+        "core"
+      ],
+      "skills": []
+    },
+    "durable-files": {
+      "requires": [
+        "core"
+      ],
+      "skills": []
+    },
+    "services": {
+      "requires": [
+        "core"
+      ],
+      "skills": []
+    },
+    "sqlite": {
+      "requires": [
+        "database"
+      ],
+      "skills": []
+    },
+    "sqlserver": {
+      "requires": [
+        "database"
+      ],
+      "skills": []
+    },
+    "ui": {
+      "requires": [
+        "core"
+      ],
+      "skills": [
+        "ui-review"
+      ]
+    },
+    "wpf": {
+      "requires": [
+        "dotnet",
+        "ui"
+      ],
+      "skills": []
+    }
+  },
+  "files": [
+    {
+      "source": "LICENSE",
+      "module": "core",
+      "path": ".agents/framework/LICENSE",
+      "sha256": "168865D6645E09846497AB9DDEAC427D0E42638976CFC75AAAC47B627770E7C9"
+    },
+    {
+      "source": "catalog.json",
+      "module": null,
+      "path": null,
+      "sha256": "C0952A6B81F38F30409FBDBCE2FBD9AEBB1DA9E8202F17B1A6D241382B607CAC"
+    },
+    {
+      "source": "guidance/modules/database.md",
+      "module": "database",
+      "path": ".agents/framework/modules/database.md",
+      "sha256": "8C9FF19AEFC16F1994235B03F9F47C7E009EAA01E18545DBB1FCF5E7F5591810"
+    },
+    {
+      "source": "guidance/modules/dotnet.md",
+      "module": "dotnet",
+      "path": ".agents/framework/modules/dotnet.md",
+      "sha256": "4A72E8C80F3B156541439B01FF85C8B3BF04FCCBFF774845590C6926C3C3DD2C"
+    },
+    {
+      "source": "guidance/modules/durable-files.md",
+      "module": "durable-files",
+      "path": ".agents/framework/modules/durable-files.md",
+      "sha256": "304A63580B7B2DBD99E239608A2D3745AF9DB8207A7E602A20D8585F0A16D37C"
+    },
+    {
+      "source": "guidance/modules/services.md",
+      "module": "services",
+      "path": ".agents/framework/modules/services.md",
+      "sha256": "6F14C5E504DF7997A968A9C4843B95B1741EA6110A68E186C90A4C9042D53997"
+    },
+    {
+      "source": "guidance/modules/sqlite.md",
+      "module": "sqlite",
+      "path": ".agents/framework/modules/sqlite.md",
+      "sha256": "ED409FC0DFBD5B5DF4F6882ACD34118B1D6132A1CA54D53F562F710F7B037D3B"
+    },
+    {
+      "source": "guidance/modules/sqlserver.md",
+      "module": "sqlserver",
+      "path": ".agents/framework/modules/sqlserver.md",
+      "sha256": "ACCA6C3DC7E77F3A94C35A80C8A7E0F539D5DB772B0663868CC06BFD95D7D6B5"
+    },
+    {
+      "source": "guidance/modules/ui.md",
+      "module": "ui",
+      "path": ".agents/framework/modules/ui.md",
+      "sha256": "BAD0408FAB960C06A1602A5F0B3F3B5A794294FC59D87491FD2B167E9404758E"
+    },
+    {
+      "source": "guidance/modules/wpf.md",
+      "module": "wpf",
+      "path": ".agents/framework/modules/wpf.md",
+      "sha256": "AE96C77212D475071E7774DD7947127B5D0969A16623336EAC990FA3E0E0A4B2"
+    },
+    {
+      "source": "guidance/policy.md",
+      "module": "core",
+      "path": ".agents/framework/policy.md",
+      "sha256": "9A716D075B0EB650924ED0925AD575F9A8E69BF42C8CAB10ED48D1ECCDE9DE45"
+    },
+    {
+      "source": "guidance/project.schema.json",
+      "module": "core",
+      "path": ".agents/framework/project.schema.json",
+      "sha256": "1E75672A4A3EAF8A14604C843489867B2B2ACC727FF7AA2AD8D97BE259F5901A"
+    },
+    {
+      "source": "guidance/review.schema.json",
+      "module": "core",
+      "path": ".agents/framework/review.schema.json",
+      "sha256": "9A543DBF525B78F3DB0D93315F7EC6572208718AEDDCDC871BECDF8EF180898F"
+    },
+    {
+      "source": "guidance/standards.md",
+      "module": "core",
+      "path": ".agents/framework/standards.md",
+      "sha256": "527347F35C0DA0AC3551AB0B0A4019085A7E8C267E5DA9FA471872F65CBA63D8"
+    },
+    {
+      "source": "guidance/start.md",
+      "module": "core",
+      "path": ".agents/framework/start.md",
+      "sha256": "30FBD0B82585EDA30E78156A5ADC54DB74373E5B00B87C7E646C598252167630"
+    },
+    {
+      "source": "skills/architecture-review/SKILL.md",
+      "module": "core",
+      "path": ".agents/skills/architecture-review/SKILL.md",
+      "sha256": "F02DC6158687789A5CA66EE10619845E78A8AAC22A6276322E55D70F213AC37C"
+    },
+    {
+      "source": "skills/code-review/SKILL.md",
+      "module": "core",
+      "path": ".agents/skills/code-review/SKILL.md",
+      "sha256": "0B916CA36C66B91286FEEFB564A2B83A8260B33ABA89E238EA40B79C73AA0E2B"
+    },
+    {
+      "source": "skills/code-review/references/code-review-checks.md",
+      "module": "core",
+      "path": ".agents/skills/code-review/references/code-review-checks.md",
+      "sha256": "0B5C0A9D60054C149075FC246212B2BEC99AFA55DDA73248036FC965B50200F4"
+    },
+    {
+      "source": "skills/documentation-refresh/SKILL.md",
+      "module": "core",
+      "path": ".agents/skills/documentation-refresh/SKILL.md",
+      "sha256": "406F087442B18C057B0C7E8D0C57CB3781C0B16CAE5A7362C7A5E1342AA2F0E9"
+    },
+    {
+      "source": "skills/domain-analysis/SKILL.md",
+      "module": "core",
+      "path": ".agents/skills/domain-analysis/SKILL.md",
+      "sha256": "0857D0D37853C48A01BBE3B2D98020318485F1C0C6CB6095CFA1EE84E23F64FF"
+    },
+    {
+      "source": "skills/handoff-generation/SKILL.md",
+      "module": "core",
+      "path": ".agents/skills/handoff-generation/SKILL.md",
+      "sha256": "5BB4451770340D257C17A3757D870DD54D1BE1235EB13C81BB1EA637C77E3C06"
+    },
+    {
+      "source": "skills/implementation-plan/SKILL.md",
+      "module": "core",
+      "path": ".agents/skills/implementation-plan/SKILL.md",
+      "sha256": "C979CB9ABB659ADBD11C8606083D38CFCEAD7F445E279443677F8691B256A8F9"
+    },
+    {
+      "source": "skills/plan-runner/SKILL.md",
+      "module": "core",
+      "path": ".agents/skills/plan-runner/SKILL.md",
+      "sha256": "D040081D7C0A72C1049596CF59DE97C4914C117C43896EDCCDFFA329332D3562"
+    },
+    {
+      "source": "skills/refactor-planning/SKILL.md",
+      "module": "core",
+      "path": ".agents/skills/refactor-planning/SKILL.md",
+      "sha256": "F257B9FAC3E4E083AF109C79D95202CBB89AEA6A6947D221EB5652482F308FCF"
+    },
+    {
+      "source": "skills/ui-review/SKILL.md",
+      "module": "ui",
+      "path": ".agents/skills/ui-review/SKILL.md",
+      "sha256": "55B490D7760B4C3AA85CE214DF9735AE9D6AD94126729685A2C7F0179761FDEE"
+    }
+  ],
+  "retired": []
+}

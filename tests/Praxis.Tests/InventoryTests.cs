@@ -6,8 +6,35 @@ using static Praxis.Engine.Storage;
 
 namespace Praxis.Tests;
 
+// Checks checkout discovery and cancellation during inventory reads.
 public sealed partial class InstallerTests
 {
+    [Fact]
+    public void RouteAndEnvironmentInventoryCanStopAfterInspectionStarts()
+    {
+        var path = Project();
+        Write(path,".claude/commands/one.md","First local command.");
+        Write(path,".claude/commands/group/two.md","Second local command.");
+        Write(path,".example/tool.txt","Local tool marker.");
+        var before = Snapshot(lab);
+        using var routes = new CancellationTokenSource();
+        using var entries = IntegrationRoutes.Entries(path,".claude/commands",true,routes.Token).GetEnumerator();
+        Assert.True(entries.MoveNext());
+        routes.Cancel();
+        Assert.Equal(routes.Token,Assert.Throws<OperationCanceledException>(() => entries.MoveNext()).CancellationToken);
+
+        using var environment = new CancellationTokenSource();
+        IEnumerable<EnvironmentMarker> Markers()
+        {
+            yield return new("Example","Test",[".example/tool.txt"]);
+            environment.Cancel();
+            yield return new("Second","Test",[".example/second.txt"]);
+        }
+        Assert.Equal(environment.Token,Assert.Throws<OperationCanceledException>(() =>
+            EnvironmentDetection.Inspect(path,Markers(),environment.Token)).CancellationToken);
+        Assert.Equal(before,Snapshot(lab));
+    }
+
     [Fact]
     public void InventorySupportsManualRootsOverlapsExclusionsAndCancellation()
     {
@@ -49,10 +76,11 @@ public sealed partial class InstallerTests
         Write(path,"CLAUDE.md","local rules");
         Write(path,".extra/tool.txt","unrecognised");
         var before = Snapshot(lab);
-        var evidence = EnvironmentDetection.Inspect(path,[new("Example","Test",[".extra/tool.txt"])]);
+        var evidence = EnvironmentDetection.Inspect(path,[new("Example","Test",[".extra/tool.txt"])],TestContext.Current.CancellationToken);
         Assert.Equal(["Codex","Claude Code","Example"],evidence.Environments.Select(m => m.Integration));
         Assert.Equal(2,evidence.Environments[1].Evidence.Length);
-        Assert.Throws<InvalidDataException>(() => EnvironmentDetection.Inspect(path,[new("Tool","Test",["../other"])]));
+        Assert.Throws<InvalidDataException>(() => EnvironmentDetection.Inspect(path,[new("Tool","Test",["../other"])],
+            TestContext.Current.CancellationToken));
         var mixed = new ProjectRow(manager,path);
         Assert.Null(mixed.Info.Integration);
         Assert.Contains("OpenAI",mixed.EvidenceText);
@@ -107,7 +135,7 @@ public sealed partial class InstallerTests
             Assert.Equal("Unknown",row.Installed);
             Assert.False(row.CanEdit);
         }
-        Assert.Equal("Current",new ProjectRow(manager,blocked).Status);
+        Assert.Equal("Standards update",new ProjectRow(manager,blocked).Status);
         Assert.Equal(before,Snapshot(lab));
     }
 
@@ -203,9 +231,9 @@ public sealed partial class InstallerTests
         Assert.Equal(before,Snapshot(lab));
         Write(path,".codex/config.toml","model='one'\nmodel='two'");
         Write(path,".claude/settings.json","""{"model":"one","model":"two"}""");
-        Assert.Empty(EnvironmentDetection.Inspect(path).Models);
+        Assert.Empty(EnvironmentDetection.Inspect(path,cancellation:TestContext.Current.CancellationToken).Models);
         Write(path,".codex/config.toml","model='one'\n#" + new string('a',66000));
-        Assert.Empty(EnvironmentDetection.Inspect(path).Models);
+        Assert.Empty(EnvironmentDetection.Inspect(path,cancellation:TestContext.Current.CancellationToken).Models);
     }
 
     [Fact]
@@ -282,7 +310,7 @@ public sealed partial class InstallerTests
     }
 
     [Fact]
-    public void InventoryOnlyOffersCompatibleUpdatesAndNormalisesCore()
+    public void InventoryCanUpgradeFromLegacySelectionsWhenAStandardsDocumentIsRetired()
     {
         var path = Project("Requires services");
         var other = Project("Compatible");
@@ -295,11 +323,23 @@ public sealed partial class InstallerTests
         }
         var next = new Manager(Bundle.Open(NextKit(true)));
         var rows = new[] {new ProjectRow(next,path),new ProjectRow(next,other)};
-        Assert.Equal("Check project",rows[0].Status);
-        Assert.False(ReviewItem.Prepare(next,rows[0],Operation.Update).Ready);
-        Assert.Equal([other],rows.Where(row => row.IsUpdate).Select(row => row.Root));
+        Assert.All(rows,row => Assert.Equal("Update available",row.Status));
+        Assert.Equal([path,other],rows.Where(row => row.IsUpdate).Select(row => row.Root));
+        var before = Snapshot(path);
+        var review = ReviewItem.Prepare(next,rows[0],Operation.Update);
+        Assert.True(review.Ready,review.Detail);
+        Assert.Equal(rows[0].Info.InstalledSkills,review.Preview!.TargetSkills);
+        Assert.Contains(review.Preview.Changes,change => change is
+            { Path: ".agents/framework/modules/services.md", Kind: Change.Retire });
+        Assert.Equal(before,Snapshot(path));
+        next.Apply(review.Preview,TestContext.Current.CancellationToken);
+        Assert.Null(Read(path,".agents/framework/modules/services.md"));
+        Assert.NotNull(Read(path,".agents/framework/modules/sqlserver.md"));
+        Assert.Equal(ProfileText.Replace("wpf","services"),Utf8.GetString(Read(path,ProfilePath)!));
+        next.Apply(next.Undo(path),TestContext.Current.CancellationToken);
+        Assert.Equal(before,Snapshot(path));
         Assert.True(ReviewItem.Prepare(next,rows[1],Operation.Update).Ready);
-        Assert.Equal("Current",new ProjectRow(manager,other).Status);
+        Assert.Equal("Standards update",new ProjectRow(manager,other).Status);
         Assert.False(manager.Plan(other).CanApply);
     }
 }

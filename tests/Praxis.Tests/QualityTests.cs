@@ -6,6 +6,7 @@ using static Praxis.Engine.Storage;
 
 namespace Praxis.Tests;
 
+// Checks shipped skills and release identity to catch drift between authoring and installation.
 public sealed partial class InstallerTests
 {
     [Theory]
@@ -29,7 +30,7 @@ public sealed partial class InstallerTests
     }
 
     [Fact]
-    public void DefaultKitMatchesTheRebuildAndSupportsFutureUpdatesOnBothClients()
+    public void ArchivedKitsMatchAuthoringAndBundleAndSupportUpdatesOnBothClients()
     {
         var root = new DirectoryInfo(AppContext.BaseDirectory);
         while (root != null && !File.Exists(Path.Combine(root.FullName,"Praxis.slnx"))) root = root.Parent;
@@ -38,9 +39,12 @@ public sealed partial class InstallerTests
         var builder = Path.Combine(AppContext.BaseDirectory,"Praxis.Build.dll");
         Run(root.FullName,"dotnet",builder,"kit",location);
         Run(root.FullName,"dotnet",builder,"verify");
-        var file = Path.Combine(location,"manifest.json");
-        Assert.Equal(manager.Kit.Id,Bundle.Open(file).Id);
-        Assert.Equal("1.6.2",manager.Kit.Version);
+        var rebuilt = Bundle.Open(Path.Combine(location,"manifest.json"));
+        Assert.Equal(Bundle.Open(Path.Combine(root.FullName,"kits",rebuilt.Version,"manifest.json")).Id,rebuilt.Id);
+        Run(root.FullName,"dotnet",builder,"verify-indexed",manager.Kit.Version);
+        var bundledArchive = Bundle.Open(Path.Combine(root.FullName,"kits",manager.Kit.Version,"manifest.json"));
+        Assert.Equal(bundledArchive.Id,manager.Kit.Id);
+        Assert.Equal("1.7.2",manager.Kit.Version);
         var future = NextKit();
         var registration = KitRegistration.Verify(Bundle.Open(future),Hash(File.ReadAllBytes(future)));
         var next = new Manager(registration.Open());
@@ -214,14 +218,53 @@ public sealed partial class InstallerTests
         foreach (var (path,hash) in pin.Files) Assert.Equal(hash,Hash(Read(trial,path)!));
     }
 
+    [Theory]
+    [InlineData("codex")]
+    [InlineData("claude-code")]
+    public void MandatoryStandardsReachEverySkillEvenWithoutOptionalGuidance(string client)
+    {
+        var path = Project();
+        manager.Apply(manager.Plan(path,[],[client]), TestContext.Current.CancellationToken);
+        var standards = Utf8.GetString(Read(path,".agents/framework/standards.md")!);
+        Assert.Contains("Give each authored C# class, interface, enum, and record a short `//` header",standards);
+        Assert.Contains("nested types, authored migrations, and test helpers",standards);
+        Assert.Contains("Update or remove stale explanations in the same change",standards);
+        Assert.Null(Read(path,".agents/framework/modules/dotnet.md"));
+        string Guide(string name) => Utf8.GetString(Read(path,AdapterLayout.Destination(".agents/skills/"+name,client))!);
+        Assert.Contains("missing or stale comments as violations",Guide("code-review/SKILL.md"));
+        Assert.Contains("every authored declaration",Guide("code-review/references/code-review-checks.md"));
+        var runner = Guide("plan-runner/SKILL.md");
+        Assert.Contains("Verify the declaration inventory",runner);
+        Assert.Contains("Post-completion user test: mandatory.",runner);
+        Assert.Contains("No blocking user action",runner);
+        Assert.Contains("Post-completion user test: mandatory.",Guide("implementation-plan/SKILL.md"));
+        Assert.Contains("outgoing skill",Utf8.GetString(Read(path,".agents/framework/start.md")!));
+        manager.Apply(manager.Plan(path,manager.Kit.Options,[client]), TestContext.Current.CancellationToken);
+        var skills = InstalledPin(path).Files.Keys.Where(file => file.EndsWith("/SKILL.md")).ToArray();
+        Assert.Equal(9,skills.Length);
+        Assert.All(skills,file => Assert.Contains("standards index",Utf8.GetString(Read(path,file)!)));
+        string ModuleText(string module) => Utf8.GetString(Read(path,".agents/framework/modules/"+module+".md")!);
+        Assert.Contains("Comments and XML Documentation",ModuleText("dotnet"));
+        Assert.Contains("must not consume the user's first intentional click",ModuleText("ui"));
+        Assert.Contains("max(500ms, Windows keyboard repeat delay)",ModuleText("wpf"));
+        Assert.Contains("three total attempts",ModuleText("services"));
+        Assert.Contains("Artifact traceability",ModuleText("durable-files"));
+    }
+
     [Fact]
     public void EmbeddedKitIsExactlyTheReviewedInventory()
     {
         var kit = Bundle.BuiltIn;
-        Assert.Equal("CDB7F0B9BC0B2D3136039EFA21C63BFA43A57C20A91E789E37AE2FF177D88FF5",kit.Id);
+        Assert.Equal("9E1AA5D15A2ED77C936E319DC41865B6C5E585C92D6128EEC321F823519FA919",kit.Id);
         var assembly = typeof(Bundle).Assembly;
         var expected = kit.Data.Files.ToDictionary(entry => entry.Source,entry => entry.Sha256);
         expected.Add("manifest.json",kit.Id);
+        // Keep the older ownership baseline independently verifiable after changing the default.
+        const string original = "CDB7F0B9BC0B2D3136039EFA21C63BFA43A57C20A91E789E37AE2FF177D88FF5";
+        Assert.Equal("1.6.2",Bundle.Baseline.FrameworkVersion);
+        expected.Add("compatibility/manifest.json",original);
+        foreach (var entry in Bundle.Baseline.Files)
+            expected.Add("compatibility/" + entry.Source,entry.Sha256);
         foreach (var name in assembly.GetManifestResourceNames())
         {
             using var stream = assembly.GetManifestResourceStream(name)!;
@@ -235,6 +278,9 @@ public sealed partial class InstallerTests
     [Theory]
     [InlineData("1.6.2-rc.1",false)]
     [InlineData("1.6.2",true)]
+    [InlineData("1.7.0",true)]
+    [InlineData("1.7.1",true)]
+    [InlineData("1.7.2",true)]
     [InlineData(NextRelease,true)]
     [InlineData("2.0.0",false)]
     public void ReleaseAndLockShareTheCompatibilityFloor(string version,bool accepted) =>

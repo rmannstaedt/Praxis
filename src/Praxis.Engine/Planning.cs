@@ -5,40 +5,61 @@ using static Praxis.Engine.Storage;
 
 namespace Praxis.Engine;
 
+// Identifies the action being authorised so review and execution agree.
 public enum Operation { Install, Update, Rollback, Recover, Downgrade, Uninstall, Move }
+// Describes the effect on one path so conflicts and preserved files remain visible.
 public enum Change { Add, Update, Unchanged, Retire, Conflict, Preserve, InvalidPackage, Archive, Restore }
 
+// Carries before and after identities to support review of individual files.
 public record FileChange(string Path, Change Kind, string? Before, string? After);
+// Relates installed and chosen versions to distinguish upgrades from downgrades.
 public enum ReleaseSelection { Missing, Same, Upgrade, Newer }
+// Captures observed installation state so the UI can offer applicable operations.
 public record ProjectInfo(string Root, string? Version, string[] Modules, bool Configured,
     string? UndoVersion, bool Recovery, string? Issue, string? ProfileHash = null, string? UndoIssue = null,
     string? CheckoutToken = null)
 {
     public bool CanUninstall { get; init; }
+    public bool CanPreviewRollback { get; init; }
     public string[] InstalledTools { get; init; } = [];
     public string[] UndoTools { get; init; } = [];
     public string? Integration => InstalledTools.Length == 1 ? InstalledTools[0] : null;
     public string? LockHash { get; init; }
     public string? Conflict { get; init; }
     public ReleaseSelection Selection { get; init; }
-    public string[] InstalledRequests { get; init; } = [];
+    public string[] InstalledSkills { get; init; } = [];
+    public bool UsesSkillSelection { get; init; }
 }
 
+// Records file content and permissions needed to reverse a failed write.
 internal record Image(string Path, byte[]? Before, byte[]? After,
     [property:JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? BeforeAccess = null,
-    [property:JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? RestoreAccess = null);
+    [property:JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? RestoreAccess = null,
+    [property:JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] byte[]? PinnedBefore = null);
+
+// Gives the conflict dialog independent copies of the observed and proposed contents.
+public sealed record FileConflict(byte[]? Local,byte[]? Proposed,bool CanReplace);
+
+// Identifies the transaction that determines applicable recovery rules.
 [JsonConverter(typeof(JsonStringEnumConverter<JournalKind>))]
 internal enum JournalKind { Adoption, Upgrade, Modules, Downgrade, Move, Rollback, Uninstall }
+// Binds recovery images to the checkout and revision that authorised the operation.
 internal record Journal(int SchemaVersion, string Project, string CheckoutId, string? Revision, string Id, JournalKind Kind,
     string? PreviousId, Image[] Images, string[]? LegacyPaths);
+// Keeps a checksum with the journal to detect damaged recovery data.
 internal record Envelope(string Checksum, Journal Transaction);
 
+// Freezes proposed changes and evidence so execution can detect stale approval.
 public sealed class Preview
 {
+    private readonly string? sourceId;
+    private Preview? original;
+    private ImmutableDictionary<string,string> backups = ImmutableDictionary<string,string>.Empty;
     public string Project { get; }
     public string? Installed { get; }
     public IReadOnlyList<string> SourceTools { get; }
     public IReadOnlyList<string> TargetTools { get; }
+    public IReadOnlyList<string> TargetSkills { get; }
     public string? SourceIntegration => SourceTools.Count == 1 ? SourceTools[0] : null;
     public string? TargetIntegration => TargetTools.Count == 1 ? TargetTools[0] : null;
     public bool SwitchesIntegration => SourceTools.Count > 0 && TargetTools.Count > 0 && !SourceTools.SequenceEqual(TargetTools);
@@ -47,6 +68,8 @@ public sealed class Preview
     public string? Target { get; }
     public ImmutableArray<string> Modules { get; }
     public Operation Operation { get; }
+    /// <summary>Indicates that this operation must be reviewed and applied to one project at a time.</summary>
+    public bool RequiresIndividualReview => Operation is not (Operation.Install or Operation.Update or Operation.Rollback);
     public ImmutableArray<FileChange> Changes { get; }
     public string Id { get; }
     public string? Issue { get; }
@@ -62,6 +85,68 @@ public sealed class Preview
     public string CheckoutToken => Checkout.Token;
     public string HistoryLocation => Checkout.History;
     public string? InstalledHash => Digest(Images[^1].Before);
+
+    /// <summary>Returns the contents captured by this review for a conflicting path.</summary>
+    public FileConflict InspectConflict(string path)
+    {
+        Require(Changes.Any(change => change.Path == path && change.Kind == Change.Conflict),"Select a conflicting file.");
+        var image = Images.Single(item => item.Path == path);
+        return new(image.Before?.ToArray(),image.After?.ToArray(),
+            Operation == Operation.Update && image.PinnedBefore != null && Issue == null);
+    }
+
+    /// <summary>Approves one reviewed replacement after verifying a separate copy of the user's bytes.</summary>
+    public Preview WithConflictBackup(string path,string backupFile)
+    {
+        Require(InspectConflict(path).CanReplace,"This conflict needs manual reconciliation.");
+        return (original ?? this).ResolveBackups(backups.SetItem(path,Path.GetFullPath(backupFile)));
+    }
+
+    /// <summary>Saves a separate copy of the exact local bytes shown in the conflict review.</summary>
+    public void SaveConflictCopy(string path,string destination)
+    {
+        var local = InspectConflict(path).Local ?? throw new InvalidDataException("There is no local file to copy.");
+        var full = Path.GetFullPath(destination);
+        var folder = ConflictCopyFolder(full);
+        Create(Resolve(folder,Path.GetFileName(full)),local);
+    }
+
+    private string ConflictCopyFolder(string file)
+    {
+        var folder = Root(Path.GetDirectoryName(file)!);
+        foreach (var root in new[]{Project,HistoryLocation})
+            Require(!Within(folder,root),"Save the local copy outside the project and its private history.");
+        return folder;
+
+        static bool Within(string path,string root) => path.Equals(root,StringComparison.OrdinalIgnoreCase) ||
+            path.StartsWith(root + Path.DirectorySeparatorChar,StringComparison.OrdinalIgnoreCase);
+    }
+
+    internal Preview RecheckBackups(Preview approved)
+    {
+        if (approved.original == null) return this;
+        Require(Id == approved.original.Id,"The preview is stale. Review the project again.");
+        return ResolveBackups(approved.backups);
+    }
+
+    private Preview ResolveBackups(ImmutableDictionary<string,string> saved)
+    {
+        var conflicts = Changes.Where(change => change.Kind == Change.Conflict).Select(change => change.Path).ToHashSet(StringComparer.Ordinal);
+        foreach (var (path,backup) in saved)
+        {
+            var file = InspectConflict(path);
+            var folder = ConflictCopyFolder(backup);
+            Require(Digest(Read(folder,Path.GetFileName(backup))) == Digest(file.Local),
+                $"The saved copy is missing or differs from the reviewed local file. Check {backup}.");
+            conflicts.Remove(path);
+        }
+        return new Preview(Project,Checkout,Operation,Installed,Target,Requested,[..Modules],Images,
+            conflicts,ProfileHash,sourceId,Issue,LegacyPaths,RouteProof,guidanceHash:GuidanceHash)
+        {
+            original = this,
+            backups = saved
+        };
+    }
     internal string[]? LegacyPaths { get; }
 
     internal Preview(string project, Checkout checkout, Operation operation, string? installed, string? target, string[] requested,
@@ -69,6 +154,7 @@ public sealed class Preview
         string? issue = null, string[]? legacyPaths = null, string? routeProof = null, Pin? interrupted = null, string? guidanceHash = null)
     {
         Project = project;
+        this.sourceId = sourceId;
         Checkout = checkout;
         Operation = operation;
         Installed = installed;
@@ -82,7 +168,9 @@ public sealed class Preview
         RouteProof = routeProof;
         GuidanceHash = guidanceHash;
         SourceTools = Array.AsReadOnly((interrupted ?? Pin.Read(images[^1].Before))?.ToolIds ?? []);
-        TargetTools = Array.AsReadOnly(Pin.Read(images[^1].After)?.ToolIds ?? []);
+        var targetPin = Pin.Read(images[^1].After);
+        TargetTools = Array.AsReadOnly(targetPin?.ToolIds ?? []);
+        TargetSkills = Array.AsReadOnly(targetPin?.Package.SkillNames() ?? []);
         Changes = images.Select(i => new FileChange(i.Path,
             conflicts.Contains(i.Path) ? Change.Conflict :
             Digest(i.Before) == Digest(i.After) ? Change.Unchanged :
@@ -95,6 +183,7 @@ public sealed class Preview
     }
 }
 
+// Builds read-only previews so users can inspect project effects before committing to writes.
 public sealed partial class Manager(Bundle kit)
 {
     public Bundle Kit { get; } = kit;
@@ -124,31 +213,34 @@ public sealed partial class Manager(Bundle kit)
         return p;
     }
 
-    static string? ProfileIdentity(string root, byte[]? bytes, Profile? profile,bool allowMissingGuide = false)
+    static string? ProfileIdentity(string root, byte[]? bytes, Profile? profile,bool allowMissingGuide = false,
+        CancellationToken cancellation = default)
     {
         if (profile == null) return null;
-        var guide = Read(root,profile.VerificationGuide);
+        var guide = ReadCancellable(root,profile.VerificationGuide,cancellation);
         Require(allowMissingGuide || guide != null,$"Missing verification guide {profile.VerificationGuide}.");
         return Hash(Encode(new { declaration = Digest(bytes), guide = Digest(guide) }));
     }
 
     // A deliberate reset can restore the original files while keeping local history.
     // Residual framework metadata or still-installed bytes are a different case.
-    private static string? MissingLockIssue(string root,Journal? latest)
+    private static string? MissingLockIssue(string root,Journal? latest,CancellationToken cancellation = default)
     {
         const string message = "Praxis files remain without an installation lock. Reconcile this checkout before adoption.";
-        if (IntegrationRoutes.OrphanedClaudeEntry(root) is { } path)
+        if (IntegrationRoutes.OrphanedClaudeEntry(root,cancellation) is { } path)
             return $"{message} Check {path}.";
-        if (Read(root,".agents/framework/catalog.json") != null || Read(root,".agents/framework/start.md") != null)
+        if (ReadCancellable(root,".agents/framework/catalog.json",cancellation) != null ||
+            ReadCancellable(root,".agents/framework/start.md",cancellation) != null)
             return message;
         if (latest?.Images[^1].After != null && latest.Images.Any(i =>
             i.After != null && i.Path != LockPath && Digest(i.Before) != Digest(i.After) &&
-            Digest(Read(root,i.Path)) == Digest(i.After))) return message;
+            Digest(ReadCancellable(root,i.Path,cancellation)) == Digest(i.After))) return message;
         return null;
     }
 
     public ProjectInfo Inspect(string folder) => InspectForScan(folder,CancellationToken.None);
 
+    // For a valid root, report unreadable project metadata and conflicts without changing project files.
     public ProjectInfo InspectForScan(string folder,CancellationToken cancellation)
     {
         cancellation.ThrowIfCancellationRequested();
@@ -166,7 +258,7 @@ public sealed partial class Manager(Bundle kit)
                 CheckoutToken:checkout.Token) { LockHash = Digest(lockBytes) };
             var declaration = ReadCancellable(root,ProfilePath,cancellation);
             profile = ReadProfile(declaration);
-            var profileHash = ProfileIdentity(root,declaration,profile);
+            var profileHash = ProfileIdentity(root,declaration,profile,cancellation:cancellation);
             var latest = ReadJournal(root,"previous.json",observed:checkout,cancellation:cancellation);
             var previous = UndoJournal(root,lockBytes,out var adoption,observed:checkout,cancellation:cancellation,latest:latest);
             string? undo = null;
@@ -189,24 +281,29 @@ public sealed partial class Manager(Bundle kit)
             }
             var selected = profile?.Modules ?? Defaults(pin);
             var info = new ProjectInfo(root,pin?.FrameworkVersion,selected,profile != null,undo,false,null,
-                profileHash,warning,checkout.Token);
-            if (pin == null) return info with { Issue = MissingLockIssue(root,latest) };
+                profileHash,warning,checkout.Token) { CanPreviewRollback = previous != null };
+            if (pin == null) return info with { Issue = MissingLockIssue(root,latest,cancellation) };
             string? conflict = null;
-            var difference = Bundle.CompareVersions(Kit.Version,pin.FrameworkVersion);
-            if (difference == 0 && pin.ManifestId != Kit.Id) conflict = "Same version with a different manifest.";
+            var selection = SelectionFor(pin);
+            if (selection == ReleaseSelection.Same && pin.ManifestId != Kit.Id) conflict = "Same version with a different manifest.";
             else if (latest != null && !MatchesInstalledLock(latest,lockBytes))
                 conflict = "Local history belongs to another installation. Reconcile this checkout.";
-            if (adoption?.LegacyPaths != null && !ValidRouting(adoption,pin,Read(root,LegacySkills.GuidancePath)))
+            if (adoption?.LegacyPaths != null &&
+                !ValidRouting(adoption,pin,ReadCancellable(root,LegacySkills.GuidancePath,cancellation)))
             {
                 conflict = warning = RoutingIssue;
                 undo = null;
             }
             if (conflict == null)
             {
-                try { IntegrationRoutes.Inspect(root,pin.Files.Keys.Select(p => new Image(p,null,null)),adoption?.LegacyPaths != null,inventory:pin); }
+                try
+                {
+                    IntegrationRoutes.Inspect(root,pin.Files.Keys.Select(p => new Image(p,null,null)),
+                        adoption?.LegacyPaths != null,inventory:pin,cancellation:cancellation);
+                }
                 catch (InvalidDataException e) { conflict = e.Message; }
             }
-            var available = difference == 0 ? AdapterLayout.For(Kit,pin.Requested,pin.ToolIds).Contents : null;
+            var available = pin.ManifestId == Kit.Id ? AdapterLayout.ForInstalled(Kit,pin.Package,pin.ToolIds).Contents : null;
             foreach (var file in pin.Files)
             {
                 cancellation.ThrowIfCancellationRequested();
@@ -215,12 +312,14 @@ public sealed partial class Manager(Bundle kit)
                     (available != null && (!available.TryGetValue(file.Key,out var bytes) || Hash(bytes) != file.Value)))
                     conflict = $"The installed file differs from its pin or location. Check {file.Key}.";
             }
+            cancellation.ThrowIfCancellationRequested();
             return info with
             {
                 CanUninstall = adoption?.Kind == JournalKind.Adoption,
                 InstalledTools = pin.ToolIds, UndoTools = prior?.ToolIds ?? [], LockHash = Hash(lockBytes!),
-                Conflict = conflict, InstalledRequests = pin.Requested,
-                Selection = difference switch { > 0 => ReleaseSelection.Upgrade, < 0 => ReleaseSelection.Newer, _ => ReleaseSelection.Same }
+                Conflict = conflict,
+                InstalledSkills = pin.Package.SkillNames(), UsesSkillSelection = pin.Package.SelectedSkills != null,
+                Selection = selection
             };
         }
         catch (Exception error) when (error is not OperationCanceledException)
@@ -228,6 +327,14 @@ public sealed partial class Manager(Bundle kit)
             return new(root, pin?.FrameworkVersion, [], profile != null, null, pending, error.Message);
         }
     }
+
+    private ReleaseSelection SelectionFor(Pin pin) => Bundle.CompareVersions(Kit.Version,pin.FrameworkVersion) switch
+    {
+        > 0 => ReleaseSelection.Upgrade,
+        < 0 => ReleaseSelection.Newer,
+        _ when pin.ManifestId != Kit.Id && Kit.CanRevise(pin) => ReleaseSelection.Upgrade,
+        _ => ReleaseSelection.Same
+    };
 
     private const string RoutingIssue = "Reconcile the managed section of AGENTS.md before changing Praxis.";
 
@@ -239,27 +346,43 @@ public sealed partial class Manager(Bundle kit)
         return LegacySkills.TryRestoreGuidance(owned,active,out _);
     }
 
-    // Inventory must be able to project the selected release for the installed client.
-    public void CheckCompatibility(ProjectInfo project,string[] options)
-    {
-        if (project.Selection == ReleaseSelection.Upgrade && project.InstalledTools.Length > 0)
-            _ = AdapterLayout.For(Kit,options.Where(m => m != "core").Order(StringComparer.Ordinal).ToArray(),project.InstalledTools);
-    }
-
+    // Recheck the kit before computing the file decisions. Approval must refer to this exact preview.
+    /// <summary>Prepares a project change without applying it. Check the returned conflicts before approval.</summary>
     public Preview Plan(string folder, IEnumerable<string>? options = null, IEnumerable<string>? tools = null)
     {
         Kit.Recheck();
         return Plan(folder,options,null,requestedTools:tools);
     }
 
+    /// <summary>Previews the selected skills and all standards supplied by this release.</summary>
+    public Preview PlanSkills(string folder,IEnumerable<string> skills,IEnumerable<string> tools)
+    {
+        Kit.Recheck();
+        return Plan(folder,null,null,requestedTools:tools,requestedSkills:skills);
+    }
+
+    /// <summary>Checks that the selected skills and standards can be read by the chosen tools.</summary>
+    public void CheckSkillCompatibility(string[] skills,string[] tools)
+        => _ = AdapterLayout.ForSkills(Kit,skills,tools);
+
+    /// <summary>Previews an older release with the installed skills available in that release.</summary>
+    public Preview DowngradeSkills(string folder)
+    {
+        Kit.Recheck();
+        return Plan(folder,null,null,true,keepAvailableSkills:true);
+    }
+
+    // Preview an explicit older release separately from undoing the last local transaction.
     public Preview Downgrade(string folder)
     {
         Kit.Recheck();
         return Plan(folder,null,null,true);
     }
 
+    // Replace the entire client selection with one destination. Use ChangeTools to keep multiple clients.
     public Preview Move(string folder,string destination) => ChangeTools(folder,[destination]);
 
+    // Prepare a routing change separately so installed module choices remain intact.
     public Preview ChangeTools(string folder,IEnumerable<string> tools)
     {
         Kit.Recheck();
@@ -286,9 +409,10 @@ public sealed partial class Manager(Bundle kit)
             Require(!moving || order == 0,"Choose the exact installed release before moving.");
             Require(downgrade ? order < 0 : order >= 0, downgrade ? "Select an older release." :
                 "A newer version is installed. Use the individual downgrade preview.");
-            Require(Kit.Version != pinned.FrameworkVersion || pinned.ManifestId == Kit.Id, "Same version with a different manifest.");
+            Require(Kit.Version != pinned.FrameworkVersion || pinned.ManifestId == Kit.Id || (!moving && Kit.CanRevise(pinned)),
+                "Same version with a different manifest.");
             if (pinned.ManifestId == Kit.Id)
-                Require(Encode(pinned.Package).SequenceEqual(Encode(AdapterLayout.For(Kit,pinned.Requested,pinned.ToolIds).Package)),
+                Require(Encode(pinned.Package).SequenceEqual(Encode(AdapterLayout.ForInstalled(Kit,pinned.Package,pinned.ToolIds).Package)),
                     "Lock differs from this release.");
         }
     }
@@ -314,20 +438,26 @@ public sealed partial class Manager(Bundle kit)
             if (action == Change.Conflict) conflicts.Add(path);
             if (moving && old.ContainsKey(path) &&
                 Digest(current) != Digest(previous!.Images.Single(i => i.Path == path).After)) conflicts.Add(path);
-            if (!moving && action == Change.Retire)
+            // A complete versioned inventory declares what that release owns. Older
+            // fixed-layout releases require their original explicit retirement rule.
+            if (!moving && action == Change.Retire && Kit.Data.SchemaVersion == 1 && pinned?.Package.Inventory == null)
             {
                 var source = path.StartsWith(AdapterLayout.ClaudePrefix,StringComparison.Ordinal)
                     ? AdapterLayout.CodexPrefix + path[AdapterLayout.ClaudePrefix.Length..] : path;
                 Require(Kit.Files.ContainsKey(source) || Kit.Data.Retired.Contains(source), $"Missing retirement for {path}.");
             }
             var target = action == Change.Unchanged ? current : hash == null ? null : layout.Contents[path];
-            images.Add(new(path,current,target));
+            // Verified history supplies the pinned bytes separately from the user's current edit.
+            var pinnedBefore = !moving && action == Change.Conflict && current != null && target != null &&
+                old.ContainsKey(path) ? previous?.Images.SingleOrDefault(image => image.Path == path)?.After : null;
+            images.Add(new(path,current,target,PinnedBefore:pinnedBefore));
         }
         return (images,conflicts);
     }
 
     private Preview Plan(string folder, IEnumerable<string>? options, Pin? proposed, bool downgrade = false,
-        IEnumerable<string>? requestedTools = null,bool requireMove = false)
+        IEnumerable<string>? requestedTools = null,bool requireMove = false,
+        IEnumerable<string>? requestedSkills = null,bool keepAvailableSkills = false)
     {
         var (root,checkout) = OpenForChange(folder);
         var latest = LoadJournal(root,false);
@@ -343,22 +473,11 @@ public sealed partial class Manager(Bundle kit)
         bool moving = pinned != null && !pinned.ToolIds.SequenceEqual(tools);
         CheckReleaseSelection(pinned,previous,adoption,moving || requireMove,downgrade);
         Require(!requireMove || moving,"Already using that integration.");
-        var legacy = pinned == null ? LegacySkills.Find(root) : new();
-        IEnumerable<string> requested = profile?.Modules ?? options ?? (downgrade ? pinned!.Requested : Defaults(pinned));
-        if (profile == null && legacy.Names.Contains("ui-review"))
-            requested = requested.Append("ui");
-        var selected = requested
-            .Where(n => n != "core").Distinct().Order(StringComparer.Ordinal).ToArray();
-        if (moving)
-        {
-            Require(Kit.ResolveModules(selected).SequenceEqual(pinned!.Modules),
-                "Reconcile the module declaration before moving.");
-            selected = pinned.Requested;
-        }
-        var layout = moving ? AdapterLayout.Prepare(Kit,pinned!.Package,tools) : AdapterLayout.For(Kit,selected,tools);
+        if (keepAvailableSkills || options == null && requestedSkills == null && pinned?.Package.SelectedSkills != null)
+            requestedSkills = pinned!.Package.SkillNames().Intersect(Kit.Skills,StringComparer.Ordinal);
+        var skills = requestedSkills?.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray();
+        var layout = SelectLayout(root,pinned,profile,options,skills,tools,moving,downgrade,out var legacy);
         var package = layout.Package;
-        Require(!legacy.Names.Contains("ui-review") || package.Modules.Contains("ui"),
-            "The project declaration omits UI review. Resolve the legacy UI workflow before adoption.");
         var next = Pin.Create(package,pinned ?? proposed);
         // A newly selected entry can collide with an alias archived by an
         // earlier release even when there is no file left in the checkout.
@@ -400,9 +519,46 @@ public sealed partial class Manager(Bundle kit)
             issue = e.Message;
         }
         return new(root,checkout,moving ? Operation.Move : downgrade ? Operation.Downgrade : pinned == null ? Operation.Install : Operation.Update,pinned?.FrameworkVersion,Kit.Version,
-            selected,package.Modules,images.ToArray(),conflicts,profileHash,Kit.Id + latest?.Id,
+            package.Requested,package.Modules,images.ToArray(),conflicts,profileHash,Kit.Id + latest?.Id,
             issue:issue,
             legacyPaths:legacy.Files.Count == 0 ? null : legacy.Files.Keys.ToArray(),routeProof:proof,guidanceHash:guidanceHash);
+    }
+
+    // Keep older declarations readable for established installations and
+    // history. A reviewed skill selection supplies the new installation choices.
+    private AdapterLayout SelectLayout(string root,Pin? pinned,Profile? profile,IEnumerable<string>? options,
+        string[]? skills,string[] tools,bool moving,bool downgrade,out LegacySkills legacy)
+    {
+        legacy = new();
+        if (skills != null)
+        {
+            if (moving)
+            {
+                Require(skills.SequenceEqual(pinned!.Package.SkillNames()),
+                    "Review skill changes separately from coding tool changes.");
+                return AdapterLayout.Prepare(Kit,pinned!.Package,tools);
+            }
+            if (pinned == null) legacy = LegacySkills.Find(root,skills.ToHashSet(StringComparer.Ordinal));
+            return AdapterLayout.ForSkills(Kit,skills,tools);
+        }
+
+        var editable = Kit.Data.SchemaVersion == FrameworkInventory.Version;
+        if (pinned == null && !editable) legacy = LegacySkills.Find(root);
+        var requested = profile?.Modules ?? options ?? (downgrade ? pinned!.Requested : Defaults(pinned));
+        if (profile == null && legacy.Names.Contains("ui-review")) requested = requested.Append("ui");
+        var selected = requested.Where(n => n != "core").Distinct().Order(StringComparer.Ordinal).ToArray();
+        if (moving)
+        {
+            Require(Kit.ResolveModules(selected).SequenceEqual(pinned!.Modules),
+                "Reconcile the module declaration before moving.");
+            return AdapterLayout.Prepare(Kit,pinned.Package,tools);
+        }
+        var layout = AdapterLayout.For(Kit,selected,tools);
+        Require(!legacy.Names.Contains("ui-review") || layout.Package.Modules.Contains("ui"),
+            "The project declaration omits UI review. Resolve the legacy UI workflow before adoption.");
+        if (pinned == null && editable)
+            legacy = LegacySkills.Find(root,layout.Package.SkillNames().ToHashSet(StringComparer.Ordinal));
+        return layout;
     }
 
     private static List<string> RestorationPaths(Pin installed,string[] legacy)
@@ -467,6 +623,8 @@ public sealed partial class Manager(Bundle kit)
             issue:issue,legacyPaths:original.LegacyPaths,routeProof:proof);
     }
 
+    // Recovery addresses a pending transaction. Normal rollback uses the last matching local history.
+    /// <summary>Previews restoration for this checkout. Only applying the preview changes project files.</summary>
     public Preview Undo(string folder, bool recover = false)
     {
         var root = Root(folder);
@@ -484,7 +642,7 @@ public sealed partial class Manager(Bundle kit)
         foreach (var step in journal.Images)
         {
             var actual = Read(root,step.Path);
-            var target = step.Before;
+            var target = recover ? step.Before : step.PinnedBefore ?? step.Before;
             bool valid = recover ? RecoveryState(checkout.History,journal,step,actual) != Restoration.Conflict :
                 step.Path == LegacySkills.GuidancePath ? LegacySkills.ReverseGuidance(step,actual,applied,prior,out target) :
                 Digest(actual) == Digest(step.After);
@@ -504,7 +662,7 @@ public sealed partial class Manager(Bundle kit)
         if (!recover && ReadProfile(profileBytes) is { } profile)
         {
             profileHash = ProfileIdentity(root,profileBytes,profile);
-            if (to != null && !Bundle.ResolveReceiptModules(profile.Modules).SequenceEqual(to.Modules))
+            if (to != null && to.Package.SelectedSkills == null && !to.ResolveModules(profile.Modules).SequenceEqual(to.Modules))
                 issue = "The previous installation does not match the modules in .agents/framework.json. Reconcile the project declaration before rolling back.";
         }
         bool switching = applied != null && prior != null && !prior.ToolIds.SequenceEqual(applied.ToolIds);

@@ -5,8 +5,10 @@ using Praxis.Engine;
 
 namespace Praxis.Desktop;
 
+// Edits default and enabled tools without changing installed integrations.
 public partial class CodingSettingsWindow : Window
 {
+    // Pairs a stable client identifier with its settings label so display text can vary.
     private sealed record Choice(string Id,string Label);
     private readonly string[] detected;
     private readonly HashSet<string> editedTools = new(StringComparer.Ordinal);

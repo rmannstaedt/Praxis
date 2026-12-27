@@ -1,16 +1,30 @@
 using System.IO;
+using System.Text.Json.Serialization;
 using Praxis.Engine;
 
 namespace Praxis.Desktop;
 
-// Store an explicit local trust decision. A manifest's own file hashes cannot establish its origin.
+// Retains the saved release location and identity so Manager can detect later changes.
 internal sealed record KitRegistration(string Manifest,string Version,string Digest)
 {
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Alias { get; init; }
+
     internal static KitRegistration Verify(Bundle kit,string expected)
     {
-        if (kit.Source == null || !kit.Id.Equals(expected.Trim(),StringComparison.OrdinalIgnoreCase))
-            throw new InvalidDataException("This manifest does not match the independently supplied SHA-256.");
-        return new(kit.Source,kit.Version,kit.Id);
+        if (!kit.Id.Equals(expected.Trim(),StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException("The saved framework does not match the reviewed version.");
+        return FromLocal(kit);
+    }
+
+    internal static KitRegistration FromLocal(Bundle kit) =>
+        new(kit.Source ?? throw new InvalidDataException("Choose a local framework release."),kit.Version,kit.Id);
+
+    internal static KitRegistration InspectLocal(string manifest)
+    {
+        manifest = Path.GetFullPath(manifest);
+        var (version,id) = Bundle.InspectLocal(manifest);
+        return new(manifest,version,id);
     }
 
     internal void Validate()
@@ -28,7 +42,13 @@ internal sealed record KitRegistration(string Manifest,string Version,string Dig
         Validate();
         var kit = Bundle.Open(Manifest);
         if (kit.Version != Version || kit.Id != Digest)
-            throw new InvalidDataException("The selected release has changed. Check its source and re-import it.");
+            throw new InvalidDataException("The saved release has changed. Restore the original release files and select it again.");
         return kit;
+    }
+
+    internal FrameworkDraft.ReleaseEdits? InspectEdits()
+    {
+        Validate();
+        return FrameworkDraft.InspectReleaseEdits(Manifest,Version,Digest);
     }
 }

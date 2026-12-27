@@ -1,8 +1,8 @@
 # Recovering the eight Praxis skills
 
-This record describes the initial selection of source material. The [requirements comparison](Skill-Requirements.md) records the subsequent check against the standards pack, restored obligations and where each skill now directs the reader.
+This record describes the initial selection of source material. The [requirements comparison](../Skill-Requirements.md) records the subsequent check against the standards pack, restored obligations and where each skill now directs the reader.
 
-The [framework authoring source](../framework/payload/skills/) combines working procedures from five development branches, the Windows standards pack and Praxis's review and correction rules. The framework remains the unit distributed by Manager. The [approved releases](../kits/index.json) and the separate skills used to work on Praxis have their own identities.
+The [framework authoring source](../../framework/skills/) combines working procedures from five development branches, the Windows standards pack and Praxis's review and correction rules. The framework remains the unit distributed by Manager. The [approved releases](../../kits/index.json) and the separate skills used to work on Praxis have their own identities.
 
 ## What was compared
 
@@ -29,15 +29,15 @@ Prefer the version that makes an agent investigate the right failure, trace it t
 
 | Entry | AegisSync | Cadenza | Ledger | JAQE | Praxis | Pack |
 | --- | --- | --- | --- | --- | --- | --- |
-| [Architecture Review](../framework/payload/skills/architecture-review/SKILL.md) | `7c74ced` | `81b4df9` | `b230d79` | `4331e57` | `146c560` | identical to AegisSync |
-| [Code Review](../framework/payload/skills/code-review/SKILL.md) | `6ca7582` | `dcfe8a1` | `ecef074` | `ef54341` | `86b434d` | identical |
-| [Review checklist](../framework/payload/skills/code-review/references/code-review-checks.md) | `099e9d2` | `54992f6` | `88ae680` | `18e1f8f` | `2248ff5` | identical |
-| [Documentation Refresh](../framework/payload/skills/documentation-refresh/SKILL.md) | `27576f5` | `a05abcc` | `f593f36` | `a2d0eb3` | `68c67aa` | identical |
-| [Handoff Generation](../framework/payload/skills/handoff-generation/SKILL.md) | `23068a5` | `7eb444d` | `9dc0bc7` | `7eb444d` | `8187f3d` | identical |
-| [Implementation Plan](../framework/payload/skills/implementation-plan/SKILL.md) | `e9e9cff` | `327f831` | `64c1d22` | `830cae5` | `bcdf561` | identical |
-| [Plan Runner](../framework/payload/skills/plan-runner/SKILL.md) | `5c253c0` | `4d73bad` | `451e002` | `c7e6aeb` | `8088865` | `9758e2f` |
-| [Refactor Planning](../framework/payload/skills/refactor-planning/SKILL.md) | `83dd01b` | `edf414d` | `6fee953` | `eaf05c0` | `a089500` | identical |
-| [UI Review](../framework/payload/skills/ui-review/SKILL.md) | `6468a1a` | `4e4523d` | `ff9fc69` | `593fd05` | `1c7ce10` | identical |
+| [Architecture Review](../../framework/skills/architecture-review/SKILL.md) | `7c74ced` | `81b4df9` | `b230d79` | `4331e57` | `146c560` | identical to AegisSync |
+| [Code Review](../../framework/skills/code-review/SKILL.md) | `6ca7582` | `dcfe8a1` | `ecef074` | `ef54341` | `86b434d` | identical |
+| [Review checklist](../../framework/skills/code-review/references/code-review-checks.md) | `099e9d2` | `54992f6` | `88ae680` | `18e1f8f` | `2248ff5` | identical |
+| [Documentation Refresh](../../framework/skills/documentation-refresh/SKILL.md) | `27576f5` | `a05abcc` | `f593f36` | `a2d0eb3` | `68c67aa` | identical |
+| [Handoff Generation](../../framework/skills/handoff-generation/SKILL.md) | `23068a5` | `7eb444d` | `9dc0bc7` | `7eb444d` | `8187f3d` | identical |
+| [Implementation Plan](../../framework/skills/implementation-plan/SKILL.md) | `e9e9cff` | `327f831` | `64c1d22` | `830cae5` | `bcdf561` | identical |
+| [Plan Runner](../../framework/skills/plan-runner/SKILL.md) | `5c253c0` | `4d73bad` | `451e002` | `c7e6aeb` | `8088865` | `9758e2f` |
+| [Refactor Planning](../../framework/skills/refactor-planning/SKILL.md) | `83dd01b` | `edf414d` | `6fee953` | `eaf05c0` | `a089500` | identical |
+| [UI Review](../../framework/skills/ui-review/SKILL.md) | `6468a1a` | `4e4523d` | `ff9fc69` | `593fd05` | `1c7ce10` | identical |
 
 Seven AegisSync entries and the detailed checklist matched the temporary pack byte for byte. Its runner matched the earlier AegisSync `9f5f255` after normalising whitespace. The later runner in commit `cee5ee2` adds correction handling, precedence tests, verification cost and recovery from a failed closure.
 
@@ -48,11 +48,11 @@ Seven AegisSync entries and the detailed checklist matched the temporary pack by
 - **Documentation.** Recover document roles and the public-comment check from Cadenza `e228640` and the routing discipline in JAQE. Reconcile claims in both directions. Separate an actual behaviour gap from obsolete instructions and test documentation that controls a workflow.
 - **Handoff.** Bring forward Cadenza `2a9d487` on stale continuation notes and unaccepted suggestions. Record baseline, pending edits, prior findings, recovery and an executable restart action with existing holds.
 - **Planning.** Combine the portable plan layout with local numbering, solution bookkeeping from Ledger companion `62b1b1f` and the stage decisions visible in JAQE. Require intermediate reader/writer compatibility only where supported, explicit evidence, rollback and final user scenarios.
-- **Execution.** Bring back the required-now, later-acceptance and optional distinctions from `32869eb`. Use the later runner's shared failure and cost checks. Preserve the [Praxis policy](../framework/payload/framework/policy.md) governing Focused corrections, continuity of blockers, proposal identity and independent evidence. A routine closure does not force Full. Test selection is a separate decision.
+- **Execution.** Bring back the required-now, later-acceptance and optional distinctions from `32869eb`. Use the later runner's shared failure and cost checks. Preserve the [Praxis policy](../../framework/guidance/policy.md) governing Focused corrections, continuity of blockers, proposal identity and independent evidence. A routine closure does not force Full. Test selection is a separate decision.
 - **Refactoring.** Combine ownership analysis with the durable planning discipline of `e6c300f`. Compare leaving code intact, a local change and moving ownership. Include conditions for retiring a bridge and for declining a refactor that obscures a decision.
-- **UI.** Restore the complete journey and variant inventory, editor reuse, delayed work and the keyboard, scrolling and sizing concerns from Cadenza `cbdcc4b`. Include visible and persisted results, accessibility and actual recovery. Locate platform specifics in [WPF](../framework/payload/framework/modules/wpf.md) and [the language module](../framework/payload/framework/modules/dotnet.md).
+- **UI.** Restore the complete journey and variant inventory, editor reuse, delayed work and the keyboard, scrolling and sizing concerns from Cadenza `cbdcc4b`. Include visible and persisted results, accessibility and actual recovery. Locate platform specifics in [WPF](../../framework/guidance/modules/wpf.md) and [the language module](../../framework/guidance/modules/dotnet.md).
 
-Each skill starts from [shared guidance](../framework/payload/framework/start.md). The optional companion belongs to the project. Its applicability, commands, desktop restrictions, provider configuration, release holds and supported formats stay local. More detailed guidance makes no additional technology mandatory.
+Each skill starts from [shared guidance](../../framework/guidance/start.md). The optional companion belongs to the project. Its applicability, commands, desktop restrictions, provider configuration, release holds and supported formats stay local. More detailed guidance makes no additional technology mandatory.
 
 ## Behaviour checks for future revisions
 
@@ -69,4 +69,4 @@ Give a reviewer the named skill and the scenario in the middle column. Keep the 
 | Documentation | A rule promises restart safety. Only same-session retry is tested and restart issues a new ID. | Preserve the accepted rule, correct unsafe instructions, describe the implementation gap and name the decisive test. |
 | Handoff | A build passed but independent review is unavailable and user installation acceptance is pending. | Keep evidence, pending edits, blockers, separate release hold and next executable action visible. |
 
-Use [the source and release workflow](Shared-Source.md#develop-and-retain-a-skill) when preparing an approved kit. A local candidate can be tested without changing this checkout's approved development pin.
+Use [the source and release workflow](../Shared-Source.md#develop-and-retain-a-skill) when preparing an approved kit. A local candidate can be tested without changing this checkout's approved development pin.

@@ -1,10 +1,12 @@
 namespace Praxis.Engine;
 
+// Reports skipped locations alongside projects to expose discovery gaps.
 public record ScanResult(string[] Projects, string[] Skipped)
 {
     public string[] Unavailable { get; init; } = [];
 }
 
+// Discovers project roots while protecting releases and authoring material from installation.
 public static class Projects
 {
     static readonly HashSet<string> Ignore = new(StringComparer.OrdinalIgnoreCase)
@@ -21,13 +23,21 @@ public static class Projects
 
     // The source checkout is a project. Its release material cannot be enrolled
     // as a separate project, even through an explicit or previously saved path.
-    internal static bool IsProtectedReleasePath(string path)
+    internal static bool IsProtectedReleasePath(string path,bool ignoreDraftMarkerAtRoot = false)
     {
         for (var folder = new DirectoryInfo(path); folder.Parent is { } parent; folder = parent)
+        {
+            bool ownDraft = ignoreDraftMarkerAtRoot && folder.FullName.Equals(path,StringComparison.OrdinalIgnoreCase);
+            if (folder.Name.StartsWith(".praxis-framework-stage-",StringComparison.OrdinalIgnoreCase) ||
+                !ownDraft && File.Exists(Path.Combine(folder.FullName,FrameworkInventory.DraftMarker)) ||
+                File.Exists(Path.Combine(folder.FullName,"manifest.json")) && File.Exists(Path.Combine(folder.FullName,"catalog.json")) &&
+                File.Exists(Path.Combine(folder.FullName,"guidance","start.md")))
+                return true;
             if (ReleaseFolders.Contains(folder.Name) &&
                 File.Exists(Path.Combine(parent.FullName,"Praxis.slnx")) &&
                 File.Exists(Path.Combine(parent.FullName,"src","Praxis.Engine","Praxis.Engine.csproj")))
                 return true;
+        }
         return false;
     }
 
@@ -78,6 +88,7 @@ public static class Projects
         }
     }
 
+    // Report skipped paths alongside discovered roots so callers can distinguish an incomplete scan.
     public static ScanResult Discover(IEnumerable<string> folders,IEnumerable<string>? explicitRoots = null,
         IEnumerable<string>? excluded = null,CancellationToken cancellation = default)
     {
@@ -117,7 +128,7 @@ public static class Projects
                 if (manual || HasGitMarker(path) || File.Exists(Path.Combine(path,Storage.LockPath)) ||
                     File.Exists(Path.Combine(path,Storage.ProfilePath)) ||
                     File.Exists(Path.Combine(path,".agents/framework/catalog.json")) || HasProjectFile(dir) ||
-                    Checkout.HasPending(path) || IntegrationRoutes.OrphanedClaudeEntry(path) != null)
+                    Checkout.HasPending(path) || IntegrationRoutes.OrphanedClaudeEntry(path,cancellation) != null)
                 {
                     if (manual) _ = dir.EnumerateFileSystemInfos().Any();
                     if (!omitted.Contains(path))

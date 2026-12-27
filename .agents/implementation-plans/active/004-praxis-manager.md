@@ -21,7 +21,7 @@ This plan covers Windows setup, the desktop application and project lifecycle ma
 ## A complete user journey
 
 1. Install Manager from Windows setup. On first launch choose workspace folders. Manager remembers them, scans automatically on startup and offers **Rescan**. Use **Add project** to point directly at a project root, even inside a larger repository.
-2. Select a project to see its full path, project type, detected guidance, active Praxis integration, installed framework version, available compatible releases and recovery status. A checkbox selects it for a batch. Opening details alone never includes it in an operation.
+2. Select a project to see its full path, project type, detected guidance, active Praxis integration, installed framework version, available compatible releases and recovery status. **Apply framework** previews the selected row when all boxes are clear. Checked projects define the batch even when filtered out. Confirm the preview before applying.
 3. Preview first adoption for Codex. See the existing engineering skills to archive, instructions to preserve and files Praxis will own. Confirm once. Reopen the project in a fresh session and verify which guidance is active.
 4. Upgrade the project, deliberately select an older compatible release, then move that installation to Claude Code. Each preview identifies the version, integration and file changes. **Roll back** reverses the most recent change. **Uninstall Praxis** restores the pre-adoption state in one reviewed operation, even after several changes.
 5. Update or remove the Windows application. The selected project keeps its pinned guidance and its rollback archive. Reinstall Manager, add the folder and rediscover the actual state from disk.
@@ -498,3 +498,205 @@ Independent Focused review approved all six corrections on the exact proposal 5D
 The clean Release build retained nine advisory complexity warnings and zero errors. All 456 distinct Release tests passed with zero skipped. Framework 1.6.2 and the development receipt verified. The exact newer-kit round trip and the isolated Windows file lifecycle passed. The isolated production-shaped installer at SHA-256 783229E5F9F1586363019314F92CD57CB564FF42F47764EE729DC0F05E974BC3 was built and its replacement behavior checked in the recovery archive. The evidence folder is Architecture corrections e5afe97.
 
 **Next.** The corrections are ready for a separate release decision. A Manager that supports history format 3 is required to recover or roll back newly recorded format 3 operations. Windows registration and live acceptance remain separate checks.
+
+### Code-review corrections
+
+Ruben authorised all seven corrections from the Full Code Review of 730a344. Correction review was Focused on the named defects and their connected paths. Automated verification used the complete suite because the corrections cross Manager, Engine, build tooling and test process ownership.
+
+| Finding | Disposition and evidence |
+| --- | --- |
+| CR-01 | Resolved. The review dialog and engine use the same individual-operation rule. Mixed previews keep the eligible installs and the excluded tool choices. The offscreen check covers two moves, a single move and a mixed selection. |
+| CR-02 | Resolved. Module evidence reports unreadable files and folders and malformed managed project files. Healthy suggestions survive. Tests exercise blocked enumeration, an exclusively opened source file, and a rescan after clearing both a lock and invalid project XML. |
+| CR-03 | Resolved. Application outcomes and skipped details survive a failed inventory refresh. Stale project actions are disabled until rescan. The mixed result fixture verifies a successful install on disk, a failed peer and an unapplied tool choice. |
+| CR-04 | Resolved. Skill history checks the archived inventory and every recorded file hash before displaying the identity. Tests cover a changed, missing and additional supporting file. |
+| CR-05 | Resolved. The trial launcher joins an owned Windows job before running the command. A timeout keeps the job through descendant shutdown and checks member exits. The trials drain both output streams and bound waits. Fixtures cover each exit order, a held file, input and argument forwarding, and the optional Manager trial's forced cleanup after close refusal. The synthetic close test opens no window. The silent setup lifecycle passed with the final harness. [Windows job semantics](https://learn.microsoft.com/windows/win32/procthread/job-objects) |
+| CR-06 | Resolved. Inventory passes cancellation through route enumeration, file reads, project guides and coding-tool evidence. Tests cancel after entering route and environment enumeration, verify the project bytes, and exercise retained WPF list state on cancellation. |
+| CR-07 | Resolved. The writer API documents revalidation, the cancellation boundary, recovery records and which operations require individual review. |
+
+The first independent recheck of 9DD0B1DF…5C88 cleared six findings and retained CR-05 because a descendant could outlive the launcher. Review of 8A0590B7…669C verified job containment and identified two adjacent cleanup paths to close. The final independent Focused review approved proposal 0592FE6E2935ADA075CD5F4F6D7237541539EB0C05C961B8C06E7F5637812663 and verified its 200 source inputs. Every modified working input matched the reviewed bytes before this execution record was appended. Git checkout line endings account for the differences in 14 otherwise identical, unchanged inputs.
+
+The exact Release build passed with ten advisory complexity warnings and zero errors. The additional diagnostic is in the trial dispatch entry point. The 13 focused tests and all 468 distinct full-suite tests passed with zero skipped. Framework 1.6.2 and the development pin verified. The isolated file-only setup exercised upgrade, repair, reinstall, conflict preservation and uninstall with registration disabled. The installer used the previously built package with identical application inputs. Evidence is under Code corrections 730a344 / Acceptance evidence in the workstation recovery archive.
+
+**Next step.** The source corrections are ready for a separate release decision. Interactive Windows registration, live coding-client inventory and user installation acceptance remain separate checks.
+
+### Manager 1.7.4 local release
+
+Ruben asked to version the seven reviewed corrections as Manager 1.7.4, build an installer and commit the outstanding work on dev. The Manager, setup, handover and installed guides identify 1.7.4. The bundled framework and separately verified development pin are 1.6.2.
+
+Independent Focused review approved proposal 2CB53E1D58EA94E288BA10FD6F5671ED60334F8255A6CB516D5952AB7EE9D915 with 200 source inputs. The Release build and all 18 release-focused tests passed. The earlier 468-case run covers the same correction code. The six PDF pages were rendered, and their extracted text matches the previous guides with the version updated.
+
+The silent isolated lifecycle passed from 1.6.2, including repair, reinstall, conflict preservation and removal. A separate isolated upgrade from 1.7.3 reused the installation directory and its single uninstaller, verified the Start shortcut and app payload, and preserved the project fixture through removal. Windows registration was disabled throughout.
+
+The local installer is releases/1.7.4/PraxisManager-1.7.4-x64.exe. Its SHA-256 is 70BD23773A96D89DD47837DE5A0CD59EA9CD76C73A0880ABC8E646AB724F48CB. All five listed file checksums passed after local publication. The release evidence is under Manager 1.7.4 in the workstation recovery archive.
+
+**Next step.** Ruben can run the standard 1.7.4 upgrade for user acceptance. Windows registration and the merge to master remain separate checks.
+
+### Manager 1.8.0 local release
+
+Ruben authorised packaging the framework draft workflow as Manager 1.8.0 and committing the outstanding work on `dev`. Manager and both installed guides identify 1.8.0. The bundled framework and independently managed development pin verified at 1.6.2.
+
+Independent Focused review approved the 206-input proposal `9E1F4F5BB7D7C5AFCD18098D94C02DB942294CEA28746792BE5C66E816796E36`. The clean Release build reported zero errors and 11 advisory complexity warnings. Ten draft and offscreen desktop tests plus 11 package and pin tests passed on 1.8.0. The 477-case suite from the draft implementation remains applicable because the approved application, engine, installer code and tests match that run. All eight PDF pages were rendered and the text matches their Markdown sources.
+
+The silent isolated lifecycle passed from 1.6.2, including repair, reinstall, conflict preservation and uninstall. A direct 1.7.4 to 1.8.0 trial reused a single uninstaller and Start shortcut, installed the expected application and guides, and preserved the project fixture through removal. Windows registration was disabled.
+
+The local installer is `releases/1.8.0/PraxisManager-1.8.0-x64.exe`. Its SHA-256 is `A6B747E600D7C3347F012A9BC7487136B906862B3F01BD6636066528FBB86D62`. All five listed file checksums passed after local publication. Evidence is under `D:\Visual Studio\.Praxis-Archive\ee3dc51\Manager 1.8.0 framework drafts`. These plan updates record the checks after the proposal was frozen.
+
+**Next step.** Ruben can use the normal installer and try **Choose bundle → Create draft from …**. For a project test, select the saved framework version and preview it on a disposable project. Interactive Windows acceptance and the merge to master remain separate.
+
+### Manager 1.8.1 local release
+
+Ruben authorised packaging per-project skill selection and the draft editor improvements as Manager 1.8.1 and committing the outstanding work on `dev`. Both installed guides identify Manager 1.8.1 and framework 1.7.1. The archived framework and the checkout’s approved development pin retain their existing identities.
+
+The independent Focused review accepted the 262-input release proposal `574FAFEC284FB7EB975AE81DDE5A3A5AF31C5E834F3A95FFB535B4B8C0C0D9DF` against parent `e558c60801914cd5c4960ae67bd201c8ccbccebb`. The 488 implementation cases in [Plan 006](006-praxis-v1.6.0.md#individual-project-skills-and-complete-standards) cover the same application logic. The 1.8.1 Release run passed 20 focused tests, including the offscreen Manager scenario, both client layouts, and source quality. The ordinary solution restore after single-file publishing cleared the publish-specific asset graph before the quality recheck. Both manuals rendered correctly and matched the release files.
+
+The silent isolated lifecycle passed from 1.6.2 through upgrade, repair, reinstall and removal. A separate 1.8.0 to 1.8.1 upgrade reused the same application directory, both shortcuts and one uninstaller, and installed all expected payload files. Both trials disabled registration. The packaged framework was verified for Codex and Claude Code, and the development pin passed its separate check.
+
+The local installer is `releases/1.8.1/PraxisManager-1.8.1-x64.exe`. Its SHA-256 is `5263C8BD63DE88C41BAB30A290B549C9A5F42ED8BA19730BB93232CC2745C260`. All five listed release checksums passed after packaging. Evidence is under `artifacts/manager-1.8.1/`. This plan entry records the checks performed on the frozen proposal.
+
+**Next step.** Ruben can install 1.8.1 over the existing Manager. In a disposable project, choose individual entries under **Skills**, use **Review changes** and verify that the preview includes the complete shared standards. Interactive Windows acceptance and the merge to master remain separate.
+
+### Manager 1.8.2 local release
+
+Ruben authorised installing framework 1.7.2 in the development checkout, bundling it with Manager 1.8.2, building the local installer and committing the outstanding work on `dev`. This Manager release includes the removal of external framework import. Previously registered releases and releases saved from drafts remain available under **Choose bundle**.
+
+Manager’s transaction updated Praxis to all nine skills and all standards in framework 1.7.2. The project and adoption IDs, Codex integration and project verification declaration were preserved. A repeat preview was empty and Manager reported rollback to 1.7.1. The dedicated verifier supports the project’s individual skill selection and still accepts earlier module-based receipts. The transaction trace is under `artifacts/manager-1.8.2/`.
+
+The independent Focused review accepted the 316-input proposal `564C972AD57A99095E6BB41F5856D9C87E6A8FFA2626865ABB0D7E86F24C1D37` against parent `c0ec217c83324f71dfff56174e2dc183c27f454a`. The archive, bundled kit and 24 managed development files match the verified framework 1.7.2 manifest. A Release build passed with existing complexity advisories. Four groups ran all 489 discovered cases. Of those, 488 passed in the grouped run. The remaining test compared a copied 1.7.1 example receipt with the 1.7.2 result. It passed after refreshing the copied fixture from the corrected documentation. The test inventory and reports are under `artifacts/manager-1.8.2/`.
+
+The final silent isolated setup passed upgrade, repair, reinstall, removal, collision preservation and locked-file refusal. The direct 1.8.1-to-1.8.2 trial reused the directory, shortcuts and single uninstaller. Both trials disabled Windows registration. The final rebuilt package includes two verified PDF manuals for Manager 1.8.2 and framework 1.7.2. All five packaged file checksums passed.
+
+The installer is `releases/1.8.2/PraxisManager-1.8.2-x64.exe`. Its SHA-256 is `6F307779F1D2299A8AE1F45CC41F8A2A1E31FAA9623960CBEDC8CBA250761682`. This entry records verification after the proposal was frozen.
+
+**Next step.** Ruben can run the standard installer to verify Windows shortcuts, Settings registration and the resulting bundle menu on his workstation. User acceptance and the merge to master remain separate.
+
+### Manager 1.8.3 local trial package
+
+Ruben authorised a new local installer for the [conflict choices and framework dialog](006-praxis-v1.6.0.md#preserve-local-changes-and-pending-choices). Use 1.8.3 for this distinct installer set. Manager packages the verified framework 1.7.2. The development pin and framework archive have their own approval.
+
+**Preflight.** Manager and setup read the product version from the project. Align the handover and installed guides. Verify the Release build, version-dependent consumers, rendered manuals and the new normal and isolated packages. Compare behavioural inputs with the independently reviewed 497-case implementation. Exercise the silent isolated setup lifecycle with registration disabled. Focused review covers the packaging delta and maintains the implementation evidence. Ruben owns the normal Windows trial.
+
+**Verification.** Independent Focused review accepted the 324-input proposal `c4cb4020c76b4275fab0f5169e34acdf07f56fd166c51b69c030d4258b8ea552` against parent `3ca507bdf5e8e464c5517f20f5560874e630ac46`. The 497 implementation cases from Plan 006 cover identical application, setup and test code. Release built and 20 version-sensitive and affected cases passed, including the offscreen Manager scenario and source quality. The pin fixture recheck passed using the ordinary checkout after the read-only review export carried file attributes into the disposable fixture. The .NET restore completed under normal permissions after the sandbox denied access to NuGet audit data.
+
+The normal and isolated setup versions are 1.8.3. The installed x64 payload, rendered manuals and all five package checksums verified. The packaged framework was checked for Codex and Claude Code, and the 1.7.2 development pin passed separately. The silent isolated lifecycle passed upgrade from 1.6.2, repair, reinstall, removal, collision preservation and locked-file refusal. The isolated run kept Windows registration disabled. Evidence is under `artifacts/manager-1.8.3/`.
+
+The trial installer is `releases/1.8.3/PraxisManager-1.8.3-x64.exe`. Its SHA-256 is `C1C5F757B143EE729971556225ABB762836C5EF62D9BAD592C1EB648DCB30C83`.
+
+**Resume.** Ruben can run the standard installer and follow the [conflict choices and framework dialog trial](006-praxis-v1.6.0.md#preserve-local-changes-and-pending-choices) on a disposable project. The normal Windows installation and interaction trial are pending, and any merge to `master` follows Ruben's acceptance.
+
+### Manager 1.8.4 framework folder correction
+
+The 1.8.3 user trial exposed that **Open folder** extracted a temporary copy of the included framework. Ruben clarified that the action must open the actual release folder. **Create draft** is the action for an editable copy.
+
+**Preflight.** Setup installs framework 1.7.2 in a versioned folder beside Manager. Manager opens that folder and loads the same files for its included release. The existing embedded identity identifies the original shipped contents. Setup refuses linked destinations and preserves changed files during upgrade, repair and removal. Use Focused review for the Manager, payload and setup delta. Verify the real folder, altered destinations and the isolated setup lifecycle. Registration and live desktop acceptance are separate.
+
+Ruben also requested a choice when the included framework files change. Manager checks the structure and links, then asks whether to use the new contents. An accepted edit keeps its release version and carries a separate content identity through project review, application and rollback. A declined or invalid edit leaves pending choices in place. The first review also identified a startup-to-Rescan fallback to the embedded data and a risk of deleting an edited older framework through the accumulated uninstall log. Rescan now uses the installed source. Framework files are excluded from automatic uninstall, and the current framework folder is cleaned only when it matches the original payload.
+
+**Package verification.** The independent Focused review approved the 325-input proposal `ef28721e4e7e7159d61cb8747f370c556bdfc0a7bae37b9fc330aba1c9a973f7` against parent `3ca507bdf5e8e464c5517f20f5560874e630ac46`. If Manager accepts a change while preparing a review, it refreshes the list and asks the user to confirm the selected projects again. This resolves the review finding that a refresh could shift an individual operation to another row. The development pin verified separately at 1.7.2 with 24 files and nine skills.
+
+A fresh writable export of that proposal built in Release with 14 existing complexity advisories and no errors. All 497 discovered noninteractive cases passed in five groups. The result audit matched assembly, test name and multiplicity with no omissions or skips.
+
+The final silent isolated lifecycle passed from 1.6.2 through upgrade, repair, reinstall and removal. Its edited-framework trial verified that repair, removal and reinstall preserved the folder and edited contents. A direct isolated 1.8.3-to-1.8.4 upgrade reused the single uninstaller and installed all 26 included framework files. Those trials disabled Windows registration. Offscreen WPF verified the actual folder, invalid links, decline and acceptance, pending choices, same-version project update, restart and rollback. Both four-page manuals rendered, and all five package checksums matched. Evidence is under `artifacts/manager-1.8.4/`.
+
+The trial installer is `releases/1.8.4/PraxisManager-1.8.4-x64.exe`. Its SHA-256 is `8CA8284B1BE5E2D73CCE7078BD1BBE2AD7681CA1E2DD88D5F39A1066B81AFF6A`. The 1.8.3 installer retained its recorded checksum.
+
+**Resume.** Ruben can run the standard 1.8.4 installer. Select the included version under **Manage frameworks** and use **Open folder** to inspect `%LOCALAPPDATA%\Programs\Praxis Manager\frameworks\1.7.2`. A valid edit should prompt for acceptance when Manager rescans. Use a disposable project to try the resulting preview and **Apply**. Projects with an edited receipt require Manager 1.8.4 or later to update, roll back or remove their Praxis installation. The standard Windows interaction and registration trial are pending, and any merge to `master` follows Ruben's acceptance.
+
+### Manager 1.8.5 interface trial
+
+Ruben requested that the local framework header show **Framework** followed by its optional alias, with the version in the existing position below it. The draft picker opens the existing review through **Install**. The review validates the draft’s structure and local Markdown links and rechecks the draft before adding the framework. **About** moves to the bottom of Settings. The cyan Praxis mark supplies the application and setup icon, which is inherited by shortcuts to Manager.
+
+Use a Focused review of the WPF and packaging changes against the accepted 1.8.4 proposal. Use a fresh Release build and the complete noninteractive suite because the version and project packaging inputs changed. Verify the menu, alias states, broken-link refusal before publication, icon resources and a silent isolated upgrade. The local package uses the distinct Manager version 1.8.5. Windows registration, final user interaction and release approval remain separate.
+
+**Package verification.** The independent Focused review approved the 326-input proposal `c1a2ee0d47af5166db5e325a2c9eadd85c4832486a542677a7fd776803fb0733` against parent `3ca507bdf5e8e464c5517f20f5560874e630ac46`. The offscreen check verified both local header states, Settings order, the draft picker and refusal to publish a draft whose links were broken after review. The development pin verified separately at framework 1.7.2, with 24 files and nine skills.
+
+A fresh export built in Release with 14 existing complexity advisories and no errors. All 497 discovered noninteractive cases passed in five groups. The results matched the discovered tests by assembly, display name and multiplicity, with no omissions or skips.
+
+The silent lifecycle passed with registration disabled. The direct isolated 1.8.4-to-1.8.5 upgrade reused the same application directory and uninstaller, preserved both shortcut targets and installed all 26 included framework files. The Start and desktop shortcuts inherit the icon embedded in the installed executable. The extracted application and normal setup icons both show the new mark. Both rendered manuals and all five package checksums verified. Evidence is under `artifacts/manager-1.8.5/`.
+
+The local trial installer is `releases/1.8.5/PraxisManager-1.8.5-x64.exe`. Its SHA-256 is `35C7196B88171CCDC1F1CDEDB176CDCDADB326942DCE6589B535EDF6CE9C5C87`. The previous 1.8.4 installer retains its recorded checksum.
+
+**Resume.** Ruben can run the standard 1.8.5 installer over 1.8.4. Use **Manage frameworks** to check the header with an aliased and unaliased local version. Use **Add from draft → Install** to open the draft review and confirm that broken local links stop publication. Check **About** in Settings and the new desktop shortcut icon. Standard Windows interaction and registration are pending, and any merge to `master` follows Ruben's acceptance.
+
+### Manager 1.8.6 inline framework aliases
+
+Ruben approved the 1.8.5 appearance and requested editing aliases in the existing **Manage frameworks** table. Use inline fields for both included and registered releases. Enter or focus leaving the field saves the name, Escape cancels the edit and an empty field clears the alias. Store aliases in workspace preferences at the release version. Refresh the two current-framework labels without rescanning projects or rewriting any framework files.
+
+Use a Focused review against the accepted 1.8.5 proposal. Verify the inline fields, alias removal, restart, failed preferences writes and the current header for both release sources. Carry out a fresh Release build and the complete noninteractive suite for the application package revision. Build version 1.8.6 for the continuing local trial, and verify an isolated upgrade from 1.8.5. Windows registration, final user interaction and release approval remain separate.
+
+**Package verification.** The independent Focused review approved the 326-input proposal `a04f34626b09a6c821c9670c81538f2cd4aede167ed8cea20b4c57589c755556` against parent `3ca507bdf5e8e464c5517f20f5560874e630ac46`. The review identified two interactions addressed before acceptance. Removal identifies a registration by version, manifest and digest so a changed alias cannot obstruct it. Actual included-framework availability is separate from project-list staleness so cancelling a scan cannot prevent a header update. The offscreen check covered both corrections, blank fields, persisted names and a refused preference write.
+
+A fresh Release build completed with 14 existing complexity advisories and no errors. All 497 discovered noninteractive cases passed in five groups. Results matched assembly, display name and multiplicity with no omissions or skips.
+
+The silent lifecycle and direct 1.8.5-to-1.8.6 upgrade passed in disposable targets with registration disabled. The direct upgrade reused the same application directory, shortcut targets and single uninstaller, and installed all 26 framework files. Both manuals rendered and all five package checksums matched. The separately approved development pin verified at framework 1.7.2 with 24 files and nine skills. Evidence is under `artifacts/manager-1.8.6/`.
+
+The local trial installer is `releases/1.8.6/PraxisManager-1.8.6-x64.exe`. Its SHA-256 is `9119724BB3BEA1662BE5B38E1AEEB31608338E4CB208112DD9517598A7B0BBCB`. The 1.8.5 installer retains its recorded checksum.
+
+**Resume.** Ruben can run the standard 1.8.6 installer over 1.8.5. Open **Manage frameworks**, edit an alias in place, and confirm the current header reflects its name. Try clearing the alias and reopening Manager to check persistence. Standard Windows interaction and registration are pending, and any merge to `master` follows Ruben's acceptance.
+
+### Manager 1.8.7 framework wording
+
+Ruben requested **Framework release** in the header, with the optional alias and the existing version beneath, and **Apply framework…** on the main action. That action opens the existing review for confirmation. Framework provenance and edited status remain in the version tooltip. Align the button references in the manuals.
+
+The live checkout’s pin check reports that its installed skill selection differs from the approved declaration. Its receipt and installed skills are preserved. The accepted 1.8.6 snapshot with its verified nine-skill pin is the basis for the isolated build and test. Overlay the wording, tests and packaging metadata for this change. Use Focused review for the wording and unchanged preview entry point. Build the new local trial package and exercise a silent 1.8.6-to-1.8.7 upgrade. Standard Windows registration and user testing remain separate.
+
+**Package verification.** The independent Focused review approved the 326-input proposal `b2daf9781c4f95b2f96223bf582baff8983aa7747c36c4dbc96554617e1eb2e0` against parent `3ca507bdf5e8e464c5517f20f5560874e630ac46`. The offscreen test passed with and without aliases, and the rendered window shows the right-aligned framework label and action. The verified build snapshot retained the approved 1.7.2 pin with 24 files and nine skills. The live checkout’s receipt and skill selection were left intact.
+
+A fresh Release build completed with 14 existing complexity advisories and no errors. All 497 discovered noninteractive tests passed in five groups. The result audit matched assembly, test name and multiplicity with no omissions or skips.
+
+The silent lifecycle and direct upgrade from 1.8.6 passed in disposable targets with registration disabled. The direct upgrade reused the same application directory, shortcuts and uninstaller. Both manuals rendered and all five package checksums matched. Evidence is under `artifacts/manager-1.8.7/`.
+
+The local trial installer is `releases/1.8.7/PraxisManager-1.8.7-x64.exe`. Its SHA-256 is `8D7BD355686FF1378B64F03A404EFF61E8DA6F6AE1CEC64536D3A43BB6EAC135`. The 1.8.6 installer retains its recorded checksum.
+
+**Resume.** Ruben can run the standard 1.8.7 installer over 1.8.6. Check the header with and without a framework alias. Select a disposable project and choose **Apply framework…** to see the review. Standard Windows interaction and registration are pending, and any merge to `master` follows Ruben's acceptance.
+
+### Manager 1.8.8 rollback and pending choices
+
+In the 1.8.7 trial, a successful rollback changed the project receipt and left the completed project checkmark on hold. Reproduced the resulting disabled editor on a disposable project in the offscreen suite. A successfully reviewed action now clears the processed checkmark when there are no outstanding edits. Actual pending skill or tool edits remain available for review.
+
+Ruben requested **On hold** in the project status column and the existing **Apply framework** review for pending choices. The review shows pending and current choices side by side. Users may preview the pending choices or keep the current choices and resume editing. A project on hold is never ready to apply by default. File operations still require the regular confirmation. Remove the separate pending-choice button and the **Skipped** toolbar button. Scan notes remain accessible through the scan status tooltip.
+
+Verify both review choices, the blocked-preview case, cancellation before applying, offscreen rendering and the rollback regression against the approved 1.8.7 source snapshot. Run the independent Focused review and the noninteractive suite. The live checkout’s selected skills differ from its approved pin, so the isolated snapshot is the basis for release verification. Use a disposable target to verify a silent upgrade, and keep Windows registration and user testing separate.
+
+**Package verification.** The independent Focused review approved the 326-input proposal `ff4c1db654fd688c13d60cb675b085c06f34fd037226bc8f70c471d443f47730` against parent `3ca507bdf5e8e464c5517f20f5560874e630ac46`. The approved correction keeps a pending preview separate from the live project row, so cancelling leaves its hold intact. A successful application of its reviewed choices releases the hold. **Keep current choices** explicitly dismisses the pending edits and re-enables editing. The review also verified the existing batch rules and access to scan diagnostics through the status tooltip.
+
+A fresh Release build completed with 14 existing complexity advisories and no errors. All 497 discovered noninteractive tests passed in five groups. The result audit matched assembly, test name and multiplicity with no omissions or skips.
+
+The offscreen Manager scenario passed. The silent setup lifecycle and direct 1.8.7-to-1.8.8 upgrade passed in disposable targets with registration disabled. The direct upgrade reused the same application directory, shortcut targets and single uninstaller, and installed all 26 framework files. Both manuals rendered and all five package checksums matched. The isolated development pin verified at 1.7.2 with 24 files and nine skills. The live Praxis receipt and local history were not changed during verification. Evidence is under `artifacts/manager-1.8.8/`.
+
+The local trial installer is `releases/1.8.8/PraxisManager-1.8.8-x64.exe`. Its SHA-256 is `5AE8C439B40D60D9E35AEFEB147D2BF60C328514CAD880D3E17E592720C7F060`. The previous 1.8.7 installer retains its recorded checksum.
+
+**Resume.** Ruben can run the standard 1.8.8 installer over 1.8.7. In a disposable project, confirm that a completed rollback with no pending edits leaves the skill and tool controls enabled. For a project with actual pending edits, look for **On hold** and choose **Apply framework…** to preview the pending choices or keep the current choices. Standard Windows interaction and registration are pending, and any merge to `master` follows Ruben's acceptance.
+
+### Manager 1.8.9 history backup picker
+
+Ruben asked to remove the backup picker so users are never asked to choose a history folder. Project details explain the requirement for a full uninstall. Rollback and full uninstall still use the history Manager can verify for the checkout.
+
+Use Focused review against the accepted 1.8.8 source. Run the complete noninteractive suite for the cumulative application and setup changes. Verify the current development pin, build the local installer and exercise the isolated upgrade. Ruben authorised committing the outstanding source changes after building the installer. Standard Windows registration and merging to master remain separate.
+
+**Package verification.** The independent Focused review approved the 326-input proposal `6a146f041147ecfb17bc37ab0c663e9417c9d06dc3aae1eeb5602036a17833d3` against parent `3ca507bdf5e8e464c5517f20f5560874e630ac46`. The review verified the removal of the picker and its instructions, the project details, and the unchanged rollback and uninstall checks.
+
+A fresh Release build completed with 13 existing complexity advisories and no errors. All 497 discovered noninteractive tests passed across five groups. The result audit matched assembly, test name and multiplicity. The offscreen test confirmed the message and hidden uninstall action without history, and confirmed that uninstall becomes available again when the original history is present. The development pin and bundled kit both verified at framework 1.7.2.
+
+The isolated Windows setup lifecycle and direct upgrade from 1.8.8 passed. The upgrade preserved both shortcut targets and the single uninstaller, and installed all 26 framework files. Both manuals rendered and all five package checksums matched. Evidence is under `artifacts/manager-1.8.9/`.
+
+The local trial installer is `releases/1.8.9/PraxisManager-1.8.9-x64.exe`. Its SHA-256 is `B50D59AB56509D0DD70701203C6F50497A9EE166154707E6D01F5B5322318FBC`. The 1.8.8 installer retains its recorded checksum.
+
+**Resume.** Ruben can run the standard 1.8.9 installer over 1.8.8 and select a managed project missing its original installation history. The details should explain the full uninstall requirement. Standard Windows interaction and registration are pending, and any merge to `master` follows Ruben's acceptance.
+
+### Apply framework from the selected project row
+
+Ruben reported that selecting a project left **Apply framework** disabled until he checked its box. With all boxes clear, selection of an eligible row now enables a preview for that project. Explicit checks still define the batch, including checks outside the filter. Projects on hold still require a choice in the preview. Retain the selected project across refreshes by identity and clear the target when a filter removes it.
+
+**Verification scope.** WPF owns the selection and sends its targets to the existing Manager preview, confirmation and apply paths. Check the footer and preview together as selection changes, through filtering and a rescan, and with a hidden batch check. Keep rollback selection and existing preview eligibility rules in force. Use a Focused independent review of the interaction, tests, documentation and the new UI guidance.
+
+The UI review skill and UI standards describe this pattern in the framework authoring sources. The next framework release and the installed development pin have separate approval.
+
+**Focused review.** Proposal `381f84107190d710cd5a89f7af4c74d0741e86667c6ad5ec2017d9e00e1db2ea` was blocked on RS-01 because a replacement checkout could inherit the selected path. The correction restores selection by both root and checkout token. The read-only reviewer resolved RS-01 and approved proposal `9b86311bf39398cb424ce9c7b7837a81229598fbc1a204dfed8fe071f0188168` against parent `5de6dcafda9afad8fbc825595f0bbf7362929836`. The two corrected files were reviewed again and the remaining coverage was carried forward. The 352 reviewed inputs matched the working tree before this record was added.
+
+**Verification.** The added offscreen assertion reproduced the disabled action on the baseline. The corrected Release export built with 13 existing complexity advisories and passed seven offscreen and source quality tests. The offscreen check covered the row preview, a hidden checked project, held choices, absent tools and a same-path checkout replacement. The 1.7.2 development pin and bundled archive identity verified. The regenerated user manual matched the build output and only its project selection page changed visually. Evidence is under `artifacts/project-row-apply/`.
+
+The authoring changes require a fresh framework identity. In the disposable draft rehearsal, the builder generated and verified a fresh kit, Manager checked its links and all nine skill layouts, and both archive tests passed. The rehearsal used a test-only version and archive. Use the reviewed 1.7.4 guidance as the baseline when preparing the next release so its cryptography decisions carry forward.
+
+The broader Release run on the first proposal matched all 497 discovered cases by assembly, name and multiplicity. It passed 495 cases in 8 minutes 13 seconds with zero skips. The two archive tests rejected the unpublished authoring bytes under the existing version. Both passed in the separate draft rehearsal. Only the Manager source and offscreen test changed in the correction. The seven current checks cover that delta.
+
+**Resume.** For the live Windows check, open a development build with disposable projects and all boxes clear. Select a row by mouse and by keyboard and confirm **Apply framework** names that project in the preview. Check another row, filter it out and confirm the preview still identifies the checked project. Close the preview and verify project files are unchanged. Installer publication and framework archive approval remain separate.

@@ -20,6 +20,10 @@ A request for a plan authorises planning. Leave production changes, execution an
 
 For a small, low-risk one-file fix, trivial documentation edit, harmless rename or formatting change, skip a persistent plan unless requested.
 
+## Required standards
+
+Use the [standards index](../../framework/standards.md) and [review policy](../../framework/policy.md) with the matching modules below. Map every applicable rule to an owner, change and acceptance check. Include the C# declaration inventory, comments, XML contracts, exceptions and evidence in each relevant stage. Identify integration, isolation and user-only gates.
+
 ## Supporting modules
 
 Select guides while defining stage boundaries, fixtures and exit criteria. Resolve the guides in the `modules/` directory beside the shared `start.md`. Apply every matching rule, including dependencies.
@@ -108,6 +112,8 @@ For a new contract, order consumers, producer, backfill, cutover and retirement 
 
 Replace the example with real paths, commands, fixtures and exit criteria. Plan tests that would fail on a plausible incorrect implementation.
 
+Include each stage's impact on final user test instructions and any follow-on work. Keep the next stage and last update in the plan’s existing runner state. State completion criteria before implementation. For each applicable review discipline, give the reason it is required or can be omitted. A plan describes the transition. Refer to the authoritative project standards and design decisions for the steady-state rules and preserve binding gates.
+
 ## Decision points
 
 Resolve routine choices from evidence. Check prior answers before raising a material question. Look across all stages for choices affecting these areas.
@@ -179,6 +185,8 @@ Include this section in each durable plan. A person unfamiliar with the chat sho
 - Required manual acceptance steps, current status and any separate release conditions.
 
 Use harmless sample inputs, the correct working directory, exact commands or UI actions, evidence locations, expected saved state, limitations and cleanup. If automation covers the outcome, name the checks and what the user can inspect. If manual evidence is decisive, describe the exact sequence and keep that result open until observed. A packaged candidate and a release accepted by the user have distinct statuses.
+
+For a meaningful final manual scenario or an explicit project user-acceptance obligation, include `Post-completion user test: mandatory.` in the plan's test instructions and the final completion report. Name the user action, applicable failure case, required evidence and acceptance still pending. If no meaningful manual scenario exists and the project has no separate user test obligation, state that explicitly and name the exact automated checks and evidence the user can inspect. Classify any manual prerequisite for a later implementation stage separately so it holds only its dependent work.
 
 ## Deliver the plan
 

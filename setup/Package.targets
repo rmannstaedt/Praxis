@@ -17,6 +17,7 @@
       <PackageWork>$(PraxisRoot)artifacts\build\$(Version)\$([System.Guid]::NewGuid().ToString('N'))</PackageWork>
       <PackageStage>$(PackageWork)\distribution</PackageStage>
       <PayloadFolder>$(PackageWork)\app</PayloadFolder>
+      <FrameworkChecks>$(PackageWork)\framework-checks.issinc</FrameworkChecks>
     </PropertyGroup>
   </Target>
   <Target Name="PackageManager" DependsOnTargets="PreparePackageWork">
@@ -24,7 +25,9 @@
     <Error Condition="!Exists('$(SetupCompiler)')" Text="Install Inno Setup 6 or set SetupCompiler to ISCC.exe." />
     <Error Condition="!$([System.Text.RegularExpressions.Regex]::IsMatch('$(Version)', '^[0-9]{1,4}\.[0-9]{1,4}\.[0-9]{1,4}$'))"
            Text="Expected a numeric three-part application version." />
-    <Exec WorkingDirectory="$(PraxisRoot)" Command="dotnet run --project build/Praxis.Build -c Release -- verify &quot;$(FrameworkVersion)&quot;" />
+    <Exec WorkingDirectory="$(PraxisRoot)" Command="dotnet run --project build/Praxis.Build -c Release -- verify" />
+    <Exec WorkingDirectory="$(PraxisRoot)"
+          Command="dotnet run --project build/Praxis.Build -c Release --no-build -- verify-indexed &quot;$(FrameworkVersion)&quot;" />
     <Exec Condition="'$(FrameworkVersion)' != '$(FrameworkCompatibilityVersion)'" WorkingDirectory="$(PraxisRoot)"
           Command="dotnet run --project build/Praxis.Build -c Release --no-build -- verify-indexed &quot;$(FrameworkCompatibilityVersion)&quot;" />
     <Exec WorkingDirectory="$(PraxisRoot)" Command="dotnet run --project tests/Praxis.Trials -c Release -p:FrameworkVersion=$(FrameworkVersion) -- package &quot;$(FrameworkVersion)&quot;" />
@@ -32,13 +35,17 @@
     <ItemGroup>
       <Companions Include="LICENSE;YamlDotNet-LICENSE.txt;Praxis-User-Manual.pdf;Praxis-Administrators-Guide.pdf" />
       <Expected Include="Praxis.Manager.exe;@(Companions)" />
-      <Unexpected Include="$(PayloadFolder)\**\*" Exclude="@(Expected->'$(PayloadFolder)\%(Identity)')" />
+      <FrameworkFiles Include="$(PayloadFolder)\frameworks\$(FrameworkVersion)\**\*" />
+      <Unexpected Include="$(PayloadFolder)\**\*" Exclude="@(Expected->'$(PayloadFolder)\%(Identity)');@(FrameworkFiles)" />
     </ItemGroup>
     <Error Condition="'@(Unexpected)' != ''" Text="Unexpected payload files @(Unexpected)" />
+    <Exec WorkingDirectory="$(PraxisRoot)" Command="dotnet run --project build/Praxis.Build -c Release --no-build -- manager-framework-checks &quot;$(FrameworkVersion)&quot; &quot;$(PayloadFolder)\frameworks\$(FrameworkVersion)&quot; &quot;$(FrameworkChecks)&quot;" />
     <MakeDir Directories="$(PackageStage)" />
-    <Exec Command="&quot;$(SetupCompiler)&quot; /Qp /O&quot;$(PackageStage)&quot; /DPayload=&quot;$(PayloadFolder)&quot; /DManagerVersion=$(Version) $(TrialFlag) &quot;$(MSBuildThisFileDirectory)Praxis.Manager.iss&quot;" />
+    <Exec Command="&quot;$(SetupCompiler)&quot; /Qp /O&quot;$(PackageStage)&quot; /DPayload=&quot;$(PayloadFolder)&quot; /DManagerVersion=$(Version) /DFrameworkVersion=$(FrameworkVersion) /DFrameworkFileCount=@(FrameworkFiles->Count()) /DFrameworkChecks=&quot;$(FrameworkChecks)&quot; $(TrialFlag) &quot;$(MSBuildThisFileDirectory)Praxis.Manager.iss&quot;" />
     <Copy SourceFiles="@(Companions->'$(PayloadFolder)\%(Identity)')" DestinationFolder="$(PackageStage)" />
     <Copy Condition="'$(IsolatedTrial)' == 'true'" SourceFiles="@(Expected->'$(PayloadFolder)\%(Identity)')" DestinationFolder="$(PackageStage)\app" />
+    <Copy Condition="'$(IsolatedTrial)' == 'true'" SourceFiles="@(FrameworkFiles)"
+          DestinationFiles="@(FrameworkFiles->'$(PackageStage)\app\frameworks\$(FrameworkVersion)\%(RecursiveDir)%(Filename)%(Extension)')" />
     <GetFileHash Files="$(PackageStage)\$(PackageName);@(Companions->'$(PackageStage)\%(Identity)')" Algorithm="SHA256">
       <Output TaskParameter="Items" ItemName="PackageFiles" />
     </GetFileHash>

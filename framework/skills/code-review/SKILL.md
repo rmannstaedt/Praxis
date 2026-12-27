@@ -13,6 +13,10 @@ Review correctness, safety, readability, maintainability, efficiency under reali
 
 Skip trivial documentation edits, harmless renames and pure formatting unless asked to review them. Check for local ownership drift, over-broad interfaces, dependency violations and changes that make the next correction harder. Refer system-level design questions to `architecture-review`.
 
+## Required standards
+
+Use the [standards index](../../framework/standards.md) and [review policy](../../framework/policy.md) with the matching modules below. Inventory all authored C# classes, interfaces, enums and records in scope, including each partial declaration, nested types, authored migrations and test helpers. Verify a meaningful `//` responsibility and purpose header for each. Report missing or stale comments as violations. Include coverage counts, exclusions, file, line, symbol and repair. Check non-trivial public methods, inline reasoning, XML contracts and changed data flow. Do this even if the project profile says nothing about comments.
+
 ## Supporting modules
 
 Inspect the actual implementation and unchanged consumers. Resolve the guides in the `modules/` directory beside the shared `start.md`. Apply every matching rule, including dependencies.
@@ -39,6 +43,8 @@ Read the actual solution and project definitions, working tree, configuration an
 **Focused for a bounded assignment.** “Review only the changes in this PR” limits the assessment to that scope and the connected behaviour needed to judge it. Apply the review policy for implementation checks, corrections, explicit limits and binding obligations. Record the scope and reason. Choose test breadth independently.
 
 In Focused reviews include unchanged readers, callers, alternative implementations and downstream effects until the consequences are bounded.
+
+Before approving a migrated skill or other governing document, check its mandatory rules and evidence against the previous applicable source. Flag a replaced instruction that has become unreachable even when the file transfer itself verifies.
 
 ## Review procedure
 

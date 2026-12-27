@@ -8,14 +8,18 @@
     <Company>Ruben Mannstaedt</Company>
     <Version Condition="'$(ManagerVersion)' != ''">$(ManagerVersion)</Version>
     <ApplicationManifest>$(BaseIntermediateOutputPath)$(Configuration)/$(TargetFramework)/$(RuntimeIdentifier)/Praxis.Manager.manifest</ApplicationManifest>
+    <ApplicationIcon>Assets/Praxis.ico</ApplicationIcon>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../Praxis.Engine/Praxis.Engine.csproj" />
     <InternalsVisibleTo Include="Praxis.Tests" />
+    <Resource Include="$(ApplicationIcon)" />
     <None Include="../../LICENSE" Link="LICENSE" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
     <None Update="YamlDotNet-LICENSE.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
     <None Include="../../docs/manuals/*.pdf" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest"
           CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
+    <None Include="../../kits/$(FrameworkVersion)/**/*" Link="frameworks/$(FrameworkVersion)/%(RecursiveDir)%(Filename)%(Extension)"
+          CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
   </ItemGroup>
   <Target Name="PreparePraxisManifest" BeforeTargets="PrepareForBuild" DependsOnTargets="GetAssemblyVersion">
     <MakeDir Directories="$([System.IO.Path]::GetDirectoryName('$(ApplicationManifest)'))" />

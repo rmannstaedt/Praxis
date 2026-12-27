@@ -21,6 +21,7 @@ AllowNoIcons=no
 CloseApplications=no
 RestartApplications=no
 UninstallDisplayIcon={app}\Praxis.Manager.exe
+SetupIconFile=..\src\Praxis.Manager\Assets\Praxis.ico
 UninstallDisplayName=Praxis Manager
 UninstallLogMode=append
 Compression=lzma2
@@ -58,6 +59,7 @@ Source: "{#Payload}\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#Payload}\YamlDotNet-LICENSE.txt"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#Payload}\Praxis-User-Manual.pdf"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#Payload}\Praxis-Administrators-Guide.pdf"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#Payload}\frameworks\{#FrameworkVersion}\*"; DestDir: "{app}\frameworks\{#FrameworkVersion}"; Flags: recursesubdirs onlyifdoesntexist uninsneveruninstall
 Source: "Manager.install"; DestDir: "{app}"; Flags: ignoreversion
 Source: "DesktopShortcut.install"; DestDir: "{app}"; Tasks: desktopicon; Flags: ignoreversion
 
@@ -120,6 +122,23 @@ begin
     not IsLink(Path + 'unins000.exe') and not IsLink(Path + 'unins000.dat');
 end;
 
+function ContainsOnlyFrameworks(Path: String): Boolean;
+var
+  Entry: TFindRec;
+begin
+  Result := False;
+  if IsLink(AddBackslash(Path) + 'frameworks') or not DirExists(AddBackslash(Path) + 'frameworks') then Exit;
+  if not FindFirst(AddBackslash(Path) + '*', Entry) then Exit;
+  try
+    repeat
+      if (Entry.Name <> '.') and (Entry.Name <> '..') and (CompareText(Entry.Name, 'frameworks') <> 0) then Exit;
+    until not FindNext(Entry);
+    Result := True;
+  finally
+    FindClose(Entry);
+  end;
+end;
+
 function InspectShortcut(Path, Target: String; Desktop: Boolean; var Owned: Boolean): Boolean;
 var
   Shell, Link: Variant;
@@ -171,11 +190,11 @@ const
   StartShortcutGuard = 0;
   DesktopShortcutGuard = 5;
   DesktopRecordGuard = 8;
-  LastRemovalGuard = DesktopRecordGuard;
+  LastRemovalGuard = DesktopRecordGuard + {#FrameworkFileCount};
 
 var
   RemovalGuards: array[0..LastRemovalGuard] of THandle;
-  OwnedShortcut, OwnedDesktopShortcut: Boolean;
+  OwnedShortcut, OwnedDesktopShortcut, RemoveFramework: Boolean;
 
 function ReserveForRemoval(Index: Integer; Path: String): Boolean;
 begin
@@ -198,6 +217,94 @@ begin
       CloseRemovalHandle(RemovalGuards[Index]);
     RemovalGuards[Index] := 0;
   end;
+end;
+
+{ Check destination types before setup adds missing files. Removal requires the original bytes. }
+function InstalledFrameworkFileIsSafe(Root, Name, Hash: String; Reserve: Boolean;
+  var Slot, Remaining: Integer): Boolean;
+var
+  Path, Parent: String;
+begin
+  Result := False;
+  Path := AddBackslash(Root) + Name;
+  Parent := ExtractFileDir(Path);
+  while CompareText(Parent, Root) <> 0 do begin
+    if IsLink(Parent) or FileExists(Parent) then Exit;
+    Parent := ExtractFileDir(Parent);
+  end;
+  if IsLink(Path) or DirExists(Path) then Exit;
+  if Reserve and FileExists(Path) then begin
+    try
+      if CompareText(GetSHA256OfFile(Path), Hash) <> 0 then Exit;
+    except
+      Exit;
+    end;
+    if not ReserveForRemoval(Slot, Path) then Exit;
+    Remaining := Remaining + 1;
+  end;
+  Slot := Slot + 1;
+  Result := True;
+end;
+
+function CountFrameworkFiles(Folder: String; var Count: Integer): Boolean;
+var
+  Entry: TFindRec;
+  Path: String;
+begin
+  Result := False;
+  if FindFirst(AddBackslash(Folder) + '*', Entry) then
+    try
+      repeat
+        if (Entry.Name <> '.') and (Entry.Name <> '..') then begin
+          Path := AddBackslash(Folder) + Entry.Name;
+          if IsLink(Path) then Exit;
+          if (Entry.Attributes and $10) <> 0 then begin
+            if not CountFrameworkFiles(Path, Count) then Exit;
+          end
+          else Count := Count - 1;
+          if Count < 0 then Exit;
+        end;
+      until not FindNext(Entry);
+    finally
+      FindClose(Entry);
+    end;
+  Result := True;
+end;
+
+function InstalledFrameworkIsSafe(Target: String; Reserve: Boolean): Boolean;
+var
+  Parent, Root: String;
+  Slot, Remaining: Integer;
+begin
+  Result := False;
+  Parent := AddBackslash(Target) + 'frameworks';
+  Root := AddBackslash(Parent) + '{#FrameworkVersion}';
+  if IsLink(Target) or IsLink(Parent) or FileExists(Parent) or IsLink(Root) or FileExists(Root) then Exit;
+  if not DirExists(Root) then begin
+    Result := True;
+    Exit;
+  end;
+  Slot := DesktopRecordGuard + 1;
+  Remaining := 0;
+#include FrameworkChecks
+  Result := not Reserve or (CountFrameworkFiles(Root, Remaining) and (Remaining = 0));
+end;
+
+procedure RemoveEmptyFrameworkFolders(Folder: String);
+var
+  Entry: TFindRec;
+begin
+  if IsLink(Folder) then Exit;
+  if FindFirst(AddBackslash(Folder) + '*', Entry) then
+    try
+      repeat
+        if (Entry.Name <> '.') and (Entry.Name <> '..') and ((Entry.Attributes and $10) <> 0) then
+          RemoveEmptyFrameworkFolders(AddBackslash(Folder) + Entry.Name);
+      until not FindNext(Entry);
+    finally
+      FindClose(Entry);
+    end;
+  RemoveDir(Folder);
 end;
 
 function ReadReserved(Handle: THandle; Buffer: AnsiString; Count: LongWord;
@@ -259,6 +366,11 @@ end;
 
 function InitializeUninstall: Boolean;
 begin
+  RemoveFramework := InstalledFrameworkIsSafe(ExpandConstant('{app}'), True);
+  if not RemoveFramework then begin
+    ReleaseGuards;
+    Log('Keeping the included framework folder because it contains changed or inaccessible files.');
+  end;
   Result := ReserveForRemoval(StartShortcutGuard, InstalledLink) and ReserveForRemoval(1, ExpandConstant('{app}\Praxis.Manager.exe')) and
     ReserveForRemoval(2, ExpandConstant('{app}\Manager.install')) and ReserveForRemoval(3, ExpandConstant('{app}\LICENSE')) and
     ReserveForRemoval(4, ExpandConstant('{app}\YamlDotNet-LICENSE.txt')) and
@@ -296,12 +408,15 @@ begin
 end;
 #endif
 
-function MarkShortcutRemoval(Index: Integer; Remove: Byte): Boolean;
+function MarkFileRemoval(Index: Integer; Remove: Byte): Boolean;
 begin
   Result := SetDisposition(RemovalGuards[Index], 4, Remove, 1);
 end;
 
 procedure CurUninstallStepChanged(Step: TUninstallStep);
+var
+  Index: Integer;
+  Frameworks: String;
 begin
   if Step <> usUninstall then Exit;
 #ifdef IsolatedTrial
@@ -317,14 +432,25 @@ begin
   end;
 #endif
   { FileDispositionInfo on each of the exact files inspected above. }
-  if OwnedShortcut and not MarkShortcutRemoval(StartShortcutGuard, 1) then
+  if OwnedShortcut and not MarkFileRemoval(StartShortcutGuard, 1) then
     RaiseException('Could not remove the Start menu shortcut. Close the file and retry removal.');
-  if OwnedDesktopShortcut and not MarkShortcutRemoval(DesktopShortcutGuard, 1) then begin
-    if OwnedShortcut and not MarkShortcutRemoval(StartShortcutGuard, 0) then
+  if OwnedDesktopShortcut and not MarkFileRemoval(DesktopShortcutGuard, 1) then begin
+    if OwnedShortcut and not MarkFileRemoval(StartShortcutGuard, 0) then
       RaiseException('Could not undo removal of the Start menu shortcut. Run setup again to restore the shortcut.');
     RaiseException('Could not remove the desktop shortcut. Close the file and retry removal.');
   end;
+  if RemoveFramework then
+    for Index := DesktopRecordGuard + 1 to LastRemovalGuard do
+      if (RemovalGuards[Index] <> 0) and not MarkFileRemoval(Index, 1) then
+        Log('An included framework file could not be removed.');
   ReleaseGuards;
+  if RemoveFramework then begin
+    Frameworks := ExpandConstant('{app}\frameworks');
+    if not IsLink(Frameworks) then begin
+      RemoveEmptyFrameworkFolders(AddBackslash(Frameworks) + '{#FrameworkVersion}');
+      RemoveDir(Frameworks);
+    end;
+  end;
 #ifdef IsolatedTrial
   if OwnedShortcut then begin
     CheckLateReader(InstalledLink, 1);
@@ -368,14 +494,16 @@ begin
     Result := 'Use the standard per-user Manager directory.'
   else if not DesktopAvailable then
     Result := 'Install the Microsoft .NET 10 Desktop Runtime for Windows x64, then run setup again.'
-  else if IsLink(Target) or (DirExists(Target) and not IsManagerDir(Target)) then
+  else if IsLink(Target) or (DirExists(Target) and not IsManagerDir(Target) and not ContainsOnlyFrameworks(Target)) then
     Result := 'The Manager directory is linked or belongs to another installation. Preserve its contents and resolve the conflict before retrying.'
+  else if not InstalledFrameworkIsSafe(Target, False) then
+    Result := 'Setup found a linked path or a file and folder name conflict in the included framework folder. Check the folder before retrying.'
   else if ShortcutConflicts(ExpandConstant('{#Shortcut}.lnk'), Target, False) then
     Result := 'A different Start menu shortcut already uses the name Praxis Manager. Rename that shortcut before retrying.'
   else if WizardIsTaskSelected('desktopicon') and ShortcutConflicts(ExpandConstant('{#DesktopShortcut}.lnk'), Target, True) then
     Result := 'A different desktop shortcut already uses the name Praxis Manager. Rename it or leave the desktop shortcut option unchecked.'
   else
-    ReplacingInstallation := DirExists(Target);
+    ReplacingInstallation := IsManagerDir(Target);
 end;
 
 procedure CurPageChanged(Page: Integer);

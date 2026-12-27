@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.IO;
 using Praxis.Engine;
 using Praxis.Trials;
@@ -79,6 +80,44 @@ switch (args)
 
     case ["pin"]:
         Console.WriteLine(DevelopmentPin.Verify(root));
+        break;
+
+    case ["launch-trial-process",var gate,var relay,var file,.. var arguments]:
+        return TrialProcess.LaunchAsync(gate,relay,file,arguments).GetAwaiter().GetResult();
+
+    case ["process-fixture","pipes"]:
+        Console.Error.Write(new string('e',131072));
+        Console.Write(new string('o',131072));
+        break;
+
+    case ["process-fixture","input",var label,""]:
+        Console.Write(label + " " + Console.In.ReadToEnd());
+        break;
+
+    case ["process-fixture","tree",var releaseGate]:
+        string childGateName = $@"Local\PraxisFixtureChild-{Guid.NewGuid():N}";
+        using (var childGate = new EventWaitHandle(false,EventResetMode.AutoReset,childGateName))
+        using (var release = EventWaitHandle.OpenExisting(releaseGate))
+        using (var child = Process.Start(new ProcessStartInfo("dotnet")
+        {
+            UseShellExecute = false,CreateNoWindow = true,
+            RedirectStandardOutput = true,RedirectStandardError = true,
+            ArgumentList = { typeof(TrialProcess).Assembly.Location,"process-fixture","wait",childGateName }
+        })!)
+        {
+            if (!childGate.WaitOne(TimeSpan.FromSeconds(15))) throw new TimeoutException("The fixture child did not reach its wait.");
+            File.WriteAllText("tree.tmp",$"{Environment.ProcessId} {child.Id}");
+            File.Move("tree.tmp","tree.ready");
+            if (!release.WaitOne(TimeSpan.FromSeconds(30))) throw new TimeoutException("The fixture root was not released.");
+        }
+        break;
+
+    case ["process-fixture","wait",var readyGate]:
+        using (var held = File.Open("child.lock",FileMode.CreateNew,FileAccess.Write,FileShare.None))
+        {
+            using (var ready = EventWaitHandle.OpenExisting(readyGate)) ready.Set();
+            Thread.Sleep(Timeout.Infinite);
+        }
         break;
 
     default:

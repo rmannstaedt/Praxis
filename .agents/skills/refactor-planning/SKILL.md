@@ -26,6 +26,10 @@ Start with the [shared guidance](../../framework/start.md). If `references/proje
 
 Do not refactor merely because code is imperfect, long, unfamiliar, inelegant, or not shaped like a preferred pattern.
 
+## Required standards
+
+Use the [standards index](../../framework/standards.md) and [review policy](../../framework/policy.md) with the matching modules below. Apply layer, SOLID and integrity checks before proposing a split. Compare complexity before and after, identify duplicated knowledge and preserve intentional validation at distinct boundaries. Plan to correct headers, comments and data-flow descriptions wherever responsibilities move.
+
 ## Supporting modules
 
 Apply these guides to both sides of the proposed move and any intermediate state. Resolve the guides in the `modules/` directory beside the shared `start.md`. Apply every matching rule, including dependencies.
@@ -41,7 +45,7 @@ If a matching guide is absent, name the gap and the evidence still needed. Use a
 
 Use `domain-analysis` before choosing new boundaries. For each affected rule, compare confirmed intent with observed behaviour. Trace ownership, identity, exceptions and state changes before and after the move. Preserve context-specific meanings even when implementations look alike. Turn examples and counterexamples into preservation tests. Isolate disputed choices, continue work valid under either answer and record any behaviour change for separate approval. An unconfirmed assumption cannot justify merging rules.
 
-Default to planning. Inspect the affected implementation, actual callers and runtime wiring, public contracts, tests, Git changes, known defects, accepted architecture, numbered rules, requirements, standards, decisions and the verification strategies of overlapping plans. State material limits on scope or evidence. Leave production code, project settings and unrelated documents untouched. A justified plan and its normal bookkeeping belong to planning. Do not move files, rename symbols, change formal documentation or run broad automated rewrites. Produce a plan the user can approve, split, reject or execute in another session. Change formal docs or begin implementation only when explicitly requested.
+Default to planning. Inspect the affected implementation, actual callers and runtime wiring, public contracts, tests, Git changes, known defects, accepted architecture, numbered rules, requirements, standards, decisions and the verification strategies of overlapping plans. State material limits on scope or evidence. Leave source, including tests, project settings and unrelated documents untouched. A justified plan and its normal bookkeeping belong to planning. Do not move files, rename symbols, change formal documentation or run broad automated rewrites. Produce a plan the user can approve, split, reject or execute in another session. Change formal docs or begin implementation only when explicitly requested.
 
 Trace one representative change through the current owners and identify the concrete cost. Find the smallest example of a wrong decision, expensive change, broken substitution, regression or test that cannot be written at the right boundary. Record what you observed and which explanation remains uncertain.
 
@@ -64,6 +68,8 @@ Draw the dependency direction and actual control flow. For each responsibility i
 Locate the owner that has the necessary facts, lifetime, authority and failure context. Name the policies and technical details that vary independently. Include registrations, callbacks, generated code, tests, shared utilities and consumers outside the changed project. Show what moves, what stays and who will own transitions during the move.
 
 Check the five design principles in context. List independent reasons to change, how a real variant would be added, whether a substitute preserves every caller's assumptions, which unused operations clients must depend on and whether infrastructure dictates business policy. Translate any weakness into a demonstrated consequence.
+
+Name the boundary for each responsibility, including CLI input parsing, transport and IPC, reporting and operational diagnostics when present. Trace decisions and data through that boundary and identify which owner should test and maintain it.
 
 ## Compare structural choices
 
@@ -124,7 +130,7 @@ Use [implementation planning](../implementation-plan/SKILL.md) for a substantial
 4. Switch callers, verify substitutes and error paths, then check every supported route for reliance on the previous owner. Retire a bridge only after its consumers, persisted inputs and rollback obligations have been accounted for.
 5. Compare the result against the baseline. Explain every observable difference. Record proof that the original cost decreased and that the replacement has not introduced another source of truth.
 
-Give each stage a type, entry conditions, concrete steps, constraints, expected result, tests, evidence, stop or continue decision, recovery point and documentation impact. Prefer reversible, buildable boundaries. When a single change is safer, explain why an intermediate state would be invalid.
+Give each stage a goal, type, entry conditions, changed files and types, concrete steps, constraints, risks, expected behaviour and preservation test results, tests, evidence, stop or continue decision, recovery point, documentation impact and downstream actions. If the current behaviour is uncertain, make characterisation an entry condition for the dependent stage and revise the plan once the baseline is known. Prefer reversible, buildable boundaries. When a single change is safer, explain why an intermediate state would be invalid.
 
 Name affected files and classes, risks and follow-on actions in every stage. Identify good commit and rollback points without committing. Prefer independently reversible steps. Require review before dependent stages for any change to public behaviour, durable formats, safety guarantees, dependency direction or runtime topology. Mark where user review is advisable and distinguish explicit holds from agent checks.
 
