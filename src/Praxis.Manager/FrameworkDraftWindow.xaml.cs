@@ -12,7 +12,7 @@ public partial class FrameworkDraftWindow : Window
 {
     private readonly FrameworkDraft draft;
     private readonly Func<FrameworkDraft.FrameworkDraftReview,string?,Task> save;
-    private readonly string[] unlisted;
+    private readonly FrameworkDraft.ReleaseEdits? sourceEdits;
     private bool started, closed, refreshing, previewRequested, reloadRequested, saving;
     private long revision;
     internal FrameworkDraft.FrameworkDraftReview? Reviewed { get; private set; }
@@ -20,22 +20,23 @@ public partial class FrameworkDraftWindow : Window
     internal Task SaveUpdate { get; private set; } = Task.CompletedTask;
 
     internal FrameworkDraftWindow(FrameworkDraft draft,Func<FrameworkDraft.FrameworkDraftReview,string?,Task> save,
-        IEnumerable<string>? editedReleaseUnlisted = null)
+        FrameworkDraft.ReleaseEdits? sourceEdits = null)
     {
         this.draft = draft;
         this.save = save;
-        unlisted = editedReleaseUnlisted?.ToArray() ?? [];
+        this.sourceEdits = sourceEdits;
         InitializeComponent();
         Style = (Style)FindResource(typeof(Window));
         Height = Math.Min(Height,SystemParameters.WorkArea.Height - 24);
         Width = Math.Min(Width,SystemParameters.WorkArea.Width - 24);
         Heading.Text = $"Draft from framework {draft.BaseVersion}";
         Folder.Text = draft.Folder;
-        if (editedReleaseUnlisted != null)
+        if (sourceEdits != null)
         {
             Heading.Text = $"Review edits to framework {draft.BaseVersion}";
             Save.Content = "_Add and use framework";
             Save.ToolTip = "Save a verified new release and select it as current.";
+            ShowChanges([]);
         }
         var previous = Version.Parse(draft.BaseVersion.Split('-')[0]);
         if (previous.Build < int.MaxValue) VersionInput.Text = $"{previous.Major}.{previous.Minor}.{previous.Build + 1}";
@@ -111,8 +112,7 @@ public partial class FrameworkDraftWindow : Window
     {
         Skills.ItemsSource = review.Skills;
         Reviewed = review;
-        Changes.ItemsSource = review.Changes.Select(change => $"{change.Kind}   {change.Path}")
-            .Concat(unlisted.Select(path => $"Excluded   {path}")).ToArray();
+        ShowChanges(review.Changes);
         Status.Text = review.Changes.Length == 0 ? "The skill and guidance files match the source release." :
             $"{review.Changes.Length} file changes · {review.Version}";
         Save.IsEnabled = true;
@@ -122,9 +122,20 @@ public partial class FrameworkDraftWindow : Window
     {
         revision++;
         Reviewed = null;
-        Changes.ItemsSource = null;
+        ShowChanges([]);
         Save.IsEnabled = false;
         Status.Text = message;
+    }
+
+    private void ShowChanges(IEnumerable<DraftChange> changes)
+    {
+        var proposed = changes.ToArray();
+        var proposedPaths = proposed.Select(change => change.Path).ToHashSet(StringComparer.Ordinal);
+        var sourceOnly = sourceEdits?.Changes.Where(path => !proposedPaths.Contains(path)) ?? [];
+        var excluded = sourceEdits?.Unlisted.Where(path => !proposedPaths.Contains(path)) ?? [];
+        Changes.ItemsSource = proposed.Select(change => $"{change.Kind}   {change.Path}")
+            .Concat(sourceOnly.Select(path => $"Edited source   {path}"))
+            .Concat(excluded.Select(path => $"Excluded   {path}")).ToArray();
     }
 
     private void VersionChanged(object sender,TextChangedEventArgs e)

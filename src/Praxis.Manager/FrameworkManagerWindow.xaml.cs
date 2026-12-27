@@ -113,8 +113,7 @@ public partial class FrameworkManagerWindow : Window
     private void UpdateActions()
     {
         var row = Selected;
-        UseCurrent.IsEnabled = row != null && (row.Registration == null
-            ? manager.CanSelectIncluded : row.Version != manager.CurrentFrameworkVersion);
+        UseCurrent.IsEnabled = row != null && (row.Registration != null || manager.CanSelectIncluded);
         CreateDraft.IsEnabled = row != null;
         RemoveFramework.IsEnabled = row?.Registration != null;
         ShowFolder.IsEnabled = row != null;
@@ -148,20 +147,26 @@ public partial class FrameworkManagerWindow : Window
         }
     }
 
-    internal Task UseAsync(FrameworkListEntry row,Func<FrameworkDraft.ReleaseEdits,Task>? reviewEdits = null) =>
-        RunAsync("Checking framework files…",async () =>
+    internal async Task<bool> UseAsync(FrameworkListEntry row,Func<FrameworkDraft.ReleaseEdits,Task>? reviewEdits = null)
     {
-        try { await manager.SelectKitAsync(row.Registration,this); }
-        catch (InvalidDataException) when (row.Registration != null && reviewEdits != null)
+        bool handled = false;
+        await RunAsync("Checking framework files…",async () =>
         {
-            var edits = await Task.Run(row.Registration.InspectEdits);
-            if (edits == null) throw;
-            await reviewEdits(edits);
-            return;
-        }
-        RefreshFrameworks(row.Version);
-        Status.Text = $"Framework {row.Version} is current.";
-    });
+            try { await manager.SelectKitAsync(row.Registration,this); }
+            catch (InvalidDataException) when (row.Registration != null && reviewEdits != null)
+            {
+                var edits = await Task.Run(row.Registration.InspectEdits);
+                if (edits == null) throw;
+                handled = true;
+                await reviewEdits(edits);
+                return;
+            }
+            RefreshFrameworks(row.Version);
+            Status.Text = $"Framework {row.Version} is current.";
+            handled = true;
+        });
+        return handled;
+    }
 
     internal Task RemoveAsync(KitRegistration registration) => RunAsync("Removing framework from the list…",async () =>
     {
@@ -172,14 +177,8 @@ public partial class FrameworkManagerWindow : Window
 
     private async void UseCurrentClick(object sender,RoutedEventArgs e)
     {
-        if (Selected is not { } row) return;
-        bool reviewedEdits = false;
-        await UseAsync(row,edits =>
-        {
-            reviewedEdits = true;
-            return ReviewEditedFrameworkAsync(edits);
-        });
-        if (reviewedEdits || row.Registration is not { } local || manager.CurrentFrameworkVersion == row.Version) return;
+        if (working || Selected is not { } row) return;
+        if (await UseAsync(row,ReviewEditedFrameworkAsync) || row.Registration is not { } local) return;
         var message = $"{Status.Text}\n\nOpen the saved framework folder to inspect the files?";
         if (MessageBox.Show(this,message,"Framework unavailable",MessageBoxButton.YesNo,MessageBoxImage.Question,
             MessageBoxResult.No) == MessageBoxResult.Yes)
@@ -196,17 +195,17 @@ public partial class FrameworkManagerWindow : Window
             "Framework files changed",MessageBoxButton.YesNo,MessageBoxImage.Warning,MessageBoxResult.No);
         if (result != MessageBoxResult.Yes)
         {
-            Status.Text = "The current framework is still selected.";
+            Status.Text = "Review cancelled.";
             return;
         }
         var location = new OpenFolderDialog { Title = "Choose a writable folder for the new framework", InitialDirectory = Path.GetDirectoryName(edits.Folder) };
         if (location.ShowDialog(this) != true)
         {
-            Status.Text = "The current framework is still selected.";
+            Status.Text = "Review cancelled.";
             return;
         }
         var draft = await manager.CreateEditedFrameworkDraftAsync(edits,location.FolderName);
-        var window = new FrameworkDraftWindow(draft,SaveAndUseEditedFrameworkAsync,edits.Unlisted) { Owner = this };
+        var window = new FrameworkDraftWindow(draft,SaveAndUseEditedFrameworkAsync,edits) { Owner = this };
         if (window.ShowDialog() != true)
             Status.Text = $"Draft from {draft.BaseVersion} is available.";
     }
@@ -216,7 +215,11 @@ public partial class FrameworkManagerWindow : Window
         await manager.SaveFrameworkVersionAsync(review,alias);
         RefreshFrameworks(review.Version);
         var registration = manager.LocalFrameworks.Single(kit => kit.Version == review.Version);
-        await manager.SelectKitAsync(registration,this);
+        try { await manager.SelectKitAsync(registration,this); }
+        catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException or System.Text.Json.JsonException)
+        {
+            throw new IOException($"Framework {review.Version} was added to the list. Selecting it failed. {error.Message}",error);
+        }
         RefreshFrameworks(review.Version);
         Status.Text = $"Framework {review.Version} is current.";
     }

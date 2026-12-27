@@ -667,6 +667,7 @@ public sealed class DesktopTests
                 VerifySelectionWithReplacement(lab);
                 VerifySkillChoicesWithUnreadableSource(lab);
                 VerifyFrameworkDraftWorkflow(lab);
+                VerifyEditedFrameworkSelection(lab);
                 VerifyIncludedChanges(lab,manager);
                 app.Shutdown();
             }
@@ -1048,6 +1049,64 @@ public sealed class DesktopTests
         dialog.Close();
         manager.Close();
         restarted.Close();
+    }
+
+    private static void VerifyEditedFrameworkSelection(string lab)
+    {
+        var library = Directory.CreateDirectory(Path.Combine(lab,"Edited release selection")).FullName;
+        var baseline = FrameworkDraft.Create(Bundle.BuiltIn,library).Review("1.7.4").Save();
+        var store = new WorkspaceStore(Path.Combine(library,"Preferences"));
+        var manager = new MainWindow(store,() => [CodingTools.Codex]);
+        Await(manager.StartAsync());
+        var window = new FrameworkManagerWindow(manager);
+        Await(window.AddReleaseAsync(baseline.Source!,baseline.Version,null));
+        Await(window.UseAsync(Assert.IsType<FrameworkListEntry>(window.Frameworks.SelectedItem)));
+        var row = Assert.IsType<FrameworkListEntry>(window.Frameworks.SelectedItem);
+        var saved = Assert.Single(store.Load().Kits);
+        Assert.Equal(saved.Version,manager.CurrentFrameworkVersion);
+        Assert.True(window.UseCurrent.IsEnabled);
+        const string guidance = "guidance/modules/ui.md";
+        const string skill = "skills/ui-review/SKILL.md";
+        var source = Path.GetDirectoryName(saved.Manifest)!;
+        File.AppendAllText(Path.Combine(source,guidance),"\nVerify the selected row.\n");
+        File.AppendAllText(Path.Combine(source,skill),"\nVerify the highlighted project.\n");
+        File.WriteAllBytes(Path.Combine(source,skill + ".bak"),baseline.Sources[skill]);
+
+        FrameworkDraft.ReleaseEdits? edits = null;
+        Await(window.UseAsync(row,review =>
+        {
+            edits = review;
+            return Task.CompletedTask;
+        }));
+        var offered = Assert.IsType<FrameworkDraft.ReleaseEdits>(edits);
+        Assert.Equal([guidance,skill],offered.Changes);
+        Assert.Equal(saved.Version,manager.CurrentFrameworkVersion);
+        Assert.Equal(saved,Assert.Single(store.Load().Kits));
+        Assert.Empty(store.Load().FrameworkDrafts);
+        var creating = manager.CreateEditedFrameworkDraftAsync(offered,library);
+        Await(creating);
+        var draft = creating.GetAwaiter().GetResult();
+        var dialog = new FrameworkDraftWindow(draft,window.SaveAndUseEditedFrameworkAsync,offered);
+        Assert.Equal(["Edited source   " + guidance,"Edited source   " + skill,"Excluded   " + skill + ".bak"],
+            dialog.Changes.Items.Cast<string>());
+        dialog.RaiseEvent(new RoutedEventArgs(FrameworkElement.LoadedEvent));
+        Await(dialog.PreviewUpdate);
+        Assert.True(dialog.Save.IsEnabled,dialog.Status.Text);
+        Assert.Equal("_Add and use framework",dialog.Save.Content);
+        Assert.Equal(["Update   " + guidance,"Update   " + skill,"Excluded   " + skill + ".bak"],
+            dialog.Changes.Items.Cast<string>());
+        Assert.Equal(saved.Version,manager.CurrentFrameworkVersion);
+        Render(dialog,760,635,"edited-framework");
+
+        Await(window.SaveAndUseEditedFrameworkAsync(dialog.Reviewed!,null));
+        Assert.Equal("1.7.5",manager.CurrentFrameworkVersion);
+        Assert.Equal("Framework 1.7.5 is current.",window.Status.Text);
+        Assert.Contains(saved,store.Load().Kits);
+        Assert.Equal("1.7.5",store.Load().Kits.Single(kit => kit.Version == "1.7.5").Open().Version);
+        Assert.Throws<InvalidDataException>(() => saved.Open());
+        dialog.Close();
+        window.Close();
+        manager.Close();
     }
 
     private static void VerifyFrameworkManagement(MainWindow restarted,WorkspaceStore preferences,KitRegistration registered)

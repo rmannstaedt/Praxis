@@ -33,7 +33,8 @@
                       Lines="@(ReferencePathWithRefAssemblies->'%(FullPath)')" Overwrite="true" />
     <WriteLinesToFile File="$(PraxisQualityDir)/$(MSBuildProjectName).defines"
                       Lines="$(DefineConstants)" Overwrite="true" />
-    <WriteLinesToFile File="$(PraxisQualityDir)/$(MSBuildProjectName).sdk" Lines="$(MSBuildBinPath)" Overwrite="true" />
+    <WriteLinesToFile Condition="'$(PraxisTestSdkDirectory)' != ''" File="$(PraxisQualityDir)/$(MSBuildProjectName).sdk"
+                      Lines="$(PraxisTestSdkDirectory)" Overwrite="true" />
     <WriteLinesToFile File="$(PraxisQualityDir)/$(MSBuildProjectName).packs"
                       Lines="$(NetCoreTargetingPackRoot)" Overwrite="true" />
   </Target>

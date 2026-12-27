@@ -10,6 +10,59 @@ namespace Praxis.Tests;
 public sealed partial class InstallerTests
 {
     [Fact]
+    public void EditedFrameworkDraftKeepsTheRegisteredReleaseAndRechecksTheReviewedBytes()
+    {
+        var library = Directory.CreateDirectory(Path.Combine(lab,"Edited framework library")).FullName;
+        var original = FrameworkDraft.Create(Bundle.BuiltIn,library).Review("1.7.3").Save();
+        var registration = Praxis.Desktop.KitRegistration.FromLocal(original);
+        var folder = Path.GetDirectoryName(original.Source!)!;
+        const string guidance = "guidance/modules/ui.md";
+        const string skill = "skills/ui-review/SKILL.md";
+        const string backup = skill + ".bak";
+        Assert.Null(registration.InspectEdits());
+        Write(folder,guidance,Utf8.GetString(original.Sources[guidance]) + "\nReview the current selection.\n");
+        Write(folder,skill,Utf8.GetString(original.Sources[skill]) + "\nCheck the highlighted row.\n");
+        File.WriteAllBytes(Path.Combine(folder,backup),original.Sources[skill]);
+        var before = Snapshot(folder);
+        Assert.Throws<InvalidDataException>(() => registration.Open());
+        var edits = Assert.IsType<FrameworkDraft.ReleaseEdits>(registration.InspectEdits());
+        Assert.Equal([guidance,skill],edits.Changes);
+        Assert.Equal([backup],edits.Unlisted);
+        Write(folder,skill,Utf8.GetString(original.Sources[skill]) + "\nThe source changed again.\n");
+        Assert.Contains("changed again",Assert.Throws<InvalidDataException>(() => edits.CreateDraft(library)).Message);
+        Write(folder,skill,Utf8.GetString(original.Sources[skill]) + "\nCheck the highlighted row.\n");
+        var draft = edits.CreateDraft(library);
+        Assert.False(File.Exists(Path.Combine(draft.Folder,backup)));
+        Assert.Throws<InvalidDataException>(() => draft.Review(original.Version));
+        var saved = draft.Review("1.7.4").Save();
+        Assert.Equal("1.7.4",Bundle.Open(saved.Source!).Version);
+        Assert.Equal(File.ReadAllBytes(Path.Combine(folder,skill)),saved.Sources[skill]);
+        Assert.Equal(File.ReadAllBytes(Path.Combine(folder,guidance)),saved.Sources[guidance]);
+        Assert.Equal(before,Snapshot(folder));
+        Assert.Throws<InvalidDataException>(() => registration.Open());
+    }
+
+    [Fact]
+    public void EditedFrameworkDraftRequiresTheSavedManifestAndAllDeclaredFiles()
+    {
+        var library = Directory.CreateDirectory(Path.Combine(lab,"Incomplete framework library")).FullName;
+        var original = FrameworkDraft.Create(Bundle.BuiltIn,library).Review("1.7.3").Save();
+        var registration = Praxis.Desktop.KitRegistration.FromLocal(original);
+        var folder = Path.GetDirectoryName(original.Source!)!;
+        const string guidance = "guidance/modules/ui.md";
+        Write(folder,guidance,"# Changed UI guide\n");
+        File.AppendAllText(registration.Manifest,"\n");
+        Assert.Null(registration.InspectEdits());
+        File.WriteAllBytes(registration.Manifest,original.ManifestBytes);
+        File.Delete(Path.Combine(folder,guidance));
+        Assert.Contains(guidance,Assert.Throws<InvalidDataException>(() => registration.InspectEdits()).Message);
+        File.WriteAllBytes(Path.Combine(folder,guidance),original.Sources[guidance]);
+        Write(folder,"catalog.json","{}");
+        Assert.Contains("catalogue",Assert.Throws<InvalidDataException>(() => registration.InspectEdits()).Message);
+        Assert.False(Directory.Exists(Path.Combine(library,"1.7.4")));
+    }
+
+    [Fact]
     public void DraftDeletionRefusesAReplacementAtTheConfirmedPath()
     {
         var draft = FrameworkDraft.Create(Bundle.BuiltIn,lab);

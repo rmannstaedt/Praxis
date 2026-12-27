@@ -140,16 +140,18 @@ public sealed class SourceQualityTests
     {
         using var assets = JsonDocument.Parse(File.ReadAllBytes(Path.Combine(Root,project.Path,"obj","project.assets.json")));
         var json = assets.RootElement;
-        var target = json.GetProperty("targets").GetProperty("net10.0-windows");
+        var spec = json.GetProperty("project");
+        // NuGet can include the default Windows platform version in the target key.
+        var framework = spec.GetProperty("frameworks").EnumerateObject()
+            .Single(entry => entry.Value.GetProperty("targetAlias").GetString() == "net10.0-windows");
+        var target = json.GetProperty("targets").GetProperty(framework.Name);
         var packages = target.EnumerateObject().Where(p => p.Value.GetProperty("type").GetString() == "package").ToArray();
         Same(project.Packages,packages.Select(p => p.Name));
         Same(project.Closure,target.EnumerateObject().Where(p => p.Value.GetProperty("type").GetString() == "project")
             .Select(p => p.Name.Split('/')[0]));
-        var spec = json.GetProperty("project");
-        var framework = spec.GetProperty("frameworks").GetProperty("net10.0-windows");
-        Same(project.Direct.Select(p => p.Split('/')[0]),framework.TryGetProperty("dependencies",out var deps)
+        Same(project.Direct.Select(p => p.Split('/')[0]),framework.Value.TryGetProperty("dependencies",out var deps)
             ? deps.EnumerateObject().Select(p => p.Name) : []);
-        var refs = spec.GetProperty("restore").GetProperty("frameworks").GetProperty("net10.0-windows").GetProperty("projectReferences");
+        var refs = spec.GetProperty("restore").GetProperty("frameworks").GetProperty(framework.Name).GetProperty("projectReferences");
         string ProjectFolder(string n) => Path.Combine(Root,Projects.Single(p => Path.GetFileName(p.Path) == n).Path);
         Same(project.References.Select(n => Path.GetFullPath(Path.Combine(ProjectFolder(n),n+".csproj"))),refs.EnumerateObject().Select(r => r.Name));
         var allowed = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -169,10 +171,16 @@ public sealed class SourceQualityTests
             allowed.Add(path);
         }
         var packs = Lines(name,"packs").Single();
-        var sdk = Lines(name,"sdk").Single();
         if (name == "Praxis.Tests")
+        {
+            var sdk = Lines(name,"sdk").Single();
             foreach (var dll in new[] {"Microsoft.CodeAnalysis","Microsoft.CodeAnalysis.CSharp"})
-                allowed.Add(Path.Combine(sdk,"Roslyn","bincore",dll+".dll"));
+            {
+                var path = Path.GetFullPath(Path.Combine(sdk,"Roslyn","bincore",dll+".dll"));
+                Assert.Contains(path,references,StringComparer.OrdinalIgnoreCase);
+                allowed.Add(path);
+            }
+        }
         foreach (var reference in references.Where(p => !allowed.Contains(p)))
         {
             var relative = Path.GetRelativePath(packs,reference).Replace('\\','/');
