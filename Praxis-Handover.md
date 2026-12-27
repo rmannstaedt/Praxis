@@ -1,12 +1,12 @@
 # Praxis handover
 
-**Development branch · Manager 1.9.5 with framework 1.7.5**
+**Development branch · Manager 1.9.6 with framework 1.7.6**
 
-Open [Praxis.slnx](Praxis.slnx). The application is [Praxis.Manager](src/Praxis.Manager/) and the file management engine is [Praxis.Engine](src/Praxis.Engine/). Start with [the Manager guide](docs/Manager.md), [verification commands](docs/Verification.md) and the [project profile](.agents/project-profile.md). The standard local 1.9.5 install set is in `releases/1.9.5/`. Plan 007 records the installer checks and pending workflow acceptance.
+Open [Praxis.slnx](Praxis.slnx). The application is [Praxis.Manager](src/Praxis.Manager/) and the file management engine is [Praxis.Engine](src/Praxis.Engine/). Start with [the Manager guide](docs/Manager.md), [verification commands](docs/Verification.md) and the [project profile](.agents/project-profile.md). The standard local 1.9.6 install set is in `releases/1.9.6/`. Plan 004 records the installer checks. Plan 007 records the workflow acceptance.
 
 The application installs individually selected skills and all standards supplied by the selected release. The approved development declaration calls for all nine skills. Compiler inputs and the verified release are independent of any previous pilot, lab, external skills pack or historical artifact directory.
 
-Manager 1.8.13 ships the [framework 1.7.5 kit](kits/1.7.5/manifest.json). The development checkout also uses framework 1.7.5 with all nine skills and standards. See the [Manager 1.8.13 trial package record](.agents/implementation-plans/active/004-praxis-manager.md#manager-1813-single-framework-delivery).
+Manager 1.9.6 ships the [framework 1.7.6 kit](kits/1.7.6/manifest.json). The development checkout uses the same release with all nine skills and standards.
 
 ## Current decisions
 

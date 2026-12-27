@@ -1,8 +1,8 @@
-# Praxis Manager 1.9.5
+# Praxis Manager 1.9.6
 
 The [installation contract](contracts/Installation.md) applies to this version. The earlier packaged RC1 and published documentation describe the original installer. Build to a separate disposable directory for development trials. The installed workflows used to develop Praxis remain on their own approved pin.
 
-Install the x64 .NET 10 Desktop Runtime first. Run **PraxisManager-1.9.5-x64.exe**. Setup creates the Start menu shortcut for the current Windows user and offers a desktop shortcut. The finish page offers to launch Manager and open the user manual. Manager 1.9.5 includes framework `1.7.5`. Manager performs discovery, preview, application, rollback and recovery in C#. Projects receive instructions and supporting documents. Their build and test commands remain project-owned.
+Install the x64 .NET 10 Desktop Runtime first. Run **PraxisManager-1.9.6-x64.exe**. Setup creates the Start menu shortcut for the current Windows user and offers a desktop shortcut. The finish page offers to launch Manager and open the user manual. Manager 1.9.6 includes framework `1.7.6`. Manager performs discovery, preview, application, rollback and recovery in C#. Projects receive instructions and supporting documents. Their build and test commands remain project-owned.
 
 To upgrade, close Manager and run the new setup from the same Windows account. Setup replaces the existing per-user Manager in its standard installation folder, reusing the Start menu shortcut and the Windows Installed apps entry. Workspace settings and Praxis installations in projects are preserved.
 
@@ -10,11 +10,11 @@ Open **Settings** in Manager for **About**, the [User Manual](manuals/Praxis-Use
 
 Close Manager and run the same setup to repair its files or a newer setup to upgrade. Setup verifies its own installation record and shortcut target before replacing them. If a location belongs to another application, preserve its contents and resolve the conflict first. Use **Settings → Apps → Installed apps → Praxis Manager → Uninstall** to remove the application. This leaves projects, history and workspace preferences intact. The registration and removal steps still require verification on a disposable Windows profile.
 
-Read the [Praxis Community and Professional licenses](../LICENSE) in setup or from **About → View license**. Keep the Praxis terms, [YamlDotNet license](../src/Praxis.Manager/YamlDotNet-LICENSE.txt), PDF guides and checksums with the executable when distributing the installer. The bundled framework installs its [own MIT notice](../kits/1.7.5/LICENSE) at `.agents/framework/LICENSE` inside each project.
+Read the [Praxis Community and Professional licenses](../LICENSE) in setup or from **About → View license**. Keep the Praxis terms, [YamlDotNet license](../src/Praxis.Manager/YamlDotNet-LICENSE.txt), PDF guides and checksums with the executable when distributing the installer. The bundled framework installs its [own MIT notice](../kits/1.7.6/LICENSE) at `.agents/framework/LICENSE` inside each project.
 
 ## Local framework releases
 
-Manager includes framework 1.7.5 as its default. Choose your skills in the project details and use **Apply framework** to preview the selected skills and their standards. See the [independent skill audit](Skill-Audit-1.7.1.md) for the framework changes.
+Framework 1.7.6 is the only release included with Manager 1.9.6. Choose your skills in the project details and use **Apply framework** to preview the selected skills and their standards. See the [independent skill audit](Skill-Audit-1.7.1.md) for the framework changes.
 
 Open **Manage frameworks** to edit a copy with **Create draft** and save it with **Add framework**. Keep the saved release folder at a stable local path. Manager remembers its location and checks that its files match the release when you select it.
 
@@ -42,7 +42,7 @@ Choose the active model in the coding tool itself. Manager can show simple top-l
 
 - Select a row to inspect the project and open **Apply framework** for it. If any boxes are checked, **Apply framework** previews the checked batch, including checks outside the filter.
 - **Updates only** replaces the selection with visible installed projects that have a compatible version update. **Select all** includes all visible rows, including fresh installations. Filtering preserves checks outside the filter. **Clear** removes every check.
-- **Manage frameworks** lists the included release and local releases by version and optional alias. **Add existing release** reads the version from a local `manifest.json`, then checks the structure and local Markdown links when you confirm. **Open folder** shows the framework files Manager reads. Setup places the included release under `frameworks\1.7.5` in the Manager installation folder. Use **Create draft** to make an editable copy. **Remove from list** leaves the release folder and installed project copies in place. Removing the current local release returns Manager to the included release.
+- **Manage frameworks** lists the included release and local releases by version and optional alias. **Add existing release** reads the version from a local `manifest.json`, then checks the structure and local Markdown links when you confirm. **Open folder** shows the framework files Manager reads. Setup places the included release under `frameworks\1.7.6` in the Manager installation folder. Use **Create draft** to make an editable copy. **Remove from list** leaves the release folder and installed project copies in place. Removing the current local release returns Manager to the included release.
 - Use **Use as current** to verify a local release again, even if it is already selected. If Manager finds edits, click **Yes** to open the review. Manager uses the existing library when it can write there and otherwise uses `%LOCALAPPDATA%\Praxis\Manager\frameworks`. Review the changed and excluded files, enter a new version, and choose **Add and use framework** to save and select the verified release. Restore any changed manifest or catalogue and any missing declared file before reviewing these edits.
 - When the included framework changes, Manager checks its structure and links and asks whether to use the changed files. You can apply accepted changes to projects through the usual review, including projects on the same release version. Setup and removal preserve edited framework files.
 - Edit a name directly in the **Alias** column. Press Enter or leave the field to save, or press Escape to cancel the edit. Clear the field to remove the alias. Manager stores aliases in its local workspace preferences.
@@ -142,4 +142,4 @@ A rescan can find an interrupted uninstall within the scan scope even after the 
 
 ## Development checks
 
-Open [Praxis.slnx](../Praxis.slnx) and start **Praxis.Manager**. Follow the [verification guide](Verification.md) for release, integration and isolated setup trials. The framework is embedded from the exact selected [kit](../kits/1.7.5/manifest.json). A trusted compatible kit may update or retire released skills. Preview the resulting project files before applying it.
+Open [Praxis.slnx](../Praxis.slnx) and start **Praxis.Manager**. Follow the [verification guide](Verification.md) for release, integration and isolated setup trials. The framework is embedded from the exact selected [kit](../kits/1.7.6/manifest.json). A trusted compatible kit may update or retire released skills. Preview the resulting project files before applying it.

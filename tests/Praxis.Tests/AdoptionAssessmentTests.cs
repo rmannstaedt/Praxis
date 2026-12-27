@@ -54,7 +54,7 @@ public sealed partial class InstallerTests
             Assert.Equal(baseline,Snapshot(copy));
         }
         manager.Apply(plan,TestContext.Current.CancellationToken);
-        Assert.Equal("1.7.5",manager.Inspect(copy).Version);
+        Assert.Equal(manager.Kit.Version,manager.Inspect(copy).Version);
         Assert.False(manager.Inspect(copy).CanUninstall);
         Assert.Equal(LegacySkills.WithRouting(Utf8.GetBytes(prefix),CodingTools.Codex).Concat(Utf8.GetBytes(suffix)).ToArray(),
             File.ReadAllBytes(agents));

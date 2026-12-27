@@ -1,6 +1,6 @@
 {
-  "frameworkVersion": "1.7.3",
-  "schemaVersion": 1,
+  "frameworkVersion": "1.7.6",
+  "schemaVersion": 2,
   "contracts": {
     "manifest": 1,
     "project": 2,
@@ -15,11 +15,11 @@
         "architecture-review",
         "code-review",
         "documentation-refresh",
+        "domain-analysis",
         "handoff-generation",
         "implementation-plan",
         "plan-runner",
-        "refactor-planning",
-        "domain-analysis"
+        "refactor-planning"
       ]
     },
     "database": {

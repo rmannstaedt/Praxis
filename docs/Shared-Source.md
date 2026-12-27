@@ -16,13 +16,17 @@ The [framework license](../framework/LICENSE) is an authoring input and travels 
 
 Use the ordinary Projects row to review and apply an update to the Praxis development checkout. The project receipt identifies the skills used for development. The verification command checks that receipt, the installed files and the development declaration. Rollback restores the previous receipt with its files. The archive used to build the installer remains a separate input.
 
+## Source organisation in 1.7.6
+
+Architecture Review examines the actual source tree and requires useful subfolders when grouping related files would clearly improve navigation or show who owns a responsibility. The reviewer also checks each existing folder against what its files do today and identifies files that belong in a different folder. Findings name the affected workflow, proposed destinations and paths the moves would affect. A simple project can keep a flat layout when it is already easy to navigate. Manager 1.9.6 includes the [1.7.6 kit](../kits/1.7.6/manifest.json), which the Praxis development checkout also uses.
+
 ## Test scope in 1.7.3
 
 Framework 1.7.3 separates version verification from test selection. Verify the version in the affected build and package outputs, and choose tests for substantive changes and affected consumers. Earlier test results can cover unchanged work when a source comparison establishes that they still apply. The rule is part of the [shared review policy](../framework/guidance/policy.md#verifying-a-proposal). To try this release in Manager, use **Manage frameworks → Add existing release** and select the [1.7.3 manifest](../kits/1.7.3/manifest.json).
 
 ## Skill audit in 1.7.1
 
-The [independent audit](Skill-Audit-1.7.1.md) compares all nine workflows and the original project bundles, their supporting documents and practical scenarios. Framework 1.7.2 preserves those skills and updates three standards documents. Manager 1.8.13 bundles the exact 1.7.5 kit saved through Manager. The Praxis development checkout also uses 1.7.5.
+The [independent audit](Skill-Audit-1.7.1.md) compares all nine workflows and the original project bundles, their supporting documents and practical scenarios. Framework 1.7.2 preserves those skills and updates three standards documents. Manager 1.8.13 shipped the exact 1.7.5 kit saved through Manager.
 
 ## Standards in 1.7.0
 

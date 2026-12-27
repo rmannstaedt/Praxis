@@ -68,7 +68,7 @@ internal sealed class KitBuilder
         var paths = Inventory(folder).Select(p => Path.GetRelativePath(folder,p).Replace('\\','/')).ToArray();
         var catalog = JsonSerializer.Deserialize<Catalog>(Text(Path.Combine(folder,"catalog.json")),Json)!;
         Version = catalog.FrameworkVersion;
-        if (catalog.Contracts != Contracts.Current || catalog.SchemaVersion != 1 ||
+        if (catalog.Contracts != Contracts.Current || catalog.SchemaVersion is not (1 or 2) ||
             !Regex.IsMatch(Version,@"\A1\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\z") ||
             !System.Version.TryParse(Version,out _))
             throw new InvalidDataException("Invalid catalogue or release version.");
@@ -92,7 +92,8 @@ internal sealed class KitBuilder
             files.Add(source,bytes);
             entries.Add(new(source,module,destination,Digest(bytes)));
         }
-        files.Add("manifest.json",Encode(new Manifest(1,Version,Contracts.Current,catalog.Modules,entries.ToArray(),[])));
+        // Keep the catalogue and manifest in the same format, including for Manager-authored inputs.
+        files.Add("manifest.json",Encode(new Manifest(catalog.SchemaVersion,Version,Contracts.Current,catalog.Modules,entries.ToArray(),[])));
     }
 
     private static Dictionary<string,(string? Module,string? Destination)> Ownership(Dictionary<string,Module> modules)

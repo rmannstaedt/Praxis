@@ -277,6 +277,8 @@ Prefer findings that affect correctness, testability, maintainability, change sa
 Test each point against the actual behaviour and its contract.
 
 - Checksum/hash/signature proof is weakened.
+- A new checksum or signature requirement changes which inputs are accepted. Check its [authority](../../../framework/standards.md#before-introducing-cryptography) and the impact on supported older inputs.
+- Trace who supplied the expected value. Check the outcome for a match, mismatch, missing evidence and a change between verification and use.
 - Algorithm choice is explicit and appropriate for the threat model.
 - Hash/checksum contracts state what was proven and what was not.
 - Work can be reported verified, committed, finalized, published, imported, exported, or complete before required proof occurred.

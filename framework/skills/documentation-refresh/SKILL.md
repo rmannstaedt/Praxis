@@ -42,7 +42,7 @@ Read the relevant onboarding, setup, architecture, requirements, decision and ru
 
 - Safety, security, authorization, trust, or privacy guarantees.
 - Verification or finalization guarantees.
-- Checksum behavior.
+- [Cryptography and checksum decisions](../../framework/standards.md#before-introducing-cryptography). Check the stated purpose, evidence source and failure behaviour against the actual reader. Keep experimental checks distinct from supported file format requirements. Explain what a successful check establishes and what remains unknown.
 - Staging markers, proof artifacts, failed payloads, or equivalent artifact-proof behavior where relevant.
 - Project-specific authorization, restricted-scope, trust, signing, or endpoint/service-boundary behavior.
 - Retry, resume, cancellation, shutdown, timeout, and partial-failure behavior.

@@ -2,12 +2,12 @@
 
 ## Deploy the Windows application
 
-This guide covers Praxis Manager 1.9.5 with the included framework 1.7.5. The Windows application installs per user and requires the x64 .NET 10 Desktop Runtime.
+This guide covers Praxis Manager 1.9.6 with the included framework 1.7.6. The Windows application installs per user and requires the x64 .NET 10 Desktop Runtime.
 
 ### Distribute and install
 
 - Keep the installer, SHA256SUMS.txt, the Praxis and YamlDotNet notices, and the two PDF guides together. Compare the installer’s SHA-256 with a checksum obtained from the release owner. The local installer is unsigned.
-- Run **PraxisManager-1.9.5-x64.exe** under the Windows account that will use it. The standard installation is under %LOCALAPPDATA%\Programs\Praxis Manager.
+- Run **PraxisManager-1.9.6-x64.exe** under the Windows account that will use it. The standard installation is under %LOCALAPPDATA%\Programs\Praxis Manager.
 - Setup adds a per-user Start menu shortcut. The desktop shortcut is optional. The completion page offers to launch Manager and open the installed user manual.
 
 ### Upgrade, repair, and remove
@@ -24,7 +24,7 @@ Manager versions and framework versions can advance separately. The installed ap
 
 Praxis Manager is available under Community and Professional terms. Review **Settings → About → View license** before rolling it out. The bundled framework kit carries its own MIT notice.
 
-Use **Manage frameworks** to switch releases. **Use as current** remembers your choice and verifies it on restart. If the saved release is unavailable, Manager uses the included 1.7.5 kit. **Open folder** shows the selected release. Keep each local release folder at a stable path.
+Use **Manage frameworks** to switch releases. **Use as current** remembers your choice and verifies it on restart. If the saved release is unavailable, Manager uses the included 1.7.6 kit. **Open folder** shows the selected release. Keep each local release folder at a stable path.
 
 Manager asks before using edits to the included framework. Setup preserves edited framework files during repair and removal.
 

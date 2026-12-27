@@ -44,7 +44,7 @@ public sealed partial class InstallerTests
         Run(root.FullName,"dotnet",builder,"verify-indexed",manager.Kit.Version);
         var bundledArchive = Bundle.Open(Path.Combine(root.FullName,"kits",manager.Kit.Version,"manifest.json"));
         Assert.Equal(bundledArchive.Id,manager.Kit.Id);
-        Assert.Equal("1.7.5",manager.Kit.Version);
+        Assert.Equal("1.7.6",manager.Kit.Version);
         var future = NextKit();
         var registration = KitRegistration.Verify(Bundle.Open(future),Hash(File.ReadAllBytes(future)));
         var next = new Manager(registration.Open());
@@ -255,7 +255,7 @@ public sealed partial class InstallerTests
     public void EmbeddedKitIsExactlyTheReviewedInventory()
     {
         var kit = Bundle.BuiltIn;
-        Assert.Equal("7616A8877AAF1A07FCBD6F74ED08671A53CEEA5AAB7D3D21FA69310840C83A34",kit.Id);
+        Assert.Equal("3866F5AED5D1E16B52C4ED0F1CAAE732CB28D128ADDE1BC121D248E46762E987",kit.Id);
         var assembly = typeof(Bundle).Assembly;
         var expected = kit.Data.Files.ToDictionary(entry => entry.Source,entry => entry.Sha256);
         expected.Add("manifest.json",kit.Id);

@@ -72,6 +72,8 @@ For generated code check the generating input, regeneration path and resulting b
 
 ## Review connected paths
 
+For a new cryptographic dependency, check the [approved purpose and scope](../../framework/standards.md#before-introducing-cryptography) against the actual caller. Look for an existing check reused to make a new decision. Challenge unnecessary additions and test that each required protection still holds. Ground a proposed control in a concrete failure and its consequence.
+
 Follow consequences through callers, implementations, tests, contracts, DTOs, persistence and artifact paths,
 DI registrations, UI and CLI entry points, database queries and migrations, service and job paths, verification
 and finalization paths, and error reporting. Apply this to explicitly scoped reviews wherever adjacent behavior

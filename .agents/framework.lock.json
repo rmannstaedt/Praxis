@@ -4,8 +4,8 @@
   "adoptionId": "2d8b1a8e-fae6-47da-a3e5-00ebc5782ef1",
   "package": {
     "schemaVersion": 2,
-    "frameworkVersion": "1.7.5",
-    "manifestId": "7616A8877AAF1A07FCBD6F74ED08671A53CEEA5AAB7D3D21FA69310840C83A34",
+    "frameworkVersion": "1.7.6",
+    "manifestId": "3866F5AED5D1E16B52C4ED0F1CAAE732CB28D128ADDE1BC121D248E46762E987",
     "contracts": {
       "manifest": 1,
       "project": 2,
@@ -49,7 +49,7 @@
       ".agents/framework/review.schema.json": "9A543DBF525B78F3DB0D93315F7EC6572208718AEDDCDC871BECDF8EF180898F",
       ".agents/framework/standards.md": "410CD88535B2E123C9CB5F3E54D101EE63907A926FE7667CA64DE9B037F4A841",
       ".agents/framework/start.md": "03DCB5590805D2C631686683D685D30A65EFC1D549E6F05A0802E95E25A8EACE",
-      ".agents/skills/architecture-review/SKILL.md": "98BED80D310598DE81C7304438B96DCA4AAE1C33C8D47FB14466C212998CA654",
+      ".agents/skills/architecture-review/SKILL.md": "C248E895D3E18A5BB8F31CAC297C19C0F9AFBDD04FA1F91A80FBCE4A6B824B27",
       ".agents/skills/code-review/SKILL.md": "FFA99573E90708177B7F5EC1FE722CF47EFA85DEF215E6700289E9772645D084",
       ".agents/skills/code-review/references/code-review-checks.md": "B87B660E5970621C1F9BB1560EF5E65A3A49835456BC5FB4D7D5CCFDFC24A76E",
       ".agents/skills/documentation-refresh/SKILL.md": "AEFE365529C8715570EDBE2794E5ED81490F814CF3549CEE9B43394668553E77",
@@ -100,7 +100,7 @@
     ],
     "inventory": {
       "schemaVersion": 2,
-      "frameworkVersion": "1.7.5",
+      "frameworkVersion": "1.7.6",
       "contracts": {
         "manifest": 1,
         "project": 2,
@@ -185,7 +185,7 @@
           "source": "catalog.json",
           "module": null,
           "path": null,
-          "sha256": "A39A025BAAC33E9D292C94097FFE2B7791E7EF459BB79B9C5DB53F68A5D74C03"
+          "sha256": "0D63D310C586A0213EAD7083CACAA412FF7AE28257CAA700F00B31D0C8F3C4A8"
         },
         {
           "source": "guidance/modules/database.md",
@@ -269,7 +269,7 @@
           "source": "skills/architecture-review/SKILL.md",
           "module": "core",
           "path": ".agents/skills/architecture-review/SKILL.md",
-          "sha256": "98BED80D310598DE81C7304438B96DCA4AAE1C33C8D47FB14466C212998CA654"
+          "sha256": "C248E895D3E18A5BB8F31CAC297C19C0F9AFBDD04FA1F91A80FBCE4A6B824B27"
         },
         {
           "source": "skills/code-review/SKILL.md",
