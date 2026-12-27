@@ -3,6 +3,8 @@
     <OutputType>Exe</OutputType>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="../../src/Praxis.Engine/KitContract.cs" Link="KitContract.cs" />
+    <PackageReference Include="YamlDotNet" Version="18.1.2" />
+    <Compile Include="../../src/Praxis.Engine/Frameworks/KitContract.cs" Link="KitContract.cs" />
+    <Compile Include="../../src/Praxis.Engine/Frameworks/MarkdownAnchors.cs" Link="MarkdownAnchors.cs" />
   </ItemGroup>
 </Project>

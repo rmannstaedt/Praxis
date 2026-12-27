@@ -1,20 +1,20 @@
-# Praxis Manager Administrator’s Guide
+# Praxis by Mannstaedt Administrator’s Guide
 
 ## Deploy the Windows application
 
-This guide covers Praxis Manager 1.9.6 with the included framework 1.7.6. The Windows application installs per user and requires the x64 .NET 10 Desktop Runtime.
+This guide covers Praxis by Mannstaedt 1.9.6 with the included framework 1.7.6. The Windows application installs per user and requires the x64 .NET 10 Desktop Runtime.
 
 ### Distribute and install
 
 - Keep the installer, SHA256SUMS.txt, the Praxis and YamlDotNet notices, and the two PDF guides together. Compare the installer’s SHA-256 with a checksum obtained from the release owner. The local installer is unsigned.
 - Run **PraxisManager-1.9.6-x64.exe** under the Windows account that will use it. The standard installation is under %LOCALAPPDATA%\Programs\Praxis Manager.
-- Setup adds a per-user Start menu shortcut. The desktop shortcut is optional. The completion page offers to launch Manager and open the installed user manual.
+- Setup adds a per-user **Praxis Manager** Start menu shortcut. The desktop shortcut is optional. The completion page offers to launch Praxis by Mannstaedt and open the installed user manual.
 
 ### Upgrade, repair, and remove
 
 Close Manager and any open installation files before running setup. Run a newer setup from the same Windows account to replace the current Manager in place. The Start menu shortcut, Installed apps entry, workspace settings and installed project guidance are preserved. Run the same setup to repair it. Leave an unrelated shortcut with the same name in place by omitting the desktop task. If you want setup to create its own shortcut, move or rename the conflicting desktop shortcut first.
 
-Remove the application through **Windows Settings**, **Apps**, and **Installed apps**. Manage Praxis inside an individual project through that project's review and removal workflow.
+Remove the application through **Windows Settings → Apps → Installed apps → Praxis by Mannstaedt**. Manage Praxis inside an individual project through that project's review and removal workflow.
 
 ## Control framework adoption
 
@@ -22,7 +22,7 @@ Remove the application through **Windows Settings**, **Apps**, and **Installed a
 
 Manager versions and framework versions can advance separately. The installed application includes a verified framework kit. The kit supplies Markdown skills and supporting documents. A project stores its applied release and owned paths in .agents/framework.lock.json.
 
-Praxis Manager is available under Community and Professional terms. Review **Settings → About → View license** before rolling it out. The bundled framework kit carries its own MIT notice.
+Praxis by Mannstaedt is available under Community and Professional terms. Review **Settings → About → View license** before rolling it out. The bundled framework kit carries its own MIT notice.
 
 Use **Manage frameworks** to switch releases. **Use as current** remembers your choice and verifies it on restart. If the saved release is unavailable, Manager uses the included 1.7.6 kit. **Open folder** shows the selected release. Keep each local release folder at a stable path.
 

@@ -1,6 +1,6 @@
 # Code quality
 
-The [ordinary build](Verification.md) treats compiler and analyser warnings as errors except for cyclomatic complexity. The [threshold](../CodeMetricsConfig.txt) is 25. [Source quality tests](../tests/Praxis.Tests/SourceQualityTests.cs) reconcile the source tree with the actual compilation, including otherwise untracked C# and XAML. The checks cover effective analyser configuration, compiler reports, direct and resolved packages, project references, SDK assemblies and approved test infrastructure. Failed measurement leaves verification incomplete.
+The [ordinary build](Verification.md) treats compiler and analyser warnings as errors except for cyclomatic complexity. The [threshold](../CodeMetricsConfig.txt) is 25. [Source quality tests](../tests/Praxis.Tests/Verification/SourceQualityTests.cs) reconcile the source tree with the actual compilation, including otherwise untracked C# and XAML. The checks cover effective analyser configuration, compiler reports, direct and resolved packages, project references, SDK assemblies and approved test infrastructure. Failed measurement leaves verification incomplete.
 
 Review the SARIF and clone reports in `artifacts/quality/<configuration>/`. Rebuild after removing that directory. Reports describe the most recent build at that location. Retain the identity and outcome of each important verification in the plan or versioned review record.
 

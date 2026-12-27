@@ -1,10 +1,11 @@
 #ifndef Payload
   #error Use the PackageManager MSBuild target
 #endif
+#define DisplayName "Praxis by Mannstaedt"
 #define DesktopShortcutComment "Praxis Manager desktop shortcut installed by Setup"
 
 [Setup]
-AppName=Praxis Manager
+AppName={#DisplayName}
 AppPublisher=Ruben Mannstaedt
 AppVersion={#ManagerVersion}
 VersionInfoVersion={#ManagerVersion}.0
@@ -22,7 +23,7 @@ CloseApplications=no
 RestartApplications=no
 UninstallDisplayIcon={app}\Praxis.Manager.exe
 SetupIconFile=..\src\Praxis.Manager\Assets\Praxis.ico
-UninstallDisplayName=Praxis Manager
+UninstallDisplayName={#DisplayName}
 UninstallLogMode=append
 Compression=lzma2
 SolidCompression=yes
@@ -48,7 +49,7 @@ OutputBaseFilename=PraxisManager-{#ManagerVersion}-x64
 DefaultDirName={#Destination}
 
 [Messages]
-FinishedLabel=Setup has installed Praxis Manager. You can open it from the Start menu.
+FinishedLabel=Setup has installed {#DisplayName}. You can open it from the Start menu.
 
 [Tasks]
 Name: desktopicon; Description: "Create a &desktop shortcut"; Flags: unchecked
@@ -68,7 +69,7 @@ Name: "{#Shortcut}"; Filename: "{app}\Praxis.Manager.exe"; WorkingDir: "{app}"; 
 Name: "{#DesktopShortcut}"; Filename: "{app}\Praxis.Manager.exe"; WorkingDir: "{app}"; Parameters: "{#LaunchParameters}"; Comment: "{#DesktopShortcutComment}"; Tasks: desktopicon; Flags: uninsneveruninstall
 
 [Run]
-Filename: "{app}\Praxis.Manager.exe"; Parameters: "{#LaunchParameters}"; WorkingDir: "{app}"; Description: "Launch Praxis Manager"; Flags: postinstall nowait skipifsilent unchecked
+Filename: "{app}\Praxis.Manager.exe"; Parameters: "{#LaunchParameters}"; WorkingDir: "{app}"; Description: "Launch {#DisplayName}"; Flags: postinstall nowait skipifsilent unchecked
 Filename: "{app}\Praxis-User-Manual.pdf"; Description: "Open the user manual (PDF)"; Flags: postinstall shellexec skipifsilent unchecked
 
 [Code]
@@ -509,5 +510,5 @@ end;
 procedure CurPageChanged(Page: Integer);
 begin
   if (Page = wpFinished) and ReplacingInstallation then
-    WizardForm.FinishedLabel.Caption := 'Setup replaced the existing Praxis Manager installation. You can open it from the Start menu.';
+    WizardForm.FinishedLabel.Caption := 'Setup replaced the existing installation of {#DisplayName}. You can open it from the Start menu.';
 end;

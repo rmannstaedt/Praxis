@@ -79,4 +79,7 @@
     <File Path=".agents/implementation-plans/active/006-praxis-v1.6.0.md" />
     <File Path=".agents/implementation-plans/active/007-framework-adoption.md" />
   </Folder>
+  <Folder Name="/docs/completed-plans/">
+    <File Path=".agents/implementation-plans/completed/008-praxis-architecture-follow-up.md" />
+  </Folder>
 </Solution>

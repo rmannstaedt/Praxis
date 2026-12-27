@@ -1,14 +1,14 @@
-# Praxis Manager User Manual
+# Praxis by Mannstaedt User Manual
 
 ## Install and start
 
-Praxis Manager 1.9.6 installs engineering skills and guidance for Codex and Claude Code. The included framework is 1.7.6.
+Praxis by Mannstaedt 1.9.6 installs engineering skills and guidance for Codex and Claude Code. The included framework is 1.7.6.
 
-### Install Praxis Manager
+### Install the application
 
 - On Windows x64, install the x64 .NET 10 Desktop Runtime if it is missing. Run **PraxisManager-1.9.6-x64.exe** and review the license terms in setup.
 - Setup always adds **Praxis Manager** to the Start menu for your Windows account. Choose **Create a desktop shortcut** on the Additional Tasks page if you also want a desktop shortcut.
-- On the completed page, choose **Launch Praxis Manager**, **Open the user manual (PDF)**, or both. Select **Finish** to run what you selected.
+- On the completed page, choose **Launch Praxis by Mannstaedt**, **Open the user manual (PDF)**, or both. Select **Finish** to run what you selected.
 
 ### Find your way around
 
@@ -103,6 +103,6 @@ To remove Praxis from one project and restore its pre-adoption files, choose **U
 
 ### Repair or remove the Windows app
 
-Close Manager before running setup again to repair it. To remove the app, go to Windows **Settings**, then **Apps**, **Installed apps**, and **Praxis Manager**. Project skills, workspace preferences, and the project's rollback history remain available.
+Close Manager before running setup again to repair it. To remove the app, go to Windows **Settings**, then **Apps**, **Installed apps**, and **Praxis by Mannstaedt**. Project skills, workspace preferences, and the project's rollback history remain available.
 
 For rollout controls, release verification, and backup guidance, open **Settings** and choose **Administrator’s guide**.
