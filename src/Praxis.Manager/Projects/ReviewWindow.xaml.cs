@@ -12,7 +12,7 @@ internal record FileRow(FileChange Change)
     public string Label => Change.Kind.ToString();
     public bool IsConflict => Change.Kind == Engine.Change.Conflict && CanResolve;
     public bool CanResolve { get; init; }
-    public string Colour => Change.Kind is Engine.Change.Conflict or Engine.Change.Retire or Engine.Change.Archive ? "#A14624" : "#076D65";
+    public bool NeedsAttention => Change.Kind is Engine.Change.Conflict or Engine.Change.Retire or Engine.Change.Archive;
     public string Fingerprints => $"Before   {Change.Before ?? "Absent"}\nAfter      {Change.After ?? "Absent"}";
 }
 
@@ -27,8 +27,9 @@ internal record ReviewItem(string Name, string Folder, Preview? Preview, string 
     public bool NeedsChoice => HasPendingChoices && !Ready;
     public bool HoldsSkills { get; init; }
     public bool HoldsTools { get; init; }
-    internal ProjectRow? GuidanceSource { get; init; }
-    public bool CanChooseGuidance => GuidanceSource != null && !HasPreparedAssessment;
+    internal ProjectRow? InstallSource { get; init; }
+    internal bool HasOriginalGuidance { get; init; }
+    public bool CanChooseGuidance => HasOriginalGuidance && !HasPreparedAssessment;
     public bool ReplaceGuidance => Preview?.ReplacesGuidance == true;
     public bool OffersAssessment => Preview?.SupportsAssessment == true && PreparedAssessment?.Merge == null;
     internal AssessmentSession? PreparedAssessment { get; init; }
@@ -41,7 +42,7 @@ internal record ReviewItem(string Name, string Folder, Preview? Preview, string 
     public bool Ready => Preview?.CanApply == true && (!HasPreparedAssessment || AssessmentAllowsRecovery);
     public string State => Ready ? Preview!.Operation.ToString() : HasPreparedAssessment ? "Assessment prepared" :
         NeedsChoice ? "On hold" : "Skipped";
-    public string Colour => Ready ? "#076D65" : "#92500C";
+    public bool NeedsAttention => !Ready;
     public FileRow[] Files => Preview?.Changes.Where(c => c.Kind != Change.Unchanged)
         .Select(c => new FileRow(c) { CanResolve = Preview.Operation != Operation.Recover }).ToArray() ?? [];
     public bool HasFiles => Files.Length > 0;
@@ -61,9 +62,11 @@ internal record ReviewItem(string Name, string Folder, Preview? Preview, string 
             : item).ToArray();
     }
 
-    private static ProjectRow? GuidanceChoice(ProjectRow row,Operation operation) =>
-        operation == Operation.Update && row.Info.Version == null && !row.Info.Recovery &&
-        File.Exists(Path.Combine(row.Root,"AGENTS.md")) ? row.CopyForReview() : null;
+    private static (ProjectRow? Source,bool HasGuidance) CaptureInstallSource(ProjectRow row,Operation operation)
+    {
+        if (operation != Operation.Update || row.Info.Version != null || row.Info.Recovery) return (null,false);
+        return (row.CopyForReview(),File.Exists(Path.Combine(row.Root,LegacySkills.GuidancePath)));
+    }
 
     // Keep blocked projects in the review with their reason so a batch cannot silently drop them.
     public static ReviewItem Prepare(Manager manager,ProjectRow row,Operation operation,bool replaceGuidance = false,InstallationIdentity? proposal = null)
@@ -75,7 +78,7 @@ internal record ReviewItem(string Name, string Folder, Preview? Preview, string 
         if (operation == Operation.Update && row.HasToolEdits && row.HasPendingSkillChange)
             return new(row.Name,row.Root,null,
                 "For an installed project, apply skill and coding tool changes separately. Restore the installed tool selection, apply the skills, then choose the new tools.");
-        var source = GuidanceChoice(row,operation);
+        var (source,hasGuidance) = CaptureInstallSource(row,operation);
         try
         {
             var plan = operation switch
@@ -110,11 +113,41 @@ internal record ReviewItem(string Name, string Folder, Preview? Preview, string 
             }
             return new(row.Name,row.Root,plan,$"{versions}\n{detail}")
             {
-                GuidanceSource = source, HoldsSkills = plan.CanApply && holdsSkills,
+                InstallSource = source, HasOriginalGuidance = hasGuidance, HoldsSkills = plan.CanApply && holdsSkills,
                 HoldsTools = plan.CanApply && holdsTools
             };
         }
-        catch (Exception e) { return new(row.Name,row.Root,null,e.Message) { GuidanceSource = source }; }
+        catch (Exception e) { return new(row.Name,row.Root,null,e.Message) { InstallSource = source, HasOriginalGuidance = hasGuidance }; }
+    }
+
+    internal ReviewItem WithPreparedAssessment(Manager? manager,AssessmentStore? assessments,Operation operation)
+    {
+        if (assessments == null) return this;
+        try
+        {
+            var session = Preview is { } plan ? assessments.Resume(plan) : assessments.Resume(Folder);
+            if (session != null && Preview is { Operation: Operation.Recover } recovery)
+            {
+                var issue = AssessmentHold.RecoveryIssue(recovery,session.SkillDirectory,session.StageDirectory);
+                return this with { PreparedAssessment = session, AssessmentAllowsRecovery = issue == null,
+                    Detail = $"{Detail}\n{issue ?? "Recovery leaves the prepared assessment available for review."}" };
+            }
+            var item = this;
+            if (session?.ProposedInstall is { } saved && InstallSource != null && manager != null)
+            {
+                // Only the generated IDs and explicit backup choice survive a reopened preview.
+                // After cleanup, the assessment still verifies the newly observed files and choices.
+                item = Prepare(manager,InstallSource,operation,session.ReplaceGuidance,saved) with { Pending = Pending };
+            }
+            if (session?.Merge != null)
+                return item with { PreparedAssessment = session,
+                    Detail = "A temporary merge skill is active. Review and merge AGENTS.md in Project details, or cancel the temporary skill here." };
+            return item with { PreparedAssessment = session, AssessmentAllowsRecovery = false };
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidDataException or System.Text.Json.JsonException)
+        {
+            return this with { Preview = null, PreparedAssessment = null, AssessmentAllowsRecovery = false, Detail = error.Message };
+        }
     }
 
     internal static (string Versions,string Detail) DescribeOperation(Preview plan,Operation operation)
@@ -212,7 +245,7 @@ public partial class ReviewWindow : Window
         this.choosePending = choosePending;
         this.assessmentManager = assessmentManager;
         this.assessments = assessments;
-        entries = items.Select(WithPreparedAssessment).ToList();
+        entries = [..items];
         InitializeComponent();
         Closing += (_,e) => e.Cancel = choosing;
         Style = (Style)FindResource(typeof(Window));
@@ -282,7 +315,8 @@ public partial class ReviewWindow : Window
     {
         var index = EntryIndex(item);
         if (index < 0 || !entries[index].CanDeferWorkflowChange) return;
-        entries[index] = item with { Preview = null, GuidanceSource = null, Detail = "Deferred. This project will stay as it is." };
+        entries[index] = item with { Preview = null, InstallSource = null, HasOriginalGuidance = false,
+            Detail = "Deferred. This project will stay as it is." };
         RefreshReview();
     }
 
@@ -303,16 +337,17 @@ public partial class ReviewWindow : Window
 
     internal async Task ChooseGuidanceAsync(ReviewItem item,bool replace)
     {
-        if (choosing || assessmentManager == null || !item.CanChooseGuidance || item.GuidanceSource == null) return;
+        if (choosing || assessmentManager == null || !item.CanChooseGuidance || item.InstallSource == null) return;
         var index = EntryIndex(item);
         if (index < 0) return;
         choosing = true;
         Items.IsEnabled = Dismiss.IsEnabled = Confirm.IsEnabled = false;
         try
         {
-            var row = item.GuidanceSource.CopyForReview();
+            var row = item.InstallSource.CopyForReview();
             if (item.Preview is { } plan) row.SetSkills(plan.TargetSkills);
-            entries[index] = WithPreparedAssessment(await Task.Run(() => ReviewItem.Prepare(assessmentManager,row,operation,replace)));
+            entries[index] = await AssessmentPreparation.RunAsync(() => ReviewItem.Prepare(assessmentManager,row,operation,replace)
+                .WithPreparedAssessment(assessmentManager,assessments,operation),Footer);
         }
         catch (Exception error) { entries[index] = item with { Preview = null, Detail = error.Message }; }
         finally
@@ -334,7 +369,7 @@ public partial class ReviewWindow : Window
         {
             var decision = await choosePending(item,restore);
             if (decision == null) entries.RemoveAt(index);
-            else entries[index] = WithPreparedAssessment(decision);
+            else entries[index] = await ReadPreparedAssessmentAsync(decision);
         }
         catch (Exception error)
         {
@@ -373,12 +408,12 @@ public partial class ReviewWindow : Window
         Items.IsEnabled = Dismiss.IsEnabled = Confirm.IsEnabled = false;
         try
         {
-            var (session,evidence,problem) = await Task.Run(() => assessments == null
-                ? (null,AdoptionEvidence.Capture(preview),null) : assessments.OpenForReview(preview));
+            var (session,evidence,problem) = await AssessmentPreparation.RunAsync(() => assessments == null
+                ? (null,AdoptionEvidence.Capture(preview),null) : assessments.OpenForReview(preview),Footer);
             var dialog = new AdoptionReviewWindow(assessmentManager,assessments,preview,evidence,session,problem) { Owner = this };
             if (dialog.ShowDialog() != true || dialog.Reviewed is not { } reviewed)
             {
-                var inspected = WithPreparedAssessment(item);
+                var inspected = await ReadPreparedAssessmentAsync(item);
                 entries[index] = item.HasPreparedAssessment && !inspected.HasPreparedAssessment
                     ? await RefreshAfterAssessmentAsync(inspected) : inspected;
                 return;
@@ -403,34 +438,8 @@ public partial class ReviewWindow : Window
         }
     }
 
-    private ReviewItem WithPreparedAssessment(ReviewItem item)
-    {
-        if (assessments == null) return item;
-        try
-        {
-            var session = item.Preview is { } plan ? assessments.Resume(plan) : assessments.Resume(item.Folder);
-            if (session != null && item.Preview is { Operation: Operation.Recover } recovery)
-            {
-                var issue = AssessmentHold.RecoveryIssue(recovery,session.SkillDirectory,session.StageDirectory);
-                return item with { PreparedAssessment = session, AssessmentAllowsRecovery = issue == null,
-                    Detail = $"{item.Detail}\n{issue ?? "Recovery leaves the prepared assessment available for review."}" };
-            }
-            if (session?.ProposedInstall is { } saved && item.GuidanceSource != null && assessmentManager != null)
-            {
-                // This display still includes the temporary skill. Only after cleanup can
-                // AdoptionReviewWindow compare the refreshed preview and original evidence.
-                item = ReviewItem.Prepare(assessmentManager,item.GuidanceSource,operation,session.ReplaceGuidance,saved);
-            }
-            if (session?.Merge != null)
-                return item with { PreparedAssessment = session,
-                    Detail = "A temporary merge skill is active. Review and merge AGENTS.md in Project details, or cancel the temporary skill here." };
-            return item with { PreparedAssessment = session };
-        }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidDataException or System.Text.Json.JsonException)
-        {
-            return item with { Preview = null, PreparedAssessment = null, Detail = error.Message };
-        }
-    }
+    private Task<ReviewItem> ReadPreparedAssessmentAsync(ReviewItem item) =>
+        AssessmentPreparation.RunAsync(() => item.WithPreparedAssessment(assessmentManager,assessments,operation),Footer);
 
     private async void CancelPreparedClick(object sender,RoutedEventArgs e)
     {
@@ -446,7 +455,7 @@ public partial class ReviewWindow : Window
             var refreshed = await RefreshAfterAssessmentAsync(item with { PreparedAssessment = null });
             entries[index] = refreshed with { Detail = $"{refreshed.Detail}\n{cleanup}" };
         }
-        catch (Exception error) { entries[index] = WithPreparedAssessment(item with { Detail = error.Message }); }
+        catch (Exception error) { entries[index] = await ReadPreparedAssessmentAsync(item with { Detail = error.Message }); }
         finally
         {
             choosing = false;

@@ -3,6 +3,9 @@
 #endif
 #define DisplayName "Praxis by Mannstaedt"
 #define DesktopShortcutComment "Praxis Manager desktop shortcut installed by Setup"
+#define IconSource "..\src\Praxis.Manager\Assets\Praxis.ico"
+; A distinct icon path keeps Explorer from reusing the old green application icon on upgrades.
+#define ShortcutIcon "Praxis-ElectricBlue.ico"
 
 [Setup]
 AppName={#DisplayName}
@@ -21,8 +24,8 @@ UsePreviousLanguage=no
 AllowNoIcons=no
 CloseApplications=no
 RestartApplications=no
-UninstallDisplayIcon={app}\Praxis.Manager.exe
-SetupIconFile=..\src\Praxis.Manager\Assets\Praxis.ico
+UninstallDisplayIcon={app}\{#ShortcutIcon}
+SetupIconFile={#IconSource}
 UninstallDisplayName={#DisplayName}
 UninstallLogMode=append
 Compression=lzma2
@@ -56,6 +59,7 @@ Name: desktopicon; Description: "Create a &desktop shortcut"; Flags: unchecked
 
 [Files]
 Source: "{#Payload}\Praxis.Manager.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#IconSource}"; DestDir: "{app}"; DestName: "{#ShortcutIcon}"; Flags: ignoreversion
 Source: "{#Payload}\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#Payload}\YamlDotNet-LICENSE.txt"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#Payload}\Praxis-User-Manual.pdf"; DestDir: "{app}"; Flags: ignoreversion
@@ -65,8 +69,8 @@ Source: "Manager.install"; DestDir: "{app}"; Flags: ignoreversion
 Source: "DesktopShortcut.install"; DestDir: "{app}"; Tasks: desktopicon; Flags: ignoreversion
 
 [Icons]
-Name: "{#Shortcut}"; Filename: "{app}\Praxis.Manager.exe"; WorkingDir: "{app}"; Parameters: "{#LaunchParameters}"; Flags: uninsneveruninstall
-Name: "{#DesktopShortcut}"; Filename: "{app}\Praxis.Manager.exe"; WorkingDir: "{app}"; Parameters: "{#LaunchParameters}"; Comment: "{#DesktopShortcutComment}"; Tasks: desktopicon; Flags: uninsneveruninstall
+Name: "{#Shortcut}"; Filename: "{app}\Praxis.Manager.exe"; WorkingDir: "{app}"; Parameters: "{#LaunchParameters}"; IconFilename: "{app}\{#ShortcutIcon}"; Flags: uninsneveruninstall
+Name: "{#DesktopShortcut}"; Filename: "{app}\Praxis.Manager.exe"; WorkingDir: "{app}"; Parameters: "{#LaunchParameters}"; IconFilename: "{app}\{#ShortcutIcon}"; Comment: "{#DesktopShortcutComment}"; Tasks: desktopicon; Flags: uninsneveruninstall
 
 [Run]
 Filename: "{app}\Praxis.Manager.exe"; Parameters: "{#LaunchParameters}"; WorkingDir: "{app}"; Description: "Launch {#DisplayName}"; Flags: postinstall nowait skipifsilent unchecked
@@ -117,6 +121,7 @@ begin
     LoadStringFromFile(Path + 'Manager.install', Marker) and
     (Trim(String(Marker)) = 'Praxis Manager | a5eeacd3-c897-4e4a-9b46-c067f56f589f | 1') and
     not IsLink(Path + 'Praxis.Manager.exe') and not IsLink(Path + 'LICENSE') and
+    not IsLink(Path + '{#ShortcutIcon}') and not DirExists(Path + '{#ShortcutIcon}') and
     not IsLink(Path + 'YamlDotNet-LICENSE.txt') and not IsLink(Path + 'Manager.install') and
     not IsLink(Path + 'Praxis-User-Manual.pdf') and not IsLink(Path + 'Praxis-Administrators-Guide.pdf') and
     not IsLink(Path + 'DesktopShortcut.install') and
@@ -190,7 +195,8 @@ function CloseRemovalHandle(Handle: THandle): Boolean;
 const
   StartShortcutGuard = 0;
   DesktopShortcutGuard = 5;
-  DesktopRecordGuard = 8;
+  ShortcutIconGuard = 8;
+  DesktopRecordGuard = 9;
   LastRemovalGuard = DesktopRecordGuard + {#FrameworkFileCount};
 
 var
@@ -377,6 +383,7 @@ begin
     ReserveForRemoval(4, ExpandConstant('{app}\YamlDotNet-LICENSE.txt')) and
     ReserveForRemoval(6, ExpandConstant('{app}\Praxis-User-Manual.pdf')) and
     ReserveForRemoval(7, ExpandConstant('{app}\Praxis-Administrators-Guide.pdf')) and
+    ReserveForRemoval(ShortcutIconGuard, ExpandConstant('{app}\{#ShortcutIcon}')) and
     ReserveForRemoval(DesktopRecordGuard, ExpandConstant('{app}\DesktopShortcut.install'));
   if Result and (RemovalGuards[DesktopRecordGuard] <> 0) then
     Result := ReservedDesktopRecordIsValid and ReserveForRemoval(DesktopShortcutGuard, InstalledDesktopLink);

@@ -222,19 +222,7 @@ public sealed class Bundle
         if (path.EndsWith("/SKILL.md",StringComparison.Ordinal))
             KitInventory.ValidateSkill(path,text);
         if (path.EndsWith(".schema.json",StringComparison.Ordinal))
-        {
-            // These schemas implement the exact project and review contracts
-            // declared in Supported. Allow JSON formatting, not contract drift.
-            try
-            {
-                Require(JsonElement.DeepEquals(Decode<JsonElement>(content),Decode<JsonElement>(Resource(source))),
-                    $"Unsupported schema contract in {path}.");
-            }
-            catch (JsonException error)
-            {
-                throw new InvalidDataException($"Invalid schema in {path}.",error);
-            }
-        }
+            KitInventory.ValidateSchema(path,content,Resource(source));
     }
 
     internal static bool ValidVersion(string version) =>

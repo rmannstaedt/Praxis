@@ -122,10 +122,9 @@ public partial class AdoptionReviewWindow : Window
     {
         if (busy || !CanPrepare || assessed || Clients.SelectedValue is not string client) return Task.CompletedTask;
         preparationAttempted = true;
-        AssistantText.Text = "Preparing your prompt…";
         return Run(async () =>
         {
-            session = await Task.Run(() => store!.Prepare(manager,preview,evidence,client));
+            session = await AssessmentPreparation.RunAsync(() => store!.Prepare(manager,preview,evidence,client),Notice);
             assessed = false;
             AssistantText.Text = store!.Prompt(session);
             Notice.Text = "The prompt is ready. Open this project in your coding assistant and confirm it shows the skill at the path above.";

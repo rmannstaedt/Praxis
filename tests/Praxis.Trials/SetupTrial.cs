@@ -15,6 +15,7 @@ internal sealed class SetupTrial(string root,string lab,bool launch)
     private string App => Path.Combine(lab,"Trial profile","Programs","Praxis Manager");
     private string Shortcut => Path.Combine(lab,"Trial profile","Start Menu","Praxis Manager.lnk");
     private string DesktopShortcut => Path.Combine(lab,"Trial profile","Desktop","Praxis Manager.lnk");
+    private string ShortcutIcon => Path.Combine(App,"Praxis-ElectricBlue.ico");
     private string Uninstaller => Path.Combine(App,"unins000.exe");
     private string FrameworkManifest => Path.Combine(App,"frameworks",Bundle.BuiltIn.Version,"manifest.json");
     private string Workspace => Path.Combine(lab,"Workspace");
@@ -88,17 +89,24 @@ internal sealed class SetupTrial(string root,string lab,bool launch)
         Require(Directory.GetFiles(App,"unins*.exe").SequenceEqual([Uninstaller]) &&
             Directory.GetFiles(App,"unins*.dat").SequenceEqual([Path.ChangeExtension(Uninstaller,".dat")]),
             "The upgrade must reuse the existing installation's uninstaller.");
-        var shortcut = Link(Shortcut);
-        Require(StringComparer.OrdinalIgnoreCase.Equals((string)shortcut.TargetPath,exe) &&
-            (string)shortcut.Arguments == "--temporary-session","Unexpected shortcut.");
-        Require(File.Exists(DesktopShortcut) == desktop,"Desktop shortcut selection was not respected.");
-        if (desktop)
+        if (version != PreviousVersion)
         {
-            var link = Link(DesktopShortcut);
-            Require(StringComparer.OrdinalIgnoreCase.Equals((string)link.TargetPath,exe) &&
-                (string)link.Arguments == "--temporary-session","Unexpected desktop shortcut.");
+            var source = Path.Combine(root,"src","Praxis.Manager","Assets","Praxis.ico");
+            Require(File.ReadAllBytes(source).SequenceEqual(File.ReadAllBytes(ShortcutIcon)),"Installed icon differs from the app icon.");
         }
-        Console.WriteLine($"PASS {version} installed bytes, notices, guides and shortcut selections");
+        Require(File.Exists(DesktopShortcut) == desktop,"Desktop shortcut selection was not respected.");
+        foreach (var path in desktop ? new[] {Shortcut,DesktopShortcut} : new[] {Shortcut})
+        {
+            var link = Link(path);
+            Require(StringComparer.OrdinalIgnoreCase.Equals((string)link.TargetPath,exe) &&
+                (string)link.Arguments == "--temporary-session","Unexpected shortcut: "+path);
+            if (version != PreviousVersion)
+                Require(StringComparer.OrdinalIgnoreCase.Equals((string)link.IconLocation,ShortcutIcon+",0"),
+                    "Unexpected shortcut icon: "+(string)link.IconLocation);
+        }
+        Console.WriteLine($"PASS {version} installed bytes, notices and shortcuts");
+        if (guides) Console.WriteLine($"PASS {version} guides and included framework");
+        if (version != PreviousVersion) Console.WriteLine($"PASS {version} installed icon and shortcut icon paths");
         if (launch) CheckLaunch(exe,version == PreviousVersion ? "Praxis Manager" : ProductName);
     }
 
@@ -173,7 +181,7 @@ internal sealed class SetupTrial(string root,string lab,bool launch)
         foreach (var path in new[] {Shortcut,DesktopShortcut,Path.Combine(App,"Praxis.Manager.exe"),Path.Combine(App,"Manager.install"),
                                      Path.Combine(App,"LICENSE"),Path.Combine(App,"YamlDotNet-LICENSE.txt"),
                                      Path.Combine(App,"Praxis-User-Manual.pdf"),Path.Combine(App,"Praxis-Administrators-Guide.pdf"),
-                                     Path.Combine(App,"DesktopShortcut.install")})
+                                     Path.Combine(App,"DesktopShortcut.install"),ShortcutIcon})
         foreach (var sharing in new[] { FileShare.Read,FileShare.Delete })
         {
             using var hold = File.Open(path,FileMode.Open,FileAccess.Read,sharing);
@@ -240,6 +248,7 @@ internal sealed class SetupTrial(string root,string lab,bool launch)
         var originalManifest = File.ReadAllBytes(FrameworkManifest);
         File.Delete(FrameworkManifest);
         File.WriteAllText(Path.Combine(App,"Praxis-User-Manual.pdf"),"damaged");
+        File.Delete(ShortcutIcon);
         Execute(upgrade,"repair-with-desktop",desktop: true);
         Require(originalManifest.SequenceEqual(File.ReadAllBytes(FrameworkManifest)),"Repair did not restore the missing framework file.");
         CheckRemovalRefusals();

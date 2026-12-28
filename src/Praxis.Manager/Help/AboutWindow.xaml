@@ -9,14 +9,17 @@
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
-        <Border Background="#122C40" Padding="24,16">
-            <StackPanel HorizontalAlignment="Left">
-                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-                    <TextBlock x:Name="BrandName" Text="Praxis" Foreground="White" FontSize="24" FontWeight="SemiBold"/>
-                    <TextBlock x:Name="Edition" Foreground="#C3D6E2" FontSize="13" VerticalAlignment="Bottom" Margin="10,0,0,4"/>
+        <Border Background="{StaticResource BrandHeader}" Padding="24,16">
+            <DockPanel HorizontalAlignment="Left">
+                <Image Source="{StaticResource PraxisMark}" Width="40" Height="40" Margin="0,0,12,0"/>
+                <StackPanel>
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                        <TextBlock x:Name="BrandName" Text="Praxis" Foreground="White" FontSize="24" FontWeight="SemiBold"/>
+                        <TextBlock x:Name="Edition" Foreground="{StaticResource BrandSecondaryText}" FontSize="13" VerticalAlignment="Bottom" Margin="10,0,0,4"/>
+                    </StackPanel>
+                    <TextBlock x:Name="BrandByline" Text="by Mannstaedt" Foreground="{StaticResource BrandSecondaryText}" FontSize="13" HorizontalAlignment="Center"/>
                 </StackPanel>
-                <TextBlock x:Name="BrandByline" Text="by Mannstaedt" Foreground="#C3D6E2" FontSize="13" HorizontalAlignment="Center"/>
-            </StackPanel>
+            </DockPanel>
         </Border>
         <StackPanel Grid.Row="1" Margin="24,16">
             <TextBlock x:Name="Versions" TextWrapping="Wrap"/>
@@ -24,7 +27,7 @@
             <TextBlock Text="© 2026 Franz Ruben Mannstaedt" Margin="0,3,0,0"/>
             <TextBlock Text="https://github.com/rmannstaedt/Praxis" Foreground="{StaticResource Muted}" Margin="0,3,0,0"/>
             <TextBlock Margin="0,12,0,0">
-                <Hyperlink x:Name="ViewLicense" Click="ViewLicenseClick" Foreground="{StaticResource Teal}"
+                <Hyperlink x:Name="ViewLicense" Click="ViewLicenseClick" Foreground="{StaticResource Accent}"
                            ToolTip="Read the Praxis licenses and the third-party notice.">View license</Hyperlink>
             </TextBlock>
         </StackPanel>

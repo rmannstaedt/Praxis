@@ -50,6 +50,18 @@ internal sealed class KitBuilder
         return Utf8.GetBytes(text);
     }
 
+    private static byte[] ReadSource(string folder,string source)
+    {
+        var bytes = Text(Path.Combine(folder,source));
+        if (source is not ("guidance/project.schema.json" or "guidance/review.schema.json")) return bytes;
+        using var baseline = typeof(KitBuilder).Assembly.GetManifestResourceStream(source)
+            ?? throw new InvalidDataException($"Missing approved schema {source}.");
+        using var approved = new MemoryStream();
+        baseline.CopyTo(approved);
+        ValidateSchema(source,bytes,approved.ToArray());
+        return bytes;
+    }
+
     // Read the complete authoring inventory and fail on unrecognised or missing inputs.
     public static KitBuilder Read(string root) => new(Path.GetFullPath(root));
 
@@ -66,7 +78,7 @@ internal sealed class KitBuilder
             throw new InvalidDataException("Invalid catalogue or release version.");
         if (catalog.SchemaVersion == KitInventory.Version)
         {
-            foreach (var path in paths) files.Add(path,Text(Path.Combine(folder,path)));
+            foreach (var path in paths) files.Add(path,ReadSource(folder,path));
             var manifest = Describe(catalog,files.Select(file => KeyValuePair.Create(file.Key,Digest(file.Value))));
             foreach (var entry in manifest.Files.Where(entry => entry.Source.EndsWith("/SKILL.md",StringComparison.Ordinal)))
                 KitInventory.ValidateSkill(entry.Path!,Utf8.GetString(files[entry.Source]));
@@ -84,7 +96,7 @@ internal sealed class KitBuilder
         var entries = new List<Entry>();
         foreach (var (source,(module,destination)) in owners.OrderBy(p => p.Key,StringComparer.Ordinal))
         {
-            var bytes = Text(Path.Combine(folder,source));
+            var bytes = ReadSource(folder,source);
             if (source.EndsWith("/SKILL.md",StringComparison.Ordinal))
                 ValidateLegacySkill(source,bytes);
             files.Add(source,bytes);

@@ -16,7 +16,7 @@
                             <Border BorderBrush="{StaticResource Line}" BorderThickness="0,0,0,1" Padding="12">
                                 <StackPanel>
                                     <DockPanel>
-                                        <TextBlock DockPanel.Dock="Right" Text="{Binding State}" FontWeight="SemiBold" Foreground="{Binding Colour}"/>
+                                        <TextBlock DockPanel.Dock="Right" Text="{Binding State}" Style="{StaticResource ReviewLabel}"/>
                                         <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="16" TextWrapping="Wrap"/>
                                     </DockPanel>
                                     <TextBlock Text="{Binding Folder}" Foreground="{StaticResource Muted}" FontSize="12" TextWrapping="Wrap"/>
@@ -57,7 +57,7 @@
                                             <Button Content="Keep current choices" Click="PendingChoiceClick" Margin="0,0,0,4"/>
                                         </WrapPanel>
                                     </StackPanel>
-                                    <Expander Header="{Binding Header}" Margin="0,9,0,0" Foreground="{StaticResource Teal}"
+                                    <Expander Header="{Binding Header}" Margin="0,9,0,0" Foreground="{StaticResource Accent}"
                                         Visibility="{Binding HasFiles,Converter={StaticResource Visible}}" IsExpanded="{Binding Expanded,Mode=OneTime}">
                                         <ItemsControl ItemsSource="{Binding Files}" Margin="12,5,0,0">
                                             <ItemsControl.ItemTemplate>
@@ -67,7 +67,7 @@
                                                                 Visibility="{Binding IsConflict,Converter={StaticResource Visible}}"
                                                                 Tag="{Binding DataContext,RelativeSource={RelativeSource AncestorType=Expander}}"
                                                                 Click="ResolveConflictClick" Margin="8,0,0,0"/>
-                                                        <TextBlock Text="{Binding Label}" Foreground="{Binding Colour}" Width="93" FontWeight="SemiBold"/>
+                                                        <TextBlock Text="{Binding Label}" Style="{StaticResource ReviewLabel}" Width="93"/>
                                                         <TextBlock Text="{Binding Name}" Foreground="{StaticResource Ink}" TextWrapping="Wrap" FontSize="13"/>
                                                     </DockPanel>
                                                 </DataTemplate>
@@ -81,7 +81,8 @@
                 </ItemsControl>
             </ScrollViewer>
         </Border>
-        <TextBlock Grid.Row="3" Margin="0,12,0,0" TextWrapping="Wrap" FontSize="13" Foreground="{StaticResource Muted}" x:Name="Footer"/>
+        <TextBlock Grid.Row="3" Margin="0,12,0,0" TextWrapping="Wrap" FontSize="13" Foreground="{StaticResource Muted}"
+                   x:Name="Footer" AutomationProperties.LiveSetting="Polite"/>
         <StackPanel Grid.Row="4" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
             <Button x:Name="Dismiss" Content="Cancel" IsCancel="True" Padding="22,8" ToolTip="Close this preview and keep the project files as they are."/>
             <Button x:Name="Confirm" Style="{StaticResource Primary}" Margin="12,0,0,0" Click="ConfirmClick"

@@ -9,11 +9,14 @@
             <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition/>
             <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
-        <Border Background="#122C40" MinHeight="74" Padding="26,10">
+        <Border Background="{StaticResource BrandHeader}" MinHeight="74" Padding="26,10">
+            <Border.Resources>
+                <SolidColorBrush x:Key="ButtonHoverOutline" Color="#79BCFF"/>
+            </Border.Resources>
             <DockPanel>
                 <Button x:Name="SettingsButton" DockPanel.Dock="Right" Content="_Settings ▾" Click="SettingsClick"
                     AutomationProperties.Name="Settings" VerticalAlignment="Center" ToolTip="Open coding tool preferences, licenses and guides."
-                    Foreground="White" Background="#204056" BorderBrush="#4C687B" Margin="8,0,0,0">
+                    Style="{StaticResource BrandAction}" Margin="8,0,0,0">
                     <Button.ContextMenu>
                         <ContextMenu Placement="Bottom">
                             <MenuItem Header="_Coding tools…" Click="CodingToolsSettingsClick"/>
@@ -26,31 +29,27 @@
                     </Button.ContextMenu>
                 </Button>
                 <Button x:Name="ManageFrameworks" DockPanel.Dock="Right" Content="_Manage frameworks…" Click="ManageFrameworksClick" VerticalAlignment="Center"
-                    Foreground="White" Background="#204056" BorderBrush="#4C687B" Margin="18,0,0,0"
+                    Style="{StaticResource BrandAction}" Margin="18,0,0,0"
                     ToolTip="Choose the current framework, manage available versions, or work on a draft."/>
                 <StackPanel DockPanel.Dock="Right" VerticalAlignment="Center" ToolTip="{Binding ElementName=Release,Path=Tag}">
-                    <TextBlock x:Name="ReleaseSource" Foreground="#A6C3D0" FontSize="12" TextAlignment="Right"
+                    <TextBlock x:Name="ReleaseSource" Foreground="{StaticResource BrandSecondaryText}" FontSize="12" TextAlignment="Right"
                                MaxWidth="240" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
                     <TextBlock x:Name="Release" FontSize="17" Foreground="White" FontWeight="SemiBold" TextAlignment="Right"/>
                 </StackPanel>
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                    <Canvas Width="38" Height="40" Margin="0,0,13,0">
-                        <Path Fill="#51D4BD" Data="M 0,11 L 18,1 36,11 18,21 Z"/>
-                        <Path Fill="#8EE5D3" Data="M 0,15 L 18,25 36,15 36,22 18,32 0,22 Z"/>
-                        <Path Fill="#38AE9F" Data="M 0,26 L 18,36 36,26 36,30 18,40 0,30 Z"/>
-                    </Canvas>
+                    <Image Width="40" Height="40" Margin="0,0,11,0" Source="{StaticResource PraxisMark}"/>
                     <StackPanel VerticalAlignment="Center">
                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
                             <TextBlock x:Name="BrandName" Text="Praxis" Foreground="White" FontSize="26" FontWeight="SemiBold"/>
-                            <TextBlock x:Name="Edition" Foreground="#C3D6E2" FontSize="13" VerticalAlignment="Bottom" Margin="10,0,0,4"/>
+                            <TextBlock x:Name="Edition" Foreground="{StaticResource BrandSecondaryText}" FontSize="13" VerticalAlignment="Bottom" Margin="10,0,0,4"/>
                         </StackPanel>
-                        <TextBlock x:Name="BrandByline" Text="by Mannstaedt" Foreground="#C3D6E2" FontSize="13" HorizontalAlignment="Center"/>
+                        <TextBlock x:Name="BrandByline" Text="by Mannstaedt" Foreground="{StaticResource BrandSecondaryText}" FontSize="13" HorizontalAlignment="Center"/>
                     </StackPanel>
                 </StackPanel>
             </DockPanel>
         </Border>
         <StackPanel Grid.Row="1" Margin="26,18,26,16">
-        <Border x:Name="PreferenceWarning" Visibility="Collapsed" CornerRadius="6" Background="#FFF0D7" Padding="12" Margin="0,0,0,12">
+        <Border x:Name="PreferenceWarning" Visibility="Collapsed" CornerRadius="6" Background="{StaticResource AttentionSurface}" Padding="12" Margin="0,0,0,12">
             <DockPanel>
                 <Button DockPanel.Dock="Right" x:Name="ResetPreferences" Content="Back up and reset…" Click="ResetClick"
                     ToolTip="Save a backup of the unreadable preferences and reset the Manager workspace."/>
@@ -83,10 +82,10 @@
                     <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="39"/><RowDefinition/></Grid.RowDefinitions>
                     <DockPanel Margin="16,4,16,12">
                         <Button x:Name="ClearSelection" Content="Clear" DockPanel.Dock="Right" Click="ClearClick" BorderBrush="Transparent"
-                            Foreground="{StaticResource Teal}" ToolTip="Clear the project checkboxes, including checked projects outside the filter."/>
-                        <Button x:Name="SelectAll" Content="Select _all" DockPanel.Dock="Right" Click="SelectClick" BorderBrush="Transparent" Foreground="{StaticResource Teal}"
+                            Foreground="{StaticResource Accent}" ToolTip="Clear the project checkboxes, including checked projects outside the filter."/>
+                        <Button x:Name="SelectAll" Content="Select _all" DockPanel.Dock="Right" Click="SelectClick" BorderBrush="Transparent" Foreground="{StaticResource Accent}"
                             ToolTip="Select all projects in the current list"/>
-                        <Button x:Name="SelectUpdates" Content="_Updates only" DockPanel.Dock="Right" Click="UpdatesClick" BorderBrush="Transparent" Foreground="{StaticResource Teal}"
+                        <Button x:Name="SelectUpdates" Content="_Updates only" DockPanel.Dock="Right" Click="UpdatesClick" BorderBrush="Transparent" Foreground="{StaticResource Accent}"
                             ToolTip="Select only installed projects with an available version update in this list"/>
                         <Border CornerRadius="5" BorderThickness="1" BorderBrush="{StaticResource Line}" MaxWidth="335">
                             <DockPanel Margin="10,0">
@@ -117,7 +116,7 @@
                                         AutomationProperties.Name="{Binding Name}" IsEnabled="{Binding Selectable}" IsChecked="{Binding Checked,Mode=TwoWay}"/>
                                     <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,6,12,6">
                                         <TextBlock Text="{Binding Name}" FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
-                                        <TextBlock Text="Pending guidance review" FontSize="12" FontWeight="SemiBold" Foreground="#92500C"
+                                        <TextBlock Text="Pending guidance review" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource Attention}"
                                                    Visibility="{Binding PendingGuidanceReview,Converter={StaticResource Visible}}"/>
                                         <TextBlock Text="{Binding Root}" ToolTip="{Binding Root}" Foreground="{StaticResource Muted}" FontSize="12" Margin="0,3,0,0" TextTrimming="CharacterEllipsis"/>
                                         <TextBlock Text="{Binding ConfiguredModelText}" Foreground="{StaticResource Muted}" FontSize="11"
@@ -134,9 +133,9 @@
                                         </TextBlock>
                                     </StackPanel>
                                     <TextBlock Grid.Column="2" Text="{Binding Installed}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Installed}" Foreground="{StaticResource Muted}" VerticalAlignment="Center"/>
-                                    <Border Grid.Column="3" CornerRadius="5" Background="{Binding Tint}" HorizontalAlignment="Left" VerticalAlignment="Center" Padding="9,4"
+                                    <Border Grid.Column="3" CornerRadius="5" Style="{StaticResource ProjectBadge}" HorizontalAlignment="Left" VerticalAlignment="Center" Padding="9,4"
                                             ToolTip="{Binding Message}">
-                                        <TextBlock Text="{Binding Status}" Foreground="{Binding Tone}" FontWeight="SemiBold" FontSize="12"/>
+                                        <TextBlock x:Name="StatusLabel" Text="{Binding Status}" FontWeight="SemiBold" FontSize="12"/>
                                     </Border>
                                     <Button Grid.Column="4" x:Name="ToolPicker" HorizontalAlignment="Left" VerticalAlignment="Center"
                                         Click="CodingToolChoiceClick" AutomationProperties.Name="{Binding ToolSelectionHint}"
@@ -169,7 +168,7 @@
                     <StackPanel Margin="0,0,8,0" x:Name="Details">
                         <TextBlock Text="PROJECT DETAILS" Style="{StaticResource Label}"/>
                         <TextBlock x:Name="ProjectTitle" FontSize="18" FontWeight="SemiBold" Margin="0,7,0,4" TextWrapping="Wrap"/>
-                        <TextBlock x:Name="Managed" TextWrapping="Wrap" Foreground="{StaticResource Teal}" FontSize="13" FontWeight="SemiBold" Margin="0,1,0,6"/>
+                        <TextBlock x:Name="Managed" TextWrapping="Wrap" Foreground="{StaticResource Accent}" FontSize="13" FontWeight="SemiBold" Margin="0,1,0,6"/>
                         <TextBlock x:Name="DetailsText" TextWrapping="Wrap" Foreground="{StaticResource Muted}" FontSize="13"/>
                         <Button x:Name="ReviewGuidance" Content="Review and merge _AGENTS.md…" Click="ReviewGuidanceClick"
                                 Margin="0,10,0,2" Visibility="{Binding SelectedItem.PendingGuidanceReview,ElementName=Rows,Converter={StaticResource Visible},FallbackValue=Collapsed}"/>
@@ -211,11 +210,11 @@
             </DockPanel>
         </Border>
     </Grid>
-    <Border x:Name="ScanOverlay" Visibility="Collapsed" Background="#57122C40">
+    <Border x:Name="ScanOverlay" Visibility="Collapsed" Background="#57091123">
         <Border Style="{StaticResource Panel}" Padding="26" HorizontalAlignment="Center" VerticalAlignment="Center" Width="340">
             <StackPanel>
                 <TextBlock Text="Reading projects…" FontWeight="SemiBold" FontSize="19"/>
-                <ProgressBar Height="4" Foreground="{StaticResource Teal}" IsIndeterminate="True" Margin="0,16"/>
+                <ProgressBar Height="4" Foreground="{StaticResource Accent}" IsIndeterminate="True" Margin="0,16"/>
                 <Button Content="_Cancel scan" IsCancel="False" Click="CancelClick" HorizontalAlignment="Right" ToolTip="Stop the scan and keep the previous list."/>
             </StackPanel>
         </Border>

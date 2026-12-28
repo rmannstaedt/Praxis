@@ -4,9 +4,9 @@ Preview a framework change, fit it to your project, and recover when plans chang
 
 ## Install and find your bearings
 
-Praxis by Mannstaedt installs engineering skills and guidance for Codex and Claude Code. This manual covers the Windows application **1.9.7** and the included framework **1.7.6**.
+Praxis by Mannstaedt installs engineering skills and guidance for Codex and Claude Code. This manual covers the Windows application **1.9.8** and the included framework **1.7.6**.
 
-1. On Windows x64, install the x64 .NET 10 Desktop Runtime if it is missing. Run **PraxisManager-1.9.7-x64.exe** and review the license terms.
+1. On Windows x64, install the x64 .NET 10 Desktop Runtime if it is missing. Run **PraxisManager-1.9.8-x64.exe** and review the license terms.
 2. Setup adds a per-user **Praxis Manager** shortcut to Start. Select **Create a desktop shortcut** if you also want one on the desktop.
 3. On the last page, choose **Launch Praxis by Mannstaedt**, **Open the user manual (PDF)**, or both. Select **Finish**.
 
@@ -54,7 +54,7 @@ Your client assesses | Run the prompt in the project and import the report into 
 You decide | Review the evidence and choose which changes to apply.
 ```
 
-1. For a second opinion, open **Assistant assessment**. Manager prepares a temporary skill and prompt for the selected client. Copy the prompt, open the project in that client, and check that it selects the displayed skill before running the prompt.
+1. For a second opinion, open **Assistant assessment**. Manager prepares a temporary skill and prompt for the selected client. If preparation takes more than two seconds, the status area shows **Working… preparing assessment…** until it finishes. Copy the prompt, open the project in that client, and check that it selects the displayed skill before running the prompt.
 2. Use **Import assessment** to inspect the report and its cited evidence. Make the project decisions yourself and review the final file preview. If you change the underlying instructions, prepare a fresh preview.
 3. Finish or choose **Cancel assessment** to release that checkout. You can close the review and resume later, even after restarting Manager. The hold follows the checkout, including in a temporary session. Other ready projects can still apply.
 
