@@ -1,17 +1,18 @@
 # Praxis handover
 
-**Development branch · Praxis by Mannstaedt 1.9.7 with framework 1.7.6**
+**Development branch · Praxis by Mannstaedt 1.9.8 with framework 1.7.6**
 
-Open [Praxis.slnx](Praxis.slnx). The application is **Praxis by Mannstaedt** in [Praxis.Manager](src/Praxis.Manager/). The file management engine is [Praxis.Engine](src/Praxis.Engine/). Start with [the application guide](docs/Manager.md), [verification commands](docs/Verification.md) and the [project profile](.agents/project-profile.md). The 1.9.7 installation set goes in `releases/1.9.7/`. It includes the illustrated user and administrator guides. The [product brochure](docs/marketing/Praxis-Product-Brochure.pdf) is available separately. Plan 004 records the installer checks. Plan 007 records the workflow acceptance.
+Open [Praxis.slnx](Praxis.slnx). The application is **Praxis by Mannstaedt** in [Praxis.Manager](src/Praxis.Manager/). The file management engine is [Praxis.Engine](src/Praxis.Engine/). Start with [the application guide](docs/Manager.md), [verification commands](docs/Verification.md) and the [project profile](.agents/project-profile.md). The 1.9.8 installation set goes in `releases/1.9.8/`. It includes the illustrated user and administrator guides. The [product brochure](docs/marketing/Praxis-Product-Brochure.pdf) is available separately. Plan 004 records the installer checks. Plan 007 records the workflow acceptance.
 
 The application installs individually selected skills and all standards supplied by the selected release. The approved development declaration calls for all nine skills. Compiler inputs and the verified release are independent of any previous pilot, lab, external skills pack or historical artifact directory.
 
-Praxis by Mannstaedt 1.9.7 ships the [framework 1.7.6 kit](kits/1.7.6/manifest.json). The development checkout uses the same release with all nine skills and standards.
+Praxis by Mannstaedt 1.9.8 ships the [framework 1.7.6 kit](kits/1.7.6/manifest.json). The development checkout uses the same release with all nine skills and standards.
 
 ## Current decisions
 
 - [Plan 007](.agents/implementation-plans/active/007-framework-adoption.md) covers workflow assessment, batch approval and optional first-install replacement of AGENTS.md. The View AGENTS.md action shows the full file in the update preview. Project details provide a comparison and a Framework Adoption merge prompt. Verify preservation, numbered backups, later edits and rollback on a disposable checkout before a live rollout.
 - [Plan 008](.agents/implementation-plans/completed/008-praxis-architecture-follow-up.md) records the shared kit authoring checks, checkout-wide assessment hold, framework selection workflow and offscreen desktop cases. Engine separates [frameworks](src/Praxis.Engine/Frameworks/), [installation and recovery](src/Praxis.Engine/Installation/), [client integration](src/Praxis.Engine/Integration/) and [checkout discovery](src/Praxis.Engine/Projects/). Manager keeps its shell at the project root and groups [frameworks](src/Praxis.Manager/Frameworks/), [adoption](src/Praxis.Manager/Adoption/) and [project review](src/Praxis.Manager/Projects/). [Desktop tests](tests/Praxis.Tests/Desktop/) run by scenario.
+- [Plan 009](.agents/implementation-plans/completed/009-code-review-corrections.md) records the verified fixes for assessment resumption, held choices and authoring checks. Use 1.9.8 for the pending installed-app assessment trial.
 - The repository reorganisation and script retirement are recorded in [the 1.6.2 record](docs/Verification-1.6.2.md). The previous Windows setup and release are archived, with no migration or downgrade path from a prior installation.
 - [Plan 004](.agents/implementation-plans/active/004-praxis-manager.md) retains the outstanding Windows registration, final user trial and publication work. Ruben tests the installation before a merge to master. The isolated package trial disables registration.
 - [Plan 006](.agents/implementation-plans/active/006-praxis-v1.6.0.md#execution-record-and-resume-point) is the original design for reusable profiles, framework library management and project-owned local providers. The design predates 1.6.2. Reconcile remaining stages against the current source before starting feature work. Agent Teams belongs to version 2.

@@ -4,6 +4,9 @@ using Praxis.Engine;
 
 namespace Praxis.Desktop;
 
+// Keeps the badge's meaning independent of the status text and theme.
+internal enum ProjectStatusKind { Attention, Unmanaged, Managed }
+
 // Tracks per-project choices separately from observations to reconcile edits on refresh.
 internal sealed class ProjectRow : INotifyPropertyChanged
 {
@@ -45,8 +48,7 @@ internal sealed class ProjectRow : INotifyPropertyChanged
     public string[] Skills { get; private set; }
     public string Status { get; private set; } = "";
     public string Message { get; private set; } = "";
-    public string Tint { get; private set; } = "";
-    public string Tone { get; private set; } = "";
+    public ProjectStatusKind StatusKind { get; private set; }
     public bool IsUpdate { get; private set; }
     public bool HasSkillEdits => !Skills.SequenceEqual(initialSkills);
     public bool HasToolEdits => !Tools.SequenceEqual(initialTools);
@@ -137,16 +139,19 @@ internal sealed class ProjectRow : INotifyPropertyChanged
         if (!Selectable) return false;
         bool restoreSkills = prior.HasSkillEdits || requireAll && prior.Checked;
         bool restoreTools = prior.HasToolEdits || requireAll && prior.Checked;
-        var availableSkills = manager.Kit.Skills;
-        bool skillChoice = !restoreSkills || prior.Skills.All(availableSkills.Contains);
-        bool toolChoice = !restoreTools || prior.Tools.All(tool =>
-            ToolChoices.Contains(tool) || Info.InstalledTools.Contains(tool));
-        if (requireAll && (!skillChoice || !toolChoice)) return false;
-        if (skillChoice && restoreSkills) Skills = prior.Skills;
-        if (toolChoice && restoreTools) Tools = prior.Tools;
-        Checked = prior.Checked && skillChoice && toolChoice && prior.Tools.SequenceEqual(Tools) && prior.Skills.SequenceEqual(Skills);
+        if (restoreSkills && !prior.Skills.All(manager.Kit.Skills.Contains)) return false;
+        if (restoreTools && !prior.Tools.All(tool => ToolChoices.Contains(tool) || Info.InstalledTools.Contains(tool)))
+            return false;
+        var skills = restoreSkills ? prior.Skills : Skills;
+        var tools = restoreTools ? prior.Tools : Tools;
+        // A checked row approves the whole selection. Validate the candidate before
+        // exposing any of it as the current choices on an unsuccessful restore.
+        if (prior.Checked && (!prior.Tools.SequenceEqual(tools) || !prior.Skills.SequenceEqual(skills))) return false;
+        Skills = skills;
+        Tools = tools;
+        Checked = prior.Checked;
         Refresh();
-        return skillChoice && toolChoice && Checked == prior.Checked;
+        return true;
     }
 
     internal ProjectRow CopyForReview()
@@ -171,8 +176,7 @@ internal sealed class ProjectRow : INotifyPropertyChanged
     {
         IsUpdate = false;
         HasPendingSkillChange = false;
-        Tone = "#92500C";
-        Tint = "#FFF0D7";
+        StatusKind = ProjectStatusKind.Attention;
         try
         {
             if (ChoicesOnHold)
@@ -213,8 +217,7 @@ internal sealed class ProjectRow : INotifyPropertyChanged
                         HasToolEdits ? "Review the changes to the installed coding tools." :
                         !IsUpdate && !changed && !standardsUpdate ? "The installed files match the selected release and skills." :
                         "Choose Apply framework to preview the proposed skills and standards.";
-                    Tone = fresh ? "#365773" : "#076C60";
-                    Tint = fresh ? "#E9F0F7" : "#DDF3EB";
+                    StatusKind = fresh ? ProjectStatusKind.Unmanaged : ProjectStatusKind.Managed;
                 }
             }
         }

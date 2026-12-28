@@ -6,5 +6,8 @@
     <PackageReference Include="YamlDotNet" Version="18.1.2" />
     <Compile Include="../../src/Praxis.Engine/Frameworks/KitContract.cs" Link="KitContract.cs" />
     <Compile Include="../../src/Praxis.Engine/Frameworks/MarkdownAnchors.cs" Link="MarkdownAnchors.cs" />
+    <!-- The approved schema contract belongs to the authoring tool independently of the bundled release. -->
+    <EmbeddedResource Include="../../kits/1.7.6/guidance/project.schema.json" LogicalName="guidance/project.schema.json" />
+    <EmbeddedResource Include="../../kits/1.7.6/guidance/review.schema.json" LogicalName="guidance/review.schema.json" />
   </ItemGroup>
 </Project>

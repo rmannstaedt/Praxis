@@ -4,7 +4,7 @@ Pilot framework changes, maintain a verified library, and keep enough local hist
 
 ## Deploy the Windows application
 
-Praxis by Mannstaedt **1.9.7** ships framework **1.7.6**. Setup runs per user on Windows x64 and requires the x64 .NET 10 Desktop Runtime. The standard installation path is `%LOCALAPPDATA%\Programs\Praxis Manager`.
+Praxis by Mannstaedt **1.9.8** ships framework **1.7.6**. Setup runs per user on Windows x64 and requires the x64 .NET 10 Desktop Runtime. The standard installation path is `%LOCALAPPDATA%\Programs\Praxis Manager`.
 
 ```flow
 Confirm prerequisites | Windows x64 and the .NET 10 Desktop Runtime.
@@ -12,7 +12,7 @@ Verify the install set | Check the installer and its companions against SHA256SU
 Install and confirm | Open the app and check both versions in About.
 ```
 
-1. Distribute `PraxisManager-1.9.7-x64.exe` with `SHA256SUMS.txt`, both PDF guides, the Praxis license and the YamlDotNet notice. The local installer is unsigned. Obtain the expected checksum through a trusted channel before comparing it.
+1. Distribute `PraxisManager-1.9.8-x64.exe` with `SHA256SUMS.txt`, both PDF guides, the Praxis license and the YamlDotNet notice. The local installer is unsigned. Obtain the expected checksum through a trusted channel before comparing it.
 2. Run setup under the intended Windows account. The **Praxis Manager** Start shortcut is per user. The desktop shortcut is optional. The completion page offers to launch the app and open the user manual.
 3. Open **Settings → About** and confirm the application and included framework versions. Review **View license** for the Community and Professional terms and third-party notice. The framework carries its own MIT notice.
 

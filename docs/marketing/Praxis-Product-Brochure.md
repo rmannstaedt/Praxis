@@ -4,7 +4,7 @@
 
 Give Codex and Claude Code a consistent starting point for code review, architecture and planning. Use one Windows workspace to see where Praxis is installed and decide what changes in each project.
 
-**Praxis by Mannstaedt 1.9.7** · Windows x64 · Framework 1.7.6
+**Praxis by Mannstaedt 1.9.8** · Windows x64 · Framework 1.7.6
 
 ![Praxis shows the installed framework, project status, coding tools and selected skills side by side.](../manuals/images/projects.png)
 

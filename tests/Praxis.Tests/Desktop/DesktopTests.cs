@@ -151,6 +151,7 @@ public sealed class DesktopTests(DesktopFixture fixture) : IClassFixture<Desktop
         var undo = new ReviewWindow([ReviewItem.Prepare(manager,rows[0],Operation.Rollback)],Operation.Rollback,manager.Kit.Id);
         Assert.Equal("Roll back 1 project",undo.Confirm.Content);
         Render(window,1190,768,"projects");
+        VerifyProjectColours(window,rows,about);
         Render(window,980,620,"compact");
         Render(preview,870,640,"review");
         var other = new WorkspaceStore(Path.GetDirectoryName(store.Location)!);
@@ -664,7 +665,7 @@ public sealed class DesktopTests(DesktopFixture fixture) : IClassFixture<Desktop
             CodingTools = new(CodingTools.Codex,[CodingTools.Codex])
         }));
         suggestion = discovery.Rows.Items.Cast<ProjectRow>().Single(r => r.Root == discovered);
-        Assert.Equal(["domain-analysis"],suggestion.Skills);
+        Assert.Equal(manager.Kit.Skills,suggestion.Skills);
         Assert.Equal([CodingTools.Codex],suggestion.Tools);
         Assert.False(suggestion.Checked);
         Assert.True(suggestion.ChoicesOnHold);
@@ -837,8 +838,10 @@ public sealed class DesktopTests(DesktopFixture fixture) : IClassFixture<Desktop
         var session = new AssessmentSession(Guid.NewGuid(),path,plan.Checkout.Id,CodingTools.Codex,"praxis-framework-adoption","",[]);
         File.WriteAllBytes(Path.Combine(folder,"active.json"),Storage.Encode(session));
         AssessmentHold.Begin(plan.Checkout,session.Id,session.Client,session.Name);
-        var recovery = new ReviewWindow([ReviewItem.Prepare(manager,new ProjectRow(manager,path),Operation.Recover)],Operation.Recover,
-            manager.Kit.Id,assessmentManager:manager,assessments:new AssessmentStore(location));
+        var assessments = new AssessmentStore(location);
+        var item = ReviewItem.Prepare(manager,new ProjectRow(manager,path),Operation.Recover)
+            .WithPreparedAssessment(manager,assessments,Operation.Recover);
+        var recovery = new ReviewWindow([item],Operation.Recover,manager.Kit.Id,assessmentManager:manager,assessments:assessments);
         var row = Assert.Single(recovery.Reviews);
         Assert.True(row.HasPreparedAssessment);
         Assert.True(row.Ready,row.Detail);
@@ -885,7 +888,8 @@ public sealed class DesktopTests(DesktopFixture fixture) : IClassFixture<Desktop
         var plan = review.Reviews[0].Preview!;
         var prepared = store.Prepare(manager,plan,AdoptionEvidence.Capture(plan),CodingTools.Codex);
         Assert.Equal(Pin.Read(plan.Images[^1].After)!.Identity,prepared.ProposedInstall);
-        var resumed = new ReviewWindow([ReviewItem.Prepare(manager,rows[0],Operation.Update)],Operation.Update,
+        var reopened = ReviewItem.Prepare(manager,rows[0],Operation.Update).WithPreparedAssessment(manager,store,Operation.Update);
+        var resumed = new ReviewWindow([reopened],Operation.Update,
             manager.Kit.Id,assessmentManager:manager,assessments:store);
         Assert.True(resumed.Reviews[0].ReplaceGuidance);
         Assert.False(resumed.Reviews[0].Ready);
@@ -958,11 +962,13 @@ public sealed class DesktopTests(DesktopFixture fixture) : IClassFixture<Desktop
 
         var session = store.Prepare(manager,plan,evidence,CodingTools.Codex);
         var current = manager.Refresh(plan);
-        var preparedReview = new ReviewWindow([item with { Preview = current }],Operation.Update,manager.Kit.Id,
+        var preparedReview = new ReviewWindow([(item with { Preview = current }).WithPreparedAssessment(manager,store,Operation.Update)],Operation.Update,manager.Kit.Id,
             assessmentManager:manager,assessments:store);
         Assert.True(Assert.Single(preparedReview.Reviews).HasPreparedAssessment);
         Assert.False(preparedReview.Confirm.IsEnabled);
-        var withoutPreview = new ReviewWindow([item with { Preview = null, Detail = "Resolve AGENTS.override.md." }],
+        var refused = (item with { Preview = null, Detail = "Resolve AGENTS.override.md." })
+            .WithPreparedAssessment(manager,store,Operation.Update);
+        var withoutPreview = new ReviewWindow([refused],
             Operation.Update,manager.Kit.Id,assessmentManager:manager,assessments:store);
         Assert.True(Assert.Single(withoutPreview.Reviews).HasPreparedAssessment);
         Assert.False(withoutPreview.Confirm.IsEnabled);
@@ -982,6 +988,157 @@ public sealed class DesktopTests(DesktopFixture fixture) : IClassFixture<Desktop
         review.Close();
         window.Close();
     }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ReopenedAssessmentWithoutAgentsFileChecksOriginalEvidence(bool changed) => fixture.Run(lab =>
+    {
+        var path = Directory.CreateDirectory(Path.Combine(lab,"Adoption")).FullName;
+        var skill = Directory.CreateDirectory(Path.Combine(path,".ai","skills","code-review")).FullName;
+        File.WriteAllText(Path.Combine(skill,"SKILL.md"),"---\nname: code-review\ndescription: Local review\n---\nRun the migration checks.\n");
+        var profile = Path.Combine(path,".ai","project-profile.md");
+        File.WriteAllText(profile,"Keep the original verification requirements.");
+        var preferences = Path.Combine(lab,"Settings");
+        var settings = new WorkspaceStore(preferences);
+        var manager = new Manager(Bundle.BuiltIn);
+        var first = Open(settings);
+        Await(first.StartAsync());
+        Await(first.SaveChoicesAsync(WorkspaceSettings.Empty with { Projects = [path] }));
+        first.Rows.SelectedIndex = 0;
+        var initial = first.CreateApplyReviewAsync();
+        Await(initial);
+        var item = Assert.Single(initial.Result.Reviews);
+        Assert.False(item.CanChooseGuidance);
+        Assert.True(item.OffersAssessment);
+        var plan = item.Preview!;
+        var store = AssessmentStore.For(settings);
+        var session = store.Prepare(manager,plan,AdoptionEvidence.Capture(plan),CodingTools.Codex);
+        File.WriteAllBytes(store.ReportPath(session),Storage.Encode(new AssessmentReport(1,session.Id,"Resumed assessment.",[])));
+        initial.Result.Close();
+        first.Close();
+
+        if (changed) File.AppendAllText(profile," An extra verification requirement.");
+        var reopened = Open(new WorkspaceStore(preferences));
+        Await(reopened.StartAsync());
+        reopened.Rows.SelectedIndex = 0;
+        var continuing = reopened.CreateApplyReviewAsync();
+        Await(continuing);
+        var prepared = Assert.Single(continuing.Result.Reviews);
+        Assert.Equal(session.Id,prepared.PreparedAssessment!.Id);
+        Assert.False(prepared.Ready);
+        Assert.False(prepared.CanChooseGuidance);
+        var displayed = prepared.Preview!;
+        var evidence = store.OpenForReview(displayed);
+        var dialog = new AdoptionReviewWindow(manager,store,displayed,evidence.Evidence,evidence.Session);
+        if (changed)
+        {
+            var failure = Assert.Throws<InvalidDataException>(() => Await(dialog.ImportReport(session,store.ReportPath(session))));
+            Assert.Contains(".ai/project-profile.md",failure.Message);
+        }
+        else
+        {
+            Await(dialog.ImportReport(session,store.ReportPath(session)));
+            Assert.Contains("Resumed assessment.",dialog.AssistantText.Text);
+            Await(dialog.ReviewChoices());
+            Assert.Equal(plan.Id,dialog.Reviewed!.Id);
+        }
+        Assert.Null(store.Resume(path));
+        Assert.Null(Storage.Read(path,Storage.LockPath));
+        dialog.Close();
+        continuing.Result.Close();
+        reopened.Close();
+    });
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void PendingSkillAndToolChoicesRestoreTogether(bool toolsStillAvailable) => fixture.Run(lab =>
+    {
+        var path = Directory.CreateDirectory(Path.Combine(lab,"Project with pending choices")).FullName;
+        var window = new MainWindow(null,() => [..CodingTools.Supported]);
+        var workspace = WorkspaceSettings.Empty with { Projects = [path] };
+        Await(window.SaveChoicesAsync(workspace));
+        var pending = Assert.IsType<ProjectRow>(Assert.Single(window.Rows.Items));
+        pending.SetSkills(pending.Skills.Where(skill => skill != "ui-review"));
+        pending.SetTools([CodingTools.ClaudeCode]);
+        pending.Checked = true;
+
+        var enabled = toolsStillAvailable ? CodingToolPreferences.Initial : new(CodingTools.Codex,[CodingTools.Codex]);
+        Await(window.SaveChoicesAsync(workspace with { CodingTools = enabled }));
+        var current = Assert.IsType<ProjectRow>(Assert.Single(window.Rows.Items));
+        if (toolsStillAvailable)
+        {
+            Assert.False(current.ChoicesOnHold);
+            Assert.True(current.Checked);
+            Assert.Equal(pending.Skills,current.Skills);
+            Assert.Equal(pending.Tools,current.Tools);
+        }
+        else
+        {
+            Assert.True(current.ChoicesOnHold);
+            Assert.False(current.Checked);
+            Assert.Equal(Bundle.BuiltIn.Skills,current.Skills);
+            Assert.Equal([CodingTools.Codex],current.Tools);
+            window.Rows.SelectedItem = current;
+            var heldReview = window.CreateApplyReviewAsync();
+            Await(heldReview);
+            var item = Assert.Single(heldReview.Result.Reviews);
+            Assert.Contains("Claude Code",item.Pending!.Saved);
+            Assert.Contains("UI Review",item.Pending.Current);
+            Await(heldReview.Result.ChoosePendingAsync(item,restore:false));
+            Assert.False(current.ChoicesOnHold);
+            heldReview.Result.Close();
+        }
+        var next = window.CreateApplyReviewAsync();
+        Await(next);
+        var plan = Assert.Single(next.Result.Reviews).Preview!;
+        Assert.Equal(!toolsStillAvailable,plan.TargetSkills.Contains("ui-review"));
+        Assert.Equal(current.Tools,plan.TargetTools);
+        Assert.Null(Storage.Read(path,Storage.LockPath));
+        next.Result.Close();
+        window.Close();
+    });
+
+    [Fact]
+    public void AssessmentPreparationReportsOnlyOutstandingWork() => fixture.Run(_ =>
+    {
+        var status = new TextBlock { Text = "Reviewing files…" };
+        var dispatcher = Dispatcher.CurrentDispatcher;
+        var working = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var property = System.ComponentModel.DependencyPropertyDescriptor.FromProperty(TextBlock.TextProperty,typeof(TextBlock));
+        void Observe(object? sender,EventArgs e)
+        {
+            if (status.Text == AssessmentPreparation.Working) working.TrySetResult();
+        }
+        property.AddValueChanged(status,Observe);
+        try
+        {
+            var quick = AssessmentPreparation.RunAsync(() => 1,status);
+            Await(quick);
+            Assert.Equal(1,quick.Result);
+            Assert.False(working.Task.IsCompleted);
+
+            using var finish = new ManualResetEventSlim();
+            var slow = AssessmentPreparation.RunAsync<int>(() =>
+            {
+                Assert.False(dispatcher.CheckAccess());
+                Assert.True(finish.Wait(TimeSpan.FromSeconds(8)));
+                throw new IOException("The assessment could not be read.");
+            },status);
+            Assert.Equal("Reviewing files…",status.Text);
+            try
+            {
+                Await(working.Task.WaitAsync(TimeSpan.FromSeconds(6)));
+                Assert.Equal(AssessmentPreparation.Working,status.Text);
+                Assert.False(slow.IsCompleted);
+            }
+            finally { finish.Set(); }
+            Assert.Throws<IOException>(() => Await(slow));
+            Assert.Equal("Reviewing files…",status.Text);
+        }
+        finally { property.RemoveValueChanged(status,Observe); }
+    });
 
     private static void VerifyApplyAllWorkflowChanges(string lab,Manager manager,ReviewItem adoption)
     {
@@ -1630,6 +1787,30 @@ public sealed class DesktopTests(DesktopFixture fixture) : IClassFixture<Desktop
         task.GetAwaiter().OnCompleted(() => frame.Continue=false);
         Dispatcher.PushFrame(frame);
         task.GetAwaiter().GetResult();
+    }
+
+    private static void VerifyProjectColours(MainWindow window,ProjectRow[] rows,AboutWindow about)
+    {
+        var accent = Assert.IsType<SolidColorBrush>(window.Review.Background);
+        Assert.True(accent.Color.B > accent.Color.G && accent.Color.B > accent.Color.R);
+        Assert.Same(accent,window.SelectAll.Foreground);
+        Assert.Same(accent,about.ViewLicense.Foreground);
+
+        Color Badge(ProjectRow row)
+        {
+            var item = Assert.IsType<ListBoxItem>(window.Rows.ItemContainerGenerator.ContainerFromItem(row));
+            var surface = Assert.IsType<Border>(item.Template.FindName("Surface",item));
+            var presenter = Assert.Single(Assert.IsType<Grid>(surface.Child).Children.OfType<ContentPresenter>());
+            var label = Assert.IsType<TextBlock>(window.Rows.ItemTemplate.FindName("StatusLabel",presenter));
+            Assert.Equal(row.Status,label.Text);
+            return Assert.IsType<SolidColorBrush>(label.Foreground).Color;
+        }
+
+        var managed = Badge(rows[0]);
+        var conflict = Badge(rows[3]);
+        Assert.True(managed.B > managed.G && managed.B > managed.R);
+        Assert.NotEqual(managed,Badge(rows[1]));
+        Assert.True(conflict.R > conflict.B && conflict.R > conflict.G);
     }
 
     private static Button CheckToolPicker(MainWindow window,ProjectRow project)

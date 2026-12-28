@@ -1,10 +1,10 @@
-# Praxis by Mannstaedt 1.9.7
+# Praxis by Mannstaedt 1.9.8
 
 The [installation contract](contracts/Installation.md) applies to this version. The earlier packaged RC1 and published documentation describe the original installer. Build to a separate disposable directory for development trials. The installed workflows used to develop Praxis remain on their own approved pin.
 
-Install the x64 .NET 10 Desktop Runtime first. Run **PraxisManager-1.9.7-x64.exe**. Setup creates the **Praxis Manager** Start menu shortcut for the current Windows user and offers a desktop shortcut. The finish page offers **Launch Praxis by Mannstaedt** and **Open the user manual (PDF)**. The application includes framework `1.7.6`. Manager performs discovery, preview, application, rollback and recovery in C#. Projects receive instructions and supporting documents. Their build and test commands remain project-owned.
+Install the x64 .NET 10 Desktop Runtime first. Run **PraxisManager-1.9.8-x64.exe**. Setup creates the **Praxis Manager** Start menu shortcut for the current Windows user and offers a desktop shortcut. The finish page offers **Launch Praxis by Mannstaedt** and **Open the user manual (PDF)**. The application includes framework `1.7.6`. Manager performs discovery, preview, application, rollback and recovery in C#. Projects receive instructions and supporting documents. Their build and test commands remain project-owned.
 
-To upgrade, close Manager and run the new setup from the same Windows account. Setup replaces the existing per-user Manager in its standard installation folder, reusing the Start menu shortcut and the Windows Installed apps entry. Workspace settings and Praxis installations in projects are preserved.
+To upgrade, close Manager and run the new setup from the same Windows account. Setup replaces the existing per-user Manager in its standard installation folder, reusing the Start menu shortcut and the Windows Installed apps entry. To refresh an older desktop icon, select **Create a desktop shortcut** during setup. Both shortcuts use the blue icon installed with Praxis. Workspace settings and Praxis installations in projects are preserved.
 
 Open **Settings** in Manager for **About**, the [User Manual](manuals/Praxis-User-Manual.pdf) and the [Administrator’s Guide](manuals/Praxis-Administrators-Guide.pdf). About shows the application and included kit versions and both full license notices. Both guides are installed as offline PDF files beside the application.
 
@@ -14,7 +14,7 @@ Read the [Praxis Community and Professional licenses](../LICENSE) in setup or fr
 
 ## Local framework releases
 
-Framework 1.7.6 is the only release included with Manager 1.9.7. Choose your skills in the project details and use **Apply framework** to preview the selected skills and their standards. See the [independent skill audit](Skill-Audit-1.7.1.md) for the framework changes.
+Framework 1.7.6 is the only release included with Manager 1.9.8. Choose your skills in the project details and use **Apply framework** to preview the selected skills and their standards. See the [independent skill audit](Skill-Audit-1.7.1.md) for the framework changes.
 
 Open **Manage frameworks** to edit a copy with **Create draft** and save it with **Add framework**. Keep the saved release folder at a stable local path. Manager remembers its location and checks that its files match the release when you select it.
 
@@ -87,7 +87,7 @@ Full uninstall and rollback of the original adoption restore the old file and re
 
 The **Apply framework** preview lists the projects and files affected when Praxis would replace local workflows. Choose **Accept and apply** to confirm the displayed changes for every ready project in one click. You can defer individual projects or open **Review project workflows** to compare guidance and choose which local workflows to keep. Choose **Review manually** to return to the file preview with your choices. Move any missing requirements into project-owned guidance separately, then reopen the preview. Upgrades and full uninstall also offer the comparison when Manager can compute their proposed states.
 
-To ask your coding assistant for advice, open **Assistant assessment**. Manager prepares the prompt and temporary skill for the selected client. Inspect the displayed skill path, copy the prompt, and run it in the project. Verify that your client selects the displayed skill. When a project name is already in use, Manager chooses a numbered suffix. You can reopen the same review to resume a prepared assessment after restarting Manager. Finish or cancel the assessment before applying to that checkout, including from a temporary session. In a batch, other ready projects can still apply. Recovery of an interrupted write can proceed when it leaves the assessment files safe.
+To ask your coding assistant for advice, open **Assistant assessment**. Manager prepares the prompt and temporary skill for the selected client. If preparation takes more than two seconds, the status area shows **Working… preparing assessment…** until it finishes. Inspect the displayed skill path, copy the prompt, and run it in the project. Verify that your client selects the displayed skill. When a project name is already in use, Manager chooses a numbered suffix. You can reopen the same review to resume a prepared assessment after restarting Manager. Finish or cancel the assessment before applying to that checkout, including from a temporary session. In a batch, other ready projects can still apply. Recovery of an interrupted write can proceed when it leaves the assessment files safe.
 
 Close older Manager windows before upgrading. In the updated Manager you can resume or cancel an existing assessment from the same checkout. Finish or cancel outstanding assessments before going back to an older Manager. If a checkout has been renamed, restore its previous location before cancelling so Manager can verify the original assessment files.
 

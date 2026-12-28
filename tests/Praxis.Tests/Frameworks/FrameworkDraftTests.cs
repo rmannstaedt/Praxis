@@ -247,6 +247,94 @@ public sealed partial class InstallerTests
         Assert.False(Directory.Exists(Path.Combine(lab,"kits")));
     }
 
+    [Theory]
+    [InlineData("guidance/project.schema.json")]
+    [InlineData("guidance/review.schema.json")]
+    public void KitAuthoringEnforcesTheSameSchemaContractBeforePublication(string schema)
+    {
+        var draft = FrameworkDraft.Create(Bundle.BuiltIn,lab);
+        var json = JsonNode.Parse(File.ReadAllText(Path.Combine(draft.Folder,schema)))!.AsObject();
+        var reformatted = json.ToJsonString() + "\n";
+        json["description"] = "Example text that differs from the approved schema.";
+        Write(draft.Folder,schema,json.ToJsonString());
+        var builder = PrepareBuilderInput(draft);
+
+        Assert.Contains("Unsupported schema contract",Assert.Throws<InvalidDataException>(() => draft.Review(NextRelease)).Message);
+        var error = Assert.ThrowsAny<Xunit.Sdk.XunitException>(() => Run(lab,"dotnet",builder,"freeze"));
+        Assert.Contains($"Unsupported schema contract in {schema}",error.Message);
+        Assert.False(Directory.Exists(Path.Combine(lab,"kits")));
+
+        Write(draft.Folder,schema,reformatted);
+        Write(lab,"framework/" + schema,reformatted);
+        var reviewed = draft.Review(NextRelease);
+        _ = Run(lab,"dotnet",builder,"freeze");
+        var release = Bundle.Open(Path.Combine(lab,"kits",NextRelease,"manifest.json"));
+        Assert.Equal(reviewed.Identity,release.Id);
+    }
+
+    [Fact]
+    public void KitAuthoringPreservesLiteralLinkExamplesInBothClientLayouts()
+    {
+        const string skill = "architecture-review";
+        const string source = "skills/" + skill + "/SKILL.md";
+        const string examples = "\n\n~~~markdown\n[Example](references/example.md)\n[example]: references/example.md\n~~~\n\n"
+            + "Use \u0060[Text](references/inline.md)\u0060 as an inline example.\n\n"
+            + "    [Indented](references/indented.md)\n\n<!--\n~~~\n[Comment](references/comment.md)\n-->\n\n"
+            + "> ~~~markdown\n> [Quoted](references/quoted.md)\n> ~~~\n\n";
+        const string realLink = "1. A list item\n\n    [Real guide](../../framework/start.md)\n";
+        var draft = FrameworkDraft.Create(Bundle.BuiltIn,lab);
+        File.AppendAllText(Path.Combine(draft.Folder,source),examples + realLink);
+        var builder = PrepareBuilderInput(draft);
+        var reviewed = draft.Review(NextRelease);
+        _ = Run(lab,"dotnet",builder,"freeze");
+        var release = Bundle.Open(Path.Combine(lab,"kits",NextRelease,"manifest.json"));
+        Assert.Equal(reviewed.Identity,release.Id);
+        var layout = AdapterLayout.ForSkills(release,[skill],[..CodingTools.Supported]);
+        var codex = Utf8.GetString(layout.Contents[".agents/" + source]);
+        var claude = Utf8.GetString(layout.Contents[".claude/" + source]);
+        Assert.Contains(examples + realLink,codex);
+        Assert.Contains(examples + "1. A list item\n\n    [Real guide](../../../.agents/framework/start.md)\n",claude);
+
+        const string broken = "[Missing live document](references/live-missing.md)\n";
+        File.AppendAllText(Path.Combine(draft.Folder,source),broken);
+        File.AppendAllText(Path.Combine(lab,"framework",source),broken);
+        Assert.Contains("references/live-missing.md",Assert.Throws<InvalidDataException>(() => draft.Review(LaterRelease)).Message);
+        var error = Assert.ThrowsAny<Xunit.Sdk.XunitException>(() => Run(lab,"dotnet",builder,"kit","candidate"));
+        Assert.Contains("references/live-missing.md",error.Message);
+        Assert.False(Directory.Exists(Path.Combine(lab,"candidate")));
+    }
+
+    [Theory]
+    [InlineData("1. A list item\n\n    [Missing](references/live-missing.md)\n")]
+    [InlineData("Use \u0060<!--\u0060 in your example.\n\n[Missing](references/live-missing.md)\n\n<!-- A real comment. -->\n")]
+    [InlineData("An unfinished \u0060 span.\n\n[Missing](references/live-missing.md)\n\nAn unmatched \u0060 delimiter.\n")]
+    [InlineData("## Heading \u0060\n[Missing](references/live-missing.md)\nEnd \u0060\n")]
+    [InlineData("A paragraph with inline <!-- no closer\n\n[Missing](references/live-missing.md)\n\n<!-- Later real comment -->\n")]
+    [InlineData("An unmatched \u0060 span\n***\n[Missing](references/live-missing.md)\nEnd \u0060\n")]
+    [InlineData("> <!-- Quoted comment opens\n\n[Missing](references/live-missing.md)\n\n<!-- Later root comment -->\n")]
+    [InlineData("- <!-- List comment opens\n\n[Missing](references/live-missing.md)\n\n<!-- Later root comment -->\n")]
+    public void KitAuthoringStillRejectsLiveLinksNearCodeExamples(string example)
+    {
+        const string source = "skills/architecture-review/SKILL.md";
+        var draft = FrameworkDraft.Create(Bundle.BuiltIn,lab);
+        File.AppendAllText(Path.Combine(draft.Folder,source),"\n\n" + example);
+        var builder = PrepareBuilderInput(draft);
+
+        Assert.Contains("references/live-missing.md",Assert.Throws<InvalidDataException>(() => draft.Review(NextRelease)).Message);
+        var error = Assert.ThrowsAny<Xunit.Sdk.XunitException>(() => Run(lab,"dotnet",builder,"freeze"));
+        Assert.Contains("references/live-missing.md",error.Message);
+        Assert.False(Directory.Exists(Path.Combine(lab,"kits")));
+    }
+
+    private string PrepareBuilderInput(FrameworkDraft draft)
+    {
+        foreach (var source in FrameworkInventory.FilesAt(draft.Folder).Where(path => path != FrameworkInventory.DraftMarker))
+            Write(lab,"framework/" + source,File.ReadAllText(Path.Combine(draft.Folder,source)));
+        var catalog = Decode<Catalog>(Read(lab,"framework/catalog.json")!);
+        File.WriteAllBytes(Path.Combine(lab,"framework/catalog.json"),KitInventory.EncodeDocument(catalog with { FrameworkVersion = NextRelease }));
+        return Path.Combine(AppContext.BaseDirectory,"Praxis.Build.dll");
+    }
+
     [Fact]
     public void KitAuthoringRefusesANonScalarDescriptionInANewSkill()
     {

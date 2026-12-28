@@ -632,7 +632,7 @@ public partial class MainWindow : Window
         if (manual != 0) warning.Add($"This removes {manual} manually added project {(manual == 1 ? "entry" : "entries")} from the saved list.");
         if (declarations != 0) warning.Add($"{declarations} {(declarations == 1 ? "project has its own Praxis declaration" : "projects have their own Praxis declarations")}.");
         if (installed != 0) warning.Add($"{installed} {(installed == 1 ? "project has an installed Praxis configuration" : "projects have installed Praxis configurations")}.");
-        if (rows.Any(row => row.HasEdits))
+        if (rows.Any(row => row.HasEdits || deferred.GetValueOrDefault(row.Root)?.HasEdits == true))
             warning.Add("Pending tool or skill choices will be cleared. The scan notes keep a reference for this session.");
         return $"Remove these projects from the view?\n\n{paths}\n\n" +
             (warning.Count == 0 ? "" : string.Join("\n",warning) + "\n\n") +
@@ -799,9 +799,13 @@ public partial class MainWindow : Window
             {
                 Pending = new(DescribeChoices(deferred[row.Root]),DescribeChoices(row))
             }).ToArray();
-        var reviews = await Task.Run(() => chosen.Select(row => ReviewItem.Prepare(manager,row,Operation.Update)).ToArray());
-        return new([..held,..reviews],Operation.Update,manager.Kit.Id,manager.Kit,FrameworkLibrary.RememberDraft,ChooseHeldReviewAsync,
-            manager,AssessmentStore.For(store));
+        var current = manager;
+        var assessments = AssessmentStore.For(store);
+        var reviews = await AssessmentPreparation.RunAsync(() => held
+            .Concat(chosen.Select(row => ReviewItem.Prepare(current,row,Operation.Update)))
+            .Select(item => item.WithPreparedAssessment(current,assessments,Operation.Update)).ToArray(),Notice);
+        return new(reviews,Operation.Update,current.Kit.Id,current.Kit,FrameworkLibrary.RememberDraft,ChooseHeldReviewAsync,
+            current,assessments);
     }
 
     private static string DescribeChoices(ProjectRow row) =>
@@ -841,9 +845,11 @@ public partial class MainWindow : Window
         {
             ProjectRow[] chosen = operation is Operation.Move or Operation.Recover or Operation.Downgrade or Operation.Uninstall
                 ? [(ProjectRow)Rows.SelectedItem] : projects.Where(p => p.Checked).ToArray();
-            var preview = await Task.Run(() => ReviewItem.PrepareSelection(manager,chosen,operation));
-            window = new ReviewWindow(preview,operation,manager.Kit.Id,manager.Kit,FrameworkLibrary.RememberDraft,
-                assessmentManager:manager,assessments:AssessmentStore.For(store));
+            var assessments = AssessmentStore.For(store);
+            var preview = await AssessmentPreparation.RunAsync(() => ReviewItem.PrepareSelection(active,chosen,operation)
+                .Select(item => item.WithPreparedAssessment(active,assessments,operation)).ToArray(),Notice);
+            window = new ReviewWindow(preview,operation,active.Kit.Id,active.Kit,FrameworkLibrary.RememberDraft,
+                assessmentManager:active,assessments:assessments);
         }
         window.Owner = this;
         if (window.ShowDialog() != true)

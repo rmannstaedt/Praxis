@@ -81,5 +81,6 @@
   </Folder>
   <Folder Name="/docs/completed-plans/">
     <File Path=".agents/implementation-plans/completed/008-praxis-architecture-follow-up.md" />
+    <File Path=".agents/implementation-plans/completed/009-code-review-corrections.md" />
   </Folder>
 </Solution>

@@ -45,6 +45,22 @@ internal static class KitInventory
 
     internal static byte[] EncodeDocument<T>(T value) => [..JsonSerializer.SerializeToUtf8Bytes(value,Json),10];
 
+    // Both authoring routes must keep the schema associated with the supported contract.
+    internal static void ValidateSchema(string path,byte[] content,byte[] approved)
+    {
+        var options = new JsonDocumentOptions { AllowDuplicateProperties = false };
+        try
+        {
+            using var actual = JsonDocument.Parse(content,options);
+            using var expected = JsonDocument.Parse(approved,options);
+            Require(JsonElement.DeepEquals(actual.RootElement,expected.RootElement),$"Unsupported schema contract in {path}.");
+        }
+        catch (JsonException error)
+        {
+            throw new InvalidDataException($"Invalid schema in {path}.",error);
+        }
+    }
+
     internal static void ValidateSkill(string path,string text)
     {
         var name = path.Split('/')[2];

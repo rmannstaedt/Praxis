@@ -1,12 +1,25 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="Assets/PraxisMark.xaml"/>
+    </ResourceDictionary.MergedDictionaries>
+    <LinearGradientBrush x:Key="BrandHeader" StartPoint="0,0" EndPoint="1,0">
+        <GradientStop Color="#05070D" Offset="0"/>
+        <GradientStop Color="#091123" Offset="0.60"/>
+        <GradientStop Color="#101D3E" Offset="1"/>
+    </LinearGradientBrush>
+    <SolidColorBrush x:Key="BrandSecondaryText" Color="#C4D8F4"/>
+    <SolidColorBrush x:Key="ButtonHoverOutline" Color="#2774D9"/>
     <SolidColorBrush x:Key="Ink" Color="#172D42"/>
     <SolidColorBrush x:Key="Muted" Color="#52697D"/>
     <SolidColorBrush x:Key="Line" Color="#D6E0E7"/>
-    <SolidColorBrush x:Key="Teal" Color="#076D65"/>
+    <SolidColorBrush x:Key="Accent" Color="#104FB9"/>
+    <SolidColorBrush x:Key="SelectedSurface" Color="#EAF3FF"/>
+    <SolidColorBrush x:Key="Attention" Color="#92500C"/>
+    <SolidColorBrush x:Key="AttentionSurface" Color="#FFF0D7"/>
     <BooleanToVisibilityConverter x:Key="Visible"/>
     <Style TargetType="Window">
-        <Setter Property="Background" Value="#F2F6F8"/>
+        <Setter Property="Background" Value="#F2F6FC"/>
         <Setter Property="Foreground" Value="{StaticResource Ink}"/>
         <Setter Property="FontFamily" Value="Segoe UI"/>
         <Setter Property="FontSize" Value="14"/>
@@ -32,7 +45,7 @@
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
                             <Setter TargetName="Surface" Property="Opacity" Value="0.84"/>
-                            <Setter TargetName="Surface" Property="BorderBrush" Value="#31968B"/>
+                            <Setter TargetName="Surface" Property="BorderBrush" Value="{DynamicResource ButtonHoverOutline}"/>
                         </Trigger>
                         <Trigger Property="IsPressed" Value="True">
                             <Setter TargetName="Surface" Property="Opacity" Value="0.62"/>
@@ -46,10 +59,38 @@
             </Setter.Value>
         </Setter>
     </Style>
-    <Style x:Key="Primary" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
-        <Setter Property="Background" Value="{StaticResource Teal}"/>
-        <Setter Property="BorderBrush" Value="{StaticResource Teal}"/>
+    <Style x:Key="BrandAction" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+        <Setter Property="Background" Value="#142847"/>
+        <Setter Property="BorderBrush" Value="#5478A3"/>
         <Setter Property="Foreground" Value="White"/>
+    </Style>
+    <Style x:Key="Primary" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+        <Setter Property="Background" Value="{StaticResource Accent}"/>
+        <Setter Property="BorderBrush" Value="{StaticResource Accent}"/>
+        <Setter Property="Foreground" Value="White"/>
+    </Style>
+    <Style x:Key="ProjectBadge" TargetType="Border">
+        <Setter Property="Background" Value="{StaticResource AttentionSurface}"/>
+        <Setter Property="TextElement.Foreground" Value="{StaticResource Attention}"/>
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding StatusKind}" Value="Managed">
+                <Setter Property="Background" Value="#D6E8FF"/>
+                <Setter Property="TextElement.Foreground" Value="#103F94"/>
+            </DataTrigger>
+            <DataTrigger Binding="{Binding StatusKind}" Value="Unmanaged">
+                <Setter Property="Background" Value="#E9F0F7"/>
+                <Setter Property="TextElement.Foreground" Value="#365773"/>
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+    <Style x:Key="ReviewLabel" TargetType="TextBlock">
+        <Setter Property="FontWeight" Value="SemiBold"/>
+        <Setter Property="Foreground" Value="{StaticResource Accent}"/>
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding NeedsAttention}" Value="True">
+                <Setter Property="Foreground" Value="{StaticResource Attention}"/>
+            </DataTrigger>
+        </Style.Triggers>
     </Style>
     <Style x:Key="Panel" TargetType="Border">
         <Setter Property="Background" Value="White"/>
@@ -81,12 +122,12 @@
                     </StackPanel>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsChecked" Value="True">
-                            <Setter TargetName="Box" Property="Background" Value="{StaticResource Teal}"/>
-                            <Setter TargetName="Box" Property="BorderBrush" Value="{StaticResource Teal}"/>
+                            <Setter TargetName="Box" Property="Background" Value="{StaticResource Accent}"/>
+                            <Setter TargetName="Box" Property="BorderBrush" Value="{StaticResource Accent}"/>
                             <Setter TargetName="Tick" Property="Visibility" Value="Visible"/>
                         </Trigger>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="Box" Property="BorderBrush" Value="#0DA799"/>
+                            <Setter TargetName="Box" Property="BorderBrush" Value="{StaticResource ButtonHoverOutline}"/>
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter TargetName="Box" Property="Opacity" Value="0.52"/>
@@ -110,11 +151,11 @@
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="Surface" Property="Background" Value="#F5F9FC"/>
+                            <Setter TargetName="Surface" Property="Background" Value="#F5F9FF"/>
                         </Trigger>
                         <Trigger Property="IsSelected" Value="True">
-                            <Setter TargetName="Surface" Property="Background" Value="#E8F5F3"/>
-                            <Setter TargetName="Bar" Property="Background" Value="{StaticResource Teal}"/>
+                            <Setter TargetName="Surface" Property="Background" Value="{StaticResource SelectedSurface}"/>
+                            <Setter TargetName="Bar" Property="Background" Value="{StaticResource Accent}"/>
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
