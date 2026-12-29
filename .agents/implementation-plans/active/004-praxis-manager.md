@@ -914,3 +914,17 @@ The changes and installer candidate are local. Use the [verification guide](../.
 ### Case study build instructions
 
 The newer [Markdown article](<../../../docs/marketing/Guiding AI Coding Agents with Praxis.md>) and [PDF](<../../../docs/marketing/Guiding AI Coding Agents with Praxis.pdf>) are the single edition in `docs/marketing`. The README and handover link to both formats. The appendix uses PowerShell to publish and start Manager. The publish command produced the executable on a clean clone of the public default branch at `7929411`. The first four PDF pages render pixel-identically to the previous copy, and the appendix matches the Markdown text, commands and links.
+
+### Manager 1.9.9 · refreshed workstation test candidate
+
+Rebuilt from a clean export of `dev` at `c7b7b27c960baa7f5ba3bc9e3307bed9b5128ce9` for Ruben’s workstation test. Compared its tree with the accepted rehearsal-removal proposal. Only the documentation and handover differed, so the existing 563-case Release run covers the same executable and test inputs. The checkout receipt and both package builds passed the framework 1.7.6 checks.
+
+The rebuilt isolated setup passed upgrade from 1.6.2, repair, reinstall and removal with Windows registration and app launch disabled. Verified all five checksums and both guide copies in the isolated and standard packages. At Ruben’s request, moved the complete 1.9.9 package to `releases/1.9.9/` and verified all five checksums there. The [standard installer](../../../releases/1.9.9/PraxisManager-1.9.9-x64.exe) has SHA-256 `5024935D44360BB89E4762D06E28F8CC69987D265C542BC9AC13169F6CDA3AA1`. The previous candidate and its checksums are retained under `artifacts/praxis-1.9.9/candidate/`.
+
+See `artifacts/praxis-1.9.9/rebuild-c7b7b27/` for the build logs, isolated setup result and candidate record. The next step is Ruben’s normal Windows installation and registration test.
+
+### Manager 1.9.9 · GitHub release
+
+Ruben confirmed his 1.9.9 workstation test passed and authorised publication. [GitHub release v1.9.9](https://github.com/rmannstaedt/Praxis/releases/tag/v1.9.9) points to the exact tested source commit, `c7b7b27c960baa7f5ba3bc9e3307bed9b5128ce9`. The two release assets are the Windows installer and its standalone SHA-256 checksum. Verified the uploaded digests before publication and downloaded both assets again through their public URLs. The installer hash matched the verified local package and the downloaded checksum.
+
+The public [README](https://github.com/rmannstaedt/Praxis#install) links to the executable and checksum. Its download section was published in `ad9feafadc7a356e3a0f4a4bd4028158a3c665bc`. The source for the download is linked by tag.

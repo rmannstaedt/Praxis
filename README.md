@@ -8,7 +8,9 @@ The current source builds version 1.9.9 with framework 1.7.6. Use **Skills** in 
 
 ## Install
 
-On Windows x64 with the .NET 10 Desktop Runtime, run **PraxisManager-1.9.9-x64.exe** from your installation set. Setup installs for the current Windows user and offers a desktop shortcut. You can launch the application or open the user manual when setup finishes. Find both PDF guides under **Settings**.
+[Download Praxis 1.9.9 for Windows x64](https://github.com/rmannstaedt/Praxis/releases/download/v1.9.9/PraxisManager-1.9.9-x64.exe) · [SHA-256 checksum](https://github.com/rmannstaedt/Praxis/releases/download/v1.9.9/PraxisManager-1.9.9-x64.exe.sha256)
+
+You’ll need the x64 .NET 10 Desktop Runtime. Setup installs for the current Windows user and offers a desktop shortcut. You can launch the application or open the user manual when setup finishes. Find both PDF guides under **Settings**.
 
 - [Illustrated user manual](<docs/manuals/Praxis User Manual.pdf>)
 - [Administrator’s guide](<docs/manuals/Praxis Administrator Guide.pdf>)
