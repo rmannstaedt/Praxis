@@ -1,12 +1,14 @@
 # Praxis handover
 
-**Development branch · Praxis by Mannstaedt 1.9.8 with framework 1.7.6**
+**Development branch · Praxis by Mannstaedt 1.9.9 with framework 1.7.6**
 
-Open [Praxis.slnx](Praxis.slnx). The application is **Praxis by Mannstaedt** in [Praxis.Manager](src/Praxis.Manager/). The file management engine is [Praxis.Engine](src/Praxis.Engine/). Start with [the application guide](docs/Manager.md), [verification commands](docs/Verification.md) and the [project profile](.agents/project-profile.md). The 1.9.8 installation set goes in `releases/1.9.8/`. It includes the illustrated user and administrator guides. The [product brochure](docs/marketing/Praxis-Product-Brochure.pdf) is available separately. Plan 004 records the installer checks. Plan 007 records the workflow acceptance.
+Open [Praxis.slnx](Praxis.slnx). The application is **Praxis by Mannstaedt** in [Praxis.Manager](src/Praxis.Manager/). The file management engine is [Praxis.Engine](src/Praxis.Engine/). Start with [the application guide](docs/Manager.md), [verification commands](docs/Verification.md) and the [project profile](.agents/project-profile.md). The 1.9.9 candidate includes the illustrated user and administrator guides. Read [Guiding AI coding agents with Praxis](<docs/marketing/Guiding AI Coding Agents with Praxis.md>) or [download the PDF](<docs/marketing/Guiding AI Coding Agents with Praxis.pdf>). Plan 004 records the installer checks. Plan 007 records the workflow acceptance.
+
+The [source guides](docs/manuals/) show the new header and describe per-user rollback storage. Manager keeps private history under `%LOCALAPPDATA%\Praxis\Manager\History\v3`. The verified 1.9.8 installation set retains the earlier illustrations. Keep that set together until the next authorised packaging run.
 
 The application installs individually selected skills and all standards supplied by the selected release. The approved development declaration calls for all nine skills. Compiler inputs and the verified release are independent of any previous pilot, lab, external skills pack or historical artifact directory.
 
-Praxis by Mannstaedt 1.9.8 ships the [framework 1.7.6 kit](kits/1.7.6/manifest.json). The development checkout uses the same release with all nine skills and standards.
+Praxis by Mannstaedt 1.9.9 includes the [framework 1.7.6 kit](kits/1.7.6/manifest.json). The development checkout uses the same release with all nine skills and standards.
 
 ## Current decisions
 

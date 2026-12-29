@@ -3,7 +3,6 @@
     <EmbeddedResource Include="../../kits/$(FrameworkVersion)/**/*" WithCulture="false"
                       LogicalName="%(RecursiveDir)%(Filename)%(Extension)" />
     <InternalsVisibleTo Include="Praxis.Tests" />
-    <InternalsVisibleTo Include="Praxis.Trials" />
     <InternalsVisibleTo Include="Praxis.Manager" />
     <PackageReference Include="YamlDotNet" Version="18.1.2" />
   </ItemGroup>

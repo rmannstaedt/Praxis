@@ -65,18 +65,18 @@ public sealed partial class InstallerTests
         var root = Repository.Root;
         var copy = Project();
         CopyDevelopmentSetup(copy);
-        _ = Trials.DevelopmentPin.Verify(copy);
+        _ = DevelopmentPin.Verify(copy);
         foreach (var path in new[] {LockPath,ProfilePath,DomainEntry,"docs/Verification.md"})
         {
             var file = Path.Combine(copy,path);
             if (path == ProfilePath) Write(copy,path,Utf8.GetString(Read(root,path)!).Replace("explicit","disabled"));
             else if (path == "docs/Verification.md") File.Delete(file);
             else File.AppendAllText(file," ");
-            Assert.Throws<InvalidDataException>(() => Trials.DevelopmentPin.Verify(copy));
+            Assert.Throws<InvalidDataException>(() => DevelopmentPin.Verify(copy));
             File.Copy(Path.Combine(root,path),file,true);
         }
         manager.Apply(manager.PlanSkills(copy,["code-review"],[CodingTools.Codex]),TestContext.Current.CancellationToken);
-        Assert.Contains("Development settings",Assert.Throws<InvalidDataException>(() => Trials.DevelopmentPin.Verify(copy)).Message);
+        Assert.Contains("Development settings",Assert.Throws<InvalidDataException>(() => DevelopmentPin.Verify(copy)).Message);
     }
 
     [Fact]
@@ -101,13 +101,17 @@ public sealed partial class InstallerTests
         var preview = upgrade.Plan(source);
         Assert.True(preview.CanApply,preview.Issue);
         upgrade.Apply(preview,cancellation);
-        Assert.StartsWith($"Verified {upgrade.Kit.Version},",Trials.DevelopmentPin.Verify(source));
+        Assert.StartsWith($"Verified {upgrade.Kit.Version},",DevelopmentPin.Verify(source));
         Assert.All(retained,path => Assert.Equal("Retained release material.",Utf8.GetString(Read(source,path)!)));
         Assert.False(upgrade.Plan(source).CanApply);
         upgrade.Apply(upgrade.Undo(source),cancellation);
-        Assert.StartsWith($"Verified {installed.FrameworkVersion},",Trials.DevelopmentPin.Verify(source));
+        Assert.StartsWith($"Verified {installed.FrameworkVersion},",DevelopmentPin.Verify(source));
         Assert.Equal(before,Snapshot(source));
     }
+
+    [Fact]
+    public void DevelopmentCheckoutMatchesFrameworkReceipt() =>
+        Assert.StartsWith("Verified ",DevelopmentPin.Verify(Repository.Root));
 
     private static void CopyDevelopmentSetup(string destination)
     {
@@ -162,26 +166,35 @@ public sealed partial class InstallerTests
         Assert.Equal(Snapshot(archived),Snapshot(output));
     }
 
-    [Fact]
-    public void PackagePublicationKeepsVerifiedReleaseAcrossRefusalAndExplicitReplacement()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void PackagePublicationKeepsVerifiedReleaseAcrossRefusalAndExplicitReplacement(bool previousNames)
     {
         const string version = "1.7.3";
         const string setup = "PraxisManager-" + version + "-x64.exe";
         var target = Path.Combine(lab,"releases",version);
         var builder = Path.Combine(AppContext.BaseDirectory,"Praxis.Build.dll");
-        string[] names = [setup,"LICENSE","YamlDotNet-LICENSE.txt","Praxis-User-Manual.pdf","Praxis-Administrators-Guide.pdf"];
-        string Stage(string folder,string content)
+        string[] names = [setup,"LICENSE","YamlDotNet-LICENSE.txt","Praxis User Manual.pdf","Praxis Administrator Guide.pdf"];
+        string[] oldNames = [..names[..3],"Praxis-User-Manual.pdf","Praxis-Administrators-Guide.pdf"];
+        string Stage(string folder,string content,string[] files)
         {
             var path = Directory.CreateDirectory(Path.Combine(lab,folder)).FullName;
-            foreach (var name in names) Write(path,name,content);
-            Write(path,"SHA256SUMS.txt",string.Join('\n',names.Select(name => $"{Hash(Read(path,name)!)}  {name}")));
+            foreach (var name in files) Write(path,name,content);
+            Write(path,"SHA256SUMS.txt",string.Join('\n',files.Select(name => $"{Hash(Read(path,name)!)}  {name}")));
             return path;
         }
 
-        var original = Stage("original","First verified build.");
-        Run(lab,"dotnet",builder,"publish-manager",original,target,setup,"false");
+        var original = Stage("original","First verified build.",previousNames ? oldNames : names);
+        if (previousNames)
+        {
+            Assert.ThrowsAny<Xunit.Sdk.XunitException>(() => Run(lab,"dotnet",builder,"publish-manager",original,target,setup,"false"));
+            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+            Directory.Move(original,target);
+        }
+        else Run(lab,"dotnet",builder,"publish-manager",original,target,setup,"false");
         var before = Snapshot(target);
-        var next = Stage("next","Revised build.");
+        var next = Stage("next","Revised build.",names);
         var after = Snapshot(next);
         Assert.ThrowsAny<Xunit.Sdk.XunitException>(() => Run(lab,"dotnet",builder,"publish-manager",next,target,setup,"false"));
         Assert.Equal(before,Snapshot(target));

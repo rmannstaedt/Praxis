@@ -40,6 +40,7 @@ public sealed class DesktopFixture : IDisposable
         {
             const string prefix = "Praxis GUI ";
             var lab = Directory.CreateTempSubdirectory(prefix);
+            using var profile = Praxis.Engine.HistoryLocation.Isolate(lab.FullName);
             try { scenario(lab.FullName); }
             finally
             {

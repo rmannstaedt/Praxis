@@ -183,7 +183,7 @@ public sealed partial class InstallerTests
         // Reopen every interrupted project in a process with no live Manager objects or selected kits.
         var roots = Path.Combine(lab,"cases.txt");
         File.WriteAllLines(roots,cases.Keys);
-        Run(lab,"dotnet",Path.Combine(AppContext.BaseDirectory,"Praxis.Trials.dll"),"recover");
+        Run(lab,"dotnet",typeof(TestEntryPoint).Assembly.Location,TestEntryPoint.RecoverArgument);
         foreach (var (path,expected) in cases)
         {
             var status = manager.Inspect(path);

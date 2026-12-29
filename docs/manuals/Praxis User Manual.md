@@ -4,9 +4,9 @@ Preview a framework change, fit it to your project, and recover when plans chang
 
 ## Install and find your bearings
 
-Praxis by Mannstaedt installs engineering skills and guidance for Codex and Claude Code. This manual covers the Windows application **1.9.8** and the included framework **1.7.6**.
+Praxis by Mannstaedt installs engineering skills and guidance for Codex and Claude Code. This manual covers the Windows application **1.9.9** and the included framework **1.7.6**.
 
-1. On Windows x64, install the x64 .NET 10 Desktop Runtime if it is missing. Run **PraxisManager-1.9.8-x64.exe** and review the license terms.
+1. On Windows x64, install the x64 .NET 10 Desktop Runtime if it is missing. Run **PraxisManager-1.9.9-x64.exe** and review the license terms.
 2. Setup adds a per-user **Praxis Manager** shortcut to Start. Select **Create a desktop shortcut** if you also want one on the desktop.
 3. On the last page, choose **Launch Praxis by Mannstaedt**, **Open the user manual (PDF)**, or both. Select **Finish**.
 
@@ -94,6 +94,6 @@ Choose the action that matches the change you want to reverse.
 | **Preview recovery** | An operation was interrupted. Read the recovery plan before applying another change. |
 | **Installed apps → Praxis by Mannstaedt → Uninstall** | You want to remove the Windows application. The installed project skills, preferences and local history remain available. |
 
-Keep the checkout, its private history and any original `AGENTS.bak` together. Review marked conflicts before applying. If you edited the active instructions after replacement, the rollback preview names a separate backup for those edits.
+Back up the checkout, `AGENTS.bak` and the history in `%LOCALAPPDATA%\Praxis\Manager\History\v3` together. Review marked conflicts before applying. If you edited the active instructions after replacement, the rollback preview names a separate backup for those edits.
 
 > For deployment, release verification, and history backup, use **Settings → Administrator’s guide**.

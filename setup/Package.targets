@@ -28,10 +28,11 @@
     <Exec WorkingDirectory="$(PraxisRoot)" Command="dotnet run --project build/Praxis.Build -c Release -- verify" />
     <Exec WorkingDirectory="$(PraxisRoot)"
           Command="dotnet run --project build/Praxis.Build -c Release --no-build -- verify-indexed &quot;$(FrameworkVersion)&quot;" />
-    <Exec WorkingDirectory="$(PraxisRoot)" Command="dotnet run --project tests/Praxis.Trials -c Release -p:FrameworkVersion=$(FrameworkVersion) -- package &quot;$(FrameworkVersion)&quot;" />
+    <Exec WorkingDirectory="$(PraxisRoot)"
+          Command="dotnet test tests/Praxis.Tests -c Release -p:FrameworkVersion=$(FrameworkVersion) --filter FullyQualifiedName=Praxis.Tests.InstallerTests.EmbeddedKitIsExactlyTheReviewedInventory --environment PRAXIS_PACKAGED_FRAMEWORK=$(FrameworkVersion) -- RunConfiguration.TreatNoTestsAsError=true" />
     <Exec Command="dotnet publish &quot;$(MSBuildProjectFullPath)&quot; -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -p:DebugType=None -p:ManagerVersion=$(Version) -p:FrameworkVersion=$(FrameworkVersion) -o &quot;$(PayloadFolder)&quot;" />
     <ItemGroup>
-      <Companions Include="LICENSE;YamlDotNet-LICENSE.txt;Praxis-User-Manual.pdf;Praxis-Administrators-Guide.pdf" />
+      <Companions Include="LICENSE;YamlDotNet-LICENSE.txt;Praxis User Manual.pdf;Praxis Administrator Guide.pdf" />
       <Expected Include="Praxis.Manager.exe;@(Companions)" />
       <FrameworkFiles Include="$(PayloadFolder)\frameworks\$(FrameworkVersion)\**\*" />
       <Unexpected Include="$(PayloadFolder)\**\*" Exclude="@(Expected->'$(PayloadFolder)\%(Identity)');@(FrameworkFiles)" />

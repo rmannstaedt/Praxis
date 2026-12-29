@@ -53,7 +53,20 @@ public partial class MainWindow : Window
         Width = Math.Min(Width,SystemParameters.WorkArea.Width - 24);
         Edition.Text = $"v. {typeof(MainWindow).Assembly.GetName().Version!.ToString(3)}" +
             (store == null ? "   ·   Temporary session" : "");
+        const string tagline = "AI ENGINEERING FOR SOFTWARE TEAMS";
+        // WPF has no letter-spacing property. Keep the unspaced name for assistive technology.
+        Tagline.Text = string.Join("\u200A",tagline.AsEnumerable());
+        AutomationProperties.SetName(Tagline,tagline);
         Loaded += async (_,_) => await StartAsync();
+    }
+
+    private void FitTagline(object sender,SizeChangedEventArgs e)
+    {
+        // Hidden retains its measured width so resizing and framework aliases can bring it back.
+        // The two star columns share spare width in a 1:2 ratio, including after alias changes.
+        const double minimumLeftGap = 22;
+        Tagline.Visibility = Tagline.ActualWidth + 3 * minimumLeftGap <= TaglineSpace.ActualWidth
+            ? Visibility.Visible : Visibility.Hidden;
     }
 
     private void SettingsClick(object sender,RoutedEventArgs e)

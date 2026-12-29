@@ -1,12 +1,12 @@
-# Praxis by Mannstaedt 1.9.8
+# Praxis by Mannstaedt 1.9.9
 
 The [installation contract](contracts/Installation.md) applies to this version. The earlier packaged RC1 and published documentation describe the original installer. Build to a separate disposable directory for development trials. The installed workflows used to develop Praxis remain on their own approved pin.
 
-Install the x64 .NET 10 Desktop Runtime first. Run **PraxisManager-1.9.8-x64.exe**. Setup creates the **Praxis Manager** Start menu shortcut for the current Windows user and offers a desktop shortcut. The finish page offers **Launch Praxis by Mannstaedt** and **Open the user manual (PDF)**. The application includes framework `1.7.6`. Manager performs discovery, preview, application, rollback and recovery in C#. Projects receive instructions and supporting documents. Their build and test commands remain project-owned.
+Install the x64 .NET 10 Desktop Runtime first. Run **PraxisManager-1.9.9-x64.exe**. Setup creates the **Praxis Manager** Start menu shortcut for the current Windows user and offers a desktop shortcut. The finish page offers **Launch Praxis by Mannstaedt** and **Open the user manual (PDF)**. The application includes framework `1.7.6`. Manager performs discovery, preview, application, rollback and recovery in C#. Projects receive instructions and supporting documents. Their build and test commands remain project-owned.
 
 To upgrade, close Manager and run the new setup from the same Windows account. Setup replaces the existing per-user Manager in its standard installation folder, reusing the Start menu shortcut and the Windows Installed apps entry. To refresh an older desktop icon, select **Create a desktop shortcut** during setup. Both shortcuts use the blue icon installed with Praxis. Workspace settings and Praxis installations in projects are preserved.
 
-Open **Settings** in Manager for **About**, the [User Manual](manuals/Praxis-User-Manual.pdf) and the [Administrator’s Guide](manuals/Praxis-Administrators-Guide.pdf). About shows the application and included kit versions and both full license notices. Both guides are installed as offline PDF files beside the application.
+Open **Settings** in Manager for **About**, the [User Manual](<manuals/Praxis User Manual.pdf>) and the [Administrator’s Guide](<manuals/Praxis Administrator Guide.pdf>). About shows the application and included kit versions and both full license notices. Both guides are installed as offline PDF files beside the application.
 
 Close Manager and run the same setup to repair its files or a newer setup to upgrade. Setup verifies its own installation record and shortcut target before replacing them. If a location belongs to another application, preserve its contents and resolve the conflict first. Use **Settings → Apps → Installed apps → Praxis by Mannstaedt → Uninstall** to remove the application. This leaves projects, history and workspace preferences intact. The registration and removal steps still require verification on a disposable Windows profile.
 
@@ -14,7 +14,7 @@ Read the [Praxis Community and Professional licenses](../LICENSE) in setup or fr
 
 ## Local framework releases
 
-Framework 1.7.6 is the only release included with Manager 1.9.8. Choose your skills in the project details and use **Apply framework** to preview the selected skills and their standards. See the [independent skill audit](Skill-Audit-1.7.1.md) for the framework changes.
+Framework 1.7.6 is the only release included with Manager 1.9.9. Choose your skills in the project details and use **Apply framework** to preview the selected skills and their standards. See the [independent skill audit](Skill-Audit-1.7.1.md) for the framework changes.
 
 Open **Manage frameworks** to edit a copy with **Create draft** and save it with **Add framework**. Keep the saved release folder at a stable local path. Manager remembers its location and checks that its files match the release when you select it.
 
@@ -136,7 +136,11 @@ Use **Roll back** with one or more matching projects checked. The preview shows 
 
 When rolling back to a legacy installation, the preview checks that its guidance selection agrees with the current project declaration. The preview identifies the conflict.
 
-Local rollback data lives in `.praxis-history/v2/<directory-id>` outside the containing projects on the same volume. It contains the previous and current managed bytes, archived legacy files and transaction state. Manager creates new history slots for the current Windows user, SYSTEM and local Administrators. Before writing, it checks the permissions of an existing slot and its history records. If Manager reports broader access on an older slot or a restored backup, restrict the permissions on the reported slot and its records before retrying. Published files keep their recorded project access or inherit the destination's access when first added. An original restored from older history without recorded permissions stays private. Each checkout has its own recovery records. Cloning the workflow files leaves private history behind. Restore a moved checkout to its original location before undoing changes.
+Each checkout has its own rollback records in `%LOCALAPPDATA%\Praxis\Manager\History\v3\<directory-id>`. The project and the Windows user profile can be on different drives. It contains the previous and current managed bytes, archived legacy files and transaction state. Manager creates new history slots for the current Windows user, SYSTEM and local Administrators. Before writing, it checks the permissions of an existing slot and its history records. If Manager reports broader access on an older slot or a restored backup, restrict the permissions on the reported slot and its records before retrying. Published files keep their recorded project access or inherit the destination's access when first added. An original restored from older history without recorded permissions stays private. Cloning the workflow files leaves private history behind. Restore a moved checkout to its original location before undoing changes.
+
+Manage a checkout from one Windows account. Each account has its own recovery records and assessment holds. Give each developer a separate checkout.
+
+Earlier versions stored records under `.praxis-history\v2` beside the project. Scans and previews leave those records in place. On the next approved change, Manager validates the checkout and journal chain and compares the copy byte for byte before retiring the old records. Recover an interrupted operation at its original location first. If two copies disagree, keep both and investigate. Use 1.9.9 or later for that checkout after migration. Older versions only know the old location.
 
 Installation, update and recovery stop before writing a project lock around an existing private history directory. Uninstall and rollback check the same boundary before removing the lock so it can be restored after an interruption. Select the intended project root and preserve the existing store. The Git reader supports ordinary files and packed references, including registered linked worktrees. It refuses reftable repositories.
 

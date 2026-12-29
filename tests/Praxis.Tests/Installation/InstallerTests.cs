@@ -1,6 +1,5 @@
 using Praxis.Engine;
 using Praxis.Desktop;
-using Praxis.Trials;
 using System.Diagnostics;
 using System.IO;
 using System.Text.Json;
@@ -13,6 +12,9 @@ namespace Praxis.Tests;
 public sealed partial class InstallerTests : IDisposable
 {
     readonly string lab = Directory.CreateTempSubdirectory("Praxis Installer ").FullName;
+    readonly IDisposable profile;
+
+    public InstallerTests() => profile = HistoryLocation.Isolate(lab);
     readonly Manager manager = new(Bundle.BuiltIn);
     internal const string NextRelease = "1.200.0";
     internal const string LaterRelease = "1.200.1";
@@ -30,6 +32,7 @@ public sealed partial class InstallerTests : IDisposable
     {
         if (Directory.GetParent(lab)?.FullName != Path.TrimEndingDirectorySeparator(Path.GetTempPath()) ||
             !Path.GetFileName(lab).StartsWith("Praxis Installer ",StringComparison.Ordinal)) throw new InvalidOperationException();
+        profile.Dispose();
         Directory.Delete(lab,true);
     }
 
@@ -42,102 +45,10 @@ public sealed partial class InstallerTests : IDisposable
         foreach (var name in new[] {"GIT_DIR","GIT_COMMON_DIR","GIT_INDEX_FILE","GIT_WORK_TREE","GIT_OBJECT_DIRECTORY"})
             info.Environment.Remove(name);
         foreach (var arg in args) info.ArgumentList.Add(arg);
-        using var process = TrialProcess.Start(info);
+        using var process = TestProcess.Start(info);
         var (text,error) = process.Capture(TimeSpan.FromMinutes(1),$"{command} in {dir}");
         Assert.True(process.Host.ExitCode == 0,error);
         return text.Trim();
-    }
-
-    private TrialProcess StartProcessFixture(bool capture,params string[] args)
-    {
-        var info = new ProcessStartInfo("dotnet")
-        {
-            WorkingDirectory = lab,UseShellExecute = false,CreateNoWindow = true,
-            RedirectStandardInput = args[0] == "input",RedirectStandardOutput = capture,RedirectStandardError = capture,
-            ArgumentList = { typeof(TrialProcess).Assembly.Location,"process-fixture" }
-        };
-        foreach (var argument in args) info.ArgumentList.Add(argument);
-        return TrialProcess.Start(info);
-    }
-
-    [Fact]
-    public void TrialProcessDrainsBothPipesWhileTheChildRuns()
-    {
-        using var process = StartProcessFixture(true,"pipes");
-        var (output,error) = process.Capture(TimeSpan.FromSeconds(15),"Pipe fixture");
-        Assert.Equal(0,process.Host.ExitCode);
-        Assert.Equal(131072,output.Length);
-        Assert.Equal(131072,error.Length);
-    }
-
-    [Fact]
-    public void TrialProcessForwardsInputAndPreservesStructuredArguments()
-    {
-        using var process = StartProcessFixture(true,"input","Tool inventory","");
-        process.Host.StandardInput.Write("request");
-        process.Host.StandardInput.Close();
-        var (output,error) = process.Capture(TimeSpan.FromSeconds(15),"Input fixture");
-        Assert.Equal(0,process.Host.ExitCode);
-        Assert.Equal("Tool inventory request",output);
-        Assert.Empty(error);
-    }
-
-    [Theory]
-    [InlineData(false,false)]
-    [InlineData(true,false)]
-    [InlineData(false,true)]
-    [InlineData(true,true)]
-    public async Task TrialProcessDeadlineStopsAndReapsTheOwnedTree(bool capture,bool rootExitsFirst)
-    {
-        string gateName = $@"Local\PraxisFixtureRoot-{Guid.NewGuid():N}";
-        using var release = new EventWaitHandle(false,EventResetMode.AutoReset,gateName);
-        using var process = StartProcessFixture(capture,"tree",gateName);
-        using var startup = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
-        startup.CancelAfter(TimeSpan.FromSeconds(15));
-        var ready = Path.Combine(lab,"tree.ready");
-        while (!File.Exists(ready)) await Task.Delay(TimeSpan.FromMilliseconds(20),startup.Token);
-        var ids = (await File.ReadAllTextAsync(ready,startup.Token)).Split(' ');
-        using var root = Process.GetProcessById(int.Parse(ids[0]));
-        using var child = Process.GetProcessById(int.Parse(ids[1]));
-        if (rootExitsFirst)
-        {
-            release.Set();
-            Assert.True(root.WaitForExit(TimeSpan.FromSeconds(10)));
-            if (!capture) Assert.True(process.Host.WaitForExit(TimeSpan.FromSeconds(10)));
-        }
-        Assert.False(child.HasExited);
-        var deadline = TimeSpan.FromMilliseconds(100);
-        var error = Assert.Throws<TimeoutException>(() =>
-        {
-            if (capture) process.Capture(deadline,"Tree fixture");
-            else process.WaitForExit(deadline,"Tree fixture");
-        });
-        Assert.Contains("Tree fixture exceeded its deadline",error.Message);
-        Assert.True(process.Host.HasExited);
-        Assert.True(root.HasExited);
-        Assert.True(child.HasExited,"The descendant is still running after the timeout returned.");
-        using var released = File.Open(Path.Combine(lab,"child.lock"),FileMode.Open,FileAccess.Write,FileShare.None);
-    }
-
-    [Fact]
-    public void SetupTrialReapsItsLaunchedProcessWhenNormalCloseIsUnavailable()
-    {
-        string gateName = $@"Local\PraxisFixtureChild-{Guid.NewGuid():N}";
-        using var ready = new EventWaitHandle(false,EventResetMode.AutoReset,gateName);
-        using var process = Process.Start(new ProcessStartInfo("dotnet")
-        {
-            WorkingDirectory = lab,UseShellExecute = false,CreateNoWindow = true,
-            ArgumentList = { typeof(TrialProcess).Assembly.Location,"process-fixture","wait",gateName }
-        })!;
-        try
-        {
-            Assert.True(ready.WaitOne(TimeSpan.FromSeconds(15)));
-            Assert.Contains("Manager did not close normally",Assert.Throws<InvalidDataException>(() =>
-                SetupTrial.CloseTrialManager(process)).Message);
-            Assert.True(process.HasExited);
-            using var released = File.Open(Path.Combine(lab,"child.lock"),FileMode.Open,FileAccess.Write,FileShare.None);
-        }
-        finally { if (!process.HasExited) SetupTrial.CloseTrialManager(process); }
     }
 
     string Project(string name = "Test project")
@@ -327,14 +238,23 @@ public sealed partial class InstallerTests : IDisposable
         Assert.Equal(before,Snapshot(folder));
     }
 
-    [Fact]
-    public void ExternalResetStartsANewAdoptionWithNoEarlierUndoPoint()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ExternalResetStartsANewAdoptionWithNoEarlierUndoPoint(bool legacy)
     {
         var folder = Project();
         Write(folder,Runner,LegacyEntry("plan-runner"));
         var original = Snapshot(folder);
         var oldAdoption = manager.Plan(folder);
         manager.Apply(oldAdoption, TestContext.Current.CancellationToken);
+        if (legacy)
+        {
+            var history = UseLegacyHistory(folder,lab);
+            File.Delete(Resolve(folder,LockPath));
+            Assert.Throws<InvalidDataException>(() => manager.Plan(folder));
+            Assert.True(Directory.Exists(history));
+        }
 
         // A checkout reset can restore the working files while leaving the
         // local history directory outside the checkout intact.

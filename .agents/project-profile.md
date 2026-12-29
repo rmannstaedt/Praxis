@@ -1,10 +1,10 @@
 # Developing Praxis
 
-This solution contains the Windows Manager, its project engine, a C# framework build tool, and two test projects. Follow [AGENTS.md](../AGENTS.md), the [handover](../Praxis-Handover.md), [Plan 004](implementation-plans/active/004-praxis-manager.md) for outstanding Windows acceptance and [Plan 006](implementation-plans/active/006-praxis-v1.6.0.md#execution-record-and-resume-point) for the architecture backlog.
+This solution contains the Windows Manager, its project engine, a C# framework build tool and an xUnit test project. Follow [AGENTS.md](../AGENTS.md), the [handover](../Praxis-Handover.md), [Plan 004](implementation-plans/active/004-praxis-manager.md) for outstanding Windows acceptance and [Plan 006](implementation-plans/active/006-praxis-v1.6.0.md#execution-record-and-resume-point) for the architecture backlog.
 
 ## Use the approved skills
 
-Run `dotnet run --project tests/Praxis.Trials -c Release -- pin` before using the installed workflows. The check validates the [project receipt](framework.lock.json), verifies every managed byte and checks the [declaration](framework.json) and verification guide. Report failures before relying on affected workflows.
+Run `dotnet test tests/Praxis.Tests -c Release --filter FullyQualifiedName~DevelopmentCheckoutMatchesFrameworkReceipt` before using the installed workflows. The check validates the [project receipt](framework.lock.json), verifies every managed byte and checks the [declaration](framework.json) and verification guide. Report failures before relying on affected workflows.
 
 The development pin is 1.7.6 with all [nine local skills](skills/) and their [shared engineering standards](framework/start.md). The [authoring sources](../framework/) and [archived kit](../kits/) remain separate copies. New framework work must leave the development pin unchanged until its replacement is authorised.
 

@@ -1,8 +1,10 @@
 # Praxis by Mannstaedt
 
-Praxis by Mannstaedt is a Windows application for installing and maintaining engineering skills in local projects. It includes a verified framework with nine skills. Once applied, the client can use the project files offline with the application closed.
+Praxis by Mannstaedt helps teams bring their engineering standards to AI-assisted development. Its nine skills guide Codex and Claude Code through domain analysis, architecture and code review, implementation planning, staged execution and handoff. The Windows application installs versioned guidance in each repository. The files remain available locally when the application is closed.
 
-The source on this branch builds version 1.9.8 with framework 1.7.6. The [v1.9.9 tag](https://github.com/rmannstaedt/Praxis/tree/v1.9.9) contains the source for the Windows download. Use **Skills** in the project details to choose individual skills. The application includes all framework standards when you apply the selection. See the [framework manifest](kits/1.7.6/manifest.json), [engineering standards](framework/guidance/standards.md) and [independent skill audit](docs/Skill-Audit-1.7.1.md).
+[Guiding AI coding agents with Praxis](<docs/marketing/Guiding AI Coding Agents with Praxis.md>) shows how Franz Ruben Mannstaedt directs AI-assisted work, checks the results and tests engineering rules. [Download the PDF](<docs/marketing/Guiding AI Coding Agents with Praxis.pdf>).
+
+The current source builds version 1.9.9 with framework 1.7.6. Use **Skills** in the project details to choose individual skills. The application includes all framework standards when you apply the selection. See the [framework manifest](kits/1.7.6/manifest.json), [engineering standards](framework/guidance/standards.md) and [independent skill audit](docs/Skill-Audit-1.7.1.md).
 
 ## Install
 
@@ -10,9 +12,8 @@ The source on this branch builds version 1.9.8 with framework 1.7.6. The [v1.9.9
 
 You’ll need the x64 .NET 10 Desktop Runtime. Setup installs for the current Windows user and offers a desktop shortcut. You can launch the application or open the user manual when setup finishes. Find both PDF guides under **Settings**.
 
-- [Illustrated user manual](https://github.com/rmannstaedt/Praxis/blob/v1.9.9/docs/manuals/Praxis%20User%20Manual.pdf)
-- [Administrator’s guide](https://github.com/rmannstaedt/Praxis/blob/v1.9.9/docs/manuals/Praxis%20Administrator%20Guide.pdf)
-- [Product brochure](docs/marketing/Praxis-Product-Brochure.pdf)
+- [Illustrated user manual](<docs/manuals/Praxis User Manual.pdf>)
+- [Administrator’s guide](<docs/manuals/Praxis Administrator Guide.pdf>)
 
 ## Develop
 

@@ -6,14 +6,18 @@ using static Praxis.Engine.Storage;
 namespace Praxis.Engine;
 
 // A lock travels with the source. Directory and repository file IDs belong to one local checkout.
-internal sealed record Checkout(string Id, string History, string? Revision, ulong Volume)
+internal sealed record Checkout(string Id, string Destination, string? Revision, ulong Volume)
 {
-    internal string Token => Hash(Encode(new { Id, History, Revision }));
+    internal string? Legacy { get; init; }
+    internal bool Retiring { get; init; }
+    internal string History => Retiring ? Destination : Legacy ?? Destination;
+    internal string Token => Hash(Encode(new { Id, History = Destination, Revision }));
     internal string WriterName => $@"Global\Praxis.Manager.History.v2.{Volume:X16}";
 
     private const string Store = ".praxis-history/v2";
     private static string Slot(FileIdentity directory) => Store + "/" + Hash(Encode(directory));
     internal static string DirectoryKey(string root) => Hash(Encode(Identity(root)));
+    internal static bool SameVolume(string a,string b) => Identity(a).Volume == Identity(b).Volume;
     internal static string FileSystemKey(SafeFileHandle file,string path) => Hash(Encode(Identity(file,path)));
 
     internal static string PayloadFileKey(string path)
@@ -28,14 +32,15 @@ internal sealed record Checkout(string Id, string History, string? Revision, ulo
     // the exact private slots of candidates at or below this boundary.
     internal static Func<string,bool> PendingInScope(string root)
     {
+        var index = HistoryLocation.Index(root);
         var parents = new List<string>();
         for (var dir = Directory.GetParent(root); dir != null; dir = dir.Parent)
             if (Exists(Resolve(dir.FullName,Store))) parents.Add(dir.FullName);
         return candidate =>
         {
-            if (parents.Count == 0) return false;
-            var pending = Slot(Identity(candidate)) + "/pending.json";
-            return parents.Any(parent => Exists(Resolve(parent,pending)));
+            if (parents.Count == 0 && !Exists(index)) return false;
+            var pending = DirectoryKey(candidate) + "/pending.json";
+            return Exists(Resolve(index,pending)) || parents.Any(parent => Exists(Resolve(parent,Store + "/" + pending)));
         };
     }
 
@@ -64,6 +69,9 @@ internal sealed record Checkout(string Id, string History, string? Revision, ulo
                 revision = GitRevision.Observe(marker,cancellation);
             }
             if (dir.FullName == root) continue;
+            var legacy = Resolve(dir.FullName,".praxis-history");
+            if (Exists(legacy) && (!Directory.Exists(legacy) || Exists(Path.Combine(legacy,".git"))))
+                throw new IOException($"Invalid legacy history directory at {legacy}.");
             if (Exists(Resolve(dir.FullName,Store)))
             {
                 if (Exists(Resolve(dir.FullName,slot)))
@@ -89,26 +97,19 @@ internal sealed record Checkout(string Id, string History, string? Revision, ulo
                 firstSafe = ancestors.Count;
         }
 
-        if (firstSafe >= ancestors.Count)
-            throw new IOException("No storage outside the containing worktree.");
         if (established >= 0 && established < firstSafe)
             throw new IOException($"Existing private history is now inside a project. Restore the original boundary at {ancestors[firstSafe-1].FullName}.");
-        string parent = ancestors[established >= 0 ? established : firstSafe].FullName;
         string id = Hash(Encode(new { directory, repository }));
+        var destination = Resolve(HistoryLocation.Index(root),Hash(Encode(directory)));
+        HistoryLocation.Validate(root,destination);
+        var checkout = new Checkout(id,destination,revision,directory.Volume);
+        if (established < 0) return checkout;
+        string parent = ancestors[established].FullName;
         var history = Resolve(parent,slot);
-        // An existing archive directory can itself have become a checkout or mount point.
-        for (var dir = new DirectoryInfo(history); dir != null; dir = dir.Parent)
-        {
-            cancellation.ThrowIfCancellationRequested();
-            if (Exists(dir.FullName) && !dir.Exists)
-                throw new IOException($"Expected a private history directory at {dir.FullName}.");
-            if (Exists(Path.Combine(dir.FullName,".git")) || Exists(Path.Combine(dir.FullName,LockPath)) ||
-                Exists(Path.Combine(dir.FullName,ProfilePath)))
-                throw new IOException("Private history cannot be placed inside a worktree.");
-            if (dir.FullName.Equals(parent,StringComparison.OrdinalIgnoreCase)) break;
-        }
-        Require(Identity(parent).Volume == directory.Volume,"Private history needs the same volume as the project.");
-        return new(id,history,revision,directory.Volume);
+        HistoryLocation.CheckDirectories(history,parent);
+        bool retiring = Exists(destination);
+        if (retiring) HistoryMigration.CheckRetirement(history,destination);
+        return checkout with { Legacy = history, Retiring = retiring };
     }
 
     // A manually selected folder might have had no detectable marker when a child was adopted.
@@ -125,7 +126,7 @@ internal sealed record Checkout(string Id, string History, string? Revision, ulo
             throw new IOException($"Publishing the project lock would enclose private history at {conflict}. Reconcile that location first.");
     }
 
-    private static bool Exists(string path)
+    internal static bool Exists(string path)
     {
         try
         {
@@ -143,7 +144,10 @@ internal sealed record Checkout(string Id, string History, string? Revision, ulo
     private static FileIdentity Identity(string path)
     {
         // Metadata-only handle, shared with readers, writers and renames. FILE_ID_INFO is volume-local.
-        using var handle = CreateFileW(path,0,FileShare.ReadWrite | FileShare.Delete,IntPtr.Zero,
+        var full = Path.GetFullPath(path);
+        if (full.Length >= 248 && !full.StartsWith(@"\\?\",StringComparison.Ordinal))
+            full = full.StartsWith(@"\\",StringComparison.Ordinal) ? @"\\?\UNC\" + full[2..] : @"\\?\" + full;
+        using var handle = CreateFileW(full,0,FileShare.ReadWrite | FileShare.Delete,IntPtr.Zero,
             FileMode.Open,0x02000000,IntPtr.Zero);
         return Identity(handle,path);
     }

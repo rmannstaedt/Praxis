@@ -5,7 +5,6 @@
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Praxis.Tests/Praxis.Tests.csproj" />
-    <Project Path="tests/Praxis.Trials/Praxis.Trials.csproj" />
   </Folder>
   <Folder Name="/build/">
     <Project Path="build/Praxis.Build/Praxis.Build.csproj" />

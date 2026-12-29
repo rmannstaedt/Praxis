@@ -92,7 +92,7 @@ public sealed partial class InstallerTests
         Assert.Equal("codex",installed.Info.Integration);
         Assert.Equal("Codex + Claude Code",installed.Detected);
         manager.Apply(manager.Undo(path), TestContext.Current.CancellationToken);
-        Assert.Equal(before.Where(f => !f.StartsWith(".praxis-history")),Snapshot(lab).Where(f => !f.StartsWith(".praxis-history")));
+        Assert.Equal(before,Snapshot(lab).Where(f => !f.StartsWith(".test-profile")));
     }
 
     [Fact]

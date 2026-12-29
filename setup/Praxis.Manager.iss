@@ -6,6 +6,10 @@
 #define IconSource "..\src\Praxis.Manager\Assets\Praxis.ico"
 ; A distinct icon path keeps Explorer from reusing the old green application icon on upgrades.
 #define ShortcutIcon "Praxis-ElectricBlue.ico"
+#define UserManual "Praxis User Manual.pdf"
+#define AdministratorGuide "Praxis Administrator Guide.pdf"
+#define PreviousUserManual "Praxis-User-Manual.pdf"
+#define PreviousAdministratorGuide "Praxis-Administrators-Guide.pdf"
 
 [Setup]
 AppName={#DisplayName}
@@ -62,8 +66,8 @@ Source: "{#Payload}\Praxis.Manager.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#IconSource}"; DestDir: "{app}"; DestName: "{#ShortcutIcon}"; Flags: ignoreversion
 Source: "{#Payload}\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#Payload}\YamlDotNet-LICENSE.txt"; DestDir: "{app}"; Flags: ignoreversion
-Source: "{#Payload}\Praxis-User-Manual.pdf"; DestDir: "{app}"; Flags: ignoreversion
-Source: "{#Payload}\Praxis-Administrators-Guide.pdf"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#Payload}\{#UserManual}"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#Payload}\{#AdministratorGuide}"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#Payload}\frameworks\{#FrameworkVersion}\*"; DestDir: "{app}\frameworks\{#FrameworkVersion}"; Flags: recursesubdirs onlyifdoesntexist uninsneveruninstall
 Source: "Manager.install"; DestDir: "{app}"; Flags: ignoreversion
 Source: "DesktopShortcut.install"; DestDir: "{app}"; Tasks: desktopicon; Flags: ignoreversion
@@ -74,7 +78,7 @@ Name: "{#DesktopShortcut}"; Filename: "{app}\Praxis.Manager.exe"; WorkingDir: "{
 
 [Run]
 Filename: "{app}\Praxis.Manager.exe"; Parameters: "{#LaunchParameters}"; WorkingDir: "{app}"; Description: "Launch {#DisplayName}"; Flags: postinstall nowait skipifsilent unchecked
-Filename: "{app}\Praxis-User-Manual.pdf"; Description: "Open the user manual (PDF)"; Flags: postinstall shellexec skipifsilent unchecked
+Filename: "{app}\{#UserManual}"; Description: "Open the user manual (PDF)"; Flags: postinstall shellexec skipifsilent unchecked
 
 [Code]
 function DesktopAvailable: Boolean;
@@ -123,7 +127,9 @@ begin
     not IsLink(Path + 'Praxis.Manager.exe') and not IsLink(Path + 'LICENSE') and
     not IsLink(Path + '{#ShortcutIcon}') and not DirExists(Path + '{#ShortcutIcon}') and
     not IsLink(Path + 'YamlDotNet-LICENSE.txt') and not IsLink(Path + 'Manager.install') and
-    not IsLink(Path + 'Praxis-User-Manual.pdf') and not IsLink(Path + 'Praxis-Administrators-Guide.pdf') and
+    not IsLink(Path + '{#UserManual}') and not DirExists(Path + '{#UserManual}') and
+    not IsLink(Path + '{#AdministratorGuide}') and not DirExists(Path + '{#AdministratorGuide}') and
+    not IsLink(Path + '{#PreviousUserManual}') and not IsLink(Path + '{#PreviousAdministratorGuide}') and
     not IsLink(Path + 'DesktopShortcut.install') and
     not IsLink(Path + 'unins000.exe') and not IsLink(Path + 'unins000.dat');
 end;
@@ -197,7 +203,10 @@ const
   DesktopShortcutGuard = 5;
   ShortcutIconGuard = 8;
   DesktopRecordGuard = 9;
-  LastRemovalGuard = DesktopRecordGuard + {#FrameworkFileCount};
+  PreviousUserManualGuard = 10;
+  PreviousAdministratorGuideGuard = 11;
+  FirstFrameworkGuard = PreviousAdministratorGuideGuard + 1;
+  LastRemovalGuard = FirstFrameworkGuard + {#FrameworkFileCount} - 1;
 
 var
   RemovalGuards: array[0..LastRemovalGuard] of THandle;
@@ -291,7 +300,7 @@ begin
     Result := True;
     Exit;
   end;
-  Slot := DesktopRecordGuard + 1;
+  Slot := FirstFrameworkGuard;
   Remaining := 0;
 #include FrameworkChecks
   Result := not Reserve or (CountFrameworkFiles(Root, Remaining) and (Remaining = 0));
@@ -381,8 +390,11 @@ begin
   Result := ReserveForRemoval(StartShortcutGuard, InstalledLink) and ReserveForRemoval(1, ExpandConstant('{app}\Praxis.Manager.exe')) and
     ReserveForRemoval(2, ExpandConstant('{app}\Manager.install')) and ReserveForRemoval(3, ExpandConstant('{app}\LICENSE')) and
     ReserveForRemoval(4, ExpandConstant('{app}\YamlDotNet-LICENSE.txt')) and
-    ReserveForRemoval(6, ExpandConstant('{app}\Praxis-User-Manual.pdf')) and
-    ReserveForRemoval(7, ExpandConstant('{app}\Praxis-Administrators-Guide.pdf')) and
+    ReserveForRemoval(6, ExpandConstant('{app}\{#UserManual}')) and
+    ReserveForRemoval(7, ExpandConstant('{app}\{#AdministratorGuide}')) and
+    { Upgrades append to the existing uninstall log, which may list the previous names. }
+    ReserveForRemoval(PreviousUserManualGuard, ExpandConstant('{app}\{#PreviousUserManual}')) and
+    ReserveForRemoval(PreviousAdministratorGuideGuard, ExpandConstant('{app}\{#PreviousAdministratorGuide}')) and
     ReserveForRemoval(ShortcutIconGuard, ExpandConstant('{app}\{#ShortcutIcon}')) and
     ReserveForRemoval(DesktopRecordGuard, ExpandConstant('{app}\DesktopShortcut.install'));
   if Result and (RemovalGuards[DesktopRecordGuard] <> 0) then
@@ -448,7 +460,7 @@ begin
     RaiseException('Could not remove the desktop shortcut. Close the file and retry removal.');
   end;
   if RemoveFramework then
-    for Index := DesktopRecordGuard + 1 to LastRemovalGuard do
+    for Index := FirstFrameworkGuard to LastRemovalGuard do
       if (RemovalGuards[Index] <> 0) and not MarkFileRemoval(Index, 1) then
         Log('An included framework file could not be removed.');
   ReleaseGuards;

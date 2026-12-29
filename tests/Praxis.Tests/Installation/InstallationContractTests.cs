@@ -241,7 +241,7 @@ public sealed partial class InstallerTests
         Assert.Single(Projects.Discover([path], cancellation: TestContext.Current.CancellationToken).Projects);
         var before = Snapshot(outer);
         var history = Manager.History(path);
-        Assert.StartsWith(Path.Combine(lab,".praxis-history") + Path.DirectorySeparatorChar,history);
+        Assert.StartsWith(Path.Combine(lab,".test-profile","Praxis","Manager","History","v3") + Path.DirectorySeparatorChar,history);
         Assert.Throws<InterruptedWrite>(() => manager.Execute(manager.Plan(path), (phase,i) =>
         {
             if (phase == "published" && i == 1) throw new InterruptedWrite();
@@ -378,7 +378,11 @@ public sealed partial class InstallerTests
         var parent = Directory.CreateDirectory(Path.Combine(lab,"Manual")).FullName;
         var path = Directory.CreateDirectory(Path.Combine(parent,"Child")).FullName;
         var stale = manager.Plan(parent);
-        Assert.Throws<IOException>(() => manager.Execute(stale, beforeReservation:() => manager.Apply(manager.Plan(path)), cancellation: TestContext.Current.CancellationToken));
+        Assert.Throws<IOException>(() => manager.Execute(stale, beforeReservation:() =>
+        {
+            manager.Apply(manager.Plan(path));
+            UseLegacyHistory(path,parent);
+        }, cancellation: TestContext.Current.CancellationToken));
         Assert.False(Directory.Exists(stale.Checkout.History));
         manager.Apply(manager.Undo(path), TestContext.Current.CancellationToken);
     }
@@ -405,7 +409,8 @@ public sealed partial class InstallerTests
             }, TestContext.Current.CancellationToken));
         }, cancellation: TestContext.Current.CancellationToken));
         Assert.IsType<InvalidDataException>(error);
-        Assert.False(Directory.Exists(stale.Checkout.History));
+        Assert.Equal(stale.Checkout.History,Manager.History(path));
+        Assert.True(Directory.Exists(stale.Checkout.History));
         Assert.Null(manager.Inspect(path).Issue);
         Assert.Equal(pending,manager.Inspect(path).Recovery);
         manager.Apply(manager.Undo(path,pending), TestContext.Current.CancellationToken);
@@ -529,6 +534,7 @@ public sealed partial class InstallerTests
         var path = Directory.CreateDirectory(Path.Combine(parent,"lib","Child")).FullName;
         var preview = manager.Plan(parent);
         manager.Apply(manager.Plan(path), TestContext.Current.CancellationToken);
+        UseLegacyHistory(path,parent);
         var before = Snapshot(lab);
         Assert.Throws<IOException>(() => manager.Apply(preview, TestContext.Current.CancellationToken));
         Assert.Throws<IOException>(() => manager.Plan(parent));
@@ -560,6 +566,7 @@ public sealed partial class InstallerTests
         {
             if (phase == "published" && i == plan.Changes.Length - 1) throw new InterruptedWrite();
         }, TestContext.Current.CancellationToken));
+        UseLegacyHistory(path,parent);
         Write(parent,"Parent.slnx","<Solution/>");
         var before = Snapshot(lab);
         Assert.Throws<IOException>(() => manager.Plan(path,["ui"]));
@@ -596,7 +603,7 @@ public sealed partial class InstallerTests
         var parent = Directory.CreateDirectory(Path.Combine(lab,"Manual")).FullName;
         var path = Directory.CreateDirectory(Path.Combine(parent,"Child")).FullName;
         manager.Apply(manager.Plan(path), TestContext.Current.CancellationToken);
-        string original = Manager.History(path);
+        string original = UseLegacyHistory(path,parent);
         Directory.CreateDirectory(Path.Combine(lab,Path.GetRelativePath(parent,original)));
         var before = Snapshot(lab);
         Assert.Throws<IOException>(() => manager.Plan(path));

@@ -4,12 +4,13 @@ using System.IO;
 using System.Runtime.InteropServices;
 using Microsoft.Win32.SafeHandles;
 
-namespace Praxis.Trials;
+namespace Praxis.Tests;
 
 // The launcher waits for admission to the job before it starts the command.
 // The job stays owned even if the command exits before one of its descendants.
-internal sealed class TrialProcess(Process host,SafeFileHandle job,EventWaitHandle startGate) : IDisposable
+internal sealed class TestProcess(Process host,SafeFileHandle job,EventWaitHandle startGate) : IDisposable
 {
+    internal const string LaunchArgument = "--test-child-process";
     private const int BasicAccountingInformation = 1;
     private const int BasicProcessIdList = 3;
     private const int ExtendedLimitInformation = 9;
@@ -20,7 +21,7 @@ internal sealed class TrialProcess(Process host,SafeFileHandle job,EventWaitHand
     private static readonly TimeSpan ShutdownDeadline = TimeSpan.FromSeconds(10);
     internal Process Host => host;
 
-    internal static TrialProcess Start(ProcessStartInfo command)
+    internal static TestProcess Start(ProcessStartInfo command)
     {
         if (command.UseShellExecute || command.Arguments.Length != 0)
             throw new ArgumentException("Use a direct trial command with an argument list.",nameof(command));
@@ -41,7 +42,7 @@ internal sealed class TrialProcess(Process host,SafeFileHandle job,EventWaitHand
                 UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = command.WorkingDirectory,
                 RedirectStandardInput = command.RedirectStandardInput, RedirectStandardOutput = command.RedirectStandardOutput,
                 RedirectStandardError = command.RedirectStandardError,
-                ArgumentList = { typeof(TrialProcess).Assembly.Location,"launch-trial-process",gateName,relay,command.FileName }
+                ArgumentList = { typeof(TestProcess).Assembly.Location,LaunchArgument,gateName,relay,command.FileName }
             };
             foreach (var argument in command.ArgumentList) info.ArgumentList.Add(argument);
             info.Environment.Clear();

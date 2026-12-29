@@ -2,12 +2,12 @@ using System.IO;
 using Praxis.Engine;
 using static Praxis.Engine.Storage;
 
-namespace Praxis.Trials;
+namespace Praxis.Tests;
 
 // Compares the checkout's skills with their receipt independently of the bundled release.
-public static class DevelopmentPin
+internal static class DevelopmentPin
 {
-    public static string Verify(string directory)
+    internal static string Verify(string directory)
     {
         var root = Root(directory);
         var bytes = Read(root,LockPath) ?? throw new InvalidDataException("Missing development lock.");

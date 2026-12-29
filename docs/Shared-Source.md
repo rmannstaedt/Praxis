@@ -19,7 +19,7 @@ Use the ordinary Projects row to review and apply an update to the Praxis develo
 
 ## Source organisation in 1.7.6
 
-Architecture Review examines the actual source tree and requires useful subfolders when grouping related files would clearly improve navigation or show who owns a responsibility. The reviewer also checks each existing folder against what its files do today and identifies files that belong in a different folder. Findings name the affected workflow, proposed destinations and paths the moves would affect. A simple project can keep a flat layout when it is already easy to navigate. Manager 1.9.8 includes the [1.7.6 kit](../kits/1.7.6/manifest.json), which the Praxis development checkout also uses.
+Architecture Review examines the actual source tree and requires useful subfolders when grouping related files would clearly improve navigation or show who owns a responsibility. The reviewer also checks each existing folder against what its files do today and identifies files that belong in a different folder. Findings name the affected workflow, proposed destinations and paths the moves would affect. A simple project can keep a flat layout when it is already easy to navigate. Manager 1.9.9 includes the [1.7.6 kit](../kits/1.7.6/manifest.json), which the Praxis development checkout also uses.
 
 ## Test scope in 1.7.3
 

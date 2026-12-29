@@ -36,7 +36,7 @@
                                MaxWidth="240" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
                     <TextBlock x:Name="Release" FontSize="17" Foreground="White" FontWeight="SemiBold" TextAlignment="Right"/>
                 </StackPanel>
-                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <StackPanel x:Name="Brand" DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
                     <Image Width="40" Height="40" Margin="0,0,11,0" Source="{StaticResource PraxisMark}"/>
                     <StackPanel VerticalAlignment="Center">
                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
@@ -46,6 +46,16 @@
                         <TextBlock x:Name="BrandByline" Text="by Mannstaedt" Foreground="{StaticResource BrandSecondaryText}" FontSize="13" HorizontalAlignment="Center"/>
                     </StackPanel>
                 </StackPanel>
+                <Grid x:Name="TaglineSpace" SizeChanged="FitTagline" IsHitTestVisible="False">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="2*"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock x:Name="Tagline" Grid.Column="1" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="0,0,0,6"
+                               FontSize="14" FontWeight="SemiBold" Foreground="#7FD5FF" TextWrapping="NoWrap"
+                               TextOptions.TextFormattingMode="Ideal" Visibility="Hidden" SizeChanged="FitTagline"/>
+                </Grid>
             </DockPanel>
         </Border>
         <StackPanel Grid.Row="1" Margin="26,18,26,16">
