@@ -128,7 +128,15 @@ For AegisSync, “add a test for storage failure” would earn no credit. We alr
 
 [Review scope](https://github.com/rmannstaedt/Praxis/blob/4cc826e77806712bf3d1b961596568448dbe67ac/kits/1.7.6/guidance/policy.md?plain=1#L5-L13) · [Earlier review](https://github.com/rmannstaedt/Praxis/blob/4cc826e77806712bf3d1b961596568448dbe67ac/.agents/implementation-plans/active/002-historical-review.md?plain=1#L32-L36) · [Review policy](https://github.com/rmannstaedt/Praxis/blob/4cc826e77806712bf3d1b961596568448dbe67ac/kits/1.7.6/guidance/policy.md?plain=1#L40-L48) · [Validation trials](https://github.com/rmannstaedt/Praxis/blob/4cc826e77806712bf3d1b961596568448dbe67ac/.agents/implementation-plans/active/003-praxis-shared-framework.md?plain=1#L89-L96) · [Author’s profile](https://github.com/rmannstaedt)
 
-## Build Praxis from source
+## Get started with Praxis
+
+### Install on Windows
+
+[Download Praxis 1.9.9 for Windows x64](https://github.com/rmannstaedt/Praxis/releases/download/v1.9.9/PraxisManager-1.9.9-x64.exe) · [SHA-256 checksum](https://github.com/rmannstaedt/Praxis/releases/download/v1.9.9/PraxisManager-1.9.9-x64.exe.sha256)
+
+Install the x64 .NET 10 Desktop Runtime, then run the installer.
+
+### Build Praxis from source
 
 These commands build the latest code on the repository’s default branch.
 
