@@ -128,21 +128,27 @@ For AegisSync, “add a test for storage failure” would earn no credit. We alr
 
 [Review scope](https://github.com/rmannstaedt/Praxis/blob/4cc826e77806712bf3d1b961596568448dbe67ac/kits/1.7.6/guidance/policy.md?plain=1#L5-L13) · [Earlier review](https://github.com/rmannstaedt/Praxis/blob/4cc826e77806712bf3d1b961596568448dbe67ac/.agents/implementation-plans/active/002-historical-review.md?plain=1#L32-L36) · [Review policy](https://github.com/rmannstaedt/Praxis/blob/4cc826e77806712bf3d1b961596568448dbe67ac/kits/1.7.6/guidance/policy.md?plain=1#L40-L48) · [Validation trials](https://github.com/rmannstaedt/Praxis/blob/4cc826e77806712bf3d1b961596568448dbe67ac/.agents/implementation-plans/active/003-praxis-shared-framework.md?plain=1#L89-L96) · [Author’s profile](https://github.com/rmannstaedt)
 
-## Rehearse installation and rollback
+## Build Praxis from source
 
-The rehearsal runs in a temporary project and needs no AI session.
+These commands build the latest code on the repository’s default branch.
 
-On Windows x64, you’ll need Git, the .NET 10 SDK and the .NET 10 Desktop Runtime. Check out revision `4cc826e` of `github.com/rmannstaedt/Praxis` and run these commands from the repository root.
+On Windows x64, you’ll need Git, the .NET 10 SDK and the .NET 10 Desktop Runtime. Open PowerShell in the folder where you want to create a fresh copy of the repository.
 
-```text
-dotnet build Praxis.slnx -c Release
-dotnet run --project tests/Praxis.Trials -c Release --no-build -- rehearse
+```powershell
+git clone https://github.com/rmannstaedt/Praxis.git
+Set-Location Praxis
+dotnet publish src/Praxis.Manager/Praxis.Manager.csproj `
+  -c Release -r win-x64 --self-contained false `
+  -o .\artifacts\praxis-manager
+.\artifacts\praxis-manager\Praxis.Manager.exe
 ```
 
-The rehearsal installs the framework and checks the files against their recorded checksums. It verifies that a repeat installation would change nothing. It then rolls back, checks that only the original project file remains and prints the installation record.
+If you move the executable, take the whole `artifacts\praxis-manager` folder with it. In Manager, try **Apply framework** and **Roll back** on a disposable checkout to see the file decisions.
 
-On a copy of AegisSync, Praxis archived 12 files. After rollback, **all 748 checksums matched**.
+### What else is worth checking?
+
+In a separate trial on a copy of AegisSync, Praxis archived 12 files. After rollback, **all 748 checksums matched**.
 
 A migration checklist can survive an update even if the instruction to read it disappears. **Keep that instruction in your project’s own rules** and check that the agent follows it.
 
-[Source at 4cc826e](https://github.com/rmannstaedt/Praxis/tree/4cc826e77806712bf3d1b961596568448dbe67ac) · [Adoption guide](https://github.com/rmannstaedt/Praxis/blob/4cc826e77806712bf3d1b961596568448dbe67ac/docs/Manager.md?plain=1#L66-L106) · [Rehearsal code](https://github.com/rmannstaedt/Praxis/blob/4cc826e77806712bf3d1b961596568448dbe67ac/tests/Praxis.Trials/Program.cs#L39-L61) · [Rollback trial](https://github.com/rmannstaedt/Praxis/blob/4cc826e77806712bf3d1b961596568448dbe67ac/.agents/implementation-plans/active/003-praxis-shared-framework.md?plain=1#L242-L250)
+[Praxis on GitHub](https://github.com/rmannstaedt/Praxis) · [Build instructions](https://github.com/rmannstaedt/Praxis#develop) · [Verification guide](https://github.com/rmannstaedt/Praxis/blob/master/docs/Verification.md) · [AegisSync rollback trial](https://github.com/rmannstaedt/Praxis/blob/4cc826e77806712bf3d1b961596568448dbe67ac/.agents/implementation-plans/active/003-praxis-shared-framework.md?plain=1#L242-L250)

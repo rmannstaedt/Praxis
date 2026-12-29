@@ -894,3 +894,23 @@ The local candidate and isolated trial install [Praxis User Manual.pdf](<../../.
 Independent Focused review passed for parent `4cc826e77806712bf3d1b961596568448dbe67ac` and tree `a4c1ba17de38d7bc23f1dfec744789ea4ffbd2e3`. The prior history findings retain their dispositions. Four focused Release cases passed, covering package replacement with either set of names, Manager’s offscreen checks and source quality. The files-only lifecycle passed. A separate isolated upgrade from the earlier 1.9.9 verified path collision refusal, both new guide copies, refusal while a prior guide was in use, and removal of both sets of guides. Matched the guide bytes to the current source, verified all five package checksums and retained the previous local packages.
 
 The candidate is in `artifacts/praxis-1.9.9/candidate/1.9.9/`. See `artifacts/praxis-1.9.9/guide-filenames/` for review identity, focused tests and setup logs. The next acceptance step is the separately authorised workstation check, including the PDF opening actions and standard registration.
+
+### Remove the standalone rehearsal project
+
+Ruben authorised removal of the console rehearsal, its documentation and tests for the retired commands. The existing xUnit project now owns the development receipt check, isolated setup and client discovery scenarios, and the fresh-process recovery test. The test executable uses private child processes for recovery and subprocess isolation. The package target runs the existing embedded framework test for the selected release and checks both client layouts.
+
+The original development receipt check passed before edits. The focused Release run passed seven cases covering the new receipt check, embedded kit and client layouts, exact source inventory, offscreen Manager, package replacement and fresh-process recovery. The complete suite is warranted because the subprocess launcher serves tests across the solution.
+
+Both current case study appendices describe Manager and have had the console rehearsal removed. Verified the first four PDF pages against their earlier text and links and matched the updated appendices to the editable sources.
+
+Independent Focused review passed for parent `4a23c0af1c8735be93361912092f0ba3e7a7fa16` and tree `637547304e843e1328e15109103523d3de9ddd60`. TRIAL-01 is resolved. The 16 fixture cases for the removed review command were deleted, the 14 installation decision cases were unchanged, and the installer rule test passed with the revised fixture. Earlier findings retain their dispositions.
+
+Both installer builds passed the selected-kit test, and a deliberately absent test failed the package gate. The isolated Windows setup test passed upgrade, repair, reinstall and removal. All five checksums and both guide copies matched in each generated package set. Evidence is under `artifacts/remove-praxis-trials/`.
+
+The full noninteractive Release run passed 563 cases in just under 14 minutes, including the cross-drive history and fresh-process recovery checks. Two opt-in cases were skipped in that run. Setup passed separately with registration disabled. The native Codex and Claude inventory scenario remains available for a machine with both executables. The amended fixture was verified separately through the rule test that reads it.
+
+The changes and installer candidate are local. Use the [verification guide](../../../docs/Verification.md) for subsequent checkout and packaging checks. The production candidate is under `artifacts/remove-praxis-trials/candidate/1.9.9/`. Workstation acceptance and publication remain separate release steps.
+
+### Case study build instructions
+
+The newer [Markdown article](<../../../docs/marketing/Guiding AI Coding Agents with Praxis.md>) and [PDF](<../../../docs/marketing/Guiding AI Coding Agents with Praxis.pdf>) are the single edition in `docs/marketing`. The README and handover link to both formats. The appendix uses PowerShell to publish and start Manager. The publish command produced the executable on a clean clone of the public default branch at `7929411`. The first four PDF pages render pixel-identically to the previous copy, and the appendix matches the Markdown text, commands and links.

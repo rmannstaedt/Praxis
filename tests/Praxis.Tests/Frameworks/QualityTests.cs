@@ -58,7 +58,7 @@ public sealed partial class InstallerTests
         manager.Apply(manager.Plan(fresh), TestContext.Current.CancellationToken);
         Assert.False(manager.Plan(fresh).CanApply);
         VerifyCandidatePin(fresh);
-        _ = Trials.DevelopmentPin.Verify(root.FullName);
+        _ = DevelopmentPin.Verify(root.FullName);
         manager.Apply(manager.Uninstall(fresh), TestContext.Current.CancellationToken);
         foreach (var client in new[] { "codex","claude-code" })
         {
@@ -255,10 +255,16 @@ public sealed partial class InstallerTests
     public void EmbeddedKitIsExactlyTheReviewedInventory()
     {
         var kit = Bundle.BuiltIn;
-        Assert.Equal("3866F5AED5D1E16B52C4ED0F1CAAE732CB28D128ADDE1BC121D248E46762E987",kit.Id);
+        var selected = Environment.GetEnvironmentVariable("PRAXIS_PACKAGED_FRAMEWORK");
+        if (selected == null)
+            Assert.Equal("3866F5AED5D1E16B52C4ED0F1CAAE732CB28D128ADDE1BC121D248E46762E987",kit.Id);
+        var version = selected ?? kit.Version;
+        var archive = Bundle.Open(Path.Combine(Repository.Root,"kits",version,"manifest.json"));
+        Assert.Equal(version,kit.Version);
+        Assert.Equal(archive.Id,kit.Id);
         var assembly = typeof(Bundle).Assembly;
-        var expected = kit.Data.Files.ToDictionary(entry => entry.Source,entry => entry.Sha256);
-        expected.Add("manifest.json",kit.Id);
+        var expected = archive.Data.Files.ToDictionary(entry => entry.Source,entry => entry.Sha256);
+        expected.Add("manifest.json",archive.Id);
         foreach (var name in assembly.GetManifestResourceNames())
         {
             using var stream = assembly.GetManifestResourceStream(name)!;
@@ -267,6 +273,9 @@ public sealed partial class InstallerTests
             Assert.Equal(identity,digest);
         }
         Assert.Empty(expected);
+        foreach (var client in CodingTools.Supported)
+        foreach (var selection in new[] { Array.Empty<string>(),kit.Options })
+            _ = AdapterLayout.For(kit,selection,client);
     }
 
     [Theory]

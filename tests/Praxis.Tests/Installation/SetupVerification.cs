@@ -4,11 +4,11 @@ using System.Windows.Automation;
 using Praxis.Engine;
 using static Praxis.Engine.Storage;
 
-namespace Praxis.Trials;
+namespace Praxis.Tests;
 
 // Only setup binaries built with IsolatedTrial are allowed. They use {src},
 // disable registration and create a private shortcut with --temporary-session.
-internal sealed class SetupTrial(string root,string lab,bool launch)
+internal sealed class SetupVerification(string root,string lab,bool launch)
 {
     private const string PreviousVersion = "1.6.2";
     private const string ProductName = "Praxis by Mannstaedt";
@@ -23,12 +23,12 @@ internal sealed class SetupTrial(string root,string lab,bool launch)
     private string Workspace => Path.Combine(lab,"Workspace");
     private string[] snapshot = [];
 
-    public static void Run(string root,bool launch)
+    internal static void Run(string root,bool launch)
     {
         var dir = Directory.CreateTempSubdirectory("Praxis setup ");
         using var profile = HistoryLocation.Isolate(dir.FullName);
         Console.WriteLine(dir.FullName);
-        new SetupTrial(root,dir.FullName,launch).Exercise();
+        new SetupVerification(root,dir.FullName,launch).Exercise();
         dir.Delete(true);
         Console.WriteLine("Isolated setup passed. Registration was disabled.");
     }
@@ -59,7 +59,7 @@ internal sealed class SetupTrial(string root,string lab,bool launch)
             ArgumentList = {"/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART","/SP-","/LOG="+log}
         };
         if (desktop is bool selected) info.ArgumentList.Add(selected ? "/MERGETASKS=desktopicon" : "/MERGETASKS=!desktopicon");
-        using var process = TrialProcess.Start(info);
+        using var process = TestProcess.Start(info);
         process.WaitForExit(TimeSpan.FromMinutes(1),$"Setup step {step}. Inspect {log}.");
         Require((process.Host.ExitCode == 0) != refused,$"Unexpected setup result. Inspect {log}.");
         Require(snapshot.SequenceEqual(Inventory()),"Setup changed a project or history.");
@@ -138,7 +138,7 @@ internal sealed class SetupTrial(string root,string lab,bool launch)
         Console.WriteLine("PASS launch, empty workspace and exit");
     }
 
-    internal static void CloseTrialManager(Process app)
+    private static void CloseTrialManager(Process app)
     {
         try
         {

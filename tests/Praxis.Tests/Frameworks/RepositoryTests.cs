@@ -65,18 +65,18 @@ public sealed partial class InstallerTests
         var root = Repository.Root;
         var copy = Project();
         CopyDevelopmentSetup(copy);
-        _ = Trials.DevelopmentPin.Verify(copy);
+        _ = DevelopmentPin.Verify(copy);
         foreach (var path in new[] {LockPath,ProfilePath,DomainEntry,"docs/Verification.md"})
         {
             var file = Path.Combine(copy,path);
             if (path == ProfilePath) Write(copy,path,Utf8.GetString(Read(root,path)!).Replace("explicit","disabled"));
             else if (path == "docs/Verification.md") File.Delete(file);
             else File.AppendAllText(file," ");
-            Assert.Throws<InvalidDataException>(() => Trials.DevelopmentPin.Verify(copy));
+            Assert.Throws<InvalidDataException>(() => DevelopmentPin.Verify(copy));
             File.Copy(Path.Combine(root,path),file,true);
         }
         manager.Apply(manager.PlanSkills(copy,["code-review"],[CodingTools.Codex]),TestContext.Current.CancellationToken);
-        Assert.Contains("Development settings",Assert.Throws<InvalidDataException>(() => Trials.DevelopmentPin.Verify(copy)).Message);
+        Assert.Contains("Development settings",Assert.Throws<InvalidDataException>(() => DevelopmentPin.Verify(copy)).Message);
     }
 
     [Fact]
@@ -101,13 +101,17 @@ public sealed partial class InstallerTests
         var preview = upgrade.Plan(source);
         Assert.True(preview.CanApply,preview.Issue);
         upgrade.Apply(preview,cancellation);
-        Assert.StartsWith($"Verified {upgrade.Kit.Version},",Trials.DevelopmentPin.Verify(source));
+        Assert.StartsWith($"Verified {upgrade.Kit.Version},",DevelopmentPin.Verify(source));
         Assert.All(retained,path => Assert.Equal("Retained release material.",Utf8.GetString(Read(source,path)!)));
         Assert.False(upgrade.Plan(source).CanApply);
         upgrade.Apply(upgrade.Undo(source),cancellation);
-        Assert.StartsWith($"Verified {installed.FrameworkVersion},",Trials.DevelopmentPin.Verify(source));
+        Assert.StartsWith($"Verified {installed.FrameworkVersion},",DevelopmentPin.Verify(source));
         Assert.Equal(before,Snapshot(source));
     }
+
+    [Fact]
+    public void DevelopmentCheckoutMatchesFrameworkReceipt() =>
+        Assert.StartsWith("Verified ",DevelopmentPin.Verify(Repository.Root));
 
     private static void CopyDevelopmentSetup(string destination)
     {

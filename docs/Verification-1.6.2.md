@@ -24,9 +24,9 @@ The source snapshot at `ee3dc51eb77dcc1cdd2d441bef9e49b93b175c2d` contained 64 P
 | Previous group | Count | Current disposition |
 | --- | ---: | --- |
 | Root and src | 14 | [Praxis.Engine](../src/Praxis.Engine/) owns project inspection, planning, application and recovery. [Praxis.Build](../build/Praxis.Build/) constructs and verifies kits. C# trials exercise review contracts, history and disposable repositories. Retired the parallel pilot installer and wrappers. |
-| tools | 8 | The C# builder, [development verifier](../tests/Praxis.Trials/DevelopmentPin.cs), [quality tests](../tests/Praxis.Tests/Verification/SourceQualityTests.cs) and review checks replace active maintenance tasks. Removed the three old engineering scripts with the approved development set. |
-| tests | 14 | [xUnit tests](../tests/Praxis.Tests/) and [C# trials](../tests/Praxis.Trials/) cover current release, quality, project operations, review history, clients and interruption scenarios. Historical pilot runs, fixtures and one-time comparisons remain archived. |
-| installer/setup | 2 | [MSBuild](../setup/Package.targets) publishes and runs Inno Setup 6. [SetupTrial](../tests/Praxis.Trials/SetupTrial.cs) exercises the installed application. |
+| tools | 8 | The C# builder, development verifier, quality tests and review checks replaced active maintenance tasks. Removed the three old engineering scripts with the approved development set. |
+| tests | 14 | The xUnit tests and C# trials of that release covered release integrity, project operations, review history, client discovery and interruption. Historical pilot runs, fixtures and one-time comparisons remain archived. |
+| installer/setup | 2 | MSBuild packaged the application with Inno Setup 6. The setup test exercised the installed application. |
 | kits/1.6.1 | 6 | Preserved the entire old kit in the source snapshot. The current [kit](../kits/1.6.2/) carries passive content. |
 | experiments | 21 | Retired both completed experiments from the maintained solution. The archive retains their source and evidence. |
 

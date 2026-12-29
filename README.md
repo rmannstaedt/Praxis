@@ -2,7 +2,7 @@
 
 Praxis by Mannstaedt helps teams bring their engineering standards to AI-assisted development. Its nine skills guide Codex and Claude Code through domain analysis, architecture and code review, implementation planning, staged execution and handoff. The Windows application installs versioned guidance in each repository. The files remain available locally when the application is closed.
 
-[Guiding AI coding agents with Praxis](<docs/marketing/Guiding AI Coding Agents with Praxis.pdf>) shows how Franz Ruben Mannstaedt directs AI-assisted work, checks the results and tests engineering rules. [Read online](<docs/marketing/Guiding AI Coding Agents with Praxis.md>).
+[Guiding AI coding agents with Praxis](<docs/marketing/Guiding AI Coding Agents with Praxis.md>) shows how Franz Ruben Mannstaedt directs AI-assisted work, checks the results and tests engineering rules. [Download the PDF](<docs/marketing/Guiding AI Coding Agents with Praxis.pdf>).
 
 The current source builds version 1.9.9 with framework 1.7.6. Use **Skills** in the project details to choose individual skills. The application includes all framework standards when you apply the selection. See the [framework manifest](kits/1.7.6/manifest.json), [engineering standards](framework/guidance/standards.md) and [independent skill audit](docs/Skill-Audit-1.7.1.md).
 

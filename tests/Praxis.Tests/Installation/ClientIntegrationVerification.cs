@@ -4,26 +4,27 @@ using System.Text.Json;
 using Praxis.Engine;
 using static Praxis.Engine.Storage;
 
-namespace Praxis.Trials;
+namespace Praxis.Tests;
 
 // Tests native discovery in disposable homes to verify routing without sending prompts.
-internal sealed class ClientTrial(string lab,string codex,string claude)
+internal sealed class ClientIntegrationVerification(string lab,string codex,string claude)
 {
+    internal const string InterruptArgument = "--interrupt-client-fixture";
     private string Project => Path.Combine(lab,"Consumer");
     private readonly Manager engine = new(Bundle.BuiltIn);
     private static readonly string[] Expected = Bundle.BuiltIn.Data.Modules.Values.SelectMany(m => m.Skills).Order().ToArray();
 
-    public static void Run(string codex,string claude)
+    internal static void Run(string codex,string claude)
     {
         var dir = Directory.CreateTempSubdirectory("Praxis clients ");
         using var profile = HistoryLocation.Isolate(dir.FullName);
         Console.WriteLine(dir.FullName);
-        var trial = new ClientTrial(dir.FullName,Path.GetFullPath(codex),Path.GetFullPath(claude));
+        var trial = new ClientIntegrationVerification(dir.FullName,Path.GetFullPath(codex),Path.GetFullPath(claude));
         trial.Exercise();
         dir.Delete(true);
     }
 
-    private TrialProcess Start(string file,params string[] args)
+    private TestProcess Start(string file,params string[] args)
     {
         var home = Directory.CreateDirectory(Path.Combine(lab,Path.GetFileNameWithoutExtension(file))).FullName;
         var info = new ProcessStartInfo(file)
@@ -41,7 +42,7 @@ internal sealed class ClientTrial(string lab,string codex,string claude)
         info.Environment["DISABLE_AUTOUPDATER"] = "1";
         info.Environment["ANTHROPIC_BASE_URL"] = "http://127.0.0.1:1";
         foreach (var arg in args) info.ArgumentList.Add(arg);
-        var trial = TrialProcess.Start(info);
+        var trial = TestProcess.Start(info);
         try
         {
             trial.Host.BeginErrorReadLine();
@@ -54,7 +55,7 @@ internal sealed class ClientTrial(string lab,string codex,string claude)
         }
     }
 
-    private static void Stop(TrialProcess child)
+    private static void Stop(TestProcess child)
     {
         child.Host.StandardInput.Close();
         child.WaitForExit(TimeSpan.FromSeconds(10),"Coding tool inventory shutdown");
@@ -150,10 +151,10 @@ internal sealed class ClientTrial(string lab,string codex,string claude)
 
     private void CrashAndRecover(string client)
     {
-        using var child = TrialProcess.Start(new ProcessStartInfo("dotnet")
+        using var child = TestProcess.Start(new ProcessStartInfo("dotnet")
         {
             WorkingDirectory = Project, UseShellExecute = false, CreateNoWindow = true,
-            ArgumentList = { typeof(ClientTrial).Assembly.Location,"interrupt",client }
+            ArgumentList = { typeof(ClientIntegrationVerification).Assembly.Location,InterruptArgument,client }
         });
         child.WaitForExit(TimeSpan.FromMinutes(1),$"Interrupted move trial in {Project}");
         Require(child.Host.ExitCode == 73 && engine.Inspect(Project).Recovery,"Expected interrupted move.");
