@@ -25,9 +25,11 @@ switch (args)
         break;
 
     case ["recover"]:
+    {
         if (!Path.GetFileName(root).StartsWith("Praxis Installer ",StringComparison.Ordinal) ||
             Directory.GetParent(root)?.FullName != Path.TrimEndingDirectorySeparator(Path.GetTempPath()))
             throw new InvalidOperationException("Expected a disposable recovery test.");
+        using var recoveryProfile = HistoryLocation.Isolate(root);
         var manager = new Manager(Bundle.BuiltIn);
         foreach (var path in File.ReadAllLines(Path.Combine(root,"cases.txt")))
         {
@@ -37,8 +39,11 @@ switch (args)
         }
         break;
 
+    }
     case ["rehearse"]:
+    {
         var trial = Directory.CreateTempSubdirectory("Praxis rehearsal ");
+        using var profile = HistoryLocation.Isolate(trial.FullName);
         try
         {
             var project = trial.CreateSubdirectory("Consumer").FullName;
@@ -58,6 +63,7 @@ switch (args)
         finally { trial.Delete(true); }
         break;
 
+    }
     case ["package",var selectedVersion]:
         VerifyPackage(root,selectedVersion);
         break;

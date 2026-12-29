@@ -109,7 +109,7 @@ internal record ReviewItem(string Name, string Folder, Preview? Preview, string 
                     detail += $"\nPraxis skills   {skills}";
                 }
                 detail += $"\n{ProjectRow.ToolNames(plan.TargetTools.Count > 0 ? plan.TargetTools : plan.SourceTools)} · {(plan.Configured ? "Project declaration present" : "No project declaration")}";
-                detail += $"\nLocal history  {plan.HistoryLocation}";
+                detail += DescribeHistory(plan);
             }
             return new(row.Name,row.Root,plan,$"{versions}\n{detail}")
             {
@@ -118,6 +118,14 @@ internal record ReviewItem(string Name, string Folder, Preview? Preview, string 
             };
         }
         catch (Exception e) { return new(row.Name,row.Root,null,e.Message) { InstallSource = source, HasOriginalGuidance = hasGuidance }; }
+    }
+
+    private static string DescribeHistory(Preview plan)
+    {
+        if (plan.HistoryLocation != plan.Checkout.Destination) return $"\nLocal history  {plan.HistoryLocation}";
+        var move = plan.Checkout.Legacy is { } legacy
+            ? $"\nPraxis will verify and move this checkout’s history from {legacy} to your Windows profile." : "";
+        return $"{move}\nLocal history  {HistoryLocation.Display(plan.Checkout)}";
     }
 
     internal ReviewItem WithPreparedAssessment(Manager? manager,AssessmentStore? assessments,Operation operation)

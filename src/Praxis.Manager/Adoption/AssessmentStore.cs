@@ -94,6 +94,7 @@ internal sealed partial class AssessmentStore(string root)
 
     private static void InstallSkill(Checkout checkout,AssessmentSession session,string registration)
     {
+        checkout = Manager.MigrateReserved(session.Project,checkout);
         // Exclusive registration also prevents two Manager windows preparing the same project.
         SaveRegistration(session,registration,replace:false);
         AssessmentHold.Begin(checkout,session.Id,session.Client,session.Name);

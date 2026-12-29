@@ -52,8 +52,7 @@ internal sealed record AssessmentHold(int SchemaVersion,string CheckoutId,Guid S
             File.Delete(Resolve(checkout.History,Record));
         }
         else if (!finishInterruptedCleanup) return;
-        // A never-installed checkout may have put its assessment slot beneath an unmarked parent.
-        // Remove only empty checkout-history directories so cancelling cannot leave a false boundary.
+        // Stop at the history container. Never remove the user's Manager data directory.
         var slot = new DirectoryInfo(checkout.History);
         if (slot.Exists) File.Delete(StagingPath(checkout,id));
         foreach (var directory in new[] { slot,slot.Parent!,slot.Parent!.Parent! })

@@ -7,8 +7,11 @@ namespace Praxis.Build;
 internal static class ManagerPackage
 {
     private const string Checksums = "SHA256SUMS.txt";
+    private const string PreviousUserManual = "Praxis-User-Manual.pdf";
     private static readonly string[] Companions =
-        ["LICENSE","YamlDotNet-LICENSE.txt","Praxis-User-Manual.pdf","Praxis-Administrators-Guide.pdf"];
+        ["LICENSE","YamlDotNet-LICENSE.txt","Praxis User Manual.pdf","Praxis Administrator Guide.pdf"];
+    private static readonly string[] PreviousCompanions =
+        ["LICENSE","YamlDotNet-LICENSE.txt",PreviousUserManual,"Praxis-Administrators-Guide.pdf"];
 
     // Generate setup's expected paths and hashes from the verified package payload.
     internal static void WriteFrameworkChecks(string archive,string version,string folder,string script)
@@ -41,9 +44,8 @@ internal static class ManagerPackage
             stage.Equals(destination,StringComparison.OrdinalIgnoreCase) ||
             Path.GetRelativePath(destination,stage).Split(Path.DirectorySeparatorChar)[0] != "..")
             throw new InvalidDataException("Expected a staged Praxis installer and its version directory.");
-        var files = new[] { setup }.Concat(Companions).ToArray();
         bool trial = setup.StartsWith("Trial-",StringComparison.Ordinal);
-        var incoming = Read(stage,files,trial,requireTrialPayload:trial);
+        var incoming = Read(stage,setup,trial,requireTrialPayload:trial);
         var parent = Path.GetDirectoryName(destination)!;
         CheckDirectories(parent);
         Directory.CreateDirectory(parent);
@@ -59,7 +61,7 @@ internal static class ManagerPackage
             return;
         }
 
-        var existing = Read(destination,files,trial);
+        var existing = Read(destination,setup,trial,allowPreviousNames:true);
         if (existing.SequenceEqual(incoming)) return;
         if (!replace)
             throw new IOException("This version already has a verified installer. Choose a new version or explicitly replace this local package.");
@@ -80,11 +82,11 @@ internal static class ManagerPackage
         void FinishEarlierReplacement()
         {
             if (!Directory.Exists(parked)) return;
-            _ = Read(parked,files,trial);
+            _ = Read(parked,setup,trial,allowPreviousNames:true);
             if (!Directory.Exists(destination)) Directory.Move(parked,destination);
             else
             {
-                _ = Read(destination,files,trial);
+                _ = Read(destination,setup,trial,allowPreviousNames:true);
                 RetainPrevious();
             }
         }
@@ -105,15 +107,21 @@ internal static class ManagerPackage
         if (Directory.Exists(path)) Directory.Delete(path,recursive:true);
     }
 
-    private static string[] Read(string directory,string[] files,bool trial,bool requireTrialPayload = false)
+    private static string[] Read(string directory,string setup,bool trial,bool requireTrialPayload = false,
+        bool allowPreviousNames = false)
     {
         CheckDirectories(directory);
+        // Prior packages must still be verifiable before replacement or recovery.
+        // Staged packages always use the current names.
+        var companions = allowPreviousNames && File.Exists(Path.Combine(directory,PreviousUserManual))
+            ? PreviousCompanions : Companions;
+        var files = companions.Prepend(setup).ToArray();
         var expected = new HashSet<string>(files,StringComparer.Ordinal) { Checksums };
         var payload = Path.Combine(directory,"app");
         if (trial && Directory.Exists(payload))
         {
             CheckDirectories(payload);
-            var payloadFiles = Companions.Prepend("Praxis.Manager.exe").ToArray();
+            var payloadFiles = companions.Prepend("Praxis.Manager.exe").ToArray();
             var entries = payloadFiles.ToHashSet(StringComparer.Ordinal);
             var frameworks = Path.Combine(payload,"frameworks");
             if (Directory.Exists(frameworks))
@@ -125,7 +133,7 @@ internal static class ManagerPackage
             if (!entries.SetEquals(Directory.EnumerateFileSystemEntries(payload).Select(Path.GetFileName)!))
                 throw new InvalidDataException("Unexpected files in the isolated installer payload.");
             foreach (var name in payloadFiles) PlainFile(Path.Combine(payload,name));
-            foreach (var name in Companions)
+            foreach (var name in companions)
                 if (!File.ReadAllBytes(Path.Combine(payload,name)).AsSpan().SequenceEqual(File.ReadAllBytes(Path.Combine(directory,name))))
                     throw new InvalidDataException($"The isolated payload has different companion bytes at {name}.");
             expected.Add("app");

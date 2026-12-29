@@ -13,6 +13,9 @@ namespace Praxis.Tests;
 public sealed partial class InstallerTests : IDisposable
 {
     readonly string lab = Directory.CreateTempSubdirectory("Praxis Installer ").FullName;
+    readonly IDisposable profile;
+
+    public InstallerTests() => profile = HistoryLocation.Isolate(lab);
     readonly Manager manager = new(Bundle.BuiltIn);
     internal const string NextRelease = "1.200.0";
     internal const string LaterRelease = "1.200.1";
@@ -30,6 +33,7 @@ public sealed partial class InstallerTests : IDisposable
     {
         if (Directory.GetParent(lab)?.FullName != Path.TrimEndingDirectorySeparator(Path.GetTempPath()) ||
             !Path.GetFileName(lab).StartsWith("Praxis Installer ",StringComparison.Ordinal)) throw new InvalidOperationException();
+        profile.Dispose();
         Directory.Delete(lab,true);
     }
 
@@ -327,14 +331,23 @@ public sealed partial class InstallerTests : IDisposable
         Assert.Equal(before,Snapshot(folder));
     }
 
-    [Fact]
-    public void ExternalResetStartsANewAdoptionWithNoEarlierUndoPoint()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ExternalResetStartsANewAdoptionWithNoEarlierUndoPoint(bool legacy)
     {
         var folder = Project();
         Write(folder,Runner,LegacyEntry("plan-runner"));
         var original = Snapshot(folder);
         var oldAdoption = manager.Plan(folder);
         manager.Apply(oldAdoption, TestContext.Current.CancellationToken);
+        if (legacy)
+        {
+            var history = UseLegacyHistory(folder,lab);
+            File.Delete(Resolve(folder,LockPath));
+            Assert.Throws<InvalidDataException>(() => manager.Plan(folder));
+            Assert.True(Directory.Exists(history));
+        }
 
         // A checkout reset can restore the working files while leaving the
         // local history directory outside the checkout intact.

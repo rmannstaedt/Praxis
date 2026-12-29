@@ -6,8 +6,8 @@ namespace Praxis.Desktop;
 // Locates packaged guides and licence terms so help commands open the installed copies.
 internal static class ManagerDocuments
 {
-    internal const string UserManual = "Praxis-User-Manual.pdf";
-    internal const string AdministratorsGuide = "Praxis-Administrators-Guide.pdf";
+    internal const string UserManual = "Praxis User Manual.pdf";
+    internal const string AdministratorsGuide = "Praxis Administrator Guide.pdf";
 
     internal static void OpenGuide(string filename)
     {

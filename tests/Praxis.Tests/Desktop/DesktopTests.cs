@@ -21,6 +21,55 @@ public sealed class DesktopTests(DesktopFixture fixture) : IClassFixture<Desktop
 
     private static readonly string[] Names = ["Audio catalogue","Client portal","Document tools","Library service","Notes","Photo archive","Studio"];
 
+    [Fact]
+    public void HeaderFitsTaglineBetweenBrandAndFrameworkControls() => fixture.Run(lab =>
+    {
+        var window = Open(new WorkspaceStore(Path.Combine(lab,"Settings")));
+        Await(window.StartAsync());
+        const string message = "AI ENGINEERING FOR SOFTWARE TEAMS";
+        Assert.Equal(message,AutomationProperties.GetName(window.Tagline));
+        Assert.Equal(message,window.Tagline.Text.Replace("\u200A",""));
+        Assert.Equal(TextWrapping.NoWrap,window.Tagline.TextWrapping);
+        Assert.False(window.Tagline.Focusable);
+
+        void Check(int width,Visibility expected)
+        {
+            var surface = (Grid)window.Content;
+            surface.Measure(new Size(width,720));
+            surface.Arrange(new Rect(0,0,width,720));
+            surface.UpdateLayout();
+            double Left(FrameworkElement element) => element.TranslatePoint(new Point(),surface).X;
+            double rightOfBrand = Left(window.Brand) + window.Brand.ActualWidth;
+            var framework = (FrameworkElement)window.ReleaseSource.Parent;
+            Assert.Equal(74,window.TaglineSpace.ActualHeight + 20);
+            Assert.True(rightOfBrand < Left(framework));
+            Assert.True(Left(framework) + framework.ActualWidth <= Left(window.ManageFrameworks));
+            Assert.True(Left(window.SettingsButton) + window.SettingsButton.ActualWidth <= width);
+            Assert.Equal(expected,window.Tagline.Visibility);
+            if (expected == Visibility.Hidden) return;
+            double leftGap = Left(window.Tagline) - rightOfBrand;
+            double rightGap = Left(framework) - Left(window.Tagline) - window.Tagline.ActualWidth;
+            Assert.True(leftGap >= 21 && rightGap >= 43);
+            Assert.InRange(Math.Abs(2 * leftGap - rightGap),0,2);
+            double Baseline(TextBlock text) => text.TranslatePoint(new Point(0,text.BaselineOffset),surface).Y;
+            Assert.InRange(Math.Abs(Baseline(window.Edition) - Baseline(window.Tagline)),0,1);
+        }
+
+        Check(1220,Visibility.Visible);
+        Check(980,Visibility.Hidden);
+        Check(1220,Visibility.Visible);
+        Check(1190,Visibility.Visible);
+        var standard = window.Tagline.TranslatePoint(new Point(),window.Brand).X;
+        window.ReleaseSource.Text = "Framework release: Extended team guidance and policy";
+        Check(1190,Visibility.Visible);
+        Assert.True(window.Tagline.TranslatePoint(new Point(),window.Brand).X < standard);
+        Check(1060,Visibility.Hidden);
+        window.ReleaseSource.Text = "Framework release";
+        Check(1060,Visibility.Visible);
+        window.ReleaseSource.Text = "QA";
+        Check(980,Visibility.Visible);
+    });
+
     private static void PrepareProjectFolders(string lab)
     {
         foreach (var name in Names)
@@ -144,6 +193,7 @@ public sealed class DesktopTests(DesktopFixture fixture) : IClassFixture<Desktop
         var reviews = rows.Where(p => p.Checked).Select(p => ReviewItem.Prepare(manager,p,Operation.Update)).ToArray();
         var preview = new ReviewWindow(reviews,Operation.Update,manager.Kit.Id);
         Assert.All(reviews,item => Assert.True(item.HasFiles));
+        Assert.All(reviews,item => Assert.Contains(@"%LOCALAPPDATA%\Praxis\Manager\History\v3\",item.Detail));
         Assert.Equal("Apply to 2 projects",preview.Confirm.Content);
         Assert.False(File.Exists(Path.Combine(rows[1].Root,".agents/framework.lock.json")));
         var skipped = new ReviewWindow([ReviewItem.Prepare(manager,rows[3],Operation.Update)],Operation.Update,manager.Kit.Id);

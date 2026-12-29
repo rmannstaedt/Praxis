@@ -68,6 +68,7 @@ internal sealed partial class AssessmentStore
             pair.Verify(manager);
             var active = Resume(pair.Project.Root,checkout.Id);
             var cleanup = active?.Merge == pair.Review ? CancelReserved(active) : "";
+            checkout = Manager.MigrateReserved(pair.Project.Root,checkout);
             HistoryAccess.Prepare(checkout.History);
             Create(Resolve(checkout.History,pair.Review.Receipt),Utf8.GetBytes(pair.Review.Backup));
             return cleanup;

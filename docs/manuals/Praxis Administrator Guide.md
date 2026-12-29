@@ -4,7 +4,7 @@ Pilot framework changes, maintain a verified library, and keep enough local hist
 
 ## Deploy the Windows application
 
-Praxis by Mannstaedt **1.9.8** ships framework **1.7.6**. Setup runs per user on Windows x64 and requires the x64 .NET 10 Desktop Runtime. The standard installation path is `%LOCALAPPDATA%\Programs\Praxis Manager`.
+Praxis by Mannstaedt **1.9.9** ships framework **1.7.6**. Setup runs per user on Windows x64 and requires the x64 .NET 10 Desktop Runtime. The standard installation path is `%LOCALAPPDATA%\Programs\Praxis Manager`.
 
 ```flow
 Confirm prerequisites | Windows x64 and the .NET 10 Desktop Runtime.
@@ -12,7 +12,7 @@ Verify the install set | Check the installer and its companions against SHA256SU
 Install and confirm | Open the app and check both versions in About.
 ```
 
-1. Distribute `PraxisManager-1.9.8-x64.exe` with `SHA256SUMS.txt`, both PDF guides, the Praxis license and the YamlDotNet notice. The local installer is unsigned. Obtain the expected checksum through a trusted channel before comparing it.
+1. Distribute `PraxisManager-1.9.9-x64.exe` with `SHA256SUMS.txt`, both PDF guides, the Praxis license and the YamlDotNet notice. The local installer is unsigned. Obtain the expected checksum through a trusted channel before comparing it.
 2. Run setup under the intended Windows account. The **Praxis Manager** Start shortcut is per user. The desktop shortcut is optional. The completion page offers to launch the app and open the user manual.
 3. Open **Settings → About** and confirm the application and included framework versions. Review **View license** for the Community and Professional terms and third-party notice. The framework carries its own MIT notice.
 
@@ -67,7 +67,7 @@ Use **Add existing release** to verify a local manifest, ownership and links, in
 
 ```flow
 Keep the project files | Preserve the checkout and its installed receipt.
-Keep its private history | Back up the confirmed history path on the same volume.
+Keep its private history | Back up the history in your Windows profile.
 Review before restoring | Use the preview to verify what the operation would put back.
 ```
 
@@ -78,6 +78,6 @@ Review before restoring | Use the preview to verify what the operation would put
 | The framework must come out entirely | Use **Uninstall Praxis** when the checkout’s full adoption history is available. |
 | Preferences are inaccessible or invalid | Restore access and use **Reload**, or use **Back up and reset** when offered for damaged contents. |
 
-Project history is stored under `.praxis-history/v2/<directory-id>` outside the containing projects on the same volume. It can contain archived project material. Back up the private history and the checkout together. A clone alone does not carry the local rollback records.
+Use one Windows account per checkout. Back up `%LOCALAPPDATA%\Praxis\Manager\History\v3` with the checkout. Scanning leaves older `.praxis-history\v2` records in place. Manager verifies and moves each checkout’s history on its next approved change. Recover interrupted work first. Use 1.9.9 or later after migration.
 
 > Keep the receipt and history intact during diagnosis. When recovery reports conflicts, inspect the named paths and reconcile the edits before retrying. A recent rollback point can be available even when full uninstall is unavailable.

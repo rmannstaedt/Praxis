@@ -12,6 +12,8 @@ internal sealed class SetupTrial(string root,string lab,bool launch)
 {
     private const string PreviousVersion = "1.6.2";
     private const string ProductName = "Praxis by Mannstaedt";
+    private const string UserManual = "Praxis User Manual.pdf";
+    private const string AdministratorGuide = "Praxis Administrator Guide.pdf";
     private string App => Path.Combine(lab,"Trial profile","Programs","Praxis Manager");
     private string Shortcut => Path.Combine(lab,"Trial profile","Start Menu","Praxis Manager.lnk");
     private string DesktopShortcut => Path.Combine(lab,"Trial profile","Desktop","Praxis Manager.lnk");
@@ -24,6 +26,7 @@ internal sealed class SetupTrial(string root,string lab,bool launch)
     public static void Run(string root,bool launch)
     {
         var dir = Directory.CreateTempSubdirectory("Praxis setup ");
+        using var profile = HistoryLocation.Isolate(dir.FullName);
         Console.WriteLine(dir.FullName);
         new SetupTrial(root,dir.FullName,launch).Exercise();
         dir.Delete(true);
@@ -43,9 +46,9 @@ internal sealed class SetupTrial(string root,string lab,bool launch)
         return copy;
     }
 
-    private string[] Inventory() => !Directory.Exists(Workspace) ? [] :
-        Directory.EnumerateFiles(Workspace,"*",SearchOption.AllDirectories)
-            .Order(StringComparer.Ordinal).Select(p => p + ":" + Hash(File.ReadAllBytes(p))).ToArray();
+    private string[] Inventory() => new[] { Workspace,HistoryLocation.Index(Workspace) }
+        .Where(Directory.Exists).SelectMany(root => Directory.EnumerateFiles(root,"*",SearchOption.AllDirectories))
+        .Order(StringComparer.Ordinal).Select(p => p + ":" + Hash(File.ReadAllBytes(p))).ToArray();
 
     private string Execute(string file,string step,bool refused = false,bool? desktop = null)
     {
@@ -74,7 +77,7 @@ internal sealed class SetupTrial(string root,string lab,bool launch)
     {
         var exe = Path.Combine(App,"Praxis.Manager.exe");
         string[] payloadFiles = ["Praxis.Manager.exe","LICENSE","YamlDotNet-LICENSE.txt"];
-        if (guides) payloadFiles = [..payloadFiles,"Praxis-User-Manual.pdf","Praxis-Administrators-Guide.pdf"];
+        if (guides) payloadFiles = [..payloadFiles,UserManual,AdministratorGuide];
         foreach (var name in payloadFiles)
         {
             var payload = Path.Combine(root,"artifacts",guides ? "trials" : "build",version,"app",name);
@@ -180,7 +183,7 @@ internal sealed class SetupTrial(string root,string lab,bool launch)
         int i = 0;
         foreach (var path in new[] {Shortcut,DesktopShortcut,Path.Combine(App,"Praxis.Manager.exe"),Path.Combine(App,"Manager.install"),
                                      Path.Combine(App,"LICENSE"),Path.Combine(App,"YamlDotNet-LICENSE.txt"),
-                                     Path.Combine(App,"Praxis-User-Manual.pdf"),Path.Combine(App,"Praxis-Administrators-Guide.pdf"),
+                                     Path.Combine(App,UserManual),Path.Combine(App,AdministratorGuide),
                                      Path.Combine(App,"DesktopShortcut.install"),ShortcutIcon})
         foreach (var sharing in new[] { FileShare.Read,FileShare.Delete })
         {
@@ -247,7 +250,7 @@ internal sealed class SetupTrial(string root,string lab,bool launch)
         Check(current,guides: true,desktop: false);
         var originalManifest = File.ReadAllBytes(FrameworkManifest);
         File.Delete(FrameworkManifest);
-        File.WriteAllText(Path.Combine(App,"Praxis-User-Manual.pdf"),"damaged");
+        File.WriteAllText(Path.Combine(App,UserManual),"damaged");
         File.Delete(ShortcutIcon);
         Execute(upgrade,"repair-with-desktop",desktop: true);
         Require(originalManifest.SequenceEqual(File.ReadAllBytes(FrameworkManifest)),"Repair did not restore the missing framework file.");

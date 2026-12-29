@@ -201,11 +201,12 @@ public sealed partial class InstallerTests
         var parent = Path.GetDirectoryName(path)!;
         Write(path,AdoptionSkill,LegacyEntry("code-review"));
         var plan = manager.PlanSkills(path,["code-review"],[CodingTools.Codex]);
-        Assert.StartsWith(Path.Combine(parent,".praxis-history"),plan.Checkout.History);
+        Assert.StartsWith(Path.Combine(lab,".test-profile","Praxis","Manager","History"),plan.Checkout.History);
         var store = new AssessmentStore(Path.Combine(lab,"Assessments"));
         var session = store.Prepare(manager,plan,AdoptionEvidence.Capture(plan),CodingTools.Codex);
         Assert.True(Directory.Exists(plan.Checkout.History));
         store.Cancel(session);
+        Assert.False(Directory.Exists(plan.Checkout.History));
         Assert.False(Directory.Exists(Path.Combine(parent,".praxis-history")));
         Assert.True(manager.Plan(parent).CanApply);
     }

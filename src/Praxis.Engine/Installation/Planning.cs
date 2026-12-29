@@ -102,7 +102,7 @@ public sealed class Preview
     public string? ProfileHash { get; }
     public bool Configured => ProfileHash != null;
     public string CheckoutToken => Checkout.Token;
-    public string HistoryLocation => Checkout.History;
+    public string HistoryLocation => Operation == Operation.Recover ? Checkout.History : Checkout.Destination;
     public string? InstalledHash => Digest(Images[^1].Before);
 
     /// <summary>Returns the contents captured by this review for a conflicting path.</summary>
@@ -133,7 +133,7 @@ public sealed class Preview
     private string ConflictCopyFolder(string file)
     {
         var folder = Root(Path.GetDirectoryName(file)!);
-        foreach (var root in new[]{Project,HistoryLocation})
+        foreach (var root in new[]{Project,Checkout.History,Checkout.Destination})
             Require(!Within(folder,root),"Save the local copy outside the project and its private history.");
         return folder;
 

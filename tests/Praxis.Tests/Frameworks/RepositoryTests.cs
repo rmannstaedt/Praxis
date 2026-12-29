@@ -162,26 +162,35 @@ public sealed partial class InstallerTests
         Assert.Equal(Snapshot(archived),Snapshot(output));
     }
 
-    [Fact]
-    public void PackagePublicationKeepsVerifiedReleaseAcrossRefusalAndExplicitReplacement()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void PackagePublicationKeepsVerifiedReleaseAcrossRefusalAndExplicitReplacement(bool previousNames)
     {
         const string version = "1.7.3";
         const string setup = "PraxisManager-" + version + "-x64.exe";
         var target = Path.Combine(lab,"releases",version);
         var builder = Path.Combine(AppContext.BaseDirectory,"Praxis.Build.dll");
-        string[] names = [setup,"LICENSE","YamlDotNet-LICENSE.txt","Praxis-User-Manual.pdf","Praxis-Administrators-Guide.pdf"];
-        string Stage(string folder,string content)
+        string[] names = [setup,"LICENSE","YamlDotNet-LICENSE.txt","Praxis User Manual.pdf","Praxis Administrator Guide.pdf"];
+        string[] oldNames = [..names[..3],"Praxis-User-Manual.pdf","Praxis-Administrators-Guide.pdf"];
+        string Stage(string folder,string content,string[] files)
         {
             var path = Directory.CreateDirectory(Path.Combine(lab,folder)).FullName;
-            foreach (var name in names) Write(path,name,content);
-            Write(path,"SHA256SUMS.txt",string.Join('\n',names.Select(name => $"{Hash(Read(path,name)!)}  {name}")));
+            foreach (var name in files) Write(path,name,content);
+            Write(path,"SHA256SUMS.txt",string.Join('\n',files.Select(name => $"{Hash(Read(path,name)!)}  {name}")));
             return path;
         }
 
-        var original = Stage("original","First verified build.");
-        Run(lab,"dotnet",builder,"publish-manager",original,target,setup,"false");
+        var original = Stage("original","First verified build.",previousNames ? oldNames : names);
+        if (previousNames)
+        {
+            Assert.ThrowsAny<Xunit.Sdk.XunitException>(() => Run(lab,"dotnet",builder,"publish-manager",original,target,setup,"false"));
+            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+            Directory.Move(original,target);
+        }
+        else Run(lab,"dotnet",builder,"publish-manager",original,target,setup,"false");
         var before = Snapshot(target);
-        var next = Stage("next","Revised build.");
+        var next = Stage("next","Revised build.",names);
         var after = Snapshot(next);
         Assert.ThrowsAny<Xunit.Sdk.XunitException>(() => Run(lab,"dotnet",builder,"publish-manager",next,target,setup,"false"));
         Assert.Equal(before,Snapshot(target));

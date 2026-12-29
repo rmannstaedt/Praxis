@@ -14,6 +14,8 @@ The pin command verifies the current development receipt, its managed files and 
 
 Run only the offscreen WPF scenarios with `dotnet test tests/Praxis.Tests -c Release --no-build --filter FullyQualifiedName~DesktopTests`. Use a scenario's method name as the filter to run it individually. Each case uses its own disposable project and preference files. If overriding the test temp directory, choose a normal path outside any worktree or hidden folder so project discovery can find the fixtures.
 
+The history tests bind each disposable project tree to its own disposable profile. To test a real drive boundary, run `dotnet test tests/Praxis.Tests -c Release --filter UpgradeOnlyHistoryMigrates --environment "PRAXIS_TRIAL_TEMP=D:\Tmp"` with an existing temporary directory on a different drive from Windows TEMP. The test checks the drives, recreates two upgrades, migrates the journals, interrupts a rollback, recovers and compares both restored versions.
+
 For exhaustive interruption points set the test environment with `dotnet test tests/Praxis.Tests -c Release --filter FullLifecycleRecoversFromFreshProcess --environment PRAXIS_RECOVERY_MATRIX=1`. The ordinary run samples each operation.
 
 ## Windows setup

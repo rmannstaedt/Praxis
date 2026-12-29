@@ -16,6 +16,7 @@ internal sealed class ClientTrial(string lab,string codex,string claude)
     public static void Run(string codex,string claude)
     {
         var dir = Directory.CreateTempSubdirectory("Praxis clients ");
+        using var profile = HistoryLocation.Isolate(dir.FullName);
         Console.WriteLine(dir.FullName);
         var trial = new ClientTrial(dir.FullName,Path.GetFullPath(codex),Path.GetFullPath(claude));
         trial.Exercise();
@@ -137,6 +138,7 @@ internal sealed class ClientTrial(string lab,string codex,string claude)
         Require(parent.Parent?.FullName == Path.TrimEndingDirectorySeparator(Path.GetTempPath()) &&
             parent.Name.StartsWith("Praxis clients ",StringComparison.Ordinal) && Path.GetFileName(project) == "Consumer",
             "Expected an isolated client test.");
+        using var profile = HistoryLocation.Isolate(parent.FullName);
         var manager = new Manager(Bundle.BuiltIn);
         var plan = manager.Move(project,client);
         manager.Execute(plan,(phase,index) =>
