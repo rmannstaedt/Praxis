@@ -2,14 +2,16 @@
 
 Praxis by Mannstaedt is a Windows application for installing and maintaining engineering skills in local projects. It includes a verified framework with nine skills. Once applied, the client can use the project files offline with the application closed.
 
-The current source builds version 1.9.8 with framework 1.7.6. Use **Skills** in the project details to choose individual skills. The application includes all framework standards when you apply the selection. See the [framework manifest](kits/1.7.6/manifest.json), [engineering standards](framework/guidance/standards.md) and [independent skill audit](docs/Skill-Audit-1.7.1.md).
+The source on this branch builds version 1.9.8 with framework 1.7.6. The [v1.9.9 tag](https://github.com/rmannstaedt/Praxis/tree/v1.9.9) contains the source for the Windows download. Use **Skills** in the project details to choose individual skills. The application includes all framework standards when you apply the selection. See the [framework manifest](kits/1.7.6/manifest.json), [engineering standards](framework/guidance/standards.md) and [independent skill audit](docs/Skill-Audit-1.7.1.md).
 
 ## Install
 
-On Windows x64 with the .NET 10 Desktop Runtime, run **PraxisManager-1.9.8-x64.exe** from your installation set. Setup installs for the current Windows user and offers a desktop shortcut. You can launch the application or open the user manual when setup finishes. Find both PDF guides under **Settings**.
+[Download Praxis 1.9.9 for Windows x64](https://github.com/rmannstaedt/Praxis/releases/download/v1.9.9/PraxisManager-1.9.9-x64.exe) · [SHA-256 checksum](https://github.com/rmannstaedt/Praxis/releases/download/v1.9.9/PraxisManager-1.9.9-x64.exe.sha256)
 
-- [Illustrated user manual](docs/manuals/Praxis-User-Manual.pdf)
-- [Administrator’s guide](docs/manuals/Praxis-Administrators-Guide.pdf)
+You’ll need the x64 .NET 10 Desktop Runtime. Setup installs for the current Windows user and offers a desktop shortcut. You can launch the application or open the user manual when setup finishes. Find both PDF guides under **Settings**.
+
+- [Illustrated user manual](https://github.com/rmannstaedt/Praxis/blob/v1.9.9/docs/manuals/Praxis%20User%20Manual.pdf)
+- [Administrator’s guide](https://github.com/rmannstaedt/Praxis/blob/v1.9.9/docs/manuals/Praxis%20Administrator%20Guide.pdf)
 - [Product brochure](docs/marketing/Praxis-Product-Brochure.pdf)
 
 ## Develop
