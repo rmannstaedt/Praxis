@@ -928,3 +928,9 @@ See `artifacts/praxis-1.9.9/rebuild-c7b7b27/` for the build logs, isolated setup
 Ruben confirmed his 1.9.9 workstation test passed and authorised publication. [GitHub release v1.9.9](https://github.com/rmannstaedt/Praxis/releases/tag/v1.9.9) points to the exact tested source commit, `c7b7b27c960baa7f5ba3bc9e3307bed9b5128ce9`. The two release assets are the Windows installer and its standalone SHA-256 checksum. Verified the uploaded digests before publication and downloaded both assets again through their public URLs. The installer hash matched the verified local package and the downloaded checksum.
 
 The public [README](https://github.com/rmannstaedt/Praxis#install) links to the executable and checksum. Its download section was published in `ad9feafadc7a356e3a0f4a4bd4028158a3c665bc`. The source for the download is linked by tag.
+
+### Manager 1.9.9 · merge into master
+
+Ruben authorised the merge of `dev` into `master` and selected the `dev` version of `README.md` for the sole conflict. [Merge commit dde51ae](https://github.com/rmannstaedt/Praxis/commit/dde51ae909b048d7dfe033bf68b184146aeeba62) has the exact tree of `dev` at `0433ae2`. The development receipt check passed, and the public README has the same file identity as `dev` and both release links. GitHub and local `master` point to the merge. The `v1.9.9` tag identifies the tested installer’s source at `c7b7b27`. This closes the 1.9.9 merge step.
+
+The [Guiding article](<../../../docs/marketing/Guiding AI Coding Agents with Praxis.md>) and its [PDF](<../../../docs/marketing/Guiding AI Coding Agents with Praxis.pdf>) link to the public 1.9.9 installer and checksum in the appendix. The PowerShell instructions are unchanged. Verified the PDF link targets against the release assets, checked the rendered appendix and confirmed that the first four pages render pixel-identically.
