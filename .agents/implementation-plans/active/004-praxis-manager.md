@@ -934,3 +934,13 @@ The public [README](https://github.com/rmannstaedt/Praxis#install) links to the 
 Ruben authorised the merge of `dev` into `master` and selected the `dev` version of `README.md` for the sole conflict. [Merge commit dde51ae](https://github.com/rmannstaedt/Praxis/commit/dde51ae909b048d7dfe033bf68b184146aeeba62) has the exact tree of `dev` at `0433ae2`. The development receipt check passed, and the public README has the same file identity as `dev` and both release links. GitHub and local `master` point to the merge. The `v1.9.9` tag identifies the tested installer’s source at `c7b7b27`. This closes the 1.9.9 merge step.
 
 The [Guiding article](<../../../docs/marketing/Guiding AI Coding Agents with Praxis.md>) and its [PDF](<../../../docs/marketing/Guiding AI Coding Agents with Praxis.pdf>) link to the public 1.9.9 installer and checksum in the appendix. The PowerShell instructions are unchanged. Verified the PDF link targets against the release assets, checked the rendered appendix and confirmed that the first four pages render pixel-identically.
+
+### Product comparison · 30 December 2026
+
+[Praxis and OpenSpec](<../../../docs/marketing/Praxis and OpenSpec.md>) and the [eight-page PDF](<../../../docs/marketing/Praxis and OpenSpec.pdf>) compare Manager 1.9.9 and kit 1.7.6 with OpenSpec 2.5.0. Checked the release sources, manuals and public project information. The development receipt and 13 targeted tests passed, including project selection, skill selection across both clients, batch outcomes, assessment holds, stale previews, downgrade and rollback. No timed adoption study or comparative coding trial was run.
+
+Point 09 now distinguishes desktop proposal review from the quality of engineering advice. Points 15a and 15b separately cover shared specifications and independent deployment. Rechecked the release guidance and OpenSpec beta documentation. Verified 31 assessments, 68 internal PDF links and 108 source references against Markdown. Inspected pages 1, 4 and 5 and confirmed that the five other pages render identically to the original.
+
+Replaced the introduction in both editions with Ruben’s approved wording. Verified that only the introduction changed in Markdown and in the rendered PDF. All 31 assessments, notes and link checks passed.
+
+Next step if the comparison is refreshed is to recheck the cited releases, Desktop beta status and project visibility. Publication remains a separate decision.

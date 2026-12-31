@@ -73,10 +73,13 @@
     <File Path="docs/Shared-Source.md" />
     <File Path="docs/Code-Quality.md" />
     <File Path="docs/Skill-Requirements.md" />
+    <File Path="docs/Praxis-v2-Requirements.md" />
+    <File Path="docs/Praxis-v2-Behaviour.feature.md" />
     <File Path="Praxis-Handover.md" />
     <File Path=".agents/project-profile.md" />
     <File Path=".agents/implementation-plans/active/006-praxis-v1.6.0.md" />
     <File Path=".agents/implementation-plans/active/007-framework-adoption.md" />
+    <File Path=".agents/implementation-plans/active/010-praxis-v2.md" />
   </Folder>
   <Folder Name="/docs/completed-plans/">
     <File Path=".agents/implementation-plans/completed/008-praxis-architecture-follow-up.md" />

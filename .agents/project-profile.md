@@ -2,6 +2,8 @@
 
 This solution contains the Windows Manager, its project engine, a C# framework build tool and an xUnit test project. Follow [AGENTS.md](../AGENTS.md), the [handover](../Praxis-Handover.md), [Plan 004](implementation-plans/active/004-praxis-manager.md) for outstanding Windows acceptance and [Plan 006](implementation-plans/active/006-praxis-v1.6.0.md#execution-record-and-resume-point) for the architecture backlog.
 
+The [v2 requirements](../docs/Praxis-v2-Requirements.md) describe the proposed engineering workflow. Review the [behaviour specification](../docs/Praxis-v2-Behaviour.feature.md) together with [Plan 010](implementation-plans/active/010-praxis-v2.md). Agent Teams is deferred to v3.
+
 ## Use the approved skills
 
 Run `dotnet test tests/Praxis.Tests -c Release --filter FullyQualifiedName~DevelopmentCheckoutMatchesFrameworkReceipt` before using the installed workflows. The check validates the [project receipt](framework.lock.json), verifies every managed byte and checks the [declaration](framework.json) and verification guide. Report failures before relying on affected workflows.

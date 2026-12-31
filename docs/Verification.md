@@ -1,5 +1,28 @@
 # Verifying Praxis
 
+## Routine receipt integrity check
+
+For handover, resumption and before relying on installed guidance, compare the raw SHA-256 hashes of the files listed in the approved `.agents/framework.lock.json` with their recorded values. Use the approved receipt as the baseline. Warn the user if its identity is uncertain or the check cannot be completed, or if managed files are missing or changed. A discrepancy establishes a difference, not a defect. The check is advisory only: continue authorised work without waiting for a matching hash or user acknowledgement. An actual missing capability is a separate issue. This is a read-only integrity check, not a build or a new installation validation. Use ordinary local file-hash tools, for example PowerShell 7 from the checkout root:
+
+```powershell
+try {
+    $files = (Get-Content -LiteralPath '.agents/framework.lock.json' -Raw -ErrorAction Stop | ConvertFrom-Json -AsHashtable -ErrorAction Stop).package.files
+    if (-not $files -or $files.Count -eq 0) { throw 'No managed files in receipt.' }
+    $bad = foreach ($path in $files.Keys) {
+        if (-not (Test-Path -LiteralPath $path -PathType Leaf -ErrorAction Stop)) { "Missing: $path"; continue }
+        if ((Get-FileHash -LiteralPath $path -Algorithm SHA256 -ErrorAction Stop).Hash -cne $files[$path]) { "Modified: $path" }
+    }
+    if ($bad) { $bad | ForEach-Object { Write-Warning $_ -WarningAction Continue } }
+    else { "Verified $($files.Count) managed files." }
+} catch {
+    Write-Warning "Receipt integrity check unavailable: $($_.Exception.Message)" -WarningAction Continue
+}
+```
+
+Do not use the test runner, restore packages or build merely to perform this check. Earlier plan and project-profile references to the receipt test as a startup check are superseded by this procedure.
+
+## Development and release verification
+
 Run these commands from the solution root with a .NET 10 compatible SDK, Git and the Windows x64 Desktop Runtime. The tests use disposable directories. The desktop suite renders WPF controls offscreen.
 
 ```text
