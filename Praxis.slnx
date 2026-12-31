@@ -8,6 +8,7 @@
   </Folder>
   <Folder Name="/build/">
     <Project Path="build/Praxis.Build/Praxis.Build.csproj" />
+    <Project Path="build/Praxis.ClientInventory/Praxis.ClientInventory.csproj" />
     <File Path="setup/Package.targets" />
     <File Path="setup/Praxis.Manager.iss" />
     <File Path="Directory.Build.props" />
@@ -80,6 +81,8 @@
     <File Path=".agents/implementation-plans/active/006-praxis-v1.6.0.md" />
     <File Path=".agents/implementation-plans/active/007-framework-adoption.md" />
     <File Path=".agents/implementation-plans/active/010-praxis-v2.md" />
+    <File Path="docs/plans/011-praxis-1.9.10.md" />
+    <File Path="docs/reviews/praxis-1.9.10/Skill-Discovery.md" />
   </Folder>
   <Folder Name="/docs/completed-plans/">
     <File Path=".agents/implementation-plans/completed/008-praxis-architecture-follow-up.md" />

@@ -1,6 +1,6 @@
 # Working on Praxis
 
-Start with [the handover](Praxis-Handover.md), [the project profile](.agents/project-profile.md), the user’s current request and the applicable [plan](.agents/implementation-plans/active/). Check Git status and existing work. Earlier plans and archived prompts describe their own dates and scope.
+Start with [the handover](Praxis-Handover.md), [the project profile](.agents/project-profile.md), the user’s current request and the applicable plan. [Plan 011 for 1.9.10](docs/plans/011-praxis-1.9.10.md) precedes Plan 010 in the [active plans](.agents/implementation-plans/active/). Check Git status and existing work. Earlier plans and archived prompts describe their own dates and scope.
 
 ## Development
 
@@ -8,7 +8,8 @@ Start with [the handover](Praxis-Handover.md), [the project profile](.agents/pro
 - Use C# for application, engine, development tools and tests, WPF for the Windows UI, and the MSBuild target under [setup](setup/) for packaging. Keep decisions separate from filesystem effects. Use [the verification guide](docs/Verification.md).
 - Change [authoring sources](framework/) when developing a new kit. The [release archive](kits/) and active development skills have separate approval and identity. Never activate a test fixture or silently replace a development pin.
 - Keep writes in Praxis and disposable targets. Other application repositories are read-only sources. Preserve settings, hooks, branches and working trees. No global skills or hooks. Obtain explicit authority for live desktop tests. Do not commit, publish, push, install into real projects or change user configuration unless Ruben requests it.
-- Complete authorised work while prerequisites hold. Record actual verification and the next step in the active plan. Escalate unresolved material decisions to Ruben. Resolve routine engineering choices within scope.
+- During authorised work, run relevant [routine isolated checks](docs/Verification.md#routine-isolated-checks) without asking again, including local, prompt-free coding-client inventory. This standing permission applies across plans and sessions, including Plan 010 and its B123 check. It satisfies the separate client decision in the project profile for these checks only. An opt-in test switch selects a test and does not itself require a fresh human decision.
+- Resolve routine engineering choices within scope. When a prerequisite is missing or a decision genuinely needs Ruben, record the affected outcome, reason and next action in the active plan. Continue all independent authorised work, including verification and corrections. Pause only the dependent step. Preserve actual failures and outstanding evidence. Never count an unavailable check as a pass.
 
 ## Review contract
 

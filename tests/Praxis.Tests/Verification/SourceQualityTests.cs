@@ -29,6 +29,7 @@ public sealed class SourceQualityTests
     private record Project(string Path,string[] Direct,string[] Packages,string[] References,string[] Closure);
     private static readonly Project[] Projects = [
         new("build/Praxis.Build",[Yaml],[Yaml],[],[]),
+        new("build/Praxis.ClientInventory",[],[],[],[]),
         new("src/Praxis.Engine",[Yaml],[Yaml],[],[]),
         new("src/Praxis.Manager",[],[Yaml],["Praxis.Engine"],["Praxis.Engine"]),
         new("tests/Praxis.Tests",TestPackages,[..TestPackages,..TestDependencies,Yaml],
@@ -181,7 +182,7 @@ public sealed class SourceQualityTests
         {
             var relative = Path.GetRelativePath(packs,reference).Replace('\\','/');
             Assert.Matches(@"^Microsoft\.(NETCore|WindowsDesktop)\.App\.Ref/10\.0\.\d+/ref/net10\.0/[^/]+\.dll$",relative);
-            if (name is "Praxis.Engine" or "Praxis.Build") Assert.StartsWith("Microsoft.NETCore.",relative);
+            if (name is "Praxis.Engine" or "Praxis.Build" or "Praxis.ClientInventory") Assert.StartsWith("Microsoft.NETCore.",relative);
         }
     }
 

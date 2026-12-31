@@ -4,7 +4,7 @@
 
 [Current behaviour](#current-behaviour) · [Proposed v2 behaviour](#proposed-v2-behaviour) · [Acceptance scenarios](#acceptance-scenarios) · [Requirements](Praxis-v2-Requirements.md) · [Implementation plan](../.agents/implementation-plans/active/010-praxis-v2.md)
 
-Each row describes an action and the result you can check on screen or in saved data. To verify a row, start in the stated situation, perform the action and compare the result. A project that must stay unchanged can be checked against its earlier files.
+Each entry describes an action and the result you can check on screen or in saved data. To verify an entry, start in the stated situation, perform the action and compare the result. A project that must stay unchanged can be checked against its earlier files.
 
 ## Current behaviour
 
@@ -14,204 +14,706 @@ Manager 1.9.9 and framework 1.7.6. These are the behaviours to preserve. The des
 
 ### Find projects
 
-| ID | When you… | What you see or what changes |
-| --- | --- | --- |
-| B001 | Open Manager with no saved locations. | The list is empty. Manager offers **Add folder** and **Add project**. |
-| B002 | Choose **Add folder** and select a workspace. | Manager lists the recognised projects in that workspace. |
-| B003 | Scan folders that contain projects at different depths. | Projects up to three levels down appear. Deeper projects and those in hidden or linked folders stay out of the list. |
-| B004 | Scan a project containing another project. | Only the outer project appears. |
-| B005 | Choose **Add project** and select the nested folder. | The nested project appears as a separate entry. |
-| B006 | Add a project folder without a recognised project file. | The chosen folder appears as a manual entry. |
-| B007 | Restart Manager with saved locations. | The list shows projects found in the saved folders and the individual projects you added. |
-| B008 | Read a project row. | It shows the name, path, installed version or “Not installed”, status and coding tools. |
-| B009 | Choose **Rescan** after adding a project under a saved folder. | The new project appears when the scan finishes. |
-| B010 | Point to the scan status when a location is unavailable. | The tooltip identifies the inaccessible path. |
-| B011 | Cancel a scan. | The previous list stays visible. Manager asks you to rescan before making changes. |
-| B012 | Open **Locations**. | Manager lists the saved folders, individual projects and exclusions. |
-| B013 | Remove a scan folder in **Locations**. | That folder leaves the saved scan list. Its files stay on disk. |
-| B014 | Confirm **Remove** for a project. | The entry disappears from the list. Its files and history stay in place. |
-| B015 | Restart Manager after removing an entry. | The entry stays hidden. |
-| B016 | Rescan a saved folder that still contains the removed project. | The project reappears. |
+**B001**
+
+- **Action:** Open Manager with no saved locations.
+- **Expected result:** The list is empty. Manager offers **Add folder** and **Add project**.
+
+**B002**
+
+- **Action:** Choose **Add folder** and select a workspace.
+- **Expected result:** Manager lists the recognised projects in that workspace.
+
+**B003**
+
+- **Action:** Scan folders that contain projects at different depths.
+- **Expected result:** Projects up to three levels down appear. Deeper projects and those in hidden or linked folders stay out of the list.
+
+**B004**
+
+- **Action:** Scan a project containing another project.
+- **Expected result:** Only the outer project appears.
+
+**B005**
+
+- **Action:** Choose **Add project** and select the nested folder.
+- **Expected result:** The nested project appears as a separate entry.
+
+**B006**
+
+- **Action:** Add a project folder without a recognised project file.
+- **Expected result:** The chosen folder appears as a manual entry.
+
+**B007**
+
+- **Action:** Restart Manager with saved locations.
+- **Expected result:** The list shows projects found in the saved folders and the individual projects you added.
+
+**B008**
+
+- **Action:** Read a project row.
+- **Expected result:** It shows the name, path, installed version or “Not installed”, status and coding tools.
+
+**B009**
+
+- **Action:** Choose **Rescan** after adding a project under a saved folder.
+- **Expected result:** The new project appears when the scan finishes.
+
+**B010**
+
+- **Action:** Point to the scan status when a location is unavailable.
+- **Expected result:** The tooltip identifies the inaccessible path.
+
+**B011**
+
+- **Action:** Cancel a scan.
+- **Expected result:** The previous list stays visible. Manager asks you to rescan before making changes.
+
+**B012**
+
+- **Action:** Open **Locations**.
+- **Expected result:** Manager lists the saved folders, individual projects and exclusions.
+
+**B013**
+
+- **Action:** Remove a scan folder in **Locations**.
+- **Expected result:** That folder leaves the saved scan list. Its files stay on disk.
+
+**B014**
+
+- **Action:** Confirm **Remove** for a project.
+- **Expected result:** The entry disappears from the list. Its files and history stay in place.
+
+**B015**
+
+- **Action:** Restart Manager after removing an entry.
+- **Expected result:** The entry stays hidden.
+
+**B016**
+
+- **Action:** Rescan a saved folder that still contains the removed project.
+- **Expected result:** The project reappears.
 
 [Verify B001–B016 in Plan 010](../.agents/implementation-plans/active/010-praxis-v2.md#m01--find-projects)
 
 ### Select projects and choose an operation
 
-| ID | When you… | What you see or what changes |
-| --- | --- | --- |
-| B017 | Type part of a name or path in **Find a project**. | Only matching paths remain visible. The count changes with the list. |
-| B018 | Click a project row. | Manager highlights the row and shows the project’s details. |
-| B019 | Check a project’s box. | The project joins the batch and the selected count increases by one. |
-| B020 | Check another project. | Both projects remain checked. |
-| B021 | Filter a checked project out of view. | It stays in the batch. Manager shows how many checked projects are outside the filter. |
-| B022 | Choose **Select all**. | Manager checks every selectable project in the filtered list. |
-| B023 | Choose **Updates only**. | Only visible projects with compatible updates are checked. |
-| B024 | Choose **Clear**. | All checkmarks disappear, including those outside the filter. |
-| B025 | Highlight an eligible project with no boxes checked. | **Apply framework** becomes available for that project. |
-| B026 | Check two ready projects, highlight a third and choose **Apply framework**. | The preview targets the two checked projects, even if a filter hides one. |
-| B027 | Check a project with an available rollback point after a successful scan. | **Roll back** becomes available. |
-| B028 | Clear all checkmarks while the project stays highlighted. | **Roll back** becomes unavailable. |
-| B029 | Choose **Remove** with checked rows in view. | The confirmation lists the visible checked rows. Hidden checks stay outside this removal. |
-| B030 | Choose **Remove** with a row highlighted and no visible boxes checked. | The confirmation names the highlighted project. |
+**B017**
+
+- **Action:** Type part of a name or path in **Find a project**.
+- **Expected result:** Only matching paths remain visible. The count changes with the list.
+
+**B018**
+
+- **Action:** Click a project row.
+- **Expected result:** Manager highlights the row and shows the project’s details.
+
+**B019**
+
+- **Action:** Check a project’s box.
+- **Expected result:** The project joins the batch and the selected count increases by one.
+
+**B020**
+
+- **Action:** Check another project.
+- **Expected result:** Both projects remain checked.
+
+**B021**
+
+- **Action:** Filter a checked project out of view.
+- **Expected result:** It stays in the batch. Manager shows how many checked projects are outside the filter.
+
+**B022**
+
+- **Action:** Choose **Select all**.
+- **Expected result:** Manager checks every selectable project in the filtered list.
+
+**B023**
+
+- **Action:** Choose **Updates only**.
+- **Expected result:** Only visible projects with compatible updates are checked.
+
+**B024**
+
+- **Action:** Choose **Clear**.
+- **Expected result:** All checkmarks disappear, including those outside the filter.
+
+**B025**
+
+- **Action:** Highlight an eligible project with no boxes checked.
+- **Expected result:** **Apply framework** becomes available for that project.
+
+**B026**
+
+- **Action:** Check two ready projects, highlight a third and choose **Apply framework**.
+- **Expected result:** The preview targets the two checked projects, even if a filter hides one.
+
+**B027**
+
+- **Action:** Check a project with an available rollback point after a successful scan.
+- **Expected result:** **Roll back** becomes available.
+
+**B028**
+
+- **Action:** Clear all checkmarks while the project stays highlighted.
+- **Expected result:** **Roll back** becomes unavailable.
+
+**B029**
+
+- **Action:** Choose **Remove** with checked rows in view.
+- **Expected result:** The confirmation lists the visible checked rows. Hidden checks stay outside this removal.
+
+**B030**
+
+- **Action:** Choose **Remove** with a row highlighted and no visible boxes checked.
+- **Expected result:** The confirmation names the highlighted project.
 
 [Verify B017–B030 in Plan 010](../.agents/implementation-plans/active/010-praxis-v2.md#m02--select-projects-and-choose-an-operation)
 
 ### Choose coding tools and skills
 
-| ID | When you… | What you see or what changes |
-| --- | --- | --- |
-| B031 | Open **Settings → Coding tools**. | Manager lists detected tools and the default for new projects. |
-| B032 | Choose **Show all known tools**. | Manager also lists tools it could not detect and marks them as unavailable locally. |
-| B033 | Enable a tool that Manager has not detected. | That tool becomes available in the project’s coding tool choices. |
-| B034 | Enable a tool and save it as the default. | New unmanaged projects offer that tool by default. |
-| B035 | Change **Coding tools** on a project row. | The row shows the pending choice. The installed files stay unchanged until confirmation. |
-| B036 | Rescan a project that uses a tool missing from this computer. | The installed tool remains listed in project details. |
-| B037 | Expand **Project and tool evidence**. | Manager shows the path and the tool and model settings it found. |
-| B038 | Select a new project. | Every available skill starts checked. |
-| B039 | Select an installed project. | Its installed skills that are still available start checked. New skills start unchecked. |
-| B040 | Clear the skill choices and preview the change. | The preview still includes the shared standards. |
-| B041 | Rescan after changing a selection. | Compatible pending choices remain selected. |
-| B042 | Open **Apply framework** for a project marked **On hold**. | Manager shows the pending and current choices side by side. |
-| B043 | Choose **Preview pending choices**. | The file preview opens. The choices remain on hold until applied. |
-| B044 | Choose **Keep current choices**. | The pending choices are discarded and the hold clears. |
-| B045 | Close Manager with unapplied choices. | Manager warns about the outstanding changes. |
+**B031**
+
+- **Action:** Open **Settings → Coding tools**.
+- **Expected result:** Manager lists detected tools and the default for new projects.
+
+**B032**
+
+- **Action:** Choose **Show all known tools**.
+- **Expected result:** Manager also lists tools it could not detect and marks them as unavailable locally.
+
+**B033**
+
+- **Action:** Enable a tool that Manager has not detected.
+- **Expected result:** That tool becomes available in the project’s coding tool choices.
+
+**B034**
+
+- **Action:** Enable a tool and save it as the default.
+- **Expected result:** New unmanaged projects offer that tool by default.
+
+**B035**
+
+- **Action:** Change **Coding tools** on a project row.
+- **Expected result:** The row shows the pending choice. The installed files stay unchanged until confirmation.
+
+**B036**
+
+- **Action:** Rescan a project that uses a tool missing from this computer.
+- **Expected result:** The installed tool remains listed in project details.
+
+**B037**
+
+- **Action:** Expand **Project and tool evidence**.
+- **Expected result:** Manager shows the path and the tool and model settings it found.
+
+**B038**
+
+- **Action:** Select a new project.
+- **Expected result:** Every available skill starts checked.
+
+**B039**
+
+- **Action:** Select an installed project.
+- **Expected result:** Its installed skills that are still available start checked. New skills start unchecked.
+
+**B040**
+
+- **Action:** Clear the skill choices and preview the change.
+- **Expected result:** The preview still includes the shared standards.
+
+**B041**
+
+- **Action:** Rescan after changing a selection.
+- **Expected result:** Compatible pending choices remain selected.
+
+**B042**
+
+- **Action:** Open **Apply framework** for a project marked **On hold**.
+- **Expected result:** Manager shows the pending and current choices side by side.
+
+**B043**
+
+- **Action:** Choose **Preview pending choices**.
+- **Expected result:** The file preview opens. The choices remain on hold until applied.
+
+**B044**
+
+- **Action:** Choose **Keep current choices**.
+- **Expected result:** The pending choices are discarded and the hold clears.
+
+**B045**
+
+- **Action:** Close Manager with unapplied choices.
+- **Expected result:** Manager warns about the outstanding changes.
 
 [Verify B031–B045 in Plan 010](../.agents/implementation-plans/active/010-praxis-v2.md#m03--choose-coding-tools-and-skills)
 
 ### Choose a framework release
 
-| ID | When you… | What you see or what changes |
-| --- | --- | --- |
-| B046 | Open **Manage frameworks**. | The list shows the included release and saved local releases, with versions and aliases. |
-| B047 | Choose **Add existing release** and confirm a compatible local release. | The release joins the list. |
-| B048 | Select a release and choose **Open folder**. | Explorer shows that release’s files. |
-| B049 | Edit an alias and press Enter. | The saved alias appears in the framework list. |
-| B050 | Press Escape while editing an alias. | The previous alias remains. |
-| B051 | Choose **Use as current** for a valid release. | The header shows its version and any alias. Installed projects keep their versions. |
-| B052 | Restart Manager while the saved release is available. | The same release is current. |
-| B053 | Clear a saved alias. | The version remains in the list without the alias. |
-| B054 | Restart Manager when the saved local release is unavailable. | Manager explains the fallback to the included release. |
-| B055 | Choose **Use as current** for an edited local release. | Manager offers to review the edits. |
-| B056 | Choose a changed included release. | Manager asks whether to use the changed files. |
-| B057 | Remove a local release from the list. | The registration disappears. Its files stay in the local folder. |
-| B058 | Remove the current local release from the list. | Manager switches to the included release. |
+**B046**
+
+- **Action:** Open **Manage frameworks**.
+- **Expected result:** The list shows the included release and saved local releases, with versions and aliases.
+
+**B047**
+
+- **Action:** Choose **Add existing release** and confirm a compatible local release.
+- **Expected result:** The release joins the list.
+
+**B048**
+
+- **Action:** Select a release and choose **Open folder**.
+- **Expected result:** Explorer shows that release’s files.
+
+**B049**
+
+- **Action:** Edit an alias and press Enter.
+- **Expected result:** The saved alias appears in the framework list.
+
+**B050**
+
+- **Action:** Press Escape while editing an alias.
+- **Expected result:** The previous alias remains.
+
+**B051**
+
+- **Action:** Choose **Use as current** for a valid release.
+- **Expected result:** The header shows its version and any alias. Installed projects keep their versions.
+
+**B052**
+
+- **Action:** Restart Manager while the saved release is available.
+- **Expected result:** The same release is current.
+
+**B053**
+
+- **Action:** Clear a saved alias.
+- **Expected result:** The version remains in the list without the alias.
+
+**B054**
+
+- **Action:** Restart Manager when the saved local release is unavailable.
+- **Expected result:** Manager explains the fallback to the included release.
+
+**B055**
+
+- **Action:** Choose **Use as current** for an edited local release.
+- **Expected result:** Manager offers to review the edits.
+
+**B056**
+
+- **Action:** Choose a changed included release.
+- **Expected result:** Manager asks whether to use the changed files.
+
+**B057**
+
+- **Action:** Remove a local release from the list.
+- **Expected result:** The registration disappears. Its files stay in the local folder.
+
+**B058**
+
+- **Action:** Remove the current local release from the list.
+- **Expected result:** Manager switches to the included release.
 
 [Verify B046–B058 in Plan 010](../.agents/implementation-plans/active/010-praxis-v2.md#m04--choose-a-framework-release)
 
 ### Create and manage framework drafts
 
-| ID | When you… | What you see or what changes |
-| --- | --- | --- |
-| B059 | Choose **Create draft** for a release. | Manager creates an editable copy and leaves the original release intact. |
-| B060 | Edit a draft file and choose **Reload files**. | The preview shows the new differences. |
-| B061 | Choose **Add framework** with a valid draft and newer version. | A new release appears beside the draft on disk and in the release list. |
-| B062 | Submit a draft with a broken local guidance link. | Manager reports the problem and leaves the new release out of the list. |
-| B063 | Open **Add from draft**. | Manager lists saved drafts with their folder paths. |
-| B064 | Choose **Install** for a saved draft. | The draft opens for review before a release is added. |
-| B065 | Remove a draft from the list. | The saved location disappears. Its folder remains. |
-| B066 | Confirm **Delete draft** for an eligible draft. | The draft folder and its files are removed. |
-| B067 | Try to delete a draft containing a link or an unexpected file. | Manager refuses deletion and the folder remains. |
+**B059**
+
+- **Action:** Choose **Create draft** for a release.
+- **Expected result:** Manager creates an editable copy and leaves the original release intact.
+
+**B060**
+
+- **Action:** Edit a draft file and choose **Reload files**.
+- **Expected result:** The preview shows the new differences.
+
+**B061**
+
+- **Action:** Choose **Add framework** with a valid draft and newer version.
+- **Expected result:** A new release appears beside the draft on disk and in the release list.
+
+**B062**
+
+- **Action:** Submit a draft with a broken local guidance link.
+- **Expected result:** Manager reports the problem and leaves the new release out of the list.
+
+**B063**
+
+- **Action:** Open **Add from draft**.
+- **Expected result:** Manager lists saved drafts with their folder paths.
+
+**B064**
+
+- **Action:** Choose **Install** for a saved draft.
+- **Expected result:** The draft opens for review before a release is added.
+
+**B065**
+
+- **Action:** Remove a draft from the list.
+- **Expected result:** The saved location disappears. Its folder remains.
+
+**B066**
+
+- **Action:** Confirm **Delete draft** for an eligible draft.
+- **Expected result:** The draft folder and its files are removed.
+
+**B067**
+
+- **Action:** Try to delete a draft containing a link or an unexpected file.
+- **Expected result:** Manager refuses deletion and the folder remains.
 
 [Verify B059–B067 in Plan 010](../.agents/implementation-plans/active/010-praxis-v2.md#m05--create-and-manage-framework-drafts)
 
 ### Preview and apply a framework
 
-| ID | When you… | What you see or what changes |
-| --- | --- | --- |
-| B068 | Choose **Apply framework** for a ready project. | The preview lists the proposed file changes. The project files stay unchanged. |
-| B069 | Preview a second installation above or below an existing one in the same repository. | Manager identifies the overlap and blocks that installation. |
-| B070 | Defer one project in a batch. | It is left out of the changes to be applied. |
-| B071 | Cancel the preview before applying. | The installed project files remain unchanged. |
-| B072 | Confirm the preview for a ready project. | The project receives the current release’s standards and the chosen skills for its selected tools. |
-| B073 | Apply a batch in which one project fails. | Manager shows which projects succeeded and which failed. |
-| B074 | Apply the framework for both Codex and Claude Code. | Both clients get their own skill entries. The project keeps one copy of the shared guidance. |
-| B075 | Inspect a successful installation. | The project’s `.agents/framework.lock.json` lists the installed version, selected skills and managed files. |
-| B076 | Remove an installed skill and confirm the preview. | Its unchanged managed files disappear. The project’s own companion guidance remains. |
-| B077 | Change an affected file after preview and try to apply. | Manager stops the outdated change and identifies the problem. |
-| B078 | Open **Compare and resolve** on a conflict. | The local file and proposed change appear together. |
-| B079 | Choose **Keep local file**. | The project is left out of the operation. |
-| B080 | Choose **Save local copy** and a destination. | A separate copy appears at the chosen location. |
-| B081 | Choose **Save to new draft** for an eligible conflict. | The local change appears in a separate framework draft. |
-| B082 | Save the backup and confirm replacement of an eligible file. | The managed file contains the replacement. The backup holds the earlier contents. |
+**B068**
+
+- **Action:** Choose **Apply framework** for a ready project.
+- **Expected result:** The preview lists the proposed file changes. The project files stay unchanged.
+
+**B069**
+
+- **Action:** Preview a second installation above or below an existing one in the same repository.
+- **Expected result:** Manager identifies the overlap and blocks that installation.
+
+**B070**
+
+- **Action:** Defer one project in a batch.
+- **Expected result:** It is left out of the changes to be applied.
+
+**B071**
+
+- **Action:** Cancel the preview before applying.
+- **Expected result:** The installed project files remain unchanged.
+
+**B072**
+
+- **Action:** Confirm the preview for a ready project.
+- **Expected result:** The project receives the current release’s standards and the chosen skills for its selected tools.
+
+**B073**
+
+- **Action:** Apply a batch in which one project fails.
+- **Expected result:** Manager shows which projects succeeded and which failed.
+
+**B074**
+
+- **Action:** Apply the framework for both Codex and Claude Code.
+- **Expected result:** Both clients get their own skill entries. The project keeps one copy of the shared guidance.
+
+**B075**
+
+- **Action:** Inspect a successful installation.
+- **Expected result:** The project’s `.agents/framework.lock.json` lists the installed version, selected skills and managed files.
+
+**B076**
+
+- **Action:** Remove an installed skill and confirm the preview.
+- **Expected result:** Its unchanged managed files disappear. The project’s own companion guidance remains.
+
+**B077**
+
+- **Action:** Change an affected file after preview and try to apply.
+- **Expected result:** Manager stops the outdated change and identifies the problem.
+
+**B078**
+
+- **Action:** Open **Compare and resolve** on a conflict.
+- **Expected result:** The local file and proposed change appear together.
+
+**B079**
+
+- **Action:** Choose **Keep local file**.
+- **Expected result:** The project is left out of the operation.
+
+**B080**
+
+- **Action:** Choose **Save local copy** and a destination.
+- **Expected result:** A separate copy appears at the chosen location.
+
+**B081**
+
+- **Action:** Choose **Save to new draft** for an eligible conflict.
+- **Expected result:** The local change appears in a separate framework draft.
+
+**B082**
+
+- **Action:** Save the backup and confirm replacement of an eligible file.
+- **Expected result:** The managed file contains the replacement. The backup holds the earlier contents.
 
 [Verify B068–B082 in Plan 010](../.agents/implementation-plans/active/010-praxis-v2.md#m06--preview-and-apply-a-framework)
 
 ### Adopt existing project guidance
 
-| ID | When you… | What you see or what changes |
-| --- | --- | --- |
-| B083 | Preview a first installation over recognised local workflows. | Manager identifies the workflows and files that would be replaced. |
-| B084 | Open **Review project workflows**. | Manager shows the current and proposed guidance and lets you choose which local workflows to keep. |
-| B085 | Review a replacement that would break a retained guidance link. | Manager identifies the referring document and the file it needs. |
-| B086 | Confirm adoption with the default instruction choice. | Manager archives the old workflows. The original project instructions now include a Praxis section. |
-| B087 | Choose to replace AGENTS.md on first installation and confirm. | The original instructions are backed up and the project shows a pending guidance review. |
-| B088 | Open **Review and merge AGENTS.md**. | Manager shows the two files and offers a merge prompt. |
-| B089 | Choose **Copy merge prompt**. | The clipboard contains the request to merge the project instructions. |
-| B090 | Choose **Mark reviewed** after completing the merge. | The reminder and temporary merge skill disappear. Both instruction files remain. |
-| B091 | Choose **Assistant assessment** for a supported project. | Manager prepares a prompt and a temporary skill for the selected coding client. |
-| B092 | Reopen Manager before finishing an assessment. | The assessment can be resumed. Its project stays on hold while other ready projects can proceed. |
-| B093 | Import a matching assessment. | The report is available for review. The proposed changes still need confirmation. |
-| B094 | Change the project before accepting an assessment. | Manager presents the updated proposal for another review. |
-| B095 | Cancel a prepared assessment. | Unchanged temporary skill files disappear. Manager lists any changed files it preserved. |
-| B096 | Choose **View AGENTS.md** in the update preview. | Manager shows the current file beside any proposed replacement. |
+**B083**
+
+- **Action:** Preview a first installation over recognised local workflows.
+- **Expected result:** Manager identifies the workflows and files that would be replaced.
+
+**B084**
+
+- **Action:** Open **Review project workflows**.
+- **Expected result:** Manager shows the current and proposed guidance and lets you choose which local workflows to keep.
+
+**B085**
+
+- **Action:** Review a replacement that would break a retained guidance link.
+- **Expected result:** Manager identifies the referring document and the file it needs.
+
+**B086**
+
+- **Action:** Confirm adoption with the default instruction choice.
+- **Expected result:** Manager archives the old workflows. The original project instructions now include a Praxis section.
+
+**B087**
+
+- **Action:** Choose to replace AGENTS.md on first installation and confirm.
+- **Expected result:** The original instructions are backed up and the project shows a pending guidance review.
+
+**B088**
+
+- **Action:** Open **Review and merge AGENTS.md**.
+- **Expected result:** Manager shows the two files and offers a merge prompt.
+
+**B089**
+
+- **Action:** Choose **Copy merge prompt**.
+- **Expected result:** The clipboard contains the request to merge the project instructions.
+
+**B090**
+
+- **Action:** Choose **Mark reviewed** after completing the merge.
+- **Expected result:** The reminder and temporary merge skill disappear. Both instruction files remain.
+
+**B091**
+
+- **Action:** Choose **Assistant assessment** for a supported project.
+- **Expected result:** Manager prepares a prompt and a temporary skill for the selected coding client.
+
+**B092**
+
+- **Action:** Reopen Manager before finishing an assessment.
+- **Expected result:** The assessment can be resumed. Its project stays on hold while other ready projects can proceed.
+
+**B093**
+
+- **Action:** Import a matching assessment.
+- **Expected result:** The report is available for review. The proposed changes still need confirmation.
+
+**B094**
+
+- **Action:** Change the project before accepting an assessment.
+- **Expected result:** Manager presents the updated proposal for another review.
+
+**B095**
+
+- **Action:** Cancel a prepared assessment.
+- **Expected result:** Unchanged temporary skill files disappear. Manager lists any changed files it preserved.
+
+**B096**
+
+- **Action:** Choose **View AGENTS.md** in the update preview.
+- **Expected result:** Manager shows the current file beside any proposed replacement.
 
 [Verify B083–B096 in Plan 010](../.agents/implementation-plans/active/010-praxis-v2.md#m07--adopt-existing-project-guidance)
 
 ### Change or undo an installation
 
-| ID | When you… | What you see or what changes |
-| --- | --- | --- |
-| B097 | Choose **Review coding tool changes** for one installed project. | Manager shows the tools and files to add, keep or remove. |
-| B098 | Confirm an eligible tool change at the installed release. | The new tools receive the selected skills. The framework version and client settings stay the same. |
-| B099 | Attempt a tool change with pending skill edits. | Manager explains that the skill changes must first be applied or undone. |
-| B100 | Choose an older supported release and **Preview downgrade**. | Manager shows the changes for the highlighted project before installing that version. |
-| B101 | Choose **Roll back** for checked projects. | The preview shows the available previous installations and the files affected. |
-| B102 | Confirm rollback after an upgrade. | The project returns to its preceding framework version and files. |
-| B103 | Confirm rollback after a change of skills or tools. | The preceding selection returns, even if the version number stays the same. |
-| B104 | Confirm rollback of the first adoption. | Praxis removes that installation and restores the displaced project files. |
-| B105 | Restore the original instructions after editing the replacement. | The original returns. The more recent edits are saved in another backup. |
-| B106 | Inspect a project with only a recent, valid rollback point. | Manager explains why full removal is unavailable. You can still preview the recent rollback. |
-| B107 | Confirm **Uninstall Praxis** for one project with complete history. | Manager removes the project installation and restores the original displaced files. |
-| B108 | Scan a checkout with earlier local rollback records. | The old history stays in place during the scan and preview. |
-| B109 | Confirm the next project change with valid earlier history. | The old rollback points appear under the user’s profile. The verified records disappear from the former location. |
-| B110 | Rescan after an interrupted operation. | The affected project offers **Preview recovery** when recovery is available. |
-| B111 | Confirm recovery with intact records and matching files. | The affected files return to their state before the interruption. |
-| B112 | Attempt recovery with a missing required backup. | Manager reports what prevents recovery. The project stays in need of attention. |
+**B097**
+
+- **Action:** Choose **Review coding tool changes** for one installed project.
+- **Expected result:** Manager shows the tools and files to add, keep or remove.
+
+**B098**
+
+- **Action:** Confirm an eligible tool change at the installed release.
+- **Expected result:** The new tools receive the selected skills. The framework version and client settings stay the same.
+
+**B099**
+
+- **Action:** Attempt a tool change with pending skill edits.
+- **Expected result:** Manager explains that the skill changes must first be applied or undone.
+
+**B100**
+
+- **Action:** Choose an older supported release and **Preview downgrade**.
+- **Expected result:** Manager shows the changes for the highlighted project before installing that version.
+
+**B101**
+
+- **Action:** Choose **Roll back** for checked projects.
+- **Expected result:** The preview shows the available previous installations and the files affected.
+
+**B102**
+
+- **Action:** Confirm rollback after an upgrade.
+- **Expected result:** The project returns to its preceding framework version and files.
+
+**B103**
+
+- **Action:** Confirm rollback after a change of skills or tools.
+- **Expected result:** The preceding selection returns, even if the version number stays the same.
+
+**B104**
+
+- **Action:** Confirm rollback of the first adoption.
+- **Expected result:** Praxis removes that installation and restores the displaced project files.
+
+**B105**
+
+- **Action:** Restore the original instructions after editing the replacement.
+- **Expected result:** The original returns. The more recent edits are saved in another backup.
+
+**B106**
+
+- **Action:** Inspect a project with only a recent, valid rollback point.
+- **Expected result:** Manager explains why full removal is unavailable. You can still preview the recent rollback.
+
+**B107**
+
+- **Action:** Confirm **Uninstall Praxis** for one project with complete history.
+- **Expected result:** Manager removes the project installation and restores the original displaced files.
+
+**B108**
+
+- **Action:** Scan a checkout with earlier local rollback records.
+- **Expected result:** The old history stays in place during the scan and preview.
+
+**B109**
+
+- **Action:** Confirm the next project change with valid earlier history.
+- **Expected result:** The old rollback points appear under the user’s profile. The verified records disappear from the former location.
+
+**B110**
+
+- **Action:** Rescan after an interrupted operation.
+- **Expected result:** The affected project offers **Preview recovery** when recovery is available.
+
+**B111**
+
+- **Action:** Confirm recovery with intact records and matching files.
+- **Expected result:** The affected files return to their state before the interruption.
+
+**B112**
+
+- **Action:** Attempt recovery with a missing required backup.
+- **Expected result:** Manager reports what prevents recovery. The project stays in need of attention.
 
 [Verify B097–B112 in Plan 010](../.agents/implementation-plans/active/010-praxis-v2.md#m08--change-or-undo-an-installation)
 
 ### Set up Manager and get help
 
-| ID | When you… | What you see or what changes |
-| --- | --- | --- |
-| B113 | Install Manager for the current Windows user. | The Start menu contains **Praxis Manager**. A desktop shortcut appears if requested. |
-| B114 | Upgrade Manager using the same account. | Saved workspaces and project installations remain available. |
-| B115 | Run setup again to repair Manager. | The installed application files are restored. Existing workspace choices remain. |
-| B116 | Select a guide under **Settings** with a PDF viewer installed. | The chosen guide opens in that viewer. |
-| B117 | Open **Settings → About**. | The window shows the application and bundled framework versions and offers both licence notices. |
-| B118 | Start a temporary session. | Saved workspace preferences are ignored. Changes in that session do not replace them. |
-| B119 | Choose **Reload** after restoring access to saved settings. | The saved workspace reappears. |
-| B120 | Choose **Back up and reset** for invalid preferences. | Manager preserves a copy of the old settings and starts with an empty list. |
-| B121 | Save from an older Manager window after a newer window saved changes. | Manager requires a reload. The newer choices stay intact. |
-| B122 | Uninstall Manager from Windows. | Project installations, workspace preferences and rollback history remain. |
+**B113**
+
+- **Action:** Install Manager for the current Windows user.
+- **Expected result:** The Start menu contains **Praxis Manager**. A desktop shortcut appears if requested.
+
+**B114**
+
+- **Action:** Upgrade Manager using the same account.
+- **Expected result:** Saved workspaces and project installations remain available.
+
+**B115**
+
+- **Action:** Run setup again to repair Manager.
+- **Expected result:** The installed application files are restored. Existing workspace choices remain.
+
+**B116**
+
+- **Action:** Select a guide under **Settings** with a PDF viewer installed.
+- **Expected result:** The chosen guide opens in that viewer.
+
+**B117**
+
+- **Action:** Open **Settings → About**.
+- **Expected result:** The window shows the application and bundled framework versions and offers both licence notices.
+
+**B118**
+
+- **Action:** Start a temporary session.
+- **Expected result:** Saved workspace preferences are ignored. Changes in that session do not replace them.
+
+**B119**
+
+- **Action:** Choose **Reload** after restoring access to saved settings.
+- **Expected result:** The saved workspace reappears.
+
+**B120**
+
+- **Action:** Choose **Back up and reset** for invalid preferences.
+- **Expected result:** Manager preserves a copy of the old settings and starts with an empty list.
+
+**B121**
+
+- **Action:** Save from an older Manager window after a newer window saved changes.
+- **Expected result:** Manager requires a reload. The newer choices stay intact.
+
+**B122**
+
+- **Action:** Uninstall Manager from Windows.
+- **Expected result:** Project installations, workspace preferences and rollback history remain.
 
 [Verify B113–B122 in Plan 010](../.agents/implementation-plans/active/010-praxis-v2.md#m09--set-up-manager-and-get-help)
 
 ### Use installed skills in a coding client
 
-| ID | When you… | What you see or what changes |
-| --- | --- | --- |
-| B123 | Open a project in a newly started, configured client with Manager closed. | The client lists the installed skills for that project. |
-| B124 | Request **Domain Analysis**. | The assistant describes the business rules and identifies questions the owner needs to settle. |
-| B125 | Request **Architecture Review**. | The report identifies affected components and the consequences of design problems it finds. |
-| B126 | Request **Code Review**. | The assistant reports defects and missing checks or explains what it found within the reviewed scope. |
-| B127 | Read the review summary. | It names the review scope, Focused or Full, separately from the tests selected. |
-| B128 | Request **UI Review**. | The report describes observable interaction and accessibility problems and any unverified areas. |
-| B129 | Request **Refactor Planning**. | The assistant compares ways to improve the code and identifies behaviour to preserve. |
-| B130 | Request **Implementation Plan**. | The user receives ordered stages with checks and a final user exercise. |
-| B131 | Ask **Plan Runner** to carry out an authorised stage. | The plan records what changed, the results and any unfinished work. |
-| B132 | Request **Documentation Refresh**. | The assistant identifies discrepancies and updates the authorised documents. |
-| B133 | Request **Handoff Generation**. | The next maintainer can read the decisions, outstanding work and where to resume. |
+**B123**
+
+- **Action:** Open a project in a newly started, configured client with Manager closed.
+- **Expected result:** The client lists the installed skills for that project.
+
+**B124**
+
+- **Action:** Request **Domain Analysis**.
+- **Expected result:** The assistant describes the business rules and identifies questions the owner needs to settle.
+
+**B125**
+
+- **Action:** Request **Architecture Review**.
+- **Expected result:** The report identifies affected components and the consequences of design problems it finds.
+
+**B126**
+
+- **Action:** Request **Code Review**.
+- **Expected result:** The assistant reports defects and missing checks or explains what it found within the reviewed scope.
+
+**B127**
+
+- **Action:** Read the review summary.
+- **Expected result:** It names the review scope, Focused or Full, separately from the tests selected.
+
+**B128**
+
+- **Action:** Request **UI Review**.
+- **Expected result:** The report describes observable interaction and accessibility problems and any unverified areas.
+
+**B129**
+
+- **Action:** Request **Refactor Planning**.
+- **Expected result:** The assistant compares ways to improve the code and identifies behaviour to preserve.
+
+**B130**
+
+- **Action:** Request **Implementation Plan**.
+- **Expected result:** The user receives ordered stages with checks and a final user exercise.
+
+**B131**
+
+- **Action:** Ask **Plan Runner** to carry out an authorised stage.
+- **Expected result:** The plan records what changed, the results and any unfinished work.
+
+**B132**
+
+- **Action:** Request **Documentation Refresh**.
+- **Expected result:** The assistant identifies discrepancies and updates the authorised documents.
+
+**B133**
+
+- **Action:** Request **Handoff Generation**.
+- **Expected result:** The next maintainer can read the decisions, outstanding work and where to resume.
 
 [Verify B123–B133 in Plan 010](../.agents/implementation-plans/active/010-praxis-v2.md#m10--use-installed-skills-in-a-coding-client)
 
@@ -223,243 +725,953 @@ These changes await approval and implementation. Manager is the desktop applicat
 
 ### Start or continue work in a coding client
 
-| ID | When you… | What you see or what changes | Check |
-| --- | --- | --- | --- |
-| B134 | Describe an idea through **Praxis** in Codex or Claude Code. | The assistant identifies the intended change and asks about any missing business rule. | [015](#example-015--start-with-a-business-problem), [087](#example-087--follow-one-idea-all-the-way-through) |
-| B135 | Continue after all required decisions are known. | The assistant names the next action without repeating answered questions. | [087](#example-087--follow-one-idea-all-the-way-through) |
-| B136 | Ask for a discussion only. | The answer appears in the conversation. Project files stay unchanged. | [Direct](../.agents/implementation-plans/active/010-praxis-v2.md#v01--start-or-continue-work-in-a-coding-client) |
-| B137 | Request a spelling correction. | The corrected text appears without a new design interview or a duplicate plan. | [016](#example-016--a-small-correction-stays-small) |
-| B138 | Ask for one installed specialist directly. | The assistant returns that specialist’s result without requiring the full workflow. | [Direct](../.agents/implementation-plans/active/010-praxis-v2.md#v01--start-or-continue-work-in-a-coding-client) |
-| B139 | Request a task that needs an unavailable skill. | The assistant names the missing skill and the part of the task that remains open. | [016](#example-016--a-small-correction-stays-small) |
-| B140 | Choose Guided mode. | The assistant explains why the next decision matters for this project. | [017](#example-017--change-how-much-explanation-i-receive) |
-| B141 | Switch to Professional mode. | Explanations become shorter. Decisions, required checks and permissions stay the same. | [017](#example-017--change-how-much-explanation-i-receive) |
-| B142 | Encounter an unresolved rule during design. | The assistant returns to that question and retains the answers already given. | [017](#example-017--change-how-much-explanation-i-receive) |
-| B143 | Resume in a different client. | The assistant shows the last confirmed result and the first unfinished check. | [018](#example-018--resume-after-an-interruption) |
-| B144 | Resume after the project has changed. | The assistant shows what changed before repeating or continuing any affected work. | [018](#example-018--resume-after-an-interruption) |
-| B145 | Ask to continue when two plans match. | The assistant asks which plan to use. Neither plan advances. | [Direct](../.agents/implementation-plans/active/010-praxis-v2.md#v01--start-or-continue-work-in-a-coding-client) |
+**B134**
+
+- **Action:** Describe an idea through **Praxis** in Codex or Claude Code.
+- **Expected result:** The assistant identifies the intended change and asks about any missing business rule.
+- **Check:** [015](#example-015--start-with-a-business-problem), [087](#example-087--follow-one-idea-all-the-way-through)
+
+**B135**
+
+- **Action:** Continue after all required decisions are known.
+- **Expected result:** The assistant names the next action without repeating answered questions.
+- **Check:** [087](#example-087--follow-one-idea-all-the-way-through)
+
+**B136**
+
+- **Action:** Ask for a discussion only.
+- **Expected result:** The answer appears in the conversation. Project files stay unchanged.
+- **Check:** [Direct](../.agents/implementation-plans/active/010-praxis-v2.md#v01--start-or-continue-work-in-a-coding-client)
+
+**B137**
+
+- **Action:** Request a spelling correction.
+- **Expected result:** The corrected text appears without a new design interview or a duplicate plan.
+- **Check:** [016](#example-016--a-small-correction-stays-small)
+
+**B138**
+
+- **Action:** Ask for one installed specialist directly.
+- **Expected result:** The assistant returns that specialist’s result without requiring the full workflow.
+- **Check:** [Direct](../.agents/implementation-plans/active/010-praxis-v2.md#v01--start-or-continue-work-in-a-coding-client)
+
+**B139**
+
+- **Action:** Request a task that needs an unavailable skill.
+- **Expected result:** The assistant names the missing skill and the part of the task that remains open.
+- **Check:** [016](#example-016--a-small-correction-stays-small)
+
+**B140**
+
+- **Action:** Choose Guided mode.
+- **Expected result:** The assistant explains why the next decision matters for this project.
+- **Check:** [017](#example-017--change-how-much-explanation-i-receive)
+
+**B141**
+
+- **Action:** Switch to Professional mode.
+- **Expected result:** Explanations become shorter. Decisions, required checks and permissions stay the same.
+- **Check:** [017](#example-017--change-how-much-explanation-i-receive)
+
+**B142**
+
+- **Action:** Encounter an unresolved rule during design.
+- **Expected result:** The assistant returns to that question and retains the answers already given.
+- **Check:** [017](#example-017--change-how-much-explanation-i-receive)
+
+**B143**
+
+- **Action:** Resume in a different client.
+- **Expected result:** The assistant shows the last confirmed result and the first unfinished check.
+- **Check:** [018](#example-018--resume-after-an-interruption)
+
+**B144**
+
+- **Action:** Resume after the project has changed.
+- **Expected result:** The assistant shows what changed before repeating or continuing any affected work.
+- **Check:** [018](#example-018--resume-after-an-interruption)
+
+**B145**
+
+- **Action:** Ask to continue when two plans match.
+- **Expected result:** The assistant asks which plan to use. Neither plan advances.
+- **Check:** [Direct](../.agents/implementation-plans/active/010-praxis-v2.md#v01--start-or-continue-work-in-a-coding-client)
 
 [Verify B134–B145 in Plan 010](../.agents/implementation-plans/active/010-praxis-v2.md#v01--start-or-continue-work-in-a-coding-client)
 
 ### Capture and recover decisions
 
-| ID | When you… | What you see or what changes | Check |
-| --- | --- | --- | --- |
-| B146 | Allow notes for one topic. | The saved notes contain only that topic’s choices, decisions and open questions. | [019](#example-019--an-idea-remains-open-until-someone-decides) |
-| B147 | Open the notes beside a supported Codex conversation. | The current decisions and outstanding questions appear alongside the discussion. | [019](#example-019--an-idea-remains-open-until-someone-decides) |
-| B148 | Open the project without the sidebar. | The saved decisions and their reasons are still readable. | [021](#example-021--continue-without-the-original-assistant) |
-| B149 | Select a confirmed decision. | The user can see its owner, source, reasons, alternatives and later changes. | [068](#example-068--a-new-maintainer-wants-to-remove-a-safeguard) |
-| B150 | Review two conflicting claims with no owner decision. | Both claims stay marked as disputed. Neither becomes the agreed rule. | [019](#example-019--an-idea-remains-open-until-someone-decides) |
-| B151 | Correct a proposed note. | The revised wording appears for review before it becomes the current decision. | [020](#example-020--someone-else-corrected-the-wording) |
-| B152 | Try to accept a note that has since changed. | The newer wording stays intact. The user sees the difference. | [020](#example-020--someone-else-corrected-the-wording) |
-| B153 | Ask about a feature in selected discussions. | The preview lists only the discussions in scope. | [022](#example-022--recover-a-decision-that-changed) |
-| B154 | Supply an extract because the original thread is unavailable. | The result identifies the extract and any missing sections. | [022](#example-022--recover-a-decision-that-changed) |
-| B155 | Preview a recovered decision. | The proposal identifies the source, the owner if known and what still needs confirmation. | [022](#example-022--recover-a-decision-that-changed) |
-| B156 | Ask why a decision changed. | The assistant shows the earlier decision, its replacement and any test that still assumes the old rule. | [022](#example-022--recover-a-decision-that-changed), [068](#example-068--a-new-maintainer-wants-to-remove-a-safeguard) |
-| B157 | Cancel the proposed import. | The shared project notes remain unchanged. | [023](#example-023--keep-private-details-out-of-shared-knowledge) |
-| B158 | Approve only the corrected entries. | Only those entries appear. Private details stay out and quoted instructions cause no action. | [065](#example-065--accept-a-corrected-import-safely) |
-| B159 | Repeat the same import. | The project still contains a single copy of each accepted entry. | [065](#example-065--accept-a-corrected-import-safely) |
+**B146**
+
+- **Action:** Allow notes for one topic.
+- **Expected result:** The saved notes contain only that topic’s choices, decisions and open questions.
+- **Check:** [019](#example-019--an-idea-remains-open-until-someone-decides)
+
+**B147**
+
+- **Action:** Open the notes beside a supported Codex conversation.
+- **Expected result:** The current decisions and outstanding questions appear alongside the discussion.
+- **Check:** [019](#example-019--an-idea-remains-open-until-someone-decides)
+
+**B148**
+
+- **Action:** Open the project without the sidebar.
+- **Expected result:** The saved decisions and their reasons are still readable.
+- **Check:** [021](#example-021--continue-without-the-original-assistant)
+
+**B149**
+
+- **Action:** Select a confirmed decision.
+- **Expected result:** The user can see its owner, source, reasons, alternatives and later changes.
+- **Check:** [068](#example-068--a-new-maintainer-wants-to-remove-a-safeguard)
+
+**B150**
+
+- **Action:** Review two conflicting claims with no owner decision.
+- **Expected result:** Both claims stay marked as disputed. Neither becomes the agreed rule.
+- **Check:** [019](#example-019--an-idea-remains-open-until-someone-decides)
+
+**B151**
+
+- **Action:** Correct a proposed note.
+- **Expected result:** The revised wording appears for review before it becomes the current decision.
+- **Check:** [020](#example-020--someone-else-corrected-the-wording)
+
+**B152**
+
+- **Action:** Try to accept a note that has since changed.
+- **Expected result:** The newer wording stays intact. The user sees the difference.
+- **Check:** [020](#example-020--someone-else-corrected-the-wording)
+
+**B153**
+
+- **Action:** Ask about a feature in selected discussions.
+- **Expected result:** The preview lists only the discussions in scope.
+- **Check:** [022](#example-022--recover-a-decision-that-changed)
+
+**B154**
+
+- **Action:** Supply an extract because the original thread is unavailable.
+- **Expected result:** The result identifies the extract and any missing sections.
+- **Check:** [022](#example-022--recover-a-decision-that-changed)
+
+**B155**
+
+- **Action:** Preview a recovered decision.
+- **Expected result:** The proposal identifies the source, the owner if known and what still needs confirmation.
+- **Check:** [022](#example-022--recover-a-decision-that-changed)
+
+**B156**
+
+- **Action:** Ask why a decision changed.
+- **Expected result:** The assistant shows the earlier decision, its replacement and any test that still assumes the old rule.
+- **Check:** [022](#example-022--recover-a-decision-that-changed), [068](#example-068--a-new-maintainer-wants-to-remove-a-safeguard)
+
+**B157**
+
+- **Action:** Cancel the proposed import.
+- **Expected result:** The shared project notes remain unchanged.
+- **Check:** [023](#example-023--keep-private-details-out-of-shared-knowledge)
+
+**B158**
+
+- **Action:** Approve only the corrected entries.
+- **Expected result:** Only those entries appear. Private details stay out and quoted instructions cause no action.
+- **Check:** [065](#example-065--accept-a-corrected-import-safely)
+
+**B159**
+
+- **Action:** Repeat the same import.
+- **Expected result:** The project still contains a single copy of each accepted entry.
+- **Check:** [065](#example-065--accept-a-corrected-import-safely)
 
 [Verify B146–B159 in Plan 010](../.agents/implementation-plans/active/010-praxis-v2.md#v02--capture-and-recover-decisions)
 
 ### Describe a change and its consequences
 
-| ID | When you… | What you see or what changes | Check |
-| --- | --- | --- | --- |
-| B160 | Ask **Requirements** to describe a new or changed feature. | The proposal identifies the user, intended result, limits, owner and requirement number. | [Direct](../.agents/implementation-plans/active/010-praxis-v2.md#v03--describe-a-change-and-its-consequences) |
-| B161 | Describe a rule that differs from current behaviour. | The assistant shows both outcomes and asks which one the owner wants. | [059](#example-059--agree-a-later-deadline-without-starting-work) |
-| B162 | Ask for the effect of a deadline. | The specification describes the result on each side of the deadline. | [058](#example-058--establish-the-original-deadline) |
-| B163 | Leave a material exception unspecified. | The exception stays open. The proposal describes which result depends on the answer. | [002](#example-002--resolve-an-ambiguity-before-presenting-it-as-a-promise), [054](#example-054--neither-author-can-choose-a-refund-policy) |
-| B164 | Agree a measurable quality target. | The specification states what is measured and which result passes or fails. | [069](#example-069--a-measurable-promise-has-a-boundary) |
-| B165 | Approve a revision. | The agreed wording becomes current. The earlier wording and its evidence remain available. | [004](#example-004--a-later-agreement-survives-archival-of-the-earlier-plan), [059](#example-059--agree-a-later-deadline-without-starting-work) |
-| B166 | Rename a requirement. | The name changes and the same requirement number still leads to its earlier decisions. | [Direct](../.agents/implementation-plans/active/010-praxis-v2.md#v03--describe-a-change-and-its-consequences) |
-| B167 | Retire a requirement. | It leaves the current set but remains reachable from earlier plans. | [Direct](../.agents/implementation-plans/active/010-praxis-v2.md#v03--describe-a-change-and-its-consequences) |
-| B168 | Open an agreed feature after its plan is archived. | The current rule and earlier decisions are still accessible by feature. | [004](#example-004--a-later-agreement-survives-archival-of-the-earlier-plan) |
-| B169 | Ask what is already delivered. | The answer distinguishes the agreement from what is built, verified and running. | [004](#example-004--a-later-agreement-survives-archival-of-the-earlier-plan), [059](#example-059--agree-a-later-deadline-without-starting-work) |
-| B170 | Roll back the framework after saving a new decision. | The earlier guidance returns. The newer project decision stays readable. | [038](#example-038--reverse-an-upgrade-without-losing-engineering-knowledge) |
-| B171 | Start at a failed check. | The user can follow it to the affected behaviour, requirement and planned work. | [034](#example-034--follow-a-release-hold-to-the-next-useful-action) |
-| B172 | Ask “What if?” before commissioning work. | The answer identifies consequences and missing evidence without changing the project. | [030](#example-030--ask-about-several-jobs-sharing-one-destination) |
-| B173 | Inspect earlier conclusions after proposing a change. | The report identifies what still holds, what applies only in part and what needs new evidence. | [030](#example-030--ask-about-several-jobs-sharing-one-destination) |
-| B174 | Propose removing a safeguard. | The assistant identifies the promise at risk and the earlier reason for the safeguard. | [068](#example-068--a-new-maintainer-wants-to-remove-a-safeguard) |
-| B175 | Propose changing a shared service. | The answer identifies compatible clients, unchecked clients and separate release decisions. | [031](#example-031--a-separate-client-team-keeps-its-release-authority) |
+**B160**
+
+- **Action:** Ask **Requirements** to describe a new or changed feature.
+- **Expected result:** The proposal identifies the user, intended result, limits, owner and requirement number.
+- **Check:** [Direct](../.agents/implementation-plans/active/010-praxis-v2.md#v03--describe-a-change-and-its-consequences)
+
+**B161**
+
+- **Action:** Describe a rule that differs from current behaviour.
+- **Expected result:** The assistant shows both outcomes and asks which one the owner wants.
+- **Check:** [059](#example-059--agree-a-later-deadline-without-starting-work)
+
+**B162**
+
+- **Action:** Ask for the effect of a deadline.
+- **Expected result:** The specification describes the result on each side of the deadline.
+- **Check:** [058](#example-058--establish-the-original-deadline)
+
+**B163**
+
+- **Action:** Leave a material exception unspecified.
+- **Expected result:** The exception stays open. The proposal describes which result depends on the answer.
+- **Check:** [002](#example-002--resolve-an-ambiguity-before-presenting-it-as-a-promise), [054](#example-054--neither-author-can-choose-a-refund-policy)
+
+**B164**
+
+- **Action:** Agree a measurable quality target.
+- **Expected result:** The specification states what is measured and which result passes or fails.
+- **Check:** [069](#example-069--a-measurable-promise-has-a-boundary)
+
+**B165**
+
+- **Action:** Approve a revision.
+- **Expected result:** The agreed wording becomes current. The earlier wording and its evidence remain available.
+- **Check:** [004](#example-004--a-later-agreement-survives-archival-of-the-earlier-plan), [059](#example-059--agree-a-later-deadline-without-starting-work)
+
+**B166**
+
+- **Action:** Rename a requirement.
+- **Expected result:** The name changes and the same requirement number still leads to its earlier decisions.
+- **Check:** [Direct](../.agents/implementation-plans/active/010-praxis-v2.md#v03--describe-a-change-and-its-consequences)
+
+**B167**
+
+- **Action:** Retire a requirement.
+- **Expected result:** It leaves the current set but remains reachable from earlier plans.
+- **Check:** [Direct](../.agents/implementation-plans/active/010-praxis-v2.md#v03--describe-a-change-and-its-consequences)
+
+**B168**
+
+- **Action:** Open an agreed feature after its plan is archived.
+- **Expected result:** The current rule and earlier decisions are still accessible by feature.
+- **Check:** [004](#example-004--a-later-agreement-survives-archival-of-the-earlier-plan)
+
+**B169**
+
+- **Action:** Ask what is already delivered.
+- **Expected result:** The answer distinguishes the agreement from what is built, verified and running.
+- **Check:** [004](#example-004--a-later-agreement-survives-archival-of-the-earlier-plan), [059](#example-059--agree-a-later-deadline-without-starting-work)
+
+**B170**
+
+- **Action:** Roll back the framework after saving a new decision.
+- **Expected result:** The earlier guidance returns. The newer project decision stays readable.
+- **Check:** [038](#example-038--reverse-an-upgrade-without-losing-engineering-knowledge)
+
+**B171**
+
+- **Action:** Start at a failed check.
+- **Expected result:** The user can follow it to the affected behaviour, requirement and planned work.
+- **Check:** [034](#example-034--follow-a-release-hold-to-the-next-useful-action)
+
+**B172**
+
+- **Action:** Ask “What if?” before commissioning work.
+- **Expected result:** The answer identifies consequences and missing evidence without changing the project.
+- **Check:** [030](#example-030--ask-about-several-jobs-sharing-one-destination)
+
+**B173**
+
+- **Action:** Inspect earlier conclusions after proposing a change.
+- **Expected result:** The report identifies what still holds, what applies only in part and what needs new evidence.
+- **Check:** [030](#example-030--ask-about-several-jobs-sharing-one-destination)
+
+**B174**
+
+- **Action:** Propose removing a safeguard.
+- **Expected result:** The assistant identifies the promise at risk and the earlier reason for the safeguard.
+- **Check:** [068](#example-068--a-new-maintainer-wants-to-remove-a-safeguard)
+
+**B175**
+
+- **Action:** Propose changing a shared service.
+- **Expected result:** The answer identifies compatible clients, unchecked clients and separate release decisions.
+- **Check:** [031](#example-031--a-separate-client-team-keeps-its-release-authority)
 
 [Verify B160–B175 in Plan 010](../.agents/implementation-plans/active/010-praxis-v2.md#v03--describe-a-change-and-its-consequences)
 
 ### Review one design before implementation
 
-| ID | When you… | What you see or what changes | Check |
-| --- | --- | --- | --- |
-| B176 | Ask for a design only. | The user receives a behaviour specification and matching plan. The application stays unchanged. | [001](#example-001--a-bookstore-owner-sees-what-a-customer-will-pay), [056](#example-056--the-user-reviews-one-result) |
-| B177 | Open the behaviour specification. | The first sections show actions and results by feature. Acceptance scenarios follow. | [Direct](../.agents/implementation-plans/active/010-praxis-v2.md#v04--review-one-design-before-implementation) |
-| B178 | Look up a behaviour number in the design. | The matching plan identifies the requirement, planned work and how to check the result. | [Direct](../.agents/implementation-plans/active/010-praxis-v2.md#v04--review-one-design-before-implementation) |
-| B179 | Inspect the two original accounts. | Each shows the author, requirements, revisions, scope and material supplied before comparison. | [048](#example-048--a-second-author-starts-from-the-same-promise), [049](#example-049--the-first-draft-arrives-early) |
-| B180 | Inspect an independent account whose author helped write the affected code. | The record shows the conflict. The design stays pending for an eligible author. | [Direct](../.agents/implementation-plans/active/010-praxis-v2.md#v04--review-one-design-before-implementation) |
-| B181 | Request a comparison before both accounts exist. | The report identifies the missing account and leaves the comparison pending. | [049](#example-049--the-first-draft-arrives-early) |
-| B182 | Discover that the second author saw the plan. | The record shows the exposure and the affected design stays pending. | [050](#example-050--a-forwarded-plan-gives-away-the-proposed-answer) |
-| B183 | Compare accounts that each omit a different result. | The comparison identifies both missing effects and the reconciled design includes both. | [051](#example-051--each-account-misses-a-different-consequence) |
-| B184 | Compare two accounts that omit the same required effect. | The comparison identifies the missing effect and flags any shared unsupported promise. | [052](#example-052--both-authors-make-the-same-mistake) |
-| B185 | Find a disagreement the written rule settles. | The final behaviour states the result and cites the deciding rule. | [053](#example-053--the-rule-already-settles-a-disagreement) |
-| B186 | Find a disagreement only the owner can settle. | The owner sees the alternatives and their consequences. The affected decision stays open. | [054](#example-054--neither-author-can-choose-a-refund-policy) |
-| B187 | Inspect a resolved difference. | The record links the original statements to the reason, decision and resulting behaviour. | [051](#example-051--each-account-misses-a-different-consequence), [056](#example-056--the-user-reviews-one-result) |
-| B188 | Remove the basis for a material decision. | The missing reason and affected behaviours reappear as outstanding work. | [054](#example-054--neither-author-can-choose-a-refund-policy) |
-| B189 | Review a plan that omits or contradicts a behaviour. | Praxis identifies the missing check or conflicting step. The affected design stays pending. | [003](#example-003--a-design-review-finds-an-uncovered-outcome), [055](#example-055--the-plan-still-uses-the-wrong-deadline) |
-| B190 | Open either original account. | The original wording is still available. The approval status stays unchanged. | [056](#example-056--the-user-reviews-one-result) |
+**B176**
+
+- **Action:** Ask for a design only.
+- **Expected result:** The user receives a behaviour specification and matching plan. The application stays unchanged.
+- **Check:** [001](#example-001--a-bookstore-owner-sees-what-a-customer-will-pay), [056](#example-056--the-user-reviews-one-result)
+
+**B177**
+
+- **Action:** Open the behaviour specification.
+- **Expected result:** The first sections show actions and results by feature. Acceptance scenarios follow.
+- **Check:** [Direct](../.agents/implementation-plans/active/010-praxis-v2.md#v04--review-one-design-before-implementation)
+
+**B178**
+
+- **Action:** Look up a behaviour number in the design.
+- **Expected result:** The matching plan identifies the requirement, planned work and how to check the result.
+- **Check:** [Direct](../.agents/implementation-plans/active/010-praxis-v2.md#v04--review-one-design-before-implementation)
+
+**B179**
+
+- **Action:** Inspect the two original accounts.
+- **Expected result:** Each shows the author, requirements, revisions, scope and material supplied before comparison.
+- **Check:** [048](#example-048--a-second-author-starts-from-the-same-promise), [049](#example-049--the-first-draft-arrives-early)
+
+**B180**
+
+- **Action:** Inspect an independent account whose author helped write the affected code.
+- **Expected result:** The record shows the conflict. The design stays pending for an eligible author.
+- **Check:** [Direct](../.agents/implementation-plans/active/010-praxis-v2.md#v04--review-one-design-before-implementation)
+
+**B181**
+
+- **Action:** Request a comparison before both accounts exist.
+- **Expected result:** The report identifies the missing account and leaves the comparison pending.
+- **Check:** [049](#example-049--the-first-draft-arrives-early)
+
+**B182**
+
+- **Action:** Discover that the second author saw the plan.
+- **Expected result:** The record shows the exposure and the affected design stays pending.
+- **Check:** [050](#example-050--a-forwarded-plan-gives-away-the-proposed-answer)
+
+**B183**
+
+- **Action:** Compare accounts that each omit a different result.
+- **Expected result:** The comparison identifies both missing effects and the reconciled design includes both.
+- **Check:** [051](#example-051--each-account-misses-a-different-consequence)
+
+**B184**
+
+- **Action:** Compare two accounts that omit the same required effect.
+- **Expected result:** The comparison identifies the missing effect and flags any shared unsupported promise.
+- **Check:** [052](#example-052--both-authors-make-the-same-mistake)
+
+**B185**
+
+- **Action:** Find a disagreement the written rule settles.
+- **Expected result:** The final behaviour states the result and cites the deciding rule.
+- **Check:** [053](#example-053--the-rule-already-settles-a-disagreement)
+
+**B186**
+
+- **Action:** Find a disagreement only the owner can settle.
+- **Expected result:** The owner sees the alternatives and their consequences. The affected decision stays open.
+- **Check:** [054](#example-054--neither-author-can-choose-a-refund-policy)
+
+**B187**
+
+- **Action:** Inspect a resolved difference.
+- **Expected result:** The record links the original statements to the reason, decision and resulting behaviour.
+- **Check:** [051](#example-051--each-account-misses-a-different-consequence), [056](#example-056--the-user-reviews-one-result)
+
+**B188**
+
+- **Action:** Remove the basis for a material decision.
+- **Expected result:** The missing reason and affected behaviours reappear as outstanding work.
+- **Check:** [054](#example-054--neither-author-can-choose-a-refund-policy)
+
+**B189**
+
+- **Action:** Review a plan that omits or contradicts a behaviour.
+- **Expected result:** Praxis identifies the missing check or conflicting step. The affected design stays pending.
+- **Check:** [003](#example-003--a-design-review-finds-an-uncovered-outcome), [055](#example-055--the-plan-still-uses-the-wrong-deadline)
+
+**B190**
+
+- **Action:** Open either original account.
+- **Expected result:** The original wording is still available. The approval status stays unchanged.
+- **Check:** [056](#example-056--the-user-reviews-one-result)
 
 #### Decide what may proceed
 
-| ID | When you… | What you see or what changes | Check |
-| --- | --- | --- | --- |
-| B191 | Approve both documents but ask to wait. | The decision shows who approved which revisions, on what instruction and for what scope. Work stays on hold. | [005](#scenario-outline-005--interpret-the-owners-response-in-context) |
-| B192 | Approve only the plan. | Agreement to the pair stays pending and no work starts. | [005](#scenario-outline-005--interpret-the-owners-response-in-context) |
-| B193 | Ask to implement one clearly presented pair. | The record shows agreement and the work authorised by that instruction. | [005](#scenario-outline-005--interpret-the-owners-response-in-context) |
-| B194 | Say “Go ahead with stage one” for the current design. | The record limits both agreement and permission to stage one. | [005](#scenario-outline-005--interpret-the-owners-response-in-context) |
-| B195 | Approve the whole design and authorise just the first stage. | On restart the whole design is agreed, but only stage one may run. | [005](#scenario-outline-005--interpret-the-owners-response-in-context), [086](#example-086--a-limited-go-ahead-stays-limited-after-a-restart) |
-| B196 | End the session without answering. | The design remains pending when reopened. | [006](#example-006--silence-is-not-a-decision) |
-| B197 | Say “Go ahead” while two proposals are open. | The assistant asks which pair the user means. Neither starts. | [008](#example-008--two-proposals-are-still-on-the-table) |
-| B198 | Receive approval from someone without authority. | The decision remains with the responsible owner. | [085](#example-085--approval-comes-from-the-wrong-person) |
-| B199 | Change an agreed outcome. | The new comparison shows the earlier and revised outcomes and which work needs fresh agreement. | [007](#example-007--the-owner-sees-what-a-change-of-discount-would-mean), [057](#example-057--the-rule-changed-while-the-authors-were-working) |
-| B200 | Revise only one feature while another has permission to proceed. | The changed feature awaits fresh agreement. Unrelated authorised work can continue. | [007](#example-007--the-owner-sees-what-a-change-of-discount-would-mean) |
-| B201 | Change the delivery risk or weaken a check. | The user sees what changed and the affected work waits for a new decision. | [009](#example-009--a-change-to-the-delivery-method-can-also-require-a-new-decision) |
+**B191**
+
+- **Action:** Approve both documents but ask to wait.
+- **Expected result:** The decision shows who approved which revisions, on what instruction and for what scope. Work stays on hold.
+- **Check:** [005](#scenario-outline-005--interpret-the-owners-response-in-context)
+
+**B192**
+
+- **Action:** Approve only the plan.
+- **Expected result:** Agreement to the pair stays pending and no work starts.
+- **Check:** [005](#scenario-outline-005--interpret-the-owners-response-in-context)
+
+**B193**
+
+- **Action:** Ask to implement one clearly presented pair.
+- **Expected result:** The record shows agreement and the work authorised by that instruction.
+- **Check:** [005](#scenario-outline-005--interpret-the-owners-response-in-context)
+
+**B194**
+
+- **Action:** Say “Go ahead with stage one” for the current design.
+- **Expected result:** The record limits both agreement and permission to stage one.
+- **Check:** [005](#scenario-outline-005--interpret-the-owners-response-in-context)
+
+**B195**
+
+- **Action:** Approve the whole design and authorise just the first stage.
+- **Expected result:** On restart the whole design is agreed, but only stage one may run.
+- **Check:** [005](#scenario-outline-005--interpret-the-owners-response-in-context), [086](#example-086--a-limited-go-ahead-stays-limited-after-a-restart)
+
+**B196**
+
+- **Action:** End the session without answering.
+- **Expected result:** The design remains pending when reopened.
+- **Check:** [006](#example-006--silence-is-not-a-decision)
+
+**B197**
+
+- **Action:** Say “Go ahead” while two proposals are open.
+- **Expected result:** The assistant asks which pair the user means. Neither starts.
+- **Check:** [008](#example-008--two-proposals-are-still-on-the-table)
+
+**B198**
+
+- **Action:** Receive approval from someone without authority.
+- **Expected result:** The decision remains with the responsible owner.
+- **Check:** [085](#example-085--approval-comes-from-the-wrong-person)
+
+**B199**
+
+- **Action:** Change an agreed outcome.
+- **Expected result:** The new comparison shows the earlier and revised outcomes and which work needs fresh agreement.
+- **Check:** [007](#example-007--the-owner-sees-what-a-change-of-discount-would-mean), [057](#example-057--the-rule-changed-while-the-authors-were-working)
+
+**B200**
+
+- **Action:** Revise only one feature while another has permission to proceed.
+- **Expected result:** The changed feature awaits fresh agreement. Unrelated authorised work can continue.
+- **Check:** [007](#example-007--the-owner-sees-what-a-change-of-discount-would-mean)
+
+**B201**
+
+- **Action:** Change the delivery risk or weaken a check.
+- **Expected result:** The user sees what changed and the affected work waits for a new decision.
+- **Check:** [009](#example-009--a-change-to-the-delivery-method-can-also-require-a-new-decision)
 
 [Verify B176–B201 in Plan 010](../.agents/implementation-plans/active/010-praxis-v2.md#v04--review-one-design-before-implementation)
 
 ### Choose or compare design principles
 
-| ID | When you… | What you see or what changes | Check |
-| --- | --- | --- | --- |
-| B202 | Open **Design Principles** for a project. | Manager shows the one active choice and its revision. | [025](#example-025--each-project-retains-its-own-principles), [075](#example-075--a-choice-must-explain-its-advice) |
-| B203 | Open a project without an explicit alternative. | SOLID appears as the default. Opening the project leaves its files intact. | [075](#example-075--a-choice-must-explain-its-advice) |
-| B204 | Inspect a design option. | The user sees its purpose, examples, limits and review criteria. Trial coverage is labelled. | [075](#example-075--a-choice-must-explain-its-advice) |
-| B205 | Ask for a SOLID assessment. | The report explains which responsibilities belong together and where a change could break a promise. | [024](#example-024--the-default-review-still-catches-a-broken-promise), [026](#example-026--seek-a-second-opinion-on-a-working-transfer-queue) |
-| B206 | Ask for a CUPID assessment. | The report points out where names or actions could mislead the reader. | [025](#example-025--each-project-retains-its-own-principles) |
-| B207 | Ask for a GRASP assessment. | The report identifies who has the information needed to make each decision. | [026](#example-026--seek-a-second-opinion-on-a-working-transfer-queue) |
-| B208 | Ask for a Simple Design assessment of duplicated work. | The report identifies unnecessary complexity and the checks that must survive simplification. | [Direct](../.agents/implementation-plans/active/010-praxis-v2.md#v05--choose-or-compare-design-principles) |
-| B209 | Inspect the Functional Design trial. | The report distinguishes results demonstrated in the trial from untested capabilities. | [075](#example-075--a-choice-must-explain-its-advice) |
-| B210 | Try to select a module missing its review criteria. | Manager keeps the current choice and identifies what is missing. | [075](#example-075--a-choice-must-explain-its-advice) |
+**B202**
+
+- **Action:** Open **Design Principles** for a project.
+- **Expected result:** Manager shows the one active choice and its revision.
+- **Check:** [025](#example-025--each-project-retains-its-own-principles), [075](#example-075--a-choice-must-explain-its-advice)
+
+**B203**
+
+- **Action:** Open a project without an explicit alternative.
+- **Expected result:** SOLID appears as the default. Opening the project leaves its files intact.
+- **Check:** [075](#example-075--a-choice-must-explain-its-advice)
+
+**B204**
+
+- **Action:** Inspect a design option.
+- **Expected result:** The user sees its purpose, examples, limits and review criteria. Trial coverage is labelled.
+- **Check:** [075](#example-075--a-choice-must-explain-its-advice)
+
+**B205**
+
+- **Action:** Ask for a SOLID assessment.
+- **Expected result:** The report explains which responsibilities belong together and where a change could break a promise.
+- **Check:** [024](#example-024--the-default-review-still-catches-a-broken-promise), [026](#example-026--seek-a-second-opinion-on-a-working-transfer-queue)
+
+**B206**
+
+- **Action:** Ask for a CUPID assessment.
+- **Expected result:** The report points out where names or actions could mislead the reader.
+- **Check:** [025](#example-025--each-project-retains-its-own-principles)
+
+**B207**
+
+- **Action:** Ask for a GRASP assessment.
+- **Expected result:** The report identifies who has the information needed to make each decision.
+- **Check:** [026](#example-026--seek-a-second-opinion-on-a-working-transfer-queue)
+
+**B208**
+
+- **Action:** Ask for a Simple Design assessment of duplicated work.
+- **Expected result:** The report identifies unnecessary complexity and the checks that must survive simplification.
+- **Check:** [Direct](../.agents/implementation-plans/active/010-praxis-v2.md#v05--choose-or-compare-design-principles)
+
+**B209**
+
+- **Action:** Inspect the Functional Design trial.
+- **Expected result:** The report distinguishes results demonstrated in the trial from untested capabilities.
+- **Check:** [075](#example-075--a-choice-must-explain-its-advice)
+
+**B210**
+
+- **Action:** Try to select a module missing its review criteria.
+- **Expected result:** Manager keeps the current choice and identifies what is missing.
+- **Check:** [075](#example-075--a-choice-must-explain-its-advice)
 
 #### Compare alternatives
 
-| ID | When you… | What you see or what changes | Check |
-| --- | --- | --- | --- |
-| B211 | Request **Design Principle Comparison** in Manager or a coding client. | The user can choose a project, part of a project or a proposed change to inspect. | [026](#example-026--seek-a-second-opinion-on-a-working-transfer-queue), [028](#example-028--compare-first-and-decide-later) |
-| B212 | Compare the same design under several principles. | Each concern shows the current judgement beside the alternatives, with the evidence and trade-offs. | [026](#example-026--seek-a-second-opinion-on-a-working-transfer-queue) |
-| B213 | Inspect the comparison’s scope. | The report identifies the code version, constraints, evidence and areas left unexamined. | [027](#example-027--part-of-an-earlier-review-no-longer-applies) |
-| B214 | Ask why one approach is recommended. | The answer explains the recommendation and what evidence would change it. | [026](#example-026--seek-a-second-opinion-on-a-working-transfer-queue) |
-| B215 | Reuse a review after a rule changes. | The result distinguishes reusable evidence, changed conclusions and areas still unchecked. | [027](#example-027--part-of-an-earlier-review-no-longer-applies) |
-| B216 | Close a comparison without adopting a change. | The project keeps its current selection and source files. | [026](#example-026--seek-a-second-opinion-on-a-working-transfer-queue), [028](#example-028--compare-first-and-decide-later) |
-| B217 | Inspect a defect after a favourable second opinion. | The original finding remains open until the defect is resolved. | [024](#example-024--the-default-review-still-catches-a-broken-promise) |
+**B211**
+
+- **Action:** Request **Design Principle Comparison** in Manager or a coding client.
+- **Expected result:** The user can choose a project, part of a project or a proposed change to inspect.
+- **Check:** [026](#example-026--seek-a-second-opinion-on-a-working-transfer-queue), [028](#example-028--compare-first-and-decide-later)
+
+**B212**
+
+- **Action:** Compare the same design under several principles.
+- **Expected result:** Each concern shows the current judgement beside the alternatives, with the evidence and trade-offs.
+- **Check:** [026](#example-026--seek-a-second-opinion-on-a-working-transfer-queue)
+
+**B213**
+
+- **Action:** Inspect the comparison’s scope.
+- **Expected result:** The report identifies the code version, constraints, evidence and areas left unexamined.
+- **Check:** [027](#example-027--part-of-an-earlier-review-no-longer-applies)
+
+**B214**
+
+- **Action:** Ask why one approach is recommended.
+- **Expected result:** The answer explains the recommendation and what evidence would change it.
+- **Check:** [026](#example-026--seek-a-second-opinion-on-a-working-transfer-queue)
+
+**B215**
+
+- **Action:** Reuse a review after a rule changes.
+- **Expected result:** The result distinguishes reusable evidence, changed conclusions and areas still unchecked.
+- **Check:** [027](#example-027--part-of-an-earlier-review-no-longer-applies)
+
+**B216**
+
+- **Action:** Close a comparison without adopting a change.
+- **Expected result:** The project keeps its current selection and source files.
+- **Check:** [026](#example-026--seek-a-second-opinion-on-a-working-transfer-queue), [028](#example-028--compare-first-and-decide-later)
+
+**B217**
+
+- **Action:** Inspect a defect after a favourable second opinion.
+- **Expected result:** The original finding remains open until the defect is resolved.
+- **Check:** [024](#example-024--the-default-review-still-catches-a-broken-promise)
 
 #### Apply a design choice
 
-| ID | When you… | What you see or what changes | Check |
-| --- | --- | --- | --- |
-| B218 | Propose changing principles for an existing project. | Manager shows the affected work, the parts that can stay and the parts it could not assess. | [028](#example-028--compare-first-and-decide-later), [076](#example-076--an-assessment-counts-only-what-was-inspected) |
-| B219 | Ask only for a targeted or comprehensive refactoring plan. | The user receives a plan. The active choice and code stay unchanged. | [077](#example-077--ask-for-a-plan-without-adopting-a-change) |
-| B220 | Confirm adoption for future work. | Both clients show the new choice for this project. The source stays unchanged. | [Direct](../.agents/implementation-plans/active/010-praxis-v2.md#v05--choose-or-compare-design-principles) |
-| B221 | Request a review after adoption. | The report identifies the active principles and flags broken promises under any choice. | [024](#example-024--the-default-review-still-catches-a-broken-promise), [025](#example-025--each-project-retains-its-own-principles) |
-| B222 | Open a past review after changing principles. | The record still identifies the principles, revision and framework release used at the time. | [029](#example-029--restore-a-previous-choice-without-undoing-later-work) |
-| B223 | Attempt to apply a switch after the project changes. | Manager identifies the difference and leaves the selection unchanged. | [078](#example-078--the-project-changes-after-a-switch-was-approved) |
-| B224 | Open a project after an interrupted switch. | Both clients show the same valid choice or explain how to recover. | [079](#example-079--an-approved-switch-is-interrupted) |
-| B225 | Restore an earlier compatible choice. | Later code changes survive and the report identifies conclusions needing review. | [029](#example-029--restore-a-previous-choice-without-undoing-later-work) |
-| B226 | Open an upgrade that lacks the active principles. | The upgrade is on hold. The previous choice stays visible. | [025](#example-025--each-project-retains-its-own-principles) |
+**B218**
+
+- **Action:** Propose changing principles for an existing project.
+- **Expected result:** Manager shows the affected work, the parts that can stay and the parts it could not assess.
+- **Check:** [028](#example-028--compare-first-and-decide-later), [076](#example-076--an-assessment-counts-only-what-was-inspected)
+
+**B219**
+
+- **Action:** Ask only for a targeted or comprehensive refactoring plan.
+- **Expected result:** The user receives a plan. The active choice and code stay unchanged.
+- **Check:** [077](#example-077--ask-for-a-plan-without-adopting-a-change)
+
+**B220**
+
+- **Action:** Confirm adoption for future work.
+- **Expected result:** Both clients show the new choice for this project. The source stays unchanged.
+- **Check:** [Direct](../.agents/implementation-plans/active/010-praxis-v2.md#v05--choose-or-compare-design-principles)
+
+**B221**
+
+- **Action:** Request a review after adoption.
+- **Expected result:** The report identifies the active principles and flags broken promises under any choice.
+- **Check:** [024](#example-024--the-default-review-still-catches-a-broken-promise), [025](#example-025--each-project-retains-its-own-principles)
+
+**B222**
+
+- **Action:** Open a past review after changing principles.
+- **Expected result:** The record still identifies the principles, revision and framework release used at the time.
+- **Check:** [029](#example-029--restore-a-previous-choice-without-undoing-later-work)
+
+**B223**
+
+- **Action:** Attempt to apply a switch after the project changes.
+- **Expected result:** Manager identifies the difference and leaves the selection unchanged.
+- **Check:** [078](#example-078--the-project-changes-after-a-switch-was-approved)
+
+**B224**
+
+- **Action:** Open a project after an interrupted switch.
+- **Expected result:** Both clients show the same valid choice or explain how to recover.
+- **Check:** [079](#example-079--an-approved-switch-is-interrupted)
+
+**B225**
+
+- **Action:** Restore an earlier compatible choice.
+- **Expected result:** Later code changes survive and the report identifies conclusions needing review.
+- **Check:** [029](#example-029--restore-a-previous-choice-without-undoing-later-work)
+
+**B226**
+
+- **Action:** Open an upgrade that lacks the active principles.
+- **Expected result:** The upgrade is on hold. The previous choice stays visible.
+- **Check:** [025](#example-025--each-project-retains-its-own-principles)
 
 [Verify B202–B226 in Plan 010](../.agents/implementation-plans/active/010-praxis-v2.md#v05--choose-or-compare-design-principles)
 
 ### Plan the work and check the result
 
-| ID | When you… | What you see or what changes | Check |
-| --- | --- | --- | --- |
-| B227 | Ask for a plan based on the design. | Each stage identifies its intended effects, dependencies, checks and recovery steps. | [001](#example-001--a-bookstore-owner-sees-what-a-customer-will-pay), [077](#example-077--ask-for-a-plan-without-adopting-a-change) |
-| B228 | Review a plan that changes only the display. | The report identifies any promised action the display alone cannot deliver. | [060](#example-060--a-success-message-can-hide-a-delivery) |
-| B229 | Request an engineering improvement. | The user sees the costs and effects of keeping, repairing or restructuring the existing design. | [074](#example-074--a-quotation-and-a-charge-disagree) |
-| B230 | Inspect the result of a refactoring. | The report compares the promised improvement and the behaviour preserved before and after the change. | [074](#example-074--a-quotation-and-a-charge-disagree) |
+**B227**
+
+- **Action:** Ask for a plan based on the design.
+- **Expected result:** Each stage identifies its intended effects, dependencies, checks and recovery steps.
+- **Check:** [001](#example-001--a-bookstore-owner-sees-what-a-customer-will-pay), [077](#example-077--ask-for-a-plan-without-adopting-a-change)
+
+**B228**
+
+- **Action:** Review a plan that changes only the display.
+- **Expected result:** The report identifies any promised action the display alone cannot deliver.
+- **Check:** [060](#example-060--a-success-message-can-hide-a-delivery)
+
+**B229**
+
+- **Action:** Request an engineering improvement.
+- **Expected result:** The user sees the costs and effects of keeping, repairing or restructuring the existing design.
+- **Check:** [074](#example-074--a-quotation-and-a-charge-disagree)
+
+**B230**
+
+- **Action:** Inspect the result of a refactoring.
+- **Expected result:** The report compares the promised improvement and the behaviour preserved before and after the change.
+- **Check:** [074](#example-074--a-quotation-and-a-charge-disagree)
 
 #### Check who wrote the tests
 
-| ID | When you… | What you see or what changes | Check |
-| --- | --- | --- | --- |
-| B231 | Inspect who wrote a proposed test. | The record identifies the author, cases, expected results and material they saw before writing it. | [043](#example-043--the-test-author-forms-a-separate-view) |
-| B232 | Open the proposed adverse cases. | The user sees a plausible failure, the result that would expose it and a case that should stay unchanged. | [011](#example-011--a-flat-discount-passes-one-example-but-violates-the-rule), [044](#example-044--returning-to-the-basket-changes-the-price-twice) |
-| B233 | Inspect a test of actions on several records. | The result identifies which record changed and how often. A correct total alone leaves the individual effects unverified. | [061](#scenario-outline-061--count-deliveries-separately-for-each-customer) |
-| B234 | Choose a test author who helped write the affected code. | Praxis identifies the conflict and shows which checks need another author. | [039](#example-039--the-developer-takes-a-different-role), [040](#example-040--a-developer-wrote-only-one-part-of-checkout) |
-| B235 | Ask another agent to review and run a test written by the developer. | The run and review appear in the report. Independent authorship is still outstanding. | [041](#example-041--reviewing-a-test-does-not-change-who-wrote-it) |
-| B236 | Ask for independent tests when no eligible author is available. | The report identifies the missing coverage and the work it affects. | [042](#example-042--no-independent-test-author-is-available) |
-| B237 | Find that the test author saw suggested answers early. | A passing result stays visible. The test no longer counts as independent evidence. | [073](#example-073--suggested-answers-arrived-before-the-test-was-written) |
-| B238 | Inspect a local unit check for a private helper. | The record names the reason for the local check and the independent check of the business rule. | [045](#example-045--a-small-pricing-rule-can-be-tested-independently) |
+**B231**
+
+- **Action:** Inspect who wrote a proposed test.
+- **Expected result:** The record identifies the author, cases, expected results and material they saw before writing it.
+- **Check:** [043](#example-043--the-test-author-forms-a-separate-view)
+
+**B232**
+
+- **Action:** Open the proposed adverse cases.
+- **Expected result:** The user sees a plausible failure, the result that would expose it and a case that should stay unchanged.
+- **Check:** [011](#example-011--a-flat-discount-passes-one-example-but-violates-the-rule), [044](#example-044--returning-to-the-basket-changes-the-price-twice)
+
+**B233**
+
+- **Action:** Inspect a test of actions on several records.
+- **Expected result:** The result identifies which record changed and how often. A correct total alone leaves the individual effects unverified.
+- **Check:** [061](#scenario-outline-061--count-deliveries-separately-for-each-customer)
+
+**B234**
+
+- **Action:** Choose a test author who helped write the affected code.
+- **Expected result:** Praxis identifies the conflict and shows which checks need another author.
+- **Check:** [039](#example-039--the-developer-takes-a-different-role), [040](#example-040--a-developer-wrote-only-one-part-of-checkout)
+
+**B235**
+
+- **Action:** Ask another agent to review and run a test written by the developer.
+- **Expected result:** The run and review appear in the report. Independent authorship is still outstanding.
+- **Check:** [041](#example-041--reviewing-a-test-does-not-change-who-wrote-it)
+
+**B236**
+
+- **Action:** Ask for independent tests when no eligible author is available.
+- **Expected result:** The report identifies the missing coverage and the work it affects.
+- **Check:** [042](#example-042--no-independent-test-author-is-available)
+
+**B237**
+
+- **Action:** Find that the test author saw suggested answers early.
+- **Expected result:** A passing result stays visible. The test no longer counts as independent evidence.
+- **Check:** [073](#example-073--suggested-answers-arrived-before-the-test-was-written)
+
+**B238**
+
+- **Action:** Inspect a local unit check for a private helper.
+- **Expected result:** The record names the reason for the local check and the independent check of the business rule.
+- **Check:** [045](#example-045--a-small-pricing-rule-can-be-tested-independently)
 
 #### Run and correct the checks
 
-| ID | When you… | What you see or what changes | Check |
-| --- | --- | --- | --- |
-| B239 | Inspect a test with no connection to the application. | It appears as unable to run. No pass or product defect is reported. | [010](#example-010--the-checkout-example-is-ready-to-read-but-cannot-run-yet) |
-| B240 | Run a check that fails during setup. | The failed attempt appears and the promised outcome remains unverified. | [070](#example-070--checkout-never-starts) |
-| B241 | Run a check that already passes. | The report identifies what was actually observed before any edit. | [071](#example-071--the-price-is-already-right) |
-| B242 | Start an authorised repair. | The record shows the expected result and the observed failure before the correction. | [011](#example-011--a-flat-discount-passes-one-example-but-violates-the-rule), [012](#example-012--show-that-the-same-example-catches-the-defect-and-verifies-its-repair) |
-| B243 | Complete a repair. | The report shows the original failure beside the result of repeating the same check. | [012](#example-012--show-that-the-same-example-catches-the-defect-and-verifies-its-repair) |
-| B244 | Skip a failing check or relax its expected result. | The original defect remains open. | [011](#example-011--a-flat-discount-passes-one-example-but-violates-the-rule), [046](#example-046--an-unexpected-charge-is-disputed) |
-| B245 | Dispute the expected result of a failed test. | The original failure stays visible and the disputed rule goes back to its owner. | [046](#example-046--an-unexpected-charge-is-disputed) |
-| B246 | Correct an error in the test itself. | The record retains the old result, reason for the test change and fresh result. | [072](#example-072--correct-a-test-that-read-the-wrong-receipt) |
-| B247 | Have the test author help write the repair. | The earlier finding remains on record and the corrected behaviour needs fresh independent coverage. | [047](#example-047--the-test-author-helps-repair-checkout) |
-| B248 | Restructure code without changing its behaviour. | The same checks show the observed results before and after the change. | [013](#example-013--preserve-working-behaviour-during-an-internal-redesign) |
-| B249 | Leave a required observation to a person. | The report names the observer and shows the outstanding check until a result is recorded. | [014](#example-014--a-missing-observation-cannot-be-replaced-by-a-passing-substitute) |
+**B239**
+
+- **Action:** Inspect a test with no connection to the application.
+- **Expected result:** It appears as unable to run. No pass or product defect is reported.
+- **Check:** [010](#example-010--the-checkout-example-is-ready-to-read-but-cannot-run-yet)
+
+**B240**
+
+- **Action:** Run a check that fails during setup.
+- **Expected result:** The failed attempt appears and the promised outcome remains unverified.
+- **Check:** [070](#example-070--checkout-never-starts)
+
+**B241**
+
+- **Action:** Run a check that already passes.
+- **Expected result:** The report identifies what was actually observed before any edit.
+- **Check:** [071](#example-071--the-price-is-already-right)
+
+**B242**
+
+- **Action:** Start an authorised repair.
+- **Expected result:** The record shows the expected result and the observed failure before the correction.
+- **Check:** [011](#example-011--a-flat-discount-passes-one-example-but-violates-the-rule), [012](#example-012--show-that-the-same-example-catches-the-defect-and-verifies-its-repair)
+
+**B243**
+
+- **Action:** Complete a repair.
+- **Expected result:** The report shows the original failure beside the result of repeating the same check.
+- **Check:** [012](#example-012--show-that-the-same-example-catches-the-defect-and-verifies-its-repair)
+
+**B244**
+
+- **Action:** Skip a failing check or relax its expected result.
+- **Expected result:** The original defect remains open.
+- **Check:** [011](#example-011--a-flat-discount-passes-one-example-but-violates-the-rule), [046](#example-046--an-unexpected-charge-is-disputed)
+
+**B245**
+
+- **Action:** Dispute the expected result of a failed test.
+- **Expected result:** The original failure stays visible and the disputed rule goes back to its owner.
+- **Check:** [046](#example-046--an-unexpected-charge-is-disputed)
+
+**B246**
+
+- **Action:** Correct an error in the test itself.
+- **Expected result:** The record retains the old result, reason for the test change and fresh result.
+- **Check:** [072](#example-072--correct-a-test-that-read-the-wrong-receipt)
+
+**B247**
+
+- **Action:** Have the test author help write the repair.
+- **Expected result:** The earlier finding remains on record and the corrected behaviour needs fresh independent coverage.
+- **Check:** [047](#example-047--the-test-author-helps-repair-checkout)
+
+**B248**
+
+- **Action:** Restructure code without changing its behaviour.
+- **Expected result:** The same checks show the observed results before and after the change.
+- **Check:** [013](#example-013--preserve-working-behaviour-during-an-internal-redesign)
+
+**B249**
+
+- **Action:** Leave a required observation to a person.
+- **Expected result:** The report names the observer and shows the outstanding check until a result is recorded.
+- **Check:** [014](#example-014--a-missing-observation-cannot-be-replaced-by-a-passing-substitute)
 
 #### Finish a stage
 
-| ID | When you… | What you see or what changes | Check |
-| --- | --- | --- | --- |
-| B250 | Complete the last authorised stage. | The plan shows the results and stops before the next unauthorised stage. | [062](#example-062--keep-a-correction-within-the-users-instructions) |
-| B251 | Reopen work after a failed correction. | The unresolved finding still blocks dependent work. Unrelated authorised work can continue. | [063](#example-063--an-unresolved-finding-drops-out-of-a-summary) |
-| B252 | Retry a failed check. | The review scope stays the same unless a separate reason changes it. | [064](#example-064--a-small-correction-still-needs-a-broad-test) |
-| B253 | Inspect the review for a completed stage. | The report names the proposal, review scope, test selection and any independent decision still due. | [036](#example-036--approval-applied-to-a-different-change), [064](#example-064--a-small-correction-still-needs-a-broad-test) |
-| B254 | Offer a review of a different version. | The earlier verdict remains in history. The current review stays outstanding. | [036](#example-036--approval-applied-to-a-different-change) |
+**B250**
+
+- **Action:** Complete the last authorised stage.
+- **Expected result:** The plan shows the results and stops before the next unauthorised stage.
+- **Check:** [062](#example-062--keep-a-correction-within-the-users-instructions)
+
+**B251**
+
+- **Action:** Reopen work after a failed correction.
+- **Expected result:** The unresolved finding still blocks dependent work. Unrelated authorised work can continue.
+- **Check:** [063](#example-063--an-unresolved-finding-drops-out-of-a-summary)
+
+**B252**
+
+- **Action:** Retry a failed check.
+- **Expected result:** The review scope stays the same unless a separate reason changes it.
+- **Check:** [064](#example-064--a-small-correction-still-needs-a-broad-test)
+
+**B253**
+
+- **Action:** Inspect the review for a completed stage.
+- **Expected result:** The report names the proposal, review scope, test selection and any independent decision still due.
+- **Check:** [036](#example-036--approval-applied-to-a-different-change), [064](#example-064--a-small-correction-still-needs-a-broad-test)
+
+**B254**
+
+- **Action:** Offer a review of a different version.
+- **Expected result:** The earlier verdict remains in history. The current review stays outstanding.
+- **Check:** [036](#example-036--approval-applied-to-a-different-change)
 
 [Verify B227–B254 in Plan 010](../.agents/implementation-plans/active/010-praxis-v2.md#v06--plan-the-work-and-check-the-result)
 
 ### Inspect progress and act on findings
 
-| ID | When you… | What you see or what changes | Check |
-| --- | --- | --- | --- |
-| B255 | Open a project’s engineering view in Manager. | The user sees its requirements, decisions, design, stages, results and unresolved work. | [034](#example-034--follow-a-release-hold-to-the-next-useful-action), [081](#example-081--every-task-is-ticked-and-the-release-still-has-to-wait) |
-| B256 | Select a blocked outcome. | Manager shows the reason, the responsible stage and the missing observation. | [034](#example-034--follow-a-release-hold-to-the-next-useful-action) |
-| B257 | Take a check request into the coding client. | The request identifies what to observe. Copying it starts no check. | [034](#example-034--follow-a-release-hold-to-the-next-useful-action) |
-| B258 | Return after an authorised check. | Manager shows the new result for the same project and any remaining gaps. | [034](#example-034--follow-a-release-hold-to-the-next-useful-action) |
-| B259 | Open a proposed change to a project record. | Manager shows both versions, the reason and any outstanding questions. | [Direct](../.agents/implementation-plans/active/010-praxis-v2.md#v07--inspect-progress-and-act-on-findings) |
-| B260 | Confirm a correction as the authorised owner. | The revised wording becomes current and the previous wording remains in history. | [Direct](../.agents/implementation-plans/active/010-praxis-v2.md#v07--inspect-progress-and-act-on-findings) |
-| B261 | Reject a proposed change. | The current record stays unchanged. | [035](#example-035--a-late-answer-from-project-a-must-not-affect-project-b) |
-| B262 | Try to approve an older draft after a change in the other client. | Manager shows the conflict and preserves the newer entry. | [020](#example-020--someone-else-corrected-the-wording) |
-| B263 | Reopen a project after a save stopped halfway. | The user sees a consistent revision or a recovery notice listing saved changes and the next step. | [066](#example-066--a-save-stops-halfway) |
-| B264 | Request recovery after switching branches. | The user sees the changed target. A colleague’s later edit stays intact. | [067](#example-067--recovery-must-respect-a-later-edit) |
-| B265 | Switch projects while a report loads. | When the first report arrives, Manager still shows the second project and its results. | [035](#example-035--a-late-answer-from-project-a-must-not-affect-project-b) |
-| B266 | Cancel a running refresh. | The progress display stops. The last complete result stays identifiable. | [035](#example-035--a-late-answer-from-project-a-must-not-affect-project-b) |
-| B267 | Navigate using only the keyboard. | The user can follow a finding to its evidence and return to the same selection. | [082](#example-082--inspect-the-evidence-without-a-mouse) |
-| B268 | Inspect a finding at a supported display scale without colour cues. | The status, reason and next action are readable in text. | [082](#example-082--inspect-the-evidence-without-a-mouse) |
+**B255**
+
+- **Action:** Open a project’s engineering view in Manager.
+- **Expected result:** The user sees its requirements, decisions, design, stages, results and unresolved work.
+- **Check:** [034](#example-034--follow-a-release-hold-to-the-next-useful-action), [081](#example-081--every-task-is-ticked-and-the-release-still-has-to-wait)
+
+**B256**
+
+- **Action:** Select a blocked outcome.
+- **Expected result:** Manager shows the reason, the responsible stage and the missing observation.
+- **Check:** [034](#example-034--follow-a-release-hold-to-the-next-useful-action)
+
+**B257**
+
+- **Action:** Take a check request into the coding client.
+- **Expected result:** The request identifies what to observe. Copying it starts no check.
+- **Check:** [034](#example-034--follow-a-release-hold-to-the-next-useful-action)
+
+**B258**
+
+- **Action:** Return after an authorised check.
+- **Expected result:** Manager shows the new result for the same project and any remaining gaps.
+- **Check:** [034](#example-034--follow-a-release-hold-to-the-next-useful-action)
+
+**B259**
+
+- **Action:** Open a proposed change to a project record.
+- **Expected result:** Manager shows both versions, the reason and any outstanding questions.
+- **Check:** [Direct](../.agents/implementation-plans/active/010-praxis-v2.md#v07--inspect-progress-and-act-on-findings)
+
+**B260**
+
+- **Action:** Confirm a correction as the authorised owner.
+- **Expected result:** The revised wording becomes current and the previous wording remains in history.
+- **Check:** [Direct](../.agents/implementation-plans/active/010-praxis-v2.md#v07--inspect-progress-and-act-on-findings)
+
+**B261**
+
+- **Action:** Reject a proposed change.
+- **Expected result:** The current record stays unchanged.
+- **Check:** [035](#example-035--a-late-answer-from-project-a-must-not-affect-project-b)
+
+**B262**
+
+- **Action:** Try to approve an older draft after a change in the other client.
+- **Expected result:** Manager shows the conflict and preserves the newer entry.
+- **Check:** [020](#example-020--someone-else-corrected-the-wording)
+
+**B263**
+
+- **Action:** Reopen a project after a save stopped halfway.
+- **Expected result:** The user sees a consistent revision or a recovery notice listing saved changes and the next step.
+- **Check:** [066](#example-066--a-save-stops-halfway)
+
+**B264**
+
+- **Action:** Request recovery after switching branches.
+- **Expected result:** The user sees the changed target. A colleague’s later edit stays intact.
+- **Check:** [067](#example-067--recovery-must-respect-a-later-edit)
+
+**B265**
+
+- **Action:** Switch projects while a report loads.
+- **Expected result:** When the first report arrives, Manager still shows the second project and its results.
+- **Check:** [035](#example-035--a-late-answer-from-project-a-must-not-affect-project-b)
+
+**B266**
+
+- **Action:** Cancel a running refresh.
+- **Expected result:** The progress display stops. The last complete result stays identifiable.
+- **Check:** [035](#example-035--a-late-answer-from-project-a-must-not-affect-project-b)
+
+**B267**
+
+- **Action:** Navigate using only the keyboard.
+- **Expected result:** The user can follow a finding to its evidence and return to the same selection.
+- **Check:** [082](#example-082--inspect-the-evidence-without-a-mouse)
+
+**B268**
+
+- **Action:** Inspect a finding at a supported display scale without colour cues.
+- **Expected result:** The status, reason and next action are readable in text.
+- **Check:** [082](#example-082--inspect-the-evidence-without-a-mouse)
 
 #### Read the progress report
 
-| ID | When you… | What you see or what changes | Check |
-| --- | --- | --- | --- |
-| B269 | Open the progress report. | The report shows the revision and time checked. The project command and network logs show no new requests. | [033](#example-033--a-result-disappears), [081](#example-081--every-task-is-ticked-and-the-release-still-has-to-wait) |
-| B270 | Refresh progress for the same project revision. | The machine-readable result and the displayed report agree on the checks and open work. | [081](#example-081--every-task-is-ticked-and-the-release-still-has-to-wait) |
-| B271 | Inspect a result whose supporting evidence has disappeared. | The earlier result is marked as historical. The current outcome is unverified. | [033](#example-033--a-result-disappears) |
-| B272 | Open a result that lacks the observation needed to judge it. | The report names the missing observation and leaves the outcome unverified. | [032](#scenario-outline-032--did-b-finish-while-a-was-blocked) |
-| B273 | Inspect a run with skipped checks. | The report separates passes, failures and skips and identifies outstanding mandatory checks. | [080](#example-080--skipped-checks-have-different-consequences) |
-| B274 | Inspect an empty test run. | The report shows no passes. Earlier failures and required checks remain visible. | [080](#example-080--skipped-checks-have-different-consequences) |
-| B275 | Inspect a total with missing inputs. | The report marks the missing part as unknown. | [Direct](../.agents/implementation-plans/active/010-praxis-v2.md#v07--inspect-progress-and-act-on-findings) |
-| B276 | Refresh after a requirement changes. | The client, Manager and saved report identify the affected work for the same revision. | [081](#example-081--every-task-is-ticked-and-the-release-still-has-to-wait) |
-| B277 | Mark all tasks complete while a decision remains open. | The report shows the completed tasks and identifies who can resolve the release hold. | [081](#example-081--every-task-is-ticked-and-the-release-still-has-to-wait) |
+**B269**
+
+- **Action:** Open the progress report.
+- **Expected result:** The report shows the revision and time checked. The project command and network logs show no new requests.
+- **Check:** [033](#example-033--a-result-disappears), [081](#example-081--every-task-is-ticked-and-the-release-still-has-to-wait)
+
+**B270**
+
+- **Action:** Refresh progress for the same project revision.
+- **Expected result:** The machine-readable result and the displayed report agree on the checks and open work.
+- **Check:** [081](#example-081--every-task-is-ticked-and-the-release-still-has-to-wait)
+
+**B271**
+
+- **Action:** Inspect a result whose supporting evidence has disappeared.
+- **Expected result:** The earlier result is marked as historical. The current outcome is unverified.
+- **Check:** [033](#example-033--a-result-disappears)
+
+**B272**
+
+- **Action:** Open a result that lacks the observation needed to judge it.
+- **Expected result:** The report names the missing observation and leaves the outcome unverified.
+- **Check:** [032](#scenario-outline-032--did-b-finish-while-a-was-blocked)
+
+**B273**
+
+- **Action:** Inspect a run with skipped checks.
+- **Expected result:** The report separates passes, failures and skips and identifies outstanding mandatory checks.
+- **Check:** [080](#example-080--skipped-checks-have-different-consequences)
+
+**B274**
+
+- **Action:** Inspect an empty test run.
+- **Expected result:** The report shows no passes. Earlier failures and required checks remain visible.
+- **Check:** [080](#example-080--skipped-checks-have-different-consequences)
+
+**B275**
+
+- **Action:** Inspect a total with missing inputs.
+- **Expected result:** The report marks the missing part as unknown.
+- **Check:** [Direct](../.agents/implementation-plans/active/010-praxis-v2.md#v07--inspect-progress-and-act-on-findings)
+
+**B276**
+
+- **Action:** Refresh after a requirement changes.
+- **Expected result:** The client, Manager and saved report identify the affected work for the same revision.
+- **Check:** [081](#example-081--every-task-is-ticked-and-the-release-still-has-to-wait)
+
+**B277**
+
+- **Action:** Mark all tasks complete while a decision remains open.
+- **Expected result:** The report shows the completed tasks and identifies who can resolve the release hold.
+- **Check:** [081](#example-081--every-task-is-ticked-and-the-release-still-has-to-wait)
 
 [Verify B255–B277 in Plan 010](../.agents/implementation-plans/active/010-praxis-v2.md#v07--inspect-progress-and-act-on-findings)
 
 ### Accept and deliver a change
 
-| ID | When you… | What you see or what changes | Check |
-| --- | --- | --- | --- |
-| B278 | Prepare a release candidate. | The handover identifies the version, guide, user test, open decisions and recovery procedure. | [083](#example-083--personal-acceptance-and-deployment-are-separate) |
-| B279 | Record personal acceptance only. | The record shows who accepted the result. No deployment or publication starts. | [083](#example-083--personal-acceptance-and-deployment-are-separate) |
-| B280 | Verify an authorised deployment. | The record identifies the target, running version and observed behaviour at that site. | [084](#example-084--the-expected-version-runs-but-breaks-its-promise) |
-| B281 | Lose contact with a target during deployment. | The outcome is marked unknown. The report names who can check it. No retry starts automatically. | [037](#example-037--the-deployment-result-is-unknown) |
-| B282 | Restore service after a failed deployment. | The original failure and the result observed after recovery remain visible separately. | [084](#example-084--the-expected-version-runs-but-breaks-its-promise) |
-| B283 | Record a lesson from a deployment. | It appears as a proposal. The existing project agreement stays unchanged. | [Direct](../.agents/implementation-plans/active/010-praxis-v2.md#v08--accept-and-deliver-a-change) |
-| B284 | Resume the same change after delivery. | The user can follow the original requirement to the approved behaviour, work performed and observed result. | [087](#example-087--follow-one-idea-all-the-way-through) |
+**B278**
+
+- **Action:** Prepare a release candidate.
+- **Expected result:** The handover identifies the version, guide, user test, open decisions and recovery procedure.
+- **Check:** [083](#example-083--personal-acceptance-and-deployment-are-separate)
+
+**B279**
+
+- **Action:** Record personal acceptance only.
+- **Expected result:** The record shows who accepted the result. No deployment or publication starts.
+- **Check:** [083](#example-083--personal-acceptance-and-deployment-are-separate)
+
+**B280**
+
+- **Action:** Verify an authorised deployment.
+- **Expected result:** The record identifies the target, running version and observed behaviour at that site.
+- **Check:** [084](#example-084--the-expected-version-runs-but-breaks-its-promise)
+
+**B281**
+
+- **Action:** Lose contact with a target during deployment.
+- **Expected result:** The outcome is marked unknown. The report names who can check it. No retry starts automatically.
+- **Check:** [037](#example-037--the-deployment-result-is-unknown)
+
+**B282**
+
+- **Action:** Restore service after a failed deployment.
+- **Expected result:** The original failure and the result observed after recovery remain visible separately.
+- **Check:** [084](#example-084--the-expected-version-runs-but-breaks-its-promise)
+
+**B283**
+
+- **Action:** Record a lesson from a deployment.
+- **Expected result:** It appears as a proposal. The existing project agreement stays unchanged.
+- **Check:** [Direct](../.agents/implementation-plans/active/010-praxis-v2.md#v08--accept-and-deliver-a-change)
+
+**B284**
+
+- **Action:** Resume the same change after delivery.
+- **Expected result:** The user can follow the original requirement to the approved behaviour, work performed and observed result.
+- **Check:** [087](#example-087--follow-one-idea-all-the-way-through)
 
 [Verify B278–B284 in Plan 010](../.agents/implementation-plans/active/010-praxis-v2.md#v08--accept-and-deliver-a-change)
 
