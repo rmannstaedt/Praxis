@@ -10,13 +10,15 @@ Read the project's `AGENTS.md`, `.agents/project-profile.md`, active decisions a
 
 ## My Thoughts progress log
 
-When a skill calls for a log on longer tasks, use roughly 30 seconds as the cutoff. Estimate the duration at the start and open the log up front if the work is likely to exceed it. If a brief task grows, start the log when that becomes clear and record what has already happened. For longer tasks performed inside a run that already has a log, send progress to the caller for that log. Use the reporting channel permitted by the assignment.
+Use a progress log for work in any Praxis skill expected to take more than about 30 seconds. Open it at the start or when a brief task grows. Follow any earlier logging requirement in the skill. Nested work sends updates to the caller's current section through the reporting channel permitted by the assignment.
 
-For a fresh log, create a blank personal Page titled **Weekly Update**, open it in the right sidebar, and rename it **My Thoughts · [work title] · [creation date and time]**. Use the title specified by the skill or a short description of the work. Format the local creation time like **1 Jan 2027, 13:17**. Preserve earlier logs.
+Keep one **My Thoughts** log per conversation thread, including when switching skills or resuming work. Reuse the Page already identified for the thread by the user or a previous message. Reopen it in the right sidebar when available. Create a Page only when the thread has no log yet. Start it as a blank personal **Weekly Update**, open it in the sidebar, and rename it **My Thoughts · [first action] · [local creation date and time]**. Share its link in the thread so later runs can find it. Preserve earlier pages and entries.
 
-If the client cannot create and update a Page, create a fresh Markdown document with the same title in a writable location for run artifacts. Open it in the sidebar or editor the client provides. If the client cannot show the log alongside the conversation, share its link and post the updates in chat too. In a text-only client with no writable document surface, post the running log in chat under the same title.
+Start each new action under a level-two heading like **Review the installer · 1 Jan 2027, 13:17**. Use the local date and time when the action begins. When resuming the same action, continue its existing section.
 
-Post the first update when the log opens. As you work, summarize what you are doing and why, significant decisions or options, what verification found, and any blockers. Post while the user can still steer the work. Finish with the outcome and any remaining work.
+If the client lacks Pages, use one Markdown log per thread in a writable location for run artifacts, with the same action headings. Open it in the sidebar or editor when available and share its link or path in the thread. If the client cannot display the log alongside the conversation, post updates in chat too. If an existing log is temporarily inaccessible or the client has no writable document surface, post updates in chat under the action heading until the log can be resumed.
+
+Post the first update when the action starts. Summarize what you are doing and why, significant decisions or options, what verification found, and any blockers. Post while the user can still steer the work. Finish with the outcome and any remaining work.
 
 ## Required standards
 

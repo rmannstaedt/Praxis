@@ -9,7 +9,7 @@ Start with the [shared guidance](../../framework/start.md). If `references/proje
 
 ## Keep a running progress log
 
-Once the implementation plan is identified, start a fresh [My Thoughts progress log](../../framework/start.md#my-thoughts-progress-log) for every run, including when resuming a plan, regardless of expected duration. Use the implementation plan's title as the work title. Post the first update before carrying out plan work and keep the plan's execution record current throughout.
+Once the implementation plan is identified, use the thread's [My Thoughts progress log](../../framework/start.md#my-thoughts-progress-log) on every run, including when resuming a plan, regardless of expected duration. Use the implementation plan's title in the action heading. Include the stage or action when it helps distinguish sections for the same plan. Post the first update before carrying out plan work and keep the plan's execution record current throughout.
 
 ## Required standards
 
