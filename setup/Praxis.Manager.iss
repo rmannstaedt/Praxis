@@ -1,9 +1,9 @@
 #ifndef Payload
   #error Use the PackageManager MSBuild target
 #endif
-#if ManagerVersion == "1.9.10"
+#if ManagerVersion == "1.9.10" || ManagerVersion == "1.9.11"
   #ifndef LegacyRepair
-    #error Praxis 1.9.10 requires the standalone legacy permission repair utility
+    #error This Praxis upgrade requires the standalone legacy permission repair utility
   #endif
 #endif
 #define DisplayName "Praxis by Mannstaedt"
@@ -69,7 +69,7 @@ Name: desktopicon; Description: "Create a &desktop shortcut"; Flags: unchecked
 
 [Files]
 Source: "{#Payload}\Praxis.Manager.exe"; DestDir: "{app}"; Flags: ignoreversion
-#if ManagerVersion == "1.9.10"
+#ifdef LegacyRepair
 Source: "{#LegacyRepair}\Praxis.LegacyPermissionRepair.exe"; DestDir: "{tmp}"; Flags: deleteafterinstall
 #endif
 Source: "{#IconSource}"; DestDir: "{app}"; DestName: "{#ShortcutIcon}"; Flags: ignoreversion
@@ -537,15 +537,16 @@ begin
   begin
     ReplacingInstallation := IsManagerDir(Target);
     RepairLegacyPermissions := False;
-    if '{#ManagerVersion}' = '1.9.10' then
+#ifdef LegacyRepair
     begin
-      { A fresh install can find remnants of 1.9.9; a reinstall of 1.9.10 must not
+      { A fresh install can find remnants of 1.9.9. An upgrade from 1.9.10 or later must not
         reinterpret later user customisation as legacy protection. }
       if not FileExists(AddBackslash(Target) + 'Praxis.Manager.exe') then
         RepairLegacyPermissions := True
       else if GetVersionNumbersString(AddBackslash(Target) + 'Praxis.Manager.exe', PreviousVersion) then
         RepairLegacyPermissions := (PreviousVersion = '1.9.9.0') or (PreviousVersion = '1.9.9');
     end;
+#endif
   end;
 end;
 
@@ -563,7 +564,7 @@ var
   ReportPath, Parameters: String;
   Report: AnsiString;
 begin
-  { Inherited permissions are restored only during the specific 1.9.10 upgrade.
+  { Inherited permissions are restored only for the specific 1.9.9 installation.
     The repair is idempotent and can also recognise remnants of a previous installation. }
   if (CurStep <> ssPostInstall) or not RepairLegacyPermissions then Exit;
   ReportPath := ExpandConstant('{tmp}\praxis-legacy-permissions.txt');

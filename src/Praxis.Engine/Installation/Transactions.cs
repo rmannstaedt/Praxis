@@ -4,7 +4,10 @@ using static Praxis.Engine.Storage;
 namespace Praxis.Engine;
 
 // Reports each project independently so batch failures cannot hide completed writes.
-public record Outcome(string Project, bool Succeeded, string Detail);
+public record Outcome(string Project, bool Succeeded, string Detail)
+{
+    public bool OptionalBackupFailed { get; init; }
+}
 
 // Revalidates approved previews under a writer reservation and recovers interrupted changes.
 public sealed partial class Manager
@@ -126,7 +129,7 @@ public sealed partial class Manager
             return new(latest,null,null,gap?.Digest == null && installedLock == null ? null : gap);
         seen.Add(latest.Id);
         var current = latest;
-        Journal? undo = latest.Kind == JournalKind.Rollback ? null : latest;
+        Journal? undo = HasUndo(latest) ? latest : null;
         while (current.PreviousId is { } id)
         {
             cancellation.ThrowIfCancellationRequested();
@@ -135,7 +138,7 @@ public sealed partial class Manager
             // The verified prefix still contains complete images for each step it covers.
             if (ancestor == null) return new(latest,undo,null,broken);
             current = ancestor;
-            undo ??= current;
+            if (undo == null && HasUndo(current)) undo = current;
         }
         return new(latest,undo,current.Kind == JournalKind.Adoption ? current : null,null);
 
@@ -156,6 +159,12 @@ public sealed partial class Manager
             { return (null,new(name,Hash(bytes))); }
         }
     }
+
+    // A repair can save the local edit while leaving every supplied byte and
+    // the receipt unchanged. Follow its predecessor, including for old v4 records.
+    private static bool HasUndo(Journal journal) => journal.Kind != JournalKind.Rollback &&
+        (journal.Kind != JournalKind.Modules || journal.Images.Any(image =>
+            Digest(image.PinnedBefore ?? image.Before) != Digest(image.After)));
 
     private static bool DamagedRecord(Exception error) =>
         error is InvalidDataException or JsonException or ArgumentException or FormatException or InvalidOperationException;
@@ -188,13 +197,34 @@ public sealed partial class Manager
         return proposed != null && expected != null && proposed.Document.AsSpan().SequenceEqual(expected);
     }
 
+    // Schema 6 distinguishes observed local bytes from the framework baseline.
+    // Only an installed package path can carry an exception to its receipt digest.
+    private static void ValidateLocalEdits(Journal journal,Pin? before,Pin? after)
+    {
+        foreach (var image in journal.Images)
+        {
+            if (image.LocalBefore)
+                Require(before != null && before.Files.TryGetValue(image.Path,out var expected) &&
+                    expected != Digest(image.Before) && (image.PinnedBefore == null || Digest(image.PinnedBefore) == expected),
+                    $"Invalid edited source for {image.Path}.");
+            else Require(image.PinnedBefore == null,$"Unexpected baseline for {image.Path}.");
+            if (image.LocalAfter)
+                Require(after != null && after.Files.TryGetValue(image.Path,out var target) && target != Digest(image.After) &&
+                    (journal.Kind == JournalKind.Rollback || image.LocalBefore && Digest(image.Before) == Digest(image.After) &&
+                     before!.Files[image.Path] == target),$"Invalid retained edit for {image.Path}.");
+        }
+    }
+
     private static void ValidateTransition(Journal journal, Pin? before, Pin? after)
     {
-        Require(journal.SchemaVersion is 2 or 3 or 4 or 5 && (before != null || after != null) &&
-            (journal.SchemaVersion == 5) == (journal.Backup != null),"Unknown history format.");
+        var local = journal.SchemaVersion == 6;
+        Require(journal.SchemaVersion is 2 or 3 or 4 or 5 or 6 && (before != null || after != null) &&
+            (local || (journal.SchemaVersion == 5) == (journal.Backup != null)),"Unknown history format.");
         Require(journal.Images[^1].PinnedBefore == null &&
-            (journal.SchemaVersion == 4) == journal.Images.Any(image => image.PinnedBefore != null),
+            (local || (journal.SchemaVersion == 4) == journal.Images.Any(image => image.PinnedBefore != null)) &&
+            local == journal.Images.Any(image => image.LocalBefore || image.LocalAfter),
             "The history format does not match the recorded local changes.");
+        if (local) ValidateLocalEdits(journal,before,after);
         if (journal.SchemaVersion == 2)
             Require(journal.Images.All(image => image.BeforeAccess == null && image.RestoreAccess == null),
                 "Project file permissions require history format 3.");
@@ -286,12 +316,13 @@ public sealed partial class Manager
             cancellation.ThrowIfCancellationRequested();
             Require(unique.Add(image.Path) && allowed.Remove(image.Path), $"Unexpected rollback entry {image.Path}.");
             if (image.Path == LegacySkills.GuidancePath || GuidanceBackup.IsBackup(image.Path)) continue;
-            if (image.PinnedBefore != null)
+            if (image.PinnedBefore != null && journal.SchemaVersion != 6)
                 Require(journal.Kind is JournalKind.Upgrade or JournalKind.Modules && image.Before != null && image.After != null &&
                     before?.Files.ContainsKey(image.Path) == true && after?.Files.ContainsKey(image.Path) == true,
                     $"Invalid archived local change for {image.Path}.");
-            VerifySide(before,image.PinnedBefore ?? image.Before,image.Path);
-            VerifySide(after,image.After,image.Path);
+            if (!image.LocalBefore || image.PinnedBefore != null)
+                VerifySide(before,image.PinnedBefore ?? image.Before,image.Path);
+            if (!image.LocalAfter) VerifySide(after,image.After,image.Path);
         }
         Require(allowed.Count == 0, "Incomplete project history.");
         return journal;
@@ -319,7 +350,15 @@ public sealed partial class Manager
         File.Move(staging,Resolve(History(root),file));
     }
 
-    internal Preview Refresh(Preview preview) => preview.Operation switch
+    internal Preview Refresh(Preview preview)
+    {
+        var observed = RefreshFiles(preview);
+        // Assessment and apply must agree on exactly which edits were reviewed.
+        return preview.BackupLocalEdits is bool choice && observed.Id == preview.Id
+            ? observed.ReviewLocalEdits(choice) : observed;
+    }
+
+    private Preview RefreshFiles(Preview preview) => preview.Operation switch
     {
         Operation.Move => ChangeTools(preview.Project,preview.TargetTools),
         Operation.Downgrade => Pin.Read(preview.Images[^1].After)!.Package.SelectedSkills == null
@@ -471,7 +510,8 @@ public sealed partial class Manager
         var before = Pin.Read(change.Before);
         var after = Pin.Read(change.After);
         var kind = uninstalling ? JournalKind.Uninstall : rollingBack ? JournalKind.Rollback : ForwardKind(before,after!);
-        var format = images.Any(image => GuidanceBackup.IsBackup(image.Path)) ? 5 :
+        var format = images.Any(image => image.LocalBefore || image.LocalAfter) ? 6 :
+            images.Any(image => GuidanceBackup.IsBackup(image.Path)) ? 5 :
             images.Any(image => image.PinnedBefore != null) ? 4 : 3;
         var returningConflicts = new SortedSet<string>(StringComparer.Ordinal);
         if (before != null && current.RouteProof != null)
@@ -483,6 +523,7 @@ public sealed partial class Manager
             images,current.LegacyPaths) { ReturningConflicts = returningConflicts.Count == 0 ? null : [..returningConflicts] };
         ValidateTransition(journal,before,after);
         LegacySkills.Validate(journal,before == null,after == null);
+        var copies = current.BackupLocalEdits == true ? LocalCopies.Save(current,journal) : null;
         var pending = JournalFile(history,true);
         var draft = Resolve(history,journal.Id + ".json");
         bool begun = false;
@@ -578,7 +619,8 @@ public sealed partial class Manager
             else ReportCleanup(Cleanup(history,journal));
             throw;
         }
-        return Cleanup(history,journal);
+        var cleanup = Cleanup(history,journal);
+        return copies == null ? cleanup : [$"Local edits saved in {copies}",..cleanup];
     }
 
     private static void PreserveUnverifiedHistory(string history,HistoryGap record)
@@ -791,6 +833,10 @@ public sealed partial class Manager
                 };
                 if (warnings.Length != 0) detail += Environment.NewLine + string.Join(Environment.NewLine,warnings);
                 results.Add(new(plan.Project,true,detail));
+            }
+            catch (LocalCopyException error)
+            {
+                results.Add(new(plan.Project,false,error.Message) { OptionalBackupFailed = true });
             }
             catch (Exception error) { results.Add(new(plan.Project,false,error.Message)); }
         }

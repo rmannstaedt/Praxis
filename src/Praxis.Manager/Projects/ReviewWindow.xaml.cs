@@ -10,6 +10,7 @@ internal record FileRow(FileChange Change)
 {
     public string Name => Change.Path;
     public string Label => Change.Kind.ToString();
+    public string LocalEffect => Change.After == null ? "Remove" : Change.Before == null ? "Recreate" : "Replace";
     public bool IsConflict => Change.Kind == Engine.Change.Conflict && CanResolve;
     public bool CanResolve { get; init; }
     public bool NeedsAttention => Change.Kind is Engine.Change.Conflict or Engine.Change.Retire or Engine.Change.Archive;
@@ -24,6 +25,10 @@ internal record ReviewItem(string Name, string Folder, Preview? Preview, string 
 {
     public PendingProjectChoices? Pending { get; init; }
     public bool HasPendingChoices => Pending != null;
+    public bool BackUpLocalEdits { get; set; } = true;
+    public bool HasLocalEdits => Preview is { LocalEdits.IsEmpty: false };
+    public bool CanBackUp => HasLocalEdits && Preview!.LocalEdits.Any(change => change.Before != null);
+    public FileRow[] EditedFiles => Preview?.LocalEdits.Select(c => new FileRow(c)).ToArray() ?? [];
     public bool NeedsChoice => HasPendingChoices && !Ready;
     public bool HoldsSkills { get; init; }
     public bool HoldsTools { get; init; }
@@ -83,7 +88,7 @@ internal record ReviewItem(string Name, string Folder, Preview? Preview, string 
         bool replacement = replaceGuidance ?? hasGuidance;
         try
         {
-            var plan = operation switch
+            var plan = (operation switch
             {
                 Operation.Rollback => manager.PreviewRollback(row.Root),
                 Operation.Recover => manager.Undo(row.Root,recover:true),
@@ -91,7 +96,7 @@ internal record ReviewItem(string Name, string Folder, Preview? Preview, string 
                 Operation.Downgrade => manager.DowngradeSkills(row.Root),
                 Operation.Uninstall => manager.Uninstall(row.Root),
                 _ => manager.PlanSkills(row.Root,row.Skills,row.Tools,replacement,proposal)
-            };
+            }).ReviewLocalEdits();
             if (plan.CheckoutToken != row.Info.CheckoutToken || plan.InstalledHash != row.Info.LockHash ||
                 (operation != Operation.Recover && plan.ProfileHash != row.Info.ProfileHash))
                 return new(row.Name,row.Root,null,"Project or verification settings changed. Refresh and review the selection again.");
@@ -184,7 +189,7 @@ internal record ReviewItem(string Name, string Folder, Preview? Preview, string 
         if (plan.CanApply && operation == Operation.Uninstall)
             detail = plan.RestoresOriginalInstallation
                 ? $"Remove the active {ProjectRow.ToolNames(plan.SourceTools)} installation and restore the pre-adoption files in one operation."
-                : "Remove the verified Praxis files and any recognized Praxis section in AGENTS.md. The original installation history is missing. Any existing project backups are kept.";
+                : "Remove files listed in the Praxis receipt and any recognized Praxis section in AGENTS.md. The original installation history is missing. Any existing project backups are kept.";
         if (plan is { CanApply: true, ProjectRouting: not null })
             detail += (plan.Changes.Any(change => change.Path == LegacySkills.GuidancePath)
                 ? "\nApplying updates where the Praxis section points your coding assistant. The rest of AGENTS.md stays as it is."
@@ -211,12 +216,22 @@ internal record ReviewItem(string Name, string Folder, Preview? Preview, string 
         if (plan.CanApply && operation is (Operation.Update or Operation.Downgrade) && !plan.Configured)
             detail += "\nPraxis has no project verification guide configured.";
         detail += DescribeGuidance(plan,operation);
+        if (plan.Operation == Operation.Rollback) detail += DescribeRestoredEdits(plan);
         if (plan.HistoryWarning is { } historyWarning)
             detail += $"\n{historyWarning} Review the available changes before deciding whether to continue.";
         // All review rebuilds, including after assessment or conflict resolution,
         // use this description so a current advisory never disappears silently.
         if (plan.RouteWarnings.Count != 0) detail += "\n" + string.Join("\n",plan.RouteWarnings);
         return (versions,detail);
+    }
+
+    private static string DescribeRestoredEdits(Preview plan)
+    {
+        var restored = plan.Images.Where(image => image.LocalAfter &&
+            plan.Changes.Any(change => change.Path == image.Path && change.Before != change.After))
+            .Select(image => image.Path).ToArray();
+        return restored.Length == 0 ? "" : "\nEarlier supplied files are unavailable. Rollback restores the recorded local state for\n" +
+            string.Join("\n",restored);
     }
 
     private static string DescribeGuidance(Preview plan,Operation operation)
@@ -319,6 +334,8 @@ public partial class ReviewWindow : Window
             action == Operation.Uninstall ? "This ends the adoption for the project shown above. Manager and your other projects stay in place." :
             action == Operation.Downgrade ? "Only this project will change. Roll back to return to its current version." :
             "Only the ready projects will change. Each is checked and applied separately. Local rollback history stays outside the worktree.";
+        if (items.Any(item => item.Ready && item.HasLocalEdits))
+            Footer.Text += " Applying will change the listed local edits.";
         if (items.Any(item => item.Ready && item.Preview?.HistoryWarning != null))
             Footer.Text += " Continue with the verified changes shown?";
         Confirm.Content = action switch

@@ -33,6 +33,11 @@ public partial class FileConflictWindow : Window
         Replace.Visibility = conflict.CanReplace ? Visibility.Visible : Visibility.Collapsed;
         Status.Text = conflict.CanReplace ? "Save a separate copy before approving replacement. Keeping this file skips the project." :
             "Keep this file while you reconcile the conflict. You can save a local copy for comparison.";
+        if (preview.LocalEdits.Any(edit => edit.Path == path))
+        {
+            CloseComparison.Content = "_Back to preview";
+            Status.Text = "Review the proposed change here. Choose whether to back up your edits in the project preview.";
+        }
     }
 
     private static string Display(byte[]? bytes,string absent)

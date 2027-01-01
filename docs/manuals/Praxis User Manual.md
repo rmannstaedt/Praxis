@@ -4,9 +4,9 @@ Preview a framework change, fit it to your project, and recover when plans chang
 
 ## Install and find your bearings
 
-Praxis by Mannstaedt installs engineering skills and guidance for Codex and Claude Code. This manual covers the Windows application **1.9.10** and the included framework **1.7.9**.
+Praxis by Mannstaedt installs engineering skills and guidance for Codex and Claude Code. This manual covers the Windows application **1.9.11** and the included framework **1.7.9**.
 
-1. On Windows x64, install the x64 .NET 10 Desktop Runtime if it is missing. Run **PraxisManager-1.9.10-x64.exe** and review the license terms.
+1. On Windows x64, install the x64 .NET 10 Desktop Runtime if it is missing. Run **PraxisManager-1.9.11-x64.exe** and review the license terms.
 2. Setup adds a per-user **Praxis Manager** shortcut to Start. Select **Create a desktop shortcut** if you also want one on the desktop.
 3. On the last page, choose **Launch Praxis by Mannstaedt**, **Open the user manual (PDF)**, or both. Select **Finish**.
 
@@ -18,13 +18,13 @@ Praxis by Mannstaedt installs engineering skills and guidance for Codex and Clau
 | **Framework release** at the top right | The release selected for new previews. |
 | **Settings** | Coding tools, both offline guides, and **About → View license**. |
 
-## Upgrading from 1.9.9 (1.9.10)
+## Upgrading from 1.9.9 (1.9.11)
 
-During installation of Manager 1.9.10, setup uses a temporary standalone repair executable for a one-time compatibility repair for Windows permissions imposed by Praxis 1.9.9. It restores ordinary parent-folder inheritance on the files and folders it can establish were protected by Praxis itself. It does not change ownership, elevate privileges, reset unrelated folders, or override customised permissions. If setup cannot verify a repair, it reports the location and continues installing Manager. The repair does not update or reinstall any project framework. Normal operation and later startup never perform permission repair.
+During installation of Manager 1.9.11, setup uses a temporary standalone repair executable for a one-time compatibility repair for Windows permissions imposed by Praxis 1.9.9. It restores ordinary parent-folder inheritance on the files and folders it can establish were protected by Praxis itself. It does not change ownership, elevate privileges, reset unrelated folders, or override customised permissions. If setup cannot verify a repair, it reports the location and continues installing Manager. The repair does not update or reinstall any project framework. Normal operation and later startup never perform permission repair.
 
-Framework rollback restores the previous project framework, not the Manager application. If you choose to reinstall Manager 1.9.9 yourself, it may refuse to use repaired history or history written by a later Manager. Praxis 1.9.10 never restores the old protective permissions to enable that older version. Use the current Manager to roll back a project framework.
+Framework rollback restores the previous project framework, not the Manager application. If you choose to reinstall Manager 1.9.9 yourself, it may refuse to use repaired history or history written by a later Manager. Praxis 1.9.11 never restores the old protective permissions to enable that older version. Use the current Manager to roll back a project framework.
 
-## Check for Manager updates (1.9.10)
+## Check for Manager updates (1.9.11)
 
 Choose **Settings → Check for updates** to check whether a newer stable Praxis Manager installer is available in the published GitHub releases. If one is available, Manager offers the release page, where you may choose to download the installer yourself.
 
@@ -55,6 +55,28 @@ Open **Apply framework** to see a read-only preview. Expand **Inspect file decis
 | A conflict or a workflow replacement | Compare the files, review local guidance, or defer the affected project. |
 
 > Use **Updates only** to select visible projects that can use the current release, then preview them as a batch.
+
+## Keep a copy of your local edits
+
+You can edit an installed skill or standard. After **Rescan**, look for **Local edits** beside the project status. The installed version, **Updates only**, coding tools and skill choices still work.
+
+1. Choose the action you want. You can update or reapply a framework, change skills or tools, downgrade, roll back or uninstall.
+2. Read **Local edits affected by this operation**. Choose **Compare** beside a file to see your version and the proposed result. A file marked **Remove** will disappear. **Recreate** restores a missing file.
+3. Leave **Back up locally modified files before proceeding** checked to save the affected files. Clear it to continue without a separate copy. Approve the project once in the preview, or cancel to keep your files as they are.
+
+![The preview lists an edited standard with its optional backup selected.](images/local-edits.png)
+
+### Find your saved work
+
+Select the project and choose **Open backup folder** in project details. Each folder shows the time and action. The files inside follow their original project paths. The copies remain available after you uninstall Praxis from the project.
+
+If a backup fails, choose whether to continue without it. If you decline, that project stays unchanged. A change to a file after preview requires a fresh review.
+
+### What happens when you roll back
+
+Changing just the selection leaves unrelated edits alone. Reapplying the same framework can restore the supplied files. **Roll back** skips repairs that leave the same framework and choices in place. It still reverses real changes to skills and coding tools.
+
+> Praxis does not merge edits into an incoming skill. Use the saved copy to bring your changes forward. If earlier history is incomplete, check which files the preview can restore before you continue.
 
 ## Review existing workflows
 
@@ -106,7 +128,7 @@ Choose the action that matches the change you want to reverse.
 | Action | Use it when… |
 | --- | --- |
 | **Roll back** | You want to return to the last recorded Praxis state. The first rollback can restore the pre-adoption instructions. |
-| **Uninstall Praxis** | Remove the framework from one checkout. Manager restores pre-adoption files when their history can be verified. Otherwise it removes the verified Praxis files and keeps project backups such as `AGENTS.bak`. |
+| **Uninstall Praxis** | Remove the framework from one checkout. Manager restores pre-adoption files when their history can be verified. Otherwise it removes the files listed in the project receipt and keeps project backups such as `AGENTS.bak`. |
 | **Preview recovery** | An operation was interrupted. Read the recovery plan before applying another change. |
 | **Installed apps → Praxis by Mannstaedt → Uninstall** | You want to remove the Windows application. The installed project skills, preferences and local history remain available. |
 

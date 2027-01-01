@@ -27,6 +27,23 @@ internal sealed class SetupVerification(string root,string lab,bool launch)
 
     internal static void RunLegacyUpgrade(string root) => RunFixture(root,false,trial => trial.ExerciseLegacyUpgrade());
 
+    internal static void RunOwnerUpgrade(string root) => RunFixture(root,false,trial => trial.ExerciseOwnerUpgrade());
+
+    private void ExerciseOwnerUpgrade()
+    {
+        const string previous = "1.9.10";
+        var current = typeof(Manager).Assembly.GetName().Version!.ToString(3);
+        Execute(CopyTrial(previous,lab),"install-1910",desktop:false);
+        Check(previous,guides:true,desktop:false);
+        var report = File.ReadAllText(Execute(CopyTrial(current,lab),"upgrade-1910",desktop:false));
+        Require(!report.Contains("Legacy Praxis permissions:",StringComparison.Ordinal) &&
+            !report.Contains("Legacy permissions repair returned",StringComparison.Ordinal) &&
+            !report.Contains("Windows could not start the legacy permissions repair",StringComparison.Ordinal),
+            "An upgrade from 1.9.10 repeated legacy repair.");
+        Check(current,guides:true,desktop:false);
+        Remove("uninstall-after-1910",preserveFramework:false);
+    }
+
     private static void RunFixture(string root,bool launch,Action<SetupVerification> exercise)
     {
         var dir = Directory.CreateTempSubdirectory("Praxis setup ");
@@ -41,7 +58,8 @@ internal sealed class SetupVerification(string root,string lab,bool launch)
     // Actual legacy ACL repair is covered by the separate repair fixtures.
     private void ExerciseLegacyUpgrade()
     {
-        const string previous = "1.9.9", current = "1.9.10";
+        const string previous = "1.9.9";
+        var current = typeof(Manager).Assembly.GetName().Version!.ToString(3);
         const string summary = "Legacy Praxis permissions: 0 repaired, 0 outstanding.";
         Execute(CopyTrial(previous,lab),"install-199",desktop:false);
         Require(FileVersionInfo.GetVersionInfo(Path.Combine(App,"Praxis.Manager.exe")).FileVersion?.Trim() == previous+".0",
@@ -55,14 +73,14 @@ internal sealed class SetupVerification(string root,string lab,bool launch)
         var report = File.ReadAllText(Execute(upgrade,"upgrade-199",desktop:false));
         Require(report.Contains(summary,StringComparison.Ordinal),"Expected synchronous legacy repair report in setup log.");
         Check(current,guides:true,desktop:false);
-        var reinstall = File.ReadAllText(Execute(upgrade,"reinstall-1910",desktop:false));
+        var reinstall = File.ReadAllText(Execute(upgrade,"reinstall-current",desktop:false));
         Require(!reinstall.Contains("Legacy Praxis permissions:",StringComparison.Ordinal) &&
             !reinstall.Contains("Legacy permissions repair returned",StringComparison.Ordinal) &&
             !reinstall.Contains("Windows could not start the legacy permissions repair",StringComparison.Ordinal),
             "An ordinary reinstall repeated legacy repair.");
         Check(current,guides:true,desktop:false);
         // Setup retires its own current verified kit, not a prior library release.
-        Remove("uninstall-1910",preserveFramework:true);
+        Remove("uninstall-current",preserveFramework:true);
         Require(OldKitBytes().SequenceEqual(originalKit),"The prior framework library changed.");
     }
 

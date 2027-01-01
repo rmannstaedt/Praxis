@@ -129,7 +129,8 @@ public sealed class FrameworkDraft
     }
 
     private static string? DraftSource(Bundle source,Preview preview,string path) =>
-        preview.Target == source.Version && preview.Changes.Any(change => change.Path == path && change.Kind == Change.Conflict) &&
+        preview.Target == source.Version && (preview.Changes.Any(change => change.Path == path && change.Kind == Change.Conflict) ||
+            preview.LocalEdits.Any(edit => edit.Path == path)) &&
         preview.Images.Any(image => image.Path == path && image.Before != null && image.After != null)
             ? source.Data.Files.SingleOrDefault(entry => entry.Path == path)?.Source : null;
 

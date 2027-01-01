@@ -516,6 +516,8 @@ public partial class MainWindow : Window
         if (localFrameworks.Length > 0) Evidence.Text += "\nSaved releases (verified when selected)  —  " +
             string.Join(", ",localFrameworks.Select(k => k.Version));
         Previous.Text = DescribeProjectHistory(row.Info);
+        OpenBackups.Visibility = row.Info.BackupFolder == null ? Visibility.Collapsed : Visibility.Visible;
+        OpenBackups.ToolTip = row.Info.BackupFolder;
         Downgrade.Visibility = row.Info.Selection == ReleaseSelection.Newer && row.Info.Conflict == null
             ? Visibility.Visible : Visibility.Collapsed;
         MoveIntegration.Visibility = row.Info.Version != null && (row.HasToolEdits || row.Info.Integration != null &&
@@ -828,6 +830,12 @@ public partial class MainWindow : Window
     }
     private async void ReviewClick(object sender,RoutedEventArgs e) => await PreviewAsync(Operation.Update);
     private async void RollbackClick(object sender,RoutedEventArgs e) => await PreviewAsync(Operation.Rollback);
+
+    private void OpenBackupsClick(object sender,RoutedEventArgs e)
+    {
+        if (Rows.SelectedItem is ProjectRow { Info.BackupFolder: { } path })
+            Notice.Text = ExplorerFolder.Open(path);
+    }
     private async void MoveClick(object sender,RoutedEventArgs e) => await PreviewAsync(Operation.Move);
     private async void DowngradeClick(object sender,RoutedEventArgs e) => await PreviewAsync(Operation.Downgrade);
     private async void UninstallClick(object sender,RoutedEventArgs e) => await PreviewAsync(Operation.Uninstall);
@@ -917,11 +925,28 @@ public partial class MainWindow : Window
             return;
         }
         var reviews = window.Reviews;
-        var eligible = reviews.Where(r => r.Ready).Select(r => r.Preview!).ToArray();
         Notice.Text = "Applying reviewed changes…";
-        var results = await Task.Run(() => manager.ApplyBatch(eligible));
+        var results = await ApplyReviewedAsync(manager,reviews,failure =>
+            MessageBox.Show(this,$"{failure.Project}\n\n{failure.Detail}\n\nContinue with the reviewed changes without a separate backup? " +
+                "Local edits may be lost.", "Local backup failed",MessageBoxButton.YesNo,MessageBoxImage.Warning,
+                MessageBoxResult.No) == MessageBoxResult.Yes);
         await PresentApplyResultsAsync(results,reviews,ShowReport);
     });
+
+    internal static async Task<Outcome[]> ApplyReviewedAsync(Manager manager,ReviewItem[] reviews,Func<Outcome,bool> continueWithoutBackup)
+    {
+        var plans = reviews.Where(r => r.Ready).Select(r => r.Preview!.ReviewLocalEdits(r.BackUpLocalEdits)).ToArray();
+        var results = await Task.Run(() => manager.ApplyBatch(plans));
+        for (int i = 0; i < results.Length; ++i)
+        {
+            // Only a pre-publication copy failure permits another attempt. Revalidate
+            // the same preview and never repeat successful projects in the batch.
+            if (!results[i].OptionalBackupFailed || !continueWithoutBackup(results[i])) continue;
+            var retry = plans[i].ReviewLocalEdits(false);
+            results[i] = await Task.Run(() => manager.ApplyBatch([retry]).Single());
+        }
+        return results;
+    }
 
     internal async Task PresentApplyResultsAsync(Outcome[] results,ReviewItem[] reviews,Action<string,IEnumerable<string>> showReport)
     {

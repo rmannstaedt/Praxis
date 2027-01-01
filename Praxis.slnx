@@ -83,6 +83,7 @@
     <File Path=".agents/implementation-plans/active/007-framework-adoption.md" />
     <File Path=".agents/implementation-plans/active/010-praxis-v2.md" />
     <File Path="docs/plans/011-praxis-1.9.10.md" />
+    <File Path="docs/plans/013-praxis-1.9.11.md" />
     <File Path="docs/reviews/praxis-1.9.10/Skill-Discovery.md" />
   </Folder>
   <Folder Name="/docs/completed-plans/">

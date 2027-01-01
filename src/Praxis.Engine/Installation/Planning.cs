@@ -29,6 +29,8 @@ public record ProjectInfo(string Root, string? Version, string[] Modules, bool C
     public string? Integration => InstalledTools.Length == 1 ? InstalledTools[0] : null;
     public string? LockHash { get; init; }
     public string? Conflict { get; init; }
+    public IReadOnlyList<string> LocalEdits { get; init; } = [];
+    public string? BackupFolder { get; init; }
     public string[] RouteWarnings { get; init; } = [];
     public ReleaseSelection Selection { get; init; }
     public string[] InstalledSkills { get; init; } = [];
@@ -40,7 +42,9 @@ internal record Image(string Path, byte[]? Before, byte[]? After,
     [property:JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? BeforeAccess = null,
     [property:JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? RestoreAccess = null,
     [property:JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] byte[]? PinnedBefore = null,
-    [property:JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? InPlaceFileKey = null);
+    [property:JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? InPlaceFileKey = null,
+    [property:JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool LocalBefore = false,
+    [property:JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool LocalAfter = false);
 
 // Gives the conflict dialog independent copies of the observed and proposed contents.
 public sealed record FileConflict(byte[]? Local,byte[]? Proposed,bool CanReplace);
@@ -95,7 +99,20 @@ public sealed class Preview
         reviewed.Assessment = evidence;
         return reviewed;
     }
-    public ImmutableArray<FileChange> Changes { get; }
+    public ImmutableArray<FileChange> Changes { get; private set; }
+    public ImmutableArray<FileChange> LocalEdits { get; }
+    internal bool? BackupLocalEdits { get; private set; }
+
+    /// <summary>Includes reviewed changes to receipt-owned files. Other conflicts still require reconciliation.</summary>
+    public Preview ReviewLocalEdits(bool backUp = true)
+    {
+        if (LocalEdits.IsEmpty) return this;
+        var reviewed = (Preview)MemberwiseClone();
+        reviewed.BackupLocalEdits = backUp;
+        reviewed.Changes = Changes.Select(change => LocalEdits.FirstOrDefault(edit => edit.Path == change.Path) ?? change)
+            .ToImmutableArray();
+        return reviewed;
+    }
     public string Id { get; }
     public string? Issue { get; }
     public string? HistoryWarning { get; }
@@ -117,10 +134,12 @@ public sealed class Preview
     /// <summary>Returns the contents captured by this review for a conflicting path.</summary>
     public FileConflict InspectConflict(string path)
     {
-        Require(Changes.Any(change => change.Path == path && change.Kind == Change.Conflict),"Select a conflicting file.");
+        Require(Changes.Any(change => change.Path == path && change.Kind == Change.Conflict) ||
+            LocalEdits.Any(edit => edit.Path == path),"Select a conflicting file.");
         var image = Images.Single(item => item.Path == path);
         return new(image.Before?.ToArray(),image.After?.ToArray(),
-            Operation == Operation.Update && image.PinnedBefore != null && Issue == null);
+            BackupLocalEdits == null && Operation == Operation.Update && image.PinnedBefore != null && image.Before != null &&
+            image.After != null && Issue == null);
     }
 
     /// <summary>Approves one reviewed replacement after verifying a separate copy of the user's bytes.</summary>
@@ -202,6 +221,9 @@ public sealed class Preview
         GuidanceHash = guidanceHash;
         ProjectRouting = projectRouting;
         RestoresOriginalInstallation = restoresOriginalInstallation;
+        LocalEdits = images.Where(i => i.LocalBefore && conflicts.Contains(i.Path) && Digest(i.Before) != Digest(i.After))
+            .Select(i => new FileChange(i.Path,i.After == null ? Change.Retire : i.Before == null ? Change.Add : Change.Update,
+                Digest(i.Before),Digest(i.After))).ToImmutableArray();
         SourceTools = Array.AsReadOnly((interrupted ?? Pin.Read(images[^1].Before))?.ToolIds ?? []);
         var targetPin = Pin.Read(images[^1].After);
         TargetTools = Array.AsReadOnly(targetPin?.ToolIds ?? []);
@@ -309,6 +331,7 @@ public sealed partial class Manager(Bundle kit)
                 {
                     cancellation.ThrowIfCancellationRequested();
                     if (WithinNestedProject(root,image.Path)) return true;
+                    if (pin!.Files.ContainsKey(image.Path)) return false;
                     var actual = ReadCancellable(root,image.Path,cancellation);
                     if (image.Path == LegacySkills.GuidancePath && previous.Backup != null)
                         return !LegacySkills.HasExactRouting(actual,pin!.ToolIds);
@@ -322,7 +345,8 @@ public sealed partial class Manager(Bundle kit)
             }
             var selected = profile?.Modules ?? Defaults(pin);
             var info = new ProjectInfo(root,pin?.FrameworkVersion,selected,profile != null,undo,false,null,
-                profileHash,warning,checkout.Token) { CanPreviewRollback = previous != null, HistoryWarning = history.Gap?.Warning };
+                profileHash,warning,checkout.Token) { CanPreviewRollback = previous != null, HistoryWarning = history.Gap?.Warning,
+                BackupFolder = LocalCopies.Existing(checkout) };
             if (pin == null)
             {
                 var warnings = new List<string>();
@@ -350,13 +374,15 @@ public sealed partial class Manager(Bundle kit)
                 catch (InvalidDataException e) { conflict = e.Message; }
             }
             var available = pin.ManifestId == Kit.Id ? AdapterLayout.ForInstalled(Kit,pin.Package,pin.ToolIds).Contents : null;
+            List<string> edits = [];
             foreach (var file in pin.Files)
             {
                 cancellation.ThrowIfCancellationRequested();
                 if (conflict != null) break;
-                if (WithinNestedProject(root,file.Key) || TextHash(ReadCancellable(root,file.Key,cancellation)) != file.Value ||
+                if (WithinNestedProject(root,file.Key) ||
                     (available != null && (!available.TryGetValue(file.Key,out var bytes) || Hash(bytes) != file.Value)))
                     conflict = $"The installed file differs from its pin or location. Check {file.Key}.";
+                else if (Digest(ReadCancellable(root,file.Key,cancellation)) != file.Value) edits.Add(file.Key);
             }
             cancellation.ThrowIfCancellationRequested();
             return info with
@@ -366,6 +392,7 @@ public sealed partial class Manager(Bundle kit)
                 PendingGuidance = GuidanceBackup.Pending(adoption,checkout),
                 InstalledTools = pin.ToolIds, UndoTools = prior?.ToolIds ?? [], LockHash = Hash(lockBytes!),
                 Conflict = conflict,
+                LocalEdits = edits.AsReadOnly(),
                 RouteWarnings = routeWarnings.ToArray(),
                 InstalledSkills = pin.Package.SkillNames(), UsesSkillSelection = pin.Package.SelectedSkills != null,
                 Selection = selection
@@ -476,10 +503,11 @@ public sealed partial class Manager(Bundle kit)
     }
 
     private (List<Image> Images,HashSet<string> Conflicts) PlanPackageFiles(string root,Pin? pinned,
-        LegacySkills legacy, AdapterLayout layout, bool moving, Journal? previous)
+        LegacySkills legacy, AdapterLayout layout, bool moving, Journal? previous,bool selectionOnly)
     {
         var incoming = layout.Package.Files;
         var old = pinned?.Files ?? new(StringComparer.Ordinal);
+        AdapterLayout? installed = null;
         List<Image> images = [];
         HashSet<string> conflicts = [];
         var paths = old.Keys.Union(incoming.Keys).Union(legacy.Files.Keys).ToArray();
@@ -492,10 +520,8 @@ public sealed partial class Manager(Bundle kit)
             bool adopted = legacy.Files.TryGetValue(path,out var original);
             var current = adopted ? original : Read(root,path);
             var hash = incoming.GetValueOrDefault(path);
-            var action = adopted ? Change.Archive : Decide(false,old.GetValueOrDefault(path),TextHash(current),hash);
-            if (action == Change.Conflict) conflicts.Add(path);
-            if (moving && previous != null && old.ContainsKey(path) &&
-                Digest(current) != Digest(previous.Images.Single(i => i.Path == path).After)) conflicts.Add(path);
+            var prior = old.GetValueOrDefault(path);
+            var action = adopted ? Change.Archive : Decide(false,prior,Digest(current),hash);
             // A complete versioned inventory declares what that release owns. Older
             // fixed-layout releases require their original explicit retirement rule.
             if (!moving && action == Change.Retire && Kit.Data.SchemaVersion == 1 && pinned?.Package.Inventory == null)
@@ -505,12 +531,48 @@ public sealed partial class Manager(Bundle kit)
                 Require(Kit.Files.ContainsKey(source) || Kit.Data.Retired.Contains(source), $"Missing retirement for {path}.");
             }
             var target = action == Change.Unchanged ? current : hash == null ? null : layout.Contents[path];
-            // Verified history supplies the pinned bytes separately from the user's current edit.
-            var pinnedBefore = !moving && action == Change.Conflict && current != null && target != null &&
-                old.ContainsKey(path) ? previous?.Images.SingleOrDefault(image => image.Path == path)?.After : null;
-            images.Add(new(path,current,target,PinnedBefore:pinnedBefore));
+            if (action != Change.Conflict || prior == null)
+            {
+                if (action == Change.Conflict) conflicts.Add(path);
+                images.Add(new(path,current,target));
+                continue;
+            }
+            if (selectionOnly && prior == hash) target = current;
+            var supplied = previous?.Images.SingleOrDefault(image => image.Path == path);
+            if (pinned?.ManifestId == Kit.Id && prior != hash &&
+                Digest(supplied?.After) != prior && Digest(supplied?.PinnedBefore) != prior)
+            {
+                // A missing history record need not lose a deselected skill's
+                // original content when this exact release is still selected.
+                installed ??= AdapterLayout.ForInstalled(Kit,pinned.Package,pinned.ToolIds);
+                supplied = new(path,null,installed.Contents[path]);
+            }
+            images.Add(ReviewManaged(path,current,target,prior,supplied,conflicts,hash));
         }
         return (images,conflicts);
+    }
+
+    // Only the installed receipt can give this path local-edit treatment. Keep actual
+    // bytes for recovery even when earlier history cannot supply clean rollback bytes.
+    private static Image ReviewManaged(string path,byte[]? actual,byte[]? target,string hash,Image? recorded,
+        HashSet<string> conflicts,string? targetHash = null)
+    {
+        var edited = Digest(actual) != hash;
+        if (edited && Digest(actual) != Digest(target)) conflicts.Add(path);
+        var supplied = recorded?.After;
+        if (Digest(supplied) != hash) supplied = recorded?.PinnedBefore;
+        if (Digest(supplied) != hash) supplied = Digest(target) == hash ? target : null;
+        // A BOM or checkout line-ending conversion still represents the supplied
+        // text. A later rollback should reproduce that exact representation.
+        if (edited && hash != targetHash && SameSuppliedText(actual,hash)) supplied = null;
+        return new(path,actual,target,PinnedBefore:edited ? supplied : null,LocalBefore:edited,
+            LocalAfter:targetHash != null && !SameSuppliedText(target,targetHash));
+    }
+
+    private static bool SameSuppliedText(byte[]? content,string expected)
+    {
+        try { return TextHash(content) == expected; }
+        catch (System.Text.DecoderFallbackException) { return false; }
     }
 
     private Preview Plan(string folder, IEnumerable<string>? options, InstallationIdentity? proposed, bool downgrade = false,
@@ -541,7 +603,12 @@ public sealed partial class Manager(Bundle kit)
         // earlier release even when there is no file left in the checkout.
         _ = RestorationPaths(next,adoption?.LegacyPaths ?? []);
         var recorded = moving || history.Gap != null ? latest : previous;
-        var (images,conflicts) = PlanPackageFiles(root,pinned,legacy,layout,moving,recorded);
+        // Moving an older receipt to all standards can add files even with no
+        // selection change. In that case Apply is still an explicit reapply.
+        bool selectionOnly = pinned?.ManifestId == Kit.Id && (moving ||
+            !pinned.Package.SkillNames().SequenceEqual(package.SkillNames()) ||
+            skills == null && !pinned.Modules.SequenceEqual(package.Modules));
+        var (images,conflicts) = PlanPackageFiles(root,pinned,legacy,layout,moving,recorded,selectionOnly);
         if (replaceGuidance)
         {
             Require(pinned == null,"Replacing AGENTS.md is available only on first installation.");
@@ -592,7 +659,7 @@ public sealed partial class Manager(Bundle kit)
         var encoded = Encode(next);
         _ = Pin.Read(encoded); // The next process must be able to consume the exact bytes being proposed.
         bool publish = TextHash(encoded) != TextHash(lockBytes);
-        if (publish || projectRouting != null && guidanceHash == null) Checkout.CheckHistoryBoundary(root);
+        if (publish || projectRouting != null && guidanceHash == null || images.Any(i => i.LocalBefore)) Checkout.CheckHistoryBoundary(root);
         images.Add(new(LockPath, lockBytes, publish ? encoded : lockBytes));
         if (moving) images = IntegrationRoutes.Order(images);
         string? proof = null;
@@ -691,8 +758,12 @@ public sealed partial class Manager(Bundle kit)
         foreach (var (path,hash) in installed.Files.OrderBy(file => file.Key,StringComparer.Ordinal))
         {
             var actual = Read(root,path);
-            bool matches = active == null ? TextHash(actual) == hash : Digest(actual) == Digest(active[path].After);
-            if (WithinNestedProject(root,path) || !matches) conflicts.Add(path);
+            if (WithinNestedProject(root,path)) conflicts.Add(path);
+            else
+            {
+                images.Add(ReviewManaged(path,actual,null,hash,active?.GetValueOrDefault(path),conflicts));
+                continue;
+            }
             images.Add(new(path,actual,null));
         }
         var guidance = Read(root,LegacySkills.GuidancePath);
@@ -736,9 +807,14 @@ public sealed partial class Manager(Bundle kit)
             }
             else
             {
-                if (Digest(actual) != Digest(expected)) conflicts.Add(path);
                 if (legacy.Contains(path,StringComparer.Ordinal))
                     target = originals[path].Before;
+                if (installed.Files.TryGetValue(path,out var hash) && !WithinNestedProject(root,path))
+                {
+                    images.Add(ReviewManaged(path,actual,target,hash,active.GetValueOrDefault(path),conflicts));
+                    continue;
+                }
+                if (Digest(actual) != Digest(expected)) conflicts.Add(path);
             }
             if (WithinNestedProject(root,path)) conflicts.Add(path);
             images.Add(new(path,actual,target));
@@ -799,12 +875,23 @@ public sealed partial class Manager(Bundle kit)
                 continue;
             }
             var target = recover ? step.Before : step.PinnedBefore ?? step.Before;
+            if (!recover && applied!.Files.TryGetValue(step.Path,out var hash) && !WithinNestedProject(root,step.Path))
+            {
+                var previousHash = prior?.Files.GetValueOrDefault(step.Path);
+                // Rolling back a selection should leave unrelated project changes alone.
+                if (previousHash == hash && applied.ManifestId == prior!.ManifestId)
+                    target = actual;
+                images.Add(ReviewManaged(step.Path,actual,target,hash,step,conflicts,previousHash));
+                continue;
+            }
             bool valid = recover ? RecoveryState(checkout.History,journal,step,actual) != Restoration.Conflict :
                 step.Path == LegacySkills.GuidancePath && !SameClientReconciliation(applied,prior)
                     ? LegacySkills.ReverseGuidance(step,actual,applied,prior,out target)
                     : Digest(actual) == Digest(step.After);
             if (WithinNestedProject(root,step.Path) || !valid) conflicts.Add(step.Path);
-            images.Add(new(step.Path,actual,target));
+            var restoringEdit = !recover && step.LocalBefore && step.PinnedBefore == null &&
+                prior != null && !SameSuppliedText(target,prior.Files[step.Path]);
+            images.Add(new(step.Path,actual,target,LocalAfter:restoringEdit));
         }
         var from = recover && conflicts.Contains(LockPath) ? null : Pin.Read(images[^1].Before);
         var to = Pin.Read(images[^1].After);

@@ -560,7 +560,8 @@ public sealed partial class InstallerTests : IDisposable
         Assert.False(manager.Plan(folder).CanApply);
         var original = Snapshot(folder);
         var next = new Manager(Bundle.Open(NextKit(true)));
-        var update = next.Plan(folder,["sqlite"]);
+        var update = next.Plan(folder,["sqlite"]).ReviewLocalEdits();
+        Assert.Contains(update.LocalEdits,c => c.Path == Policy);
         Assert.Contains(update.Changes,c => c.Path.EndsWith("services.md") && c.Kind == Change.Retire);
         Assert.Contains(update.Changes,c => c.Path == Policy && c.Kind == Change.Update);
         next.Apply(update, TestContext.Current.CancellationToken);
@@ -605,18 +606,25 @@ public sealed partial class InstallerTests : IDisposable
     }
 
     [Fact]
-    public void ExistingUnownedFileAndManualDeletionBlockTheEntireProject()
+    public void LocalEditApprovalCoversMissingManagedFilesButNeverAnUnownedDestination()
     {
         var folder = Project();
         Write(folder,Runner,"---\nname: personal-notes\n---\nKeep this unrelated skill in place.\n");
         var blocked = manager.Plan(folder);
         Assert.True(blocked.Blocked);
+        Assert.True(blocked.ReviewLocalEdits().Blocked);
         Assert.Throws<InvalidDataException>(() => manager.Apply(blocked, TestContext.Current.CancellationToken));
         File.Delete(Path.Combine(folder,Runner));
         manager.Apply(manager.Plan(folder), TestContext.Current.CancellationToken);
         File.Delete(Path.Combine(folder,Policy));
         Assert.True(manager.Plan(folder).Blocked);
-        Assert.True(manager.Undo(folder).Blocked);
+        var repair = manager.Plan(folder).ReviewLocalEdits();
+        Assert.True(repair.CanApply);
+        Assert.Null(Assert.Single(repair.LocalEdits).Before);
+        var remove = manager.Undo(folder);
+        Assert.True(remove.CanApply);
+        manager.Apply(remove,TestContext.Current.CancellationToken);
+        Assert.Null(manager.Inspect(folder).Version);
     }
 
     [Fact]

@@ -383,7 +383,7 @@ public sealed class DesktopTests(DesktopFixture fixture) : IClassFixture<Desktop
         Assert.Equal(names.Length,window.Rows.Items.Count);
         var rows = window.Rows.Items.Cast<ProjectRow>().ToArray();
         Assert.Equal("Standards update",rows[0].Status);
-        Assert.Equal("Conflict",rows[3].Status);
+        Assert.Equal("Standards update · Local edits",rows[3].Status);
         VerifyApplyTargets(window,rows);
         window.SelectAll.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         Assert.All(rows,row => Assert.True(row.Checked));
@@ -425,8 +425,16 @@ public sealed class DesktopTests(DesktopFixture fixture) : IClassFixture<Desktop
         Assert.All(reviews,item => Assert.Contains(@"%LOCALAPPDATA%\Praxis by Mannstaedt\Manager\History\v3\",item.Detail));
         Assert.Equal("Apply to 2 projects",preview.Confirm.Content);
         Assert.False(File.Exists(Path.Combine(rows[1].Root,".agents/framework.lock.json")));
-        var skipped = new ReviewWindow([ReviewItem.Prepare(manager,rows[3],Operation.Update)],Operation.Update,manager.Kit.Id);
-        Assert.False(skipped.Confirm.IsEnabled);
+        var local = new ReviewWindow([ReviewItem.Prepare(manager,rows[3],Operation.Update)],Operation.Update,manager.Kit.Id);
+        Assert.True(local.Confirm.IsEnabled);
+        Render(local,870,640,"local-edits");
+        var card = Assert.IsType<ContentPresenter>(local.Items.ItemContainerGenerator.ContainerFromIndex(0));
+        var copyChoice = Assert.IsType<CheckBox>(local.Items.ItemTemplate.FindName("LocalCopyChoice",card));
+        Assert.True(copyChoice.IsChecked);
+        copyChoice.IsChecked = false;
+        Assert.False(local.Reviews.Single().BackUpLocalEdits);
+        Assert.Equal("Replace",Assert.Single(local.Reviews.Single().EditedFiles).LocalEffect);
+        local.Close();
         var undo = new ReviewWindow([ReviewItem.Prepare(manager,rows[0],Operation.Rollback)],Operation.Rollback,manager.Kit.Id);
         Assert.Equal("Roll back 1 project",undo.Confirm.Content);
         Render(window,1190,768,"projects");

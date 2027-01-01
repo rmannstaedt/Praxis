@@ -1147,11 +1147,13 @@ public sealed partial class InstallerTests
         var text = Utf8.GetString(original);
         Write(path,Runner,edit switch { "crlf" => text.Replace("\n","\r\n"), "bom" => "\uFEFF" + text, _ => text + "edit" });
         var row = new ProjectRow(manager,path);
-        Assert.Equal(edit == "edit" ? "Conflict" : "Standards update",row.Status);
+        Assert.Equal("Standards update · Local edits",row.Status);
         Assert.Equal(manager.Kit.Version,row.Installed);
-        Assert.Null(row.Info.UndoVersion);
+        Assert.Equal("Not installed",row.Info.UndoVersion);
         Assert.True(row.Info.CanPreviewRollback);
-        Assert.Contains(Runner,row.Info.UndoIssue);
+        Assert.Null(row.Info.UndoIssue);
+        Assert.Contains(Runner,row.Info.LocalEdits);
+        Assert.True(ReviewItem.Prepare(manager,row,Operation.Rollback).Ready);
         Assert.True(manager.Undo(path).Blocked);
         File.WriteAllBytes(file,original);
         Assert.Null(manager.Inspect(path).UndoIssue);

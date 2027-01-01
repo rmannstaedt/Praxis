@@ -18,7 +18,7 @@
       <PackageStage>$(PackageWork)\distribution</PackageStage>
       <PayloadFolder>$(PackageWork)\app</PayloadFolder>
       <LegacyRepairFolder>$(PackageWork)\legacy-repair</LegacyRepairFolder>
-      <LegacyRepairFlag Condition="'$(Version)' == '1.9.10'">/DLegacyRepair=&quot;$(LegacyRepairFolder)&quot;</LegacyRepairFlag>
+      <LegacyRepairFlag Condition="'$(Version)' == '1.9.10' Or '$(Version)' == '1.9.11'">/DLegacyRepair=&quot;$(LegacyRepairFolder)&quot;</LegacyRepairFlag>
       <FrameworkChecks>$(PackageWork)\framework-checks.issinc</FrameworkChecks>
     </PropertyGroup>
   </Target>
@@ -33,7 +33,7 @@
     <Exec WorkingDirectory="$(PraxisRoot)"
           Command="dotnet test tests/Praxis.Tests -c Release --disable-build-servers -m:1 -p:FrameworkVersion=$(FrameworkVersion) --filter FullyQualifiedName=Praxis.Tests.InstallerTests.EmbeddedKitIsExactlyTheReviewedInventory --environment PRAXIS_PACKAGED_FRAMEWORK=$(FrameworkVersion) -- RunConfiguration.TreatNoTestsAsError=true" />
     <Exec Command="dotnet publish &quot;$(MSBuildProjectFullPath)&quot; -c Release --disable-build-servers -m:1 -r win-x64 --self-contained false -p:PublishSingleFile=true -p:DebugType=None -p:ManagerVersion=$(Version) -p:FrameworkVersion=$(FrameworkVersion) -o &quot;$(PayloadFolder)&quot;" />
-    <Exec Condition="'$(Version)' == '1.9.10'" Command="dotnet publish &quot;$(PraxisRoot)build/Praxis.LegacyPermissionRepair/Praxis.LegacyPermissionRepair.csproj&quot; -c Release --disable-build-servers -m:1 -r win-x64 --self-contained false -p:PublishSingleFile=true -p:DebugType=None -p:FrameworkVersion=$(FrameworkVersion) -o &quot;$(LegacyRepairFolder)&quot;" />
+    <Exec Condition="'$(LegacyRepairFlag)' != ''" Command="dotnet publish &quot;$(PraxisRoot)build/Praxis.LegacyPermissionRepair/Praxis.LegacyPermissionRepair.csproj&quot; -c Release --disable-build-servers -m:1 -r win-x64 --self-contained false -p:PublishSingleFile=true -p:DebugType=None -p:FrameworkVersion=$(FrameworkVersion) -o &quot;$(LegacyRepairFolder)&quot;" />
     <ItemGroup>
       <Companions Include="LICENSE;YamlDotNet-LICENSE.txt;Praxis User Manual.pdf;Praxis Administrator Guide.pdf" />
       <Expected Include="Praxis.Manager.exe;@(Companions)" />

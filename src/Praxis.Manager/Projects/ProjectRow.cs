@@ -223,6 +223,13 @@ internal sealed class ProjectRow : INotifyPropertyChanged
                         "Choose Apply framework to preview the proposed skills and standards.";
                     StatusKind = fresh ? ProjectStatusKind.Unmanaged : ProjectStatusKind.Managed;
                 }
+                if (Info.LocalEdits.Count > 0)
+                {
+                    Status += " · Local edits";
+                    StatusKind = ProjectStatusKind.Attention;
+                    Message = (Info.Conflict != null || Info.Selection == ReleaseSelection.Newer ? Message + "\n" : "") +
+                        "Preview changes to review local edits.\n" + string.Join("\n",Info.LocalEdits);
+                }
             }
         }
         catch (Exception e) { Status = "Check project"; Message = e.Message; }

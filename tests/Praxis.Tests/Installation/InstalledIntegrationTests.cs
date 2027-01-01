@@ -16,8 +16,11 @@ public sealed class InstalledIntegrationTests
         SetupVerification.Run(Repository.Root,launch);
     }
 
-    [Fact(Skip = "Set PRAXIS_VERIFY_SETUP=1 after building the 1.9.9 and 1.9.10 isolated installers.",SkipUnless = nameof(SetupEnabled))]
+    [Fact(Skip = "Set PRAXIS_VERIFY_SETUP=1 after building the 1.9.9 and current isolated installers.",SkipUnless = nameof(SetupEnabled))]
     public void IsolatedSetupRunsLegacyRepairOnlyOn199Upgrade() => SetupVerification.RunLegacyUpgrade(Repository.Root);
+
+    [Fact(Skip = "Set PRAXIS_VERIFY_SETUP=1 with the 1.9.10 and current isolated installers.",SkipUnless = nameof(SetupEnabled))]
+    public void IsolatedSetupUpgradesFrom1910WithoutRepeatingRepair() => SetupVerification.RunOwnerUpgrade(Repository.Root);
 
     [Fact(Skip = "Set PRAXIS_VERIFY_CODING_TOOLS=1 and provide the two client executables.",SkipUnless = nameof(ClientsEnabled))]
     public void NativeClientsDiscoverInstalledSkillsAcrossChanges() =>

@@ -204,7 +204,7 @@ public partial class AdoptionReviewWindow : Window
         if (kept.Length > 0)
         {
             next = await Task.Run(() => manager.PlanSkills(preview.Project,preview.TargetSkills.Except(kept,StringComparer.Ordinal),
-                preview.TargetTools,preview.ReplacesGuidance));
+                preview.TargetTools,preview.ReplacesGuidance).ReviewLocalEdits());
             if (next.SupportsAssessment)
             {
                 preview = next;

@@ -154,7 +154,7 @@
                                     <TextBlock Grid.Column="2" Text="{Binding Installed}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Installed}" Foreground="{StaticResource Muted}" VerticalAlignment="Center"/>
                                     <Border Grid.Column="3" CornerRadius="5" Style="{StaticResource ProjectBadge}" HorizontalAlignment="Left" VerticalAlignment="Center" Padding="9,4"
                                             ToolTip="{Binding Message}">
-                                        <TextBlock x:Name="StatusLabel" Text="{Binding Status}" FontWeight="SemiBold" FontSize="12"/>
+                                        <TextBlock x:Name="StatusLabel" Text="{Binding Status}" TextWrapping="Wrap" FontWeight="SemiBold" FontSize="12"/>
                                     </Border>
                                     <Button Grid.Column="4" x:Name="ToolPicker" HorizontalAlignment="Left" VerticalAlignment="Center"
                                         Click="CodingToolChoiceClick" AutomationProperties.Name="{Binding ToolSelectionHint}"
@@ -205,6 +205,8 @@
                         <Button x:Name="Downgrade" Content="Preview downgrade…" Click="DowngradeClick" Margin="0,10,0,0" Visibility="Collapsed"
                             ToolTip="Preview applying the selected older framework release to this project."/>
                         <TextBlock x:Name="Previous" TextWrapping="Wrap" Foreground="{StaticResource Muted}" FontSize="13" Margin="0,6,0,0"/>
+                        <Button x:Name="OpenBackups" Content="Open backup folder" Click="OpenBackupsClick"
+                                HorizontalAlignment="Stretch" Margin="0,8,0,0" Visibility="Collapsed"/>
                         <Button x:Name="Uninstall" Content="Uninstall Praxis…" Click="UninstallClick" HorizontalAlignment="Stretch"
                                 Foreground="#A14624" Margin="0,8,0,0" Visibility="Collapsed"
                                 ToolTip="Preview removing Praxis from this project and restoring the original guidance."/>

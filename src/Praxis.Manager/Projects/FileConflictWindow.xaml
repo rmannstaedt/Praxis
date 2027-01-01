@@ -24,7 +24,7 @@
         </Grid>
         <TextBlock Grid.Row="2" x:Name="Status" TextWrapping="Wrap" Margin="0,12,0,8" AutomationProperties.LiveSetting="Polite"/>
         <WrapPanel Grid.Row="3" HorizontalAlignment="Right">
-            <Button Content="_Keep local file" IsCancel="True" Margin="0,0,8,4"/>
+            <Button x:Name="CloseComparison" Content="_Keep local file" IsCancel="True" Margin="0,0,8,4"/>
             <Button x:Name="Copy" Content="_Save local copy…" Click="CopyClick" Margin="0,0,8,4"/>
             <Button x:Name="Draft" Content="Save to new _draft…" Click="DraftClick" Margin="0,0,8,4"/>
             <Button x:Name="Replace" Content="Back up and _replace…" Click="ReplaceClick" Margin="0,0,0,4"/>
