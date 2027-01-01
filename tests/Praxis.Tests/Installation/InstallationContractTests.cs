@@ -19,7 +19,20 @@ public sealed partial class InstallerTests
         File.WriteAllBytes(path,Encode(new Envelope(Hash(Encode(journal)),journal)));
 
     [Fact]
-    public void HistoryRejectsSharedAccessBeforeStoringProjectOriginals()
+    public void PermissionComparisonRejectsNewReadOrPermissionChangingGrants()
+    {
+        const string restricted = "O:SYD:(A;;FR;;;SY)(A;;FR;;;WD)";
+        const string broader = "O:SYD:(A;;FR;;;SY)(A;;FRWD;;;WD)";
+        const string otherReader = "O:SYD:(A;;FR;;;SY)(A;;FR;;;WD)(A;;FR;;;AU)";
+        ProjectFileAccess.NoBroaderRead(restricted,restricted,"ordinary file");
+        Assert.Throws<InvalidDataException>(() => ProjectFileAccess.NoBroaderRead(restricted,broader,"broader file"));
+        Assert.Throws<InvalidDataException>(() => ProjectFileAccess.NoBroaderRead(restricted,otherReader,"additional reader"));
+        Assert.Throws<InvalidDataException>(() => ProjectFileAccess.NoBroaderRead(
+            "O:SYD:(D;;FR;;;WD)(A;;FR;;;WD)","O:SYD:(A;;FR;;;WD)(D;;FR;;;WD)","reordered deny"));
+    }
+
+    [Fact]
+    public void RestrictedOriginalIsNotCopiedOrReplacedUnderBroaderPermissions()
     {
         var path = Project(Path.Combine(new string('p',86),"ACL fixture"));
         Write(path,Runner,LegacyEntry("plan-runner"));
@@ -37,37 +50,45 @@ public sealed partial class InstallerTests
         originalSkill.SetAccessControl(originalAccess);
         var recordedAccess = ProjectFileAccess.Read(originalSkill.FullName);
         var preview = manager.Plan(path);
+        Assert.Contains(preview.Images,image => image.Path == Runner && image.Before != null);
         var before = Snapshot(path);
         var shared = Directory.CreateDirectory(preview.HistoryLocation);
         var access = shared.GetAccessControl();
         access.AddAccessRule(new FileSystemAccessRule(world,FileSystemRights.ReadAndExecute,
             InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit,PropagationFlags.None,AccessControlType.Allow));
         shared.SetAccessControl(access);
+        var inherited = ProjectFileAccess.Inherited(shared.FullName);
+        Assert.NotEqual(recordedAccess,inherited);
+        Assert.Throws<InvalidDataException>(() => ProjectFileAccess.NoBroaderRead(recordedAccess,inherited,shared.FullName));
 
         var error = Assert.Throws<InvalidDataException>(() => manager.Apply(preview,TestContext.Current.CancellationToken));
-        Assert.Contains("Restrict Windows permissions",error.Message);
-        Assert.Empty(shared.EnumerateFileSystemInfos());
+        Assert.Contains("permissions",error.Message,StringComparison.OrdinalIgnoreCase);
+        Assert.False(File.Exists(JournalPath(path)));
+        Assert.False(File.Exists(Path.Combine(preview.HistoryLocation,"pending.json")));
         Assert.Equal(before,Snapshot(path));
+        Assert.Equal(recordedAccess,ProjectFileAccess.Read(originalSkill.FullName));
+        Assert.Equal(access.GetSecurityDescriptorSddlForm(AccessControlSections.Access),shared.GetAccessControl().GetSecurityDescriptorSddlForm(AccessControlSections.Access));
+    }
 
-        shared.Delete();
-        manager.Apply(manager.Plan(path),TestContext.Current.CancellationToken);
-        Assert.True(new DirectoryInfo(preview.HistoryLocation).GetAccessControl().AreAccessRulesProtected);
-        Assert.DoesNotContain(new FileInfo(JournalPath(path)).GetAccessControl()
-            .GetAccessRules(true,true,typeof(SecurityIdentifier)).OfType<FileSystemAccessRule>(),
-            rule => rule.IdentityReference == world);
-        Assert.Contains(new FileInfo(Resolve(path,LockPath)).GetAccessControl()
-            .GetAccessRules(true,true,typeof(SecurityIdentifier)).OfType<FileSystemAccessRule>(),
-            rule => rule.IdentityReference == world && rule.IsInherited);
-        Assert.Equal(recordedAccess,ProjectFileAccess.Read(originalSkill.FullName));
-        ProjectFileAccess.Apply(originalSkill.FullName,null,Checkout.PayloadFileKey(originalSkill.FullName),
-            File.ReadAllBytes(originalSkill.FullName));
-        var liveAccess = ProjectFileAccess.Read(originalSkill.FullName);
-        Assert.Throws<InvalidDataException>(() => ProjectFileAccess.Apply(originalSkill.FullName,recordedAccess,
-            Checkout.PayloadFileKey(Resolve(path,LockPath)),File.ReadAllBytes(originalSkill.FullName)));
-        Assert.Equal(liveAccess,ProjectFileAccess.Read(originalSkill.FullName));
-        manager.Apply(manager.Uninstall(path),TestContext.Current.CancellationToken);
-        Assert.Equal(before,Snapshot(path));
-        Assert.Equal(recordedAccess,ProjectFileAccess.Read(originalSkill.FullName));
+    [Fact]
+    public void CreatedProjectAndHistoryFilesInheritOrdinaryDestinationPermissions()
+    {
+        var path = Project();
+        var preview = manager.Plan(path);
+        var cancellation = TestContext.Current.CancellationToken;
+        var historySibling = Directory.CreateDirectory(Path.Combine(Path.GetDirectoryName(preview.HistoryLocation)!,"ordinary"));
+        string ordinary = Path.Combine(historySibling.FullName,"ordinary.txt");
+        File.WriteAllText(ordinary,"ordinary");
+        manager.Apply(preview,cancellation);
+        Assert.Equal(historySibling.GetAccessControl().GetSecurityDescriptorSddlForm(AccessControlSections.Access),
+            new DirectoryInfo(preview.HistoryLocation).GetAccessControl().GetSecurityDescriptorSddlForm(AccessControlSections.Access));
+        Assert.Equal(ProjectFileAccess.Read(ordinary),ProjectFileAccess.Read(JournalPath(path)));
+        var lockPath = Resolve(path,LockPath);
+        string ordinaryProject = Path.Combine(Path.GetDirectoryName(lockPath)!,"ordinary.txt");
+        File.WriteAllText(ordinaryProject,"ordinary");
+        Assert.Equal(ProjectFileAccess.Read(ordinaryProject),ProjectFileAccess.Read(lockPath));
+        manager.Apply(manager.Uninstall(path),cancellation);
+        Assert.Equal("ordinary",File.ReadAllText(ordinaryProject));
     }
 
     [Fact]
@@ -116,7 +137,7 @@ public sealed partial class InstallerTests
     }
 
     [Fact]
-    public void PendingRecoveryRequiresTheOriginalCheckoutAndBranch()
+    public void PendingRecoveryRequiresTheOriginalDirectoryNotBranch()
     {
         var path = Project();
         string head = File.ReadAllText(Path.Combine(path,".git","HEAD"));
@@ -127,10 +148,8 @@ public sealed partial class InstallerTests
         }, TestContext.Current.CancellationToken));
         Write(path,".git/HEAD","ref: refs/heads/unrelated\n");
         var interrupted = Snapshot(path);
-        Assert.Throws<InvalidDataException>(() => manager.Undo(path,true));
         Assert.Throws<InvalidDataException>(() => manager.Plan(path));
         Assert.Equal(interrupted,Snapshot(path));
-        Write(path,".git/HEAD",head);
         var recovery = manager.Undo(path,true);
         string moved = Path.Combine(lab,"retained");
         Directory.Move(path,moved);
@@ -141,6 +160,8 @@ public sealed partial class InstallerTests
         Directory.Move(path,Path.Combine(lab,"unrelated"));
         Directory.Move(moved,path);
         manager.Apply(manager.Undo(path,true), TestContext.Current.CancellationToken);
+        Assert.Equal("ref: refs/heads/unrelated\n",File.ReadAllText(Path.Combine(path,".git","HEAD")));
+        Write(path,".git/HEAD",head);
         Assert.Equal(before,Snapshot(path));
     }
 
@@ -154,7 +175,8 @@ public sealed partial class InstallerTests
         var undo = manager.Undo(path);
         string moved = Path.Combine(lab,"Original");
         Directory.Move(path,moved);
-        Assert.NotNull(manager.Inspect(moved).Issue); // Requires explicit reconciliation.
+        Assert.Contains("could not be verified",manager.Inspect(moved).HistoryWarning);
+        Assert.Equal(Operation.Uninstall,manager.PreviewRollback(moved).Operation);
         Project();
         foreach (var image in old.Images.Where(i => i.After != null))
         {
@@ -174,7 +196,7 @@ public sealed partial class InstallerTests
         Assert.Throws<InvalidDataException>(() =>
             manager.PlanSkills(path,manager.Kit.Skills,[CodingTools.Codex],replaceGuidance:true));
         Assert.Equal(copy,Snapshot(path));
-        Assert.False(manager.Inspect(path).CanUninstall);
+        Assert.False(manager.Inspect(path).HasOriginalInstallationHistory);
         Assert.Null(manager.Inspect(path).UndoVersion);
         Assert.Throws<IOException>(() => manager.Undo(path));
         Assert.Throws<IOException>(() => manager.Apply(undo, TestContext.Current.CancellationToken));
@@ -206,23 +228,80 @@ public sealed partial class InstallerTests
         Assert.Equal("Not installed",manager.Inspect(a).UndoVersion);
     }
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void StaleFirstInstallRefusesChangedCheckoutOrBranch(bool branch)
+    [Fact]
+    public void StaleFirstInstallRefusesReplacedDirectory()
     {
         var path = Project();
         var preview = manager.Plan(path);
-        if (branch) Write(path,".git/HEAD","ref: refs/heads/another\n");
-        else
-        {
-            Directory.Move(path,Path.Combine(lab,"moved"));
-            Project();
-        }
+        Directory.Move(path,Path.Combine(lab,"moved"));
+        Project();
         var before = Snapshot(path);
         Assert.Throws<InvalidDataException>(() => manager.Apply(preview, TestContext.Current.CancellationToken));
         Assert.Equal(before,Snapshot(path));
         Assert.False(Directory.Exists(Manager.History(path)));
+    }
+
+    [Fact]
+    public void FirstInstallSurvivesBranchChange()
+    {
+        var path = Project();
+        var preview = manager.Plan(path);
+        Write(path,".git/HEAD","ref: refs/heads/another\n");
+        var before = Snapshot(path);
+        manager.Apply(preview,TestContext.Current.CancellationToken);
+        manager.Apply(manager.Undo(path),TestContext.Current.CancellationToken);
+        Assert.Equal(before,Snapshot(path));
+    }
+
+    [Fact]
+    public void ProvenLegacyHistoryRemainsReadableAfterGitRemoval()
+    {
+        var path = Project();
+        var cancellation = TestContext.Current.CancellationToken;
+        Write(path,Runner,LegacyEntry("plan-runner"));
+        var before = Snapshot(path).Where(entry => !entry.StartsWith(".git\\",StringComparison.Ordinal)).ToArray();
+        manager.Apply(manager.Plan(path),cancellation);
+        var checkout = Checkout.Inspect(path,cancellation);
+        var formerId = checkout.KnownIds().Single(id => id != checkout.Id);
+        var original = JournalAt(JournalPath(path));
+        SaveJournal(JournalPath(path),original with { CheckoutId = formerId,Revision = "original branch" });
+        var legacy = UseLegacyHistory(path,lab);
+        Manager.MigrateHistory(path,legacy);
+        Assert.True(File.Exists(Resolve(Manager.History(path),Checkout.LegacyIdentityRecord)));
+        Assert.Equal(formerId,JournalAt(JournalPath(path)).CheckoutId);
+        Directory.Move(Path.Combine(path,".git"),Path.Combine(lab,"retired-git"));
+        manager.Apply(manager.Undo(path),cancellation);
+        Assert.Equal(before,Snapshot(path));
+    }
+
+    [Fact]
+    public void RemovingGitBeforeLegacyIdentityIsProvenDoesNotAdoptUnmatchedHistory()
+    {
+        var path = Project();
+        var cancellation = TestContext.Current.CancellationToken;
+        manager.Apply(manager.Plan(path),cancellation);
+        var checkout = Checkout.Inspect(path,cancellation);
+        var formerId = checkout.KnownIds().Single(id => id != checkout.Id);
+        SaveJournal(JournalPath(path),JournalAt(JournalPath(path)) with { CheckoutId = formerId });
+        Directory.Move(Path.Combine(path,".git"),Path.Combine(lab,"retired-git"));
+        var before = Snapshot(path);
+        var history = Snapshot(Manager.History(path));
+        Assert.Throws<InvalidDataException>(() => manager.Undo(path));
+        Assert.Equal(before,Snapshot(path));
+        Assert.Equal(history,Snapshot(Manager.History(path)));
+    }
+
+    [Fact]
+    public void GitMarkerInsideManagedPathDoesNotByItselfPreventRollback()
+    {
+        var path = Project();
+        var cancellation = TestContext.Current.CancellationToken;
+        manager.Apply(manager.Plan(path),cancellation);
+        var nested = Resolve(path,".agents/framework");
+        Run(nested,"git","init","--template=","--quiet");
+        var marker = Snapshot(nested).Where(entry => entry.StartsWith(".git\\",StringComparison.Ordinal)).ToArray();
+        manager.Apply(manager.Undo(path),cancellation);
+        Assert.Equal(marker,Snapshot(nested));
     }
 
     [Theory]
@@ -241,7 +320,7 @@ public sealed partial class InstallerTests
         Assert.Single(Projects.Discover([path], cancellation: TestContext.Current.CancellationToken).Projects);
         var before = Snapshot(outer);
         var history = Manager.History(path);
-        Assert.StartsWith(Path.Combine(lab,".test-profile","Praxis","Manager","History","v3") + Path.DirectorySeparatorChar,history);
+        Assert.StartsWith(Path.Combine(lab,".test-profile","Praxis by Mannstaedt","Manager","History","v3") + Path.DirectorySeparatorChar,history);
         Assert.Throws<InterruptedWrite>(() => manager.Execute(manager.Plan(path), (phase,i) =>
         {
             if (phase == "published" && i == 1) throw new InterruptedWrite();
@@ -258,13 +337,14 @@ public sealed partial class InstallerTests
     }
 
     [Fact]
-    public void ReftableIsRefusedInsteadOfAssumingAnUnbornBranch()
+    public void ReftableCheckoutUsesOrdinaryFrameworkLifecycle()
     {
         var path = Directory.CreateDirectory(Path.Combine(lab,"Alternate")).FullName;
         Run(path,"git","init","--template=","--quiet","--ref-format=reftable");
-        var before = Snapshot(lab);
-        Assert.Contains("reference storage",Assert.Throws<InvalidDataException>(() => manager.Plan(path)).Message);
-        Assert.Equal(before,Snapshot(lab));
+        var before = Snapshot(path);
+        manager.Apply(manager.Plan(path),TestContext.Current.CancellationToken);
+        manager.Apply(manager.Undo(path),TestContext.Current.CancellationToken);
+        Assert.Equal(before,Snapshot(path));
     }
 
     [Theory]
@@ -349,13 +429,12 @@ public sealed partial class InstallerTests
             if (phase == "published" && i == 2) throw new InterruptedWrite();
         }, TestContext.Current.CancellationToken));
         var pending = Snapshot(lab);
-        var head = File.ReadAllText(Path.Combine(path,".git","HEAD"));
         var recovery = manager.Undo(path,true);
         using var abandoned = new Mutex(false,plan.Checkout.WriterName);
         var prior = new Thread(() => abandoned.WaitOne());
         prior.Start();
         Assert.True(prior.Join(TimeSpan.FromSeconds(10)));
-        Assert.Throws<InvalidDataException>(() => manager.Execute(recovery, beforeReservation:() => Write(path,".git/HEAD","ref: refs/heads/stale\n"), cancellation: TestContext.Current.CancellationToken));
+        Assert.Throws<InvalidDataException>(() => manager.Execute(recovery, beforeReservation:() => Write(path,ProfilePath,"{\"schemaVersion\":1,\"modules\":[]}"), cancellation: TestContext.Current.CancellationToken));
         Assert.True(File.Exists(Path.Combine(plan.Checkout.History,"pending.json")));
         bool released = false;
         var retry = new Thread(() =>
@@ -366,7 +445,7 @@ public sealed partial class InstallerTests
         retry.Start();
         Assert.True(retry.Join(TimeSpan.FromSeconds(12)));
         Assert.True(released);
-        Write(path,".git/HEAD",head);
+        File.Delete(Path.Combine(path,ProfilePath));
         Assert.Equal(pending,Snapshot(lab));
         manager.Apply(manager.Undo(path,true), TestContext.Current.CancellationToken);
         Assert.False(manager.Inspect(path).Recovery);
@@ -625,16 +704,16 @@ public sealed partial class InstallerTests
         Run(path,"git","init","--template=","--quiet");
         var before = Snapshot(lab);
         Assert.Throws<InvalidDataException>(() => manager.Plan(path,["ui"]));
-        Assert.NotNull(manager.Inspect(path).Issue);
+        Assert.True(manager.Inspect(path).Recovery);
         Assert.Equal(before,Snapshot(lab));
-        Directory.Move(Path.Combine(path,".git"),Path.Combine(lab,"detached-marker"));
         manager.Apply(manager.Undo(path,true), TestContext.Current.CancellationToken);
+        Directory.Move(Path.Combine(path,".git"),Path.Combine(lab,"detached-marker"));
         File.Delete(Path.Combine(parent,"Parent.csproj"));
         Assert.Empty(Snapshot(parent));
     }
 
     [Fact]
-    public void LinkedBranchChangeInvalidatesPreviewAndPendingRecovery()
+    public void LinkedBranchChangeAllowsPreviewAndPendingRecovery()
     {
         var parent = Project("Primary");
         var path = Path.Combine(lab,"Linked");
@@ -643,8 +722,8 @@ public sealed partial class InstallerTests
             Run(path,"git","-c","core.hooksPath=NUL","symbolic-ref","HEAD","refs/heads/" + name);
         var first = manager.Plan(path);
         Switch("other");
-        Assert.Throws<InvalidDataException>(() => manager.Apply(first, TestContext.Current.CancellationToken));
-        Assert.Null(Read(path,LockPath));
+        manager.Apply(first, TestContext.Current.CancellationToken);
+        manager.Apply(manager.Undo(path),TestContext.Current.CancellationToken);
         var before = Snapshot(path);
         Assert.Throws<InterruptedWrite>(() => manager.Execute(manager.Plan(path), (phase,i) =>
         {
@@ -652,19 +731,14 @@ public sealed partial class InstallerTests
         }, TestContext.Current.CancellationToken));
         var recovery = manager.Undo(path,true);
         Switch("original");
-        var interrupted = Snapshot(path);
-        Assert.Throws<InvalidDataException>(() => manager.Apply(recovery, TestContext.Current.CancellationToken));
-        Assert.Throws<InvalidDataException>(() => manager.Undo(path,true));
-        Assert.Equal(interrupted,Snapshot(path));
-        Switch("other");
-        manager.Apply(manager.Undo(path,true), TestContext.Current.CancellationToken);
+        manager.Apply(recovery, TestContext.Current.CancellationToken);
         Assert.Equal(before,Snapshot(path));
     }
 
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public void ChangedBranchTipInvalidatesPreview(bool packed)
+    public void ChangedBranchTipDoesNotInvalidatePreview(bool packed)
     {
         var path = Project();
         Write(path,".git/HEAD","ref: refs/heads/task\n");
@@ -677,8 +751,10 @@ public sealed partial class InstallerTests
         SetTip('a');
         var preview = manager.Plan(path);
         SetTip('b');
-        Assert.Throws<InvalidDataException>(() => manager.Apply(preview, TestContext.Current.CancellationToken));
-        Assert.Null(Read(path,LockPath));
+        var before = Snapshot(path);
+        manager.Apply(preview,TestContext.Current.CancellationToken);
+        manager.Apply(manager.Undo(path),TestContext.Current.CancellationToken);
+        Assert.Equal(before,Snapshot(path));
     }
 
     [Theory]
@@ -707,15 +783,16 @@ public sealed partial class InstallerTests
     }
 
     [Fact]
-    public void LinkedMetadataMustPointBackToTheProject()
+    public void BrokenLinkedGitRegistrationDoesNotPreventFrameworkLifecycle()
     {
         var parent = Project("Primary");
         var path = Path.Combine(lab,"Linked");
         Run(parent,"git","-c","core.hooksPath=NUL","worktree","add","--orphan","-b","original",path);
         Write(parent,".git/worktrees/Linked/gitdir",Path.Combine(lab,"Elsewhere",".git") + "\n");
-        var before = Snapshot(lab);
-        Assert.Throws<InvalidDataException>(() => manager.Plan(path));
-        Assert.Equal(before,Snapshot(lab));
+        var before = Snapshot(path);
+        manager.Apply(manager.Plan(path),TestContext.Current.CancellationToken);
+        manager.Apply(manager.Undo(path),TestContext.Current.CancellationToken);
+        Assert.Equal(before,Snapshot(path));
     }
 
     [Theory]
@@ -784,12 +861,11 @@ public sealed partial class InstallerTests
     }
 
     [Theory]
-    [InlineData("missing")]
     [InlineData("cycle")]
     [InlineData("unrelated")]
     [InlineData("version")]
     [InlineData("operation")]
-    public void RollbackRequiresAnIntactChainBeforeAnyChange(string damage)
+    public void DamagedLinkedRecordStillOffersVerifiedRollbackAndUpdate(string damage)
     {
         var path = Project();
         manager.Apply(manager.Plan(path), TestContext.Current.CancellationToken);
@@ -802,16 +878,112 @@ public sealed partial class InstallerTests
         var oldest = Path.Combine(Manager.History(path),$"archive-{child.PreviousId}.json");
         switch (damage)
         {
-            case "missing": File.Delete(oldest); break;
             case "cycle": SaveJournal(previous,child with { PreviousId = head.Id }); break;
             case "unrelated": SaveJournal(oldest,JournalAt(oldest) with { CheckoutId = Guid.NewGuid().ToString("N") }); break;
             case "version": SaveJournal(previous,child with { SchemaVersion = 99 }); break;
             case "operation": SaveJournal(previous,child with { Kind = JournalKind.Rollback }); break;
         }
         var before = Snapshot(path);
-        Assert.Throws<InvalidDataException>(() => manager.Undo(path));
-        Assert.Throws<InvalidDataException>(() => manager.Plan(path,["sqlite"]));
+        var rollback = manager.Undo(path);
+        var update = manager.Plan(path,["sqlite"]);
+        Assert.NotNull(rollback.HistoryWarning);
+        Assert.NotNull(update.HistoryWarning);
+        Assert.True(rollback.CanApply,rollback.Issue);
+        Assert.True(update.CanApply,update.Issue);
         Assert.Equal(before,Snapshot(path));
+        var damaged = damage == "unrelated" ? oldest : previous;
+        var bytes = File.ReadAllBytes(damaged);
+        manager.Apply(update,TestContext.Current.CancellationToken);
+        Assert.Equal(bytes,File.ReadAllBytes(damaged));
+        manager.Apply(manager.Undo(path),TestContext.Current.CancellationToken);
+        Assert.Equal(before,Snapshot(path));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void DamagedLatestRecordIsPreservedBeforeAConfirmedChange(bool malformedEntry)
+    {
+        var path = Project();
+        var cancellation = TestContext.Current.CancellationToken;
+        manager.Apply(manager.Plan(path),cancellation);
+        var before = Snapshot(path);
+        var journal = JournalPath(path);
+        if (malformedEntry) SaveJournal(journal,JournalAt(journal) with { LegacyPaths = [null!] });
+        else File.WriteAllBytes(journal,"{ corrupted history"u8.ToArray());
+        var damaged = File.ReadAllBytes(journal);
+        var info = manager.Inspect(path);
+        Assert.Null(info.Issue);
+        Assert.Contains("could not be verified",info.HistoryWarning);
+        var rollback = manager.PreviewRollback(path);
+        Assert.Equal(Operation.Uninstall,rollback.Operation);
+        Assert.True(rollback.CanApply,rollback.Issue);
+        Assert.Contains("will be preserved",rollback.HistoryWarning);
+        var update = manager.Plan(path,["wpf"]);
+        Assert.True(update.CanApply,update.Issue);
+        Assert.Equal(damaged,File.ReadAllBytes(JournalPath(path)));
+        Assert.Equal(before,Snapshot(path));
+
+        var changed = "{ changed during publication"u8.ToArray();
+        Assert.Throws<InvalidDataException>(() => manager.Execute(update,(phase,index) =>
+        {
+            if (phase == "published" && update.Changes[index].Path == LockPath)
+                File.WriteAllBytes(JournalPath(path),changed);
+        },cancellation));
+        Assert.Equal(changed,File.ReadAllBytes(JournalPath(path)));
+        Assert.Equal(before,Snapshot(path));
+
+        manager.Apply(manager.Plan(path,["wpf"]),cancellation);
+        Assert.Equal(damaged,Read(Manager.History(path),$"unverified-{Hash(damaged)}.json"));
+        Assert.Equal(changed,Read(Manager.History(path),$"unverified-{Hash(changed)}.json"));
+        manager.Apply(manager.Undo(path),cancellation);
+        Assert.Equal(before,Snapshot(path));
+    }
+
+    [Fact]
+    public void MissingOlderArchiveKeepsVerifiedChangesAndRollbacksAvailable()
+    {
+        var path = Project();
+        var cancellation = TestContext.Current.CancellationToken;
+        var old = new Manager(Bundle.Open(Path.Combine(Repository.Root,"kits","1.7.6","manifest.json")));
+        old.Apply(old.PlanSkills(path,["plan-runner"],[CodingTools.Codex]),cancellation);
+        var first = Snapshot(path);
+        old.Apply(old.PlanSkills(path,["plan-runner","code-review"],[CodingTools.Codex]),cancellation);
+        var second = Snapshot(path);
+        var adoption = JournalAt(JournalPath(path)).PreviousId;
+        var stale = manager.PlanSkills(path,["plan-runner","code-review"],[CodingTools.Codex]);
+        Assert.True(stale.CanApply,stale.Issue);
+        File.Delete(Resolve(Manager.History(path),$"archive-{adoption}.json"));
+        Assert.Contains("preview is stale",Assert.Throws<InvalidDataException>(() => manager.Apply(stale,cancellation)).Message);
+        Assert.Equal(second,Snapshot(path));
+
+        Preview Upgrade() => manager.PlanSkills(path,["plan-runner","code-review"],[CodingTools.Codex]);
+        InterruptAtLock(Upgrade());
+        var fresh = new Manager(manager.Kit);
+        fresh.Apply(fresh.Undo(path,true),cancellation);
+        Assert.Equal(second,Snapshot(path));
+        fresh.Apply(Upgrade(),cancellation);
+        var upgraded = Snapshot(path);
+        fresh.Apply(fresh.PlanSkills(path,["plan-runner"],[CodingTools.Codex]),cancellation);
+        var fewerSkills = Snapshot(path);
+        old.Apply(old.DowngradeSkills(path),cancellation);
+        Assert.Equal("1.7.6",fresh.Inspect(path).Version);
+        foreach (var expected in new[] { fewerSkills,upgraded,second,first })
+        {
+            var status = fresh.Inspect(path);
+            Assert.Contains("is missing",status.HistoryWarning);
+            Assert.True(status.CanPreviewRollback);
+            fresh.Apply(fresh.Undo(path),cancellation);
+            Assert.Equal(expected,Snapshot(path));
+        }
+        var earliest = fresh.Inspect(path);
+        Assert.Contains("is missing",earliest.HistoryWarning);
+        Assert.False(earliest.CanPreviewRollback);
+        Assert.True(Upgrade().CanApply);
+        Assert.True(fresh.Uninstall(path).CanApply);
+        var noExactTarget = fresh.PreviewRollback(path);
+        Assert.Equal(Operation.Uninstall,noExactTarget.Operation);
+        Assert.True(noExactTarget.CanApply,noExactTarget.Issue);
     }
 
     [Theory]

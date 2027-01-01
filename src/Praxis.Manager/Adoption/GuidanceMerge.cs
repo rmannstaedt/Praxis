@@ -7,6 +7,27 @@ namespace Praxis.Desktop;
 // Keep the acknowledgement bound to the exact checkout, adoption and pair of documents displayed.
 internal sealed record GuidanceDocuments(ProjectInfo Project,GuidanceReview Review,string Original,string Active)
 {
+    internal static string[] AvailableBackups(string folder)
+    {
+        try
+        {
+            return Directory.EnumerateFiles(folder,"AGENTS.bak*").Select(Path.GetFileName).OfType<string>()
+                .Where(GuidanceBackup.IsBackup).Order(StringComparer.Ordinal).ToArray();
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return []; }
+    }
+
+    internal static (string Active,string Backup) CompareBackup(Manager manager,ProjectInfo expected,string filename)
+    {
+        var current = manager.Inspect(expected.Root);
+        Require(current.CheckoutToken != null && current.CheckoutToken == expected.CheckoutToken && current.LockHash == expected.LockHash,
+            "The checkout changed. Rescan the project.");
+        Require(GuidanceBackup.IsBackup(filename),"Choose an AGENTS.bak file in the project folder.");
+        var backup = Read(current.Root,filename) ?? throw new IOException("The selected backup is missing. Choose another backup.");
+        var active = Read(current.Root,LegacySkills.GuidancePath);
+        return (active == null ? "" : Utf8.GetString(active),Utf8.GetString(backup));
+    }
+
     internal static GuidanceDocuments Open(Manager manager,ProjectInfo expected)
     {
         var current = manager.Inspect(expected.Root);
@@ -38,7 +59,7 @@ internal sealed partial class AssessmentStore
         {
             pair.Verify(manager);
             Require(project.InstalledTools.Contains(client),"Choose an installed coding tool.");
-            var existing = Resume(project.Root,checkout.Id);
+            var existing = Resume(project.Root,checkout);
             if (existing != null)
             {
                 Require(existing.Merge == pair.Review && existing.Client == client,
@@ -56,7 +77,7 @@ internal sealed partial class AssessmentStore
             var folder = CheckoutFolder(checkout.Id);
             HistoryAccess.Prepare(folder);
             InstallSkill(checkout,session,Resolve(folder,"active.json"));
-            return Resume(project.Root,checkout.Id)!;
+            return Resume(project.Root,checkout)!;
         });
     }
 
@@ -66,7 +87,7 @@ internal sealed partial class AssessmentStore
         return Reserve(checkout,() =>
         {
             pair.Verify(manager);
-            var active = Resume(pair.Project.Root,checkout.Id);
+            var active = Resume(pair.Project.Root,checkout);
             var cleanup = active?.Merge == pair.Review ? CancelReserved(active) : "";
             checkout = Manager.MigrateReserved(pair.Project.Root,checkout);
             HistoryAccess.Prepare(checkout.History);

@@ -38,12 +38,11 @@ Run these commands from the solution root with a .NET 10 compatible SDK, Git and
 ```text
 dotnet restore Praxis.slnx
 dotnet build Praxis.slnx -c Release --no-restore
-dotnet test tests/Praxis.Tests -c Release --no-build --filter FullyQualifiedName~DevelopmentCheckoutMatchesFrameworkReceipt
 dotnet run --project build/Praxis.Build -c Release --no-build -- verify
 dotnet test Praxis.slnx -c Release --no-build
 ```
 
-The framework receipt check verifies the current development pin, its managed files and project settings. The builder compares the complete authoring tree with the indexed release. The test suite checks the exact embedded bytes, both client layouts, rollback, recovery, WPF and [source quality](Code-Quality.md). Run a normal build again after clearing generated reports.
+The full test suite includes the development receipt test; no separate build/test invocation is needed for routine integrity checks. The builder compares the complete authoring tree with the indexed release. The test suite checks the exact embedded bytes, both client layouts, rollback, recovery, WPF and [source quality](Code-Quality.md). Run a normal build again after clearing generated reports.
 
 Run only the offscreen WPF scenarios with `dotnet test tests/Praxis.Tests -c Release --no-build --filter FullyQualifiedName~DesktopTests`. Use a scenario's method name as the filter to run it individually. Each case uses its own disposable project and preference files. If overriding the test temp directory, choose a normal path outside any worktree or hidden folder so project discovery can find the fixtures.
 
@@ -64,6 +63,8 @@ dotnet test tests/Praxis.Tests -c Release --filter FullyQualifiedName~IsolatedSe
 Packaging builds and checks the complete installer set in a staging directory before publishing it. Use a new version for a different distribution. For an intentional same-version local replacement, add `-p:ReplaceExistingPackage=true`. The previous verified set is retained beside the current set in a directory ending in `.previous-<id>`. A directory ending in `.pending-replacement` holds the prior set during an interrupted publication. Run the package target again to reconcile it.
 
 Before running the setup test, build the previous 1.6.2 revision (`502e4e3`) with `IsolatedTrial=true` in a separate checkout. Copy its generated `artifacts/trials/1.6.2/` and `artifacts/build/1.6.2/app/` into the corresponding locations in the current checkout. Current isolated packages carry their verification payload beside the installer under `artifacts/trials/<version>/app/`. The test upgrades from 1.6.2 and checks shortcuts, installed guides, collisions, locked files, repair, reinstall and removal. Setup runs silently with registration disabled. For an authorised live launch check, also pass `--environment PRAXIS_VERIFY_SETUP_LAUNCH=1`. Verify Start, Settings and standard removal with the [normal package](Manager.md) on a disposable Windows profile.
+
+For the 1.9.10 one-time repair trigger, retain the genuine isolated 1.9.9 and 1.9.10 installers in `artifacts/trials/` and run `dotnet test tests/Praxis.Tests -c Release --no-build --filter FullyQualifiedName~IsolatedSetupRunsLegacyRepairOnlyOn199Upgrade --environment PRAXIS_VERIFY_SETUP=1`. The test verifies the synchronous repair report, confirms ordinary 1.9.10 reinstallation does not repeat the repair, preserves the older framework release, and deletes the disposable profile under the current account. The separate legacy-permission fixtures test actual protected-object repair; the setup trigger test does not claim that result.
 
 ## Native coding clients
 

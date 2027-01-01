@@ -4,8 +4,8 @@
   "adoptionId": "2d8b1a8e-fae6-47da-a3e5-00ebc5782ef1",
   "package": {
     "schemaVersion": 2,
-    "frameworkVersion": "1.7.6",
-    "manifestId": "3866F5AED5D1E16B52C4ED0F1CAAE732CB28D128ADDE1BC121D248E46762E987",
+    "frameworkVersion": "1.7.7",
+    "manifestId": "E3413485F352DA619A69D75C6ED8CCC14E3641927FF3B7C432E91FBEF48D8336",
     "contracts": {
       "manifest": 1,
       "project": 2,
@@ -56,7 +56,7 @@
       ".agents/skills/domain-analysis/SKILL.md": "EAE6245E216F2A9808D1CFB24F6452126ECE2D12F8678CF55E37811DD9AE12EB",
       ".agents/skills/handoff-generation/SKILL.md": "B831FEF2132482EF62B12E63F9736CFCBA9209CD4F7DAB3741D11413BFCDD12B",
       ".agents/skills/implementation-plan/SKILL.md": "30CA4D7784C8FAF8AB040844FDC60494C2413F39CB600CCEE4916FBDD73323D9",
-      ".agents/skills/plan-runner/SKILL.md": "F87EAB845BE4CD6F6172F4FEFC41DD9EE1D2A0D500E314F17E00D132552B87B3",
+      ".agents/skills/plan-runner/SKILL.md": "8B97CB0A9E2E9B67AAF267EA7753AD1DCC7CE5AB6CECE6E29A308EF307236673",
       ".agents/skills/refactor-planning/SKILL.md": "2C3E285D75078E6C69F655D37F9F9760DA5BA171763B4B11117076EED79B3269",
       ".agents/skills/ui-review/SKILL.md": "57020B047B695B02EDF2BCE7E8B4A8CD6D1EB50F53136A70C026FB235AFB4EC2"
     },
@@ -100,7 +100,7 @@
     ],
     "inventory": {
       "schemaVersion": 2,
-      "frameworkVersion": "1.7.6",
+      "frameworkVersion": "1.7.7",
       "contracts": {
         "manifest": 1,
         "project": 2,
@@ -185,7 +185,7 @@
           "source": "catalog.json",
           "module": null,
           "path": null,
-          "sha256": "0D63D310C586A0213EAD7083CACAA412FF7AE28257CAA700F00B31D0C8F3C4A8"
+          "sha256": "864D28BD39085F5EE70BB23A264FEE488E1EA1986E2B36E49AA77DA2F88A36B2"
         },
         {
           "source": "guidance/modules/database.md",
@@ -311,7 +311,7 @@
           "source": "skills/plan-runner/SKILL.md",
           "module": "core",
           "path": ".agents/skills/plan-runner/SKILL.md",
-          "sha256": "F87EAB845BE4CD6F6172F4FEFC41DD9EE1D2A0D500E314F17E00D132552B87B3"
+          "sha256": "8B97CB0A9E2E9B67AAF267EA7753AD1DCC7CE5AB6CECE6E29A308EF307236673"
         },
         {
           "source": "skills/refactor-planning/SKILL.md",

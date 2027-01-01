@@ -167,6 +167,15 @@ internal sealed class LegacySkills
     internal static bool HasExactRouting(byte[]? active,string[] tools) =>
         active != null && LocateRouting(active,tools) != null;
 
+    // The receipt does not identify any other part of the project's instructions.
+    internal static bool TryRemoveRouting(byte[]? active,string[] tools,out byte[]? result)
+    {
+        result = active;
+        if (active == null || LocateRouting(active,tools) is not { } route) return false;
+        result = route.Length == active.Length ? null : WithoutRouting(active,route.Start,route.Length);
+        return true;
+    }
+
     // Delimit one complete generated paragraph and leave the project's other bytes intact.
     internal static ProjectRoutingChange? PlanProjectRouting(byte[]? active,string[] expected)
     {
@@ -228,13 +237,18 @@ internal sealed class LegacySkills
         var section = adoption.After.AsSpan(adoption.Before?.Length ?? 0);
         int start = active.AsSpan().IndexOf(section);
         if (start < 0 || start != active.AsSpan().LastIndexOf(section)) return false;
+        restored = WithoutRouting(active,start,section.Length);
+        return true;
+    }
+
+    private static byte[] WithoutRouting(byte[] active,int start,int length)
+    {
         var prefix = active.AsSpan(0,start);
-        var suffix = active.AsSpan(start + section.Length);
+        var suffix = active.AsSpan(start + length);
         static bool Break(byte value) => value is 10 or 13;
         bool separate = !prefix.IsEmpty && !suffix.IsEmpty && !Break(prefix[^1]) && !Break(suffix[0]);
-        var separator = separate ? section[..(section[0] == 13 ? 2 : 1)] : default;
-        restored = [.. prefix, .. separator, .. suffix];
-        return true;
+        var separator = separate ? active.AsSpan(start,active[start] == 13 ? 2 : 1) : default;
+        return [..prefix,..separator,..suffix];
     }
 
     private static bool ValidRestoration(byte[]? active,byte[]? original,string[] tools)
@@ -260,6 +274,7 @@ internal sealed class LegacySkills
             return new(StringComparer.Ordinal);
         }
         Require(priorIsOriginal != nextIsOriginal && (journal.LegacyPaths.Length > 0 || journal.Backup != null) &&
+            journal.LegacyPaths.All(path => path != null) &&
             journal.LegacyPaths.Distinct(StringComparer.OrdinalIgnoreCase).Count() == journal.LegacyPaths.Length,
             "Invalid adoption history.");
         var images = journal.Images.ToDictionary(i => i.Path,StringComparer.OrdinalIgnoreCase);

@@ -185,18 +185,27 @@ public sealed partial class InstallerTests : IDisposable
     }
 
     [Fact]
-    public void NewNestedBoundaryBlocksRestorationBeforeAnyWrites()
+    public void NestedGitMarkerAloneDoesNotBlockRestorationButAnOccupiedTargetDoes()
     {
         var folder = Project();
         const string alternative = ".ai/skills/old-review";
-        Write(folder,alternative + "/SKILL.md",LegacyEntry("code-review"));
+        const string entry = alternative + "/SKILL.md";
+        const string marker = alternative + "/.git";
+        var legacy = LegacyEntry("code-review");
+        Write(folder,entry,legacy);
         manager.Apply(manager.Plan(folder), TestContext.Current.CancellationToken);
-        Write(folder,alternative + "/.git","gitdir: ../metadata/worktrees/new");
-        var before = Snapshot(folder);
+        Write(folder,marker,"gitdir: ../metadata/worktrees/new");
         var rollback = manager.Undo(folder);
-        Assert.Contains(rollback.Changes,c => c.Path == alternative + "/SKILL.md" && c.Kind == Change.Conflict);
+        Assert.True(rollback.CanApply,rollback.Issue);
+        Write(folder,entry,"Unrelated local file");
+        var before = Snapshot(folder);
+        Assert.Contains(manager.Undo(folder).Changes,c => c.Path == entry && c.Kind == Change.Conflict);
         Assert.Throws<InvalidDataException>(() => manager.Apply(rollback, TestContext.Current.CancellationToken));
         Assert.Equal(before,Snapshot(folder));
+        File.Delete(Path.Combine(folder,entry));
+        manager.Apply(manager.Undo(folder), TestContext.Current.CancellationToken);
+        Assert.Equal(legacy,Utf8.GetString(Read(folder,entry)!));
+        Assert.Equal("gitdir: ../metadata/worktrees/new",Utf8.GetString(Read(folder,marker)!));
     }
 
     [Theory]
@@ -275,7 +284,7 @@ public sealed partial class InstallerTests : IDisposable
     }
 
     [Fact]
-    public void StaleHistoryCannotBeLinkedOrOverwrittenByAnUpgrade()
+    public void AnUpgradeCanProceedWithoutLinkingOrDiscardingStaleHistory()
     {
         var folder = Project();
         manager.Apply(manager.Plan(folder), TestContext.Current.CancellationToken);
@@ -289,10 +298,19 @@ public sealed partial class InstallerTests : IDisposable
         Assert.Null(manager.Inspect(folder).UndoVersion);
         var newer = new Manager(Bundle.Open(NextKit(version:LaterRelease)));
         var before = Snapshot(folder);
-        Assert.Throws<InvalidDataException>(() => newer.Plan(folder));
+        var upgrade = newer.Plan(folder);
+        Assert.True(upgrade.CanApply,upgrade.Issue);
+        Assert.Contains("could not be verified",upgrade.HistoryWarning);
         Assert.Equal(before,Snapshot(folder));
         Assert.Equal(stale,File.ReadAllBytes(path));
         Assert.Equal(NextRelease,newer.Inspect(folder).Version);
+        Assert.Null(newer.Inspect(folder).UndoVersion);
+        newer.Apply(upgrade,TestContext.Current.CancellationToken);
+        Assert.Equal(stale,Read(Manager.History(folder),$"unverified-{Hash(stale)}.json"));
+        Assert.Null(JournalAt(path).PreviousId);
+        Assert.Equal(LaterRelease,newer.Inspect(folder).Version);
+        newer.Apply(newer.Undo(folder),TestContext.Current.CancellationToken);
+        Assert.Equal(before,Snapshot(folder));
         Assert.Null(newer.Inspect(folder).UndoVersion);
     }
 
@@ -424,10 +442,10 @@ public sealed partial class InstallerTests : IDisposable
     [Fact]
     public void IncludedReleaseMatchesVerifiedKitAndPilotRules()
     {
-        Assert.Equal("1.7.6",manager.Kit.Version);
+        Assert.Equal("1.7.7",manager.Kit.Version);
         Assert.Equal(Repository.ManagerVersion,typeof(Bundle).Assembly.GetName().Version);
         Assert.Equal(Repository.ManagerVersion,typeof(MainWindow).Assembly.GetName().Version);
-        Assert.Equal("3866F5AED5D1E16B52C4ED0F1CAAE732CB28D128ADDE1BC121D248E46762E987",manager.Kit.Id);
+        Assert.Equal("E3413485F352DA619A69D75C6ED8CCC14E3641927FF3B7C432E91FBEF48D8336",manager.Kit.Id);
         Assert.Equal(24,manager.Kit.Files.Count);
         using var json = JsonDocument.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory,"Cases.json")));
         var cases = json.RootElement.GetProperty("fileCases");

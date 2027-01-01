@@ -23,14 +23,47 @@ internal sealed class SetupVerification(string root,string lab,bool launch)
     private string Workspace => Path.Combine(lab,"Workspace");
     private string[] snapshot = [];
 
-    internal static void Run(string root,bool launch)
+    internal static void Run(string root,bool launch) => RunFixture(root,launch,trial => trial.Exercise());
+
+    internal static void RunLegacyUpgrade(string root) => RunFixture(root,false,trial => trial.ExerciseLegacyUpgrade());
+
+    private static void RunFixture(string root,bool launch,Action<SetupVerification> exercise)
     {
         var dir = Directory.CreateTempSubdirectory("Praxis setup ");
         using var profile = HistoryLocation.Isolate(dir.FullName);
         Console.WriteLine(dir.FullName);
-        new SetupVerification(root,dir.FullName,launch).Exercise();
+        exercise(new SetupVerification(root,dir.FullName,launch));
         dir.Delete(true);
         Console.WriteLine("Isolated setup passed. Registration was disabled.");
+    }
+
+    // Verify the exact 1.9.9 version gate, invocation and ordinary reinstall.
+    // Actual legacy ACL repair is covered by the separate repair fixtures.
+    private void ExerciseLegacyUpgrade()
+    {
+        const string previous = "1.9.9", current = "1.9.10";
+        const string summary = "Legacy Praxis permissions: 0 repaired, 0 outstanding.";
+        Execute(CopyTrial(previous,lab),"install-199",desktop:false);
+        Require(FileVersionInfo.GetVersionInfo(Path.Combine(App,"Praxis.Manager.exe")).FileVersion?.Trim() == previous+".0",
+            "Expected genuine 1.9.9 before upgrade.");
+        var oldKit = Path.Combine(App,"frameworks","1.7.6");
+        string[] OldKitBytes() => Directory.EnumerateFiles(oldKit,"*",SearchOption.AllDirectories)
+            .Order(StringComparer.Ordinal).Select(p => p + ":" + Hash(File.ReadAllBytes(p))).ToArray();
+        var originalKit = OldKitBytes();
+        Require(originalKit.Length != 0,"Missing original 1.7.6 framework.");
+        var upgrade = CopyTrial(current,lab);
+        var report = File.ReadAllText(Execute(upgrade,"upgrade-199",desktop:false));
+        Require(report.Contains(summary,StringComparison.Ordinal),"Expected synchronous legacy repair report in setup log.");
+        Check(current,guides:true,desktop:false);
+        var reinstall = File.ReadAllText(Execute(upgrade,"reinstall-1910",desktop:false));
+        Require(!reinstall.Contains("Legacy Praxis permissions:",StringComparison.Ordinal) &&
+            !reinstall.Contains("Legacy permissions repair returned",StringComparison.Ordinal) &&
+            !reinstall.Contains("Windows could not start the legacy permissions repair",StringComparison.Ordinal),
+            "An ordinary reinstall repeated legacy repair.");
+        Check(current,guides:true,desktop:false);
+        // Setup retires its own current verified kit, not a prior library release.
+        Remove("uninstall-1910",preserveFramework:true);
+        Require(OldKitBytes().SequenceEqual(originalKit),"The prior framework library changed.");
     }
 
     private string CopyTrial(string version,string target)
@@ -208,7 +241,7 @@ internal sealed class SetupVerification(string root,string lab,bool launch)
                 return false;
             try { log = File.ReadAllText(path); return true; }
             catch (IOException) { return false; }
-        },10000),"Uninstaller did not release its log.");
+        },10000),"Uninstaller did not complete expected cleanup or release its log.");
         Require(log.Contains("Trial verified both late shortcut readers were denied.",StringComparison.Ordinal),"Uninstall incomplete.");
         if (keepStart == null)
             Require(!File.Exists(Shortcut) && log.Contains("owned shortcut was gone at release.",StringComparison.Ordinal),

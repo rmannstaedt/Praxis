@@ -481,7 +481,9 @@ public sealed partial class InstallerTests
         Write(project,".codex/skills/local-runner/SKILL.md","---\nname: release-sanity\ndescription: Local project skill.\n---\nKeep this local workflow.");
         var before = Snapshot(project);
         var refusal = Assert.Throws<InvalidDataException>(() => next.Plan(project));
-        Assert.Contains("competing skill",refusal.Message);
+        Assert.Contains("Competing Codex skill 'release-sanity'",refusal.Message);
+        Assert.Contains(".codex/skills/local-runner/SKILL.md",refusal.Message.Replace('\\','/'));
+        Assert.Contains(".agents/skills/release-sanity/SKILL.md",refusal.Message.Replace('\\','/'));
         Assert.Equal(before,Snapshot(project));
     }
 

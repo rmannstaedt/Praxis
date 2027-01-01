@@ -68,13 +68,18 @@ public sealed partial class InstallerTests
         Assert.Equal(original,Snapshot(path));
     }
 
-    [Fact]
-    public void FullLifecycleRefusesPartialHistoryAndStaleOrReoccupiedDestinations()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void FullLifecycleRefusesStaleRestorationAndOffersRemovalWithPartialHistory(bool afterRollback)
     {
         var path = MixedAdoption();
         manager.Apply(manager.Plan(path), TestContext.Current.CancellationToken);
         var next = new Manager(Bundle.Open(NextKit()));
         next.Apply(next.Plan(path), TestContext.Current.CancellationToken);
+        if (afterRollback) next.Apply(next.Undo(path),TestContext.Current.CancellationToken);
+        var latest = JournalAt(JournalPath(path));
+        var latestBytes = File.ReadAllBytes(JournalPath(path));
         var stale = manager.Uninstall(path);
         Write(path,Flat,LegacyEntry("other"));
         var changed = Snapshot(path);
@@ -83,8 +88,47 @@ public sealed partial class InstallerTests
         Assert.Equal(changed,Snapshot(path));
         var archive = Directory.GetFiles(Manager.History(path),"archive-*.json").Single();
         File.Move(archive,archive+".missing");
-        Assert.Throws<InvalidDataException>(() => manager.Uninstall(path));
         Assert.Equal(changed,Snapshot(path));
+        Assert.True(manager.Inspect(path).CanUninstall);
+        var managed = Read(path,Runner)!;
+        File.WriteAllBytes(Resolve(path,Runner),[..new byte[] { 0xEF,0xBB,0xBF },..managed]);
+        Assert.Contains(manager.Uninstall(path).Changes,c => c.Path == Runner && c.Kind == Change.Conflict);
+        File.WriteAllBytes(Resolve(path,Runner),managed);
+        var partial = manager.Uninstall(path);
+        Assert.True(partial.CanApply,partial.Issue);
+        Assert.False(partial.RestoresOriginalInstallation);
+        manager.Apply(partial,TestContext.Current.CancellationToken);
+        Assert.Equal(LegacyEntry("other"),Utf8.GetString(Read(path,Flat)!));
+        Assert.True(File.Exists(archive+".missing"));
+        Assert.Equal(latestBytes,Read(Manager.History(path),$"archive-{latest.Id}.json"));
+        Assert.Null(manager.Inspect(path).Version);
+    }
+
+    [Fact]
+    public void FullLifecycleRechecksWhichArchivedRecordIsMissingBeforeRemoval()
+    {
+        var path = Project();
+        var cancellation = TestContext.Current.CancellationToken;
+        manager.Apply(manager.Plan(path),cancellation);
+        manager.Apply(manager.Plan(path,["wpf"]),cancellation);
+        manager.Apply(manager.Plan(path,["ui"]),cancellation);
+        var history = Manager.History(path);
+        var latest = JournalAt(JournalPath(path));
+        var previousPath = Resolve(history,$"archive-{latest.PreviousId}.json");
+        var previous = JournalAt(previousPath);
+        var original = manager.Uninstall(path);
+        Assert.True(original.CanApply,original.Issue);
+        File.Delete(Resolve(history,$"archive-{previous.PreviousId}.json"));
+        Assert.Contains("preview is stale",Assert.Throws<InvalidDataException>(() => manager.Apply(original,cancellation)).Message);
+
+        var partial = manager.Uninstall(path);
+        Assert.True(partial.CanApply,partial.Issue);
+        Assert.False(partial.RestoresOriginalInstallation);
+        var before = Snapshot(path);
+        File.Delete(previousPath);
+        Assert.Contains("preview is stale",Assert.Throws<InvalidDataException>(() => manager.Apply(partial,cancellation)).Message);
+        Assert.Equal(before,Snapshot(path));
+        Assert.True(manager.Uninstall(path).CanApply);
     }
 
     [Theory]
@@ -214,8 +258,8 @@ public sealed partial class InstallerTests
             File.Copy(file,target);
         }
         var original = Snapshot(lab);
-        Assert.False(manager.Inspect(path).CanUninstall);
-        Assert.Throws<IOException>(() => manager.Uninstall(path));
+        Assert.True(manager.Inspect(path).CanUninstall);
+        Assert.False(manager.Uninstall(path).RestoresOriginalInstallation);
         Assert.Equal(history,manager.VerifyBackup(path,backup));
         Assert.Throws<InvalidDataException>(() => manager.VerifyBackup(other,backup));
         Assert.Equal(original,Snapshot(lab));

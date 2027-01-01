@@ -111,7 +111,7 @@ internal sealed record Package(int SchemaVersion, string FrameworkVersion, strin
     internal void ValidateActivation()
     {
         var includesInventory = SchemaVersion == KitInventory.Version || IncludedBase != null;
-        Require((Inventory != null) == includesInventory && SchemaVersion is 1 or KitInventory.Version &&
+        Require((Inventory != null) == includesInventory && SchemaVersion is 1 or KitInventory.Version && Integrations.All(adapter => adapter != null) &&
             ToolIds().SequenceEqual(CodingTools.Normalize(ToolIds())),
             "Expected supported coding tool integrations in canonical order.");
         ValidateOwnership();

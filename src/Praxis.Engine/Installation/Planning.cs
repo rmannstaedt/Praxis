@@ -20,6 +20,8 @@ public record ProjectInfo(string Root, string? Version, string[] Modules, bool C
     string? CheckoutToken = null)
 {
     public bool CanUninstall { get; init; }
+    public bool HasOriginalInstallationHistory { get; init; }
+    public string? HistoryWarning { get; init; }
     internal GuidanceReview? PendingGuidance { get; init; }
     public bool CanPreviewRollback { get; init; }
     public string[] InstalledTools { get; init; } = [];
@@ -27,6 +29,7 @@ public record ProjectInfo(string Root, string? Version, string[] Modules, bool C
     public string? Integration => InstalledTools.Length == 1 ? InstalledTools[0] : null;
     public string? LockHash { get; init; }
     public string? Conflict { get; init; }
+    public string[] RouteWarnings { get; init; } = [];
     public ReleaseSelection Selection { get; init; }
     public string[] InstalledSkills { get; init; } = [];
     public bool UsesSkillSelection { get; init; }
@@ -36,7 +39,8 @@ public record ProjectInfo(string Root, string? Version, string[] Modules, bool C
 internal record Image(string Path, byte[]? Before, byte[]? After,
     [property:JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? BeforeAccess = null,
     [property:JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? RestoreAccess = null,
-    [property:JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] byte[]? PinnedBefore = null);
+    [property:JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] byte[]? PinnedBefore = null,
+    [property:JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? InPlaceFileKey = null);
 
 // Gives the conflict dialog independent copies of the observed and proposed contents.
 public sealed record FileConflict(byte[]? Local,byte[]? Proposed,bool CanReplace);
@@ -44,10 +48,14 @@ public sealed record FileConflict(byte[]? Local,byte[]? Proposed,bool CanReplace
 // Identifies the transaction that determines applicable recovery rules.
 [JsonConverter(typeof(JsonStringEnumConverter<JournalKind>))]
 internal enum JournalKind { Adoption, Upgrade, Modules, Downgrade, Move, Rollback, Uninstall }
-// Binds recovery images to the checkout and revision that authorised the operation.
+// Binds recovery images to the physical checkout that authorised the operation. Revision is legacy data.
 internal record Journal(int SchemaVersion, string Project, string CheckoutId, string? Revision, string Id, JournalKind Kind,
     string? PreviousId, Image[] Images, string[]? LegacyPaths)
 {
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string[]? ReturningConflicts { get; init; }
+    [JsonIgnore]
+    internal string? ReadAccess { get; init; }
     internal Image? Backup => Images.FirstOrDefault(image => GuidanceBackup.IsBackup(image.Path));
 }
 // Keeps a checksum with the journal to detect damaged recovery data.
@@ -92,6 +100,8 @@ public sealed class Preview
     public ImmutableArray<FileChange> Changes { get; }
     public string Id { get; }
     public string? Issue { get; }
+    public string? HistoryWarning { get; }
+    public IReadOnlyList<string> RouteWarnings { get; }
     public int LegacyFileCount => LegacyPaths?.Length ?? 0;
     public bool Blocked => Issue != null || Changes.Any(c => c.Kind == Change.Conflict);
     public bool CanApply => !Blocked && (Operation == Operation.Recover || Changes.Any(c => c.Kind != Change.Unchanged));
@@ -104,6 +114,7 @@ public sealed class Preview
     public string CheckoutToken => Checkout.Token;
     public string HistoryLocation => Operation == Operation.Recover ? Checkout.History : Checkout.Destination;
     public string? InstalledHash => Digest(Images[^1].Before);
+    public bool RestoresOriginalInstallation { get; }
 
     /// <summary>Returns the contents captured by this review for a conflicting path.</summary>
     public FileConflict InspectConflict(string path)
@@ -161,7 +172,7 @@ public sealed class Preview
         }
         return new Preview(Project,Checkout,Operation,Installed,Target,Requested,[..Modules],Images,
             conflicts,ProfileHash,sourceId,Issue,LegacyPaths,RouteProof,guidanceHash:GuidanceHash,
-            projectRouting:ProjectRouting)
+            projectRouting:ProjectRouting,routeWarnings:RouteWarnings,historyWarning:HistoryWarning)
         {
             original = this,
             backups = saved
@@ -172,7 +183,8 @@ public sealed class Preview
     internal Preview(string project, Checkout checkout, Operation operation, string? installed, string? target, string[] requested,
         string[] modules, Image[] images, HashSet<string> conflicts, string? profileHash, string? sourceId,
         string? issue = null, string[]? legacyPaths = null, string? routeProof = null, Pin? interrupted = null,
-        string? guidanceHash = null,ProjectRoutingChange? projectRouting = null)
+        string? guidanceHash = null,ProjectRoutingChange? projectRouting = null,IEnumerable<string>? routeWarnings = null,
+        bool restoresOriginalInstallation = false,string? historyWarning = null)
     {
         Project = project;
         this.sourceId = sourceId;
@@ -185,10 +197,13 @@ public sealed class Preview
         Images = images;
         ProfileHash = profileHash;
         Issue = issue;
+        HistoryWarning = historyWarning;
         LegacyPaths = legacyPaths;
         RouteProof = routeProof;
+        RouteWarnings = Array.AsReadOnly(routeWarnings?.Distinct().ToArray() ?? []);
         GuidanceHash = guidanceHash;
         ProjectRouting = projectRouting;
+        RestoresOriginalInstallation = restoresOriginalInstallation;
         SourceTools = Array.AsReadOnly((interrupted ?? Pin.Read(images[^1].Before))?.ToolIds ?? []);
         var targetPin = Pin.Read(images[^1].After);
         TargetTools = Array.AsReadOnly(targetPin?.ToolIds ?? []);
@@ -247,10 +262,11 @@ public sealed partial class Manager(Bundle kit)
 
     // A deliberate reset can restore the original files while keeping local history.
     // Residual framework metadata or still-installed bytes are a different case.
-    private static string? MissingLockIssue(string root,Journal? latest,CancellationToken cancellation = default)
+    private static string? MissingLockIssue(string root,Journal? latest,CancellationToken cancellation = default,
+        ICollection<string>? warnings = null)
     {
         const string message = "Praxis files remain without an installation lock. Reconcile this checkout before adoption.";
-        if (IntegrationRoutes.OrphanedClaudeEntry(root,cancellation) is { } path)
+        if (IntegrationRoutes.OrphanedClaudeEntry(root,cancellation,warnings) is { } path)
             return $"{message} Check {path}.";
         if (ReadCancellable(root,".agents/framework/catalog.json",cancellation) != null ||
             ReadCancellable(root,".agents/framework/start.md",cancellation) != null)
@@ -282,8 +298,9 @@ public sealed partial class Manager(Bundle kit)
             var declaration = ReadCancellable(root,ProfilePath,cancellation);
             profile = ReadProfile(declaration);
             var profileHash = ProfileIdentity(root,declaration,profile,cancellation:cancellation);
-            var latest = ReadJournal(root,"previous.json",observed:checkout,cancellation:cancellation);
-            var previous = UndoJournal(root,lockBytes,out var adoption,observed:checkout,cancellation:cancellation,latest:latest);
+            var history = ReadInstalledHistory(root,lockBytes,observed:checkout,cancellation:cancellation);
+            var previous = history.Undo;
+            var adoption = history.Adoption;
             string? undo = null;
             var prior = previous == null ? null : Pin.Read(previous.Images[^1].Before);
             string? warning = null;
@@ -306,13 +323,16 @@ public sealed partial class Manager(Bundle kit)
             }
             var selected = profile?.Modules ?? Defaults(pin);
             var info = new ProjectInfo(root,pin?.FrameworkVersion,selected,profile != null,undo,false,null,
-                profileHash,warning,checkout.Token) { CanPreviewRollback = previous != null };
-            if (pin == null) return info with { Issue = MissingLockIssue(root,latest,cancellation) };
+                profileHash,warning,checkout.Token) { CanPreviewRollback = previous != null, HistoryWarning = history.Gap?.Warning };
+            if (pin == null)
+            {
+                var warnings = new List<string>();
+                return info with { Issue = MissingLockIssue(root,history.Latest,cancellation,warnings), RouteWarnings = warnings.ToArray() };
+            }
             string? conflict = null;
+            var routeWarnings = new List<string>();
             var selection = SelectionFor(pin);
             if (selection == ReleaseSelection.Same && pin.ManifestId != Kit.Id) conflict = "Same version with a different manifest.";
-            else if (latest != null && !MatchesInstalledLock(latest,lockBytes))
-                conflict = "Local history belongs to another installation. Reconcile this checkout.";
             if (adoption?.LegacyPaths != null &&
                 !ValidRouting(adoption,pin,ReadCancellable(root,LegacySkills.GuidancePath,cancellation)))
             {
@@ -326,7 +346,7 @@ public sealed partial class Manager(Bundle kit)
                     var existingRoute = adoption == null && LegacySkills.PlanProjectRouting(
                         ReadCancellable(root,LegacySkills.GuidancePath,cancellation),pin.ToolIds) != null;
                     IntegrationRoutes.Inspect(root,pin.Files.Keys.Select(p => new Image(p,null,null)),
-                        adoption?.LegacyPaths != null || existingRoute,inventory:pin,cancellation:cancellation);
+                        adoption?.LegacyPaths != null || existingRoute,inventory:pin,cancellation:cancellation,warnings:routeWarnings);
                 }
                 catch (InvalidDataException e) { conflict = e.Message; }
             }
@@ -342,10 +362,12 @@ public sealed partial class Manager(Bundle kit)
             cancellation.ThrowIfCancellationRequested();
             return info with
             {
-                CanUninstall = adoption?.Kind == JournalKind.Adoption,
+                CanUninstall = true,
+                HasOriginalInstallationHistory = adoption?.Kind == JournalKind.Adoption,
                 PendingGuidance = GuidanceBackup.Pending(adoption,checkout),
                 InstalledTools = pin.ToolIds, UndoTools = prior?.ToolIds ?? [], LockHash = Hash(lockBytes!),
                 Conflict = conflict,
+                RouteWarnings = routeWarnings.ToArray(),
                 InstalledSkills = pin.Package.SkillNames(), UsesSkillSelection = pin.Package.SelectedSkills != null,
                 Selection = selection
             };
@@ -436,16 +458,15 @@ public sealed partial class Manager(Bundle kit)
         return (root,checkout);
     }
 
-    private void CheckReleaseSelection(Pin? pinned,Journal? previous,Journal? adoption,bool moving,bool downgrade)
+    private void CheckReleaseSelection(Pin? pinned,bool moving,bool downgrade)
     {
-        Require(!moving || pinned != null && previous != null && adoption != null,
-            "Moving requires an installed project and its verified adoption history.");
+        Require(!moving || pinned != null,"Changing coding tools requires an installed project.");
         Require(!downgrade || pinned != null,"A downgrade requires an installed version.");
         if (pinned != null)
         {
             int order = Bundle.CompareVersions(Kit.Version,pinned.FrameworkVersion);
-            Require(!moving || order == 0,"Choose the exact installed release before moving.");
             Require(downgrade ? order < 0 : order >= 0, downgrade ? "Select an older release." :
+                moving ? "Choose the installed release or a newer release before changing coding tools." :
                 "A newer version is installed. Use the individual downgrade preview.");
             Require(Kit.Version != pinned.FrameworkVersion || pinned.ManifestId == Kit.Id || (!moving && Kit.CanRevise(pinned)),
                 "Same version with a different manifest.");
@@ -474,8 +495,8 @@ public sealed partial class Manager(Bundle kit)
             var hash = incoming.GetValueOrDefault(path);
             var action = adopted ? Change.Archive : Decide(false,old.GetValueOrDefault(path),TextHash(current),hash);
             if (action == Change.Conflict) conflicts.Add(path);
-            if (moving && old.ContainsKey(path) &&
-                Digest(current) != Digest(previous!.Images.Single(i => i.Path == path).After)) conflicts.Add(path);
+            if (moving && previous != null && old.ContainsKey(path) &&
+                Digest(current) != Digest(previous.Images.Single(i => i.Path == path).After)) conflicts.Add(path);
             // A complete versioned inventory declares what that release owns. Older
             // fixed-layout releases require their original explicit retirement rule.
             if (!moving && action == Change.Retire && Kit.Data.SchemaVersion == 1 && pinned?.Package.Inventory == null)
@@ -498,20 +519,20 @@ public sealed partial class Manager(Bundle kit)
         IEnumerable<string>? requestedSkills = null,bool keepAvailableSkills = false,bool replaceGuidance = false)
     {
         var (root,checkout) = OpenForChange(folder);
-        var latest = LoadJournal(root,false);
         var lockBytes = Read(root, LockPath);
         var pinned = Pin.Read(lockBytes);
         var projectBytes = Read(root, ProfilePath);
         var profile = ReadProfile(projectBytes);
         var profileHash = ProfileIdentity(root,projectBytes,profile);
-        if (latest != null && pinned != null)
-            Require(MatchesInstalledLock(latest,lockBytes),"Local history belongs to a different installation. Reconcile the checkout first.");
-        var previous = UndoJournal(root,lockBytes,out var adoption);
         var tools = requestedTools == null ? pinned?.ToolIds ?? [CodingTools.Codex] : CodingTools.Normalize(requestedTools);
         bool moving = pinned != null && !pinned.ToolIds.SequenceEqual(tools);
-        CheckReleaseSelection(pinned,previous,adoption,moving || requireMove,downgrade);
+        var history = ReadInstalledHistory(root,lockBytes);
+        var latest = history.Latest;
+        var previous = history.Undo;
+        var adoption = history.Adoption;
+        CheckReleaseSelection(pinned,moving || requireMove,downgrade);
         Require(!requireMove || moving,"Already using that integration.");
-        if (keepAvailableSkills || options == null && requestedSkills == null && pinned?.Package.SelectedSkills != null)
+        if (!moving && (keepAvailableSkills || options == null && requestedSkills == null && pinned?.Package.SelectedSkills != null))
             requestedSkills = pinned!.Package.SkillNames().Intersect(Kit.Skills,StringComparer.Ordinal);
         var skills = requestedSkills?.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray();
         var layout = SelectLayout(root,pinned,profile,options,skills,tools,moving,downgrade,out var legacy);
@@ -520,7 +541,8 @@ public sealed partial class Manager(Bundle kit)
         // A newly selected entry can collide with an alias archived by an
         // earlier release even when there is no file left in the checkout.
         _ = RestorationPaths(next,adoption?.LegacyPaths ?? []);
-        var (images,conflicts) = PlanPackageFiles(root,pinned,legacy,layout,moving,previous);
+        var recorded = moving || history.Gap != null ? latest : previous;
+        var (images,conflicts) = PlanPackageFiles(root,pinned,legacy,layout,moving,recorded);
         if (replaceGuidance)
         {
             Require(pinned == null,"Replacing AGENTS.md is available only on first installation.");
@@ -549,11 +571,18 @@ public sealed partial class Manager(Bundle kit)
             }
             else guidanceHash = Digest(active);
         }
-        else if (pinned != null && adoption == null && !moving && !downgrade)
+        else if (pinned != null && moving && adoption == null)
+        {
+            var active = Read(root,LegacySkills.GuidancePath);
+            if (LegacySkills.TrySwitch(active,pinned.ToolIds,next.ToolIds,out var routed))
+                images.Add(new(LegacySkills.GuidancePath,active,routed));
+        }
+        else if (pinned != null && adoption == null)
         {
             // A copied receipt can identify unchanged client routes without establishing ownership of AGENTS.md.
             var active = Read(root,LegacySkills.GuidancePath);
-            if (next.Files.ContainsKey(".agents/framework/start.md") &&
+            if (downgrade && LegacySkills.HasExactRouting(active,pinned.ToolIds)) guidanceHash = Digest(active);
+            else if (!downgrade && next.Files.ContainsKey(".agents/framework/start.md") &&
                 LegacySkills.PlanProjectRouting(active,pinned.ToolIds) is { } reviewed)
             {
                 projectRouting = reviewed;
@@ -567,20 +596,23 @@ public sealed partial class Manager(Bundle kit)
         if (publish || projectRouting != null && guidanceHash == null) Checkout.CheckHistoryBoundary(root);
         images.Add(new(LockPath, lockBytes, publish ? encoded : lockBytes));
         if (moving) images = IntegrationRoutes.Order(images);
-        var issue = pinned == null ? MissingLockIssue(root,latest) : null;
         string? proof = null;
-        try { if (issue == null) proof = IntegrationRoutes.Inspect(root,images,guidanceHash != null); }
+        var routeWarnings = new List<string>();
+        var issue = pinned == null ? MissingLockIssue(root,latest,warnings:routeWarnings) : null;
+        try { if (issue == null) proof = IntegrationRoutes.Inspect(root,images,guidanceHash != null,warnings:routeWarnings); }
         catch (InvalidDataException e) when (pinned != null && adoption == null && !publish)
         {
             // A copied pin has no authority over the old checkout's guidance. Keep
             // the read-only, no-change preview available with a reconciliation note.
             issue = e.Message;
         }
+        // Ask for fresh approval if a linked history record becomes unavailable.
+        var sourceId = Kit.Id + latest?.Id + history.GapId;
         return new(root,checkout,moving ? Operation.Move : downgrade ? Operation.Downgrade : pinned == null ? Operation.Install : Operation.Update,pinned?.FrameworkVersion,Kit.Version,
-            package.Requested,package.Modules,images.ToArray(),conflicts,profileHash,Kit.Id + latest?.Id,
+            package.Requested,package.Modules,images.ToArray(),conflicts,profileHash,sourceId,
             issue:issue,
             legacyPaths:legacy.Files.Count == 0 && !replaceGuidance ? null : legacy.Files.Keys.ToArray(),routeProof:proof,guidanceHash:guidanceHash,
-            projectRouting:projectRouting);
+            projectRouting:projectRouting,routeWarnings:routeWarnings,historyWarning:history.Gap?.Warning);
     }
 
     // Keep older declarations readable for established installations and
@@ -589,14 +621,20 @@ public sealed partial class Manager(Bundle kit)
         string[]? skills,string[] tools,bool moving,bool downgrade,out LegacySkills legacy)
     {
         legacy = new();
+        if (moving)
+        {
+            var installedSkills = pinned!.Package.SkillNames();
+            Require(skills == null || skills.SequenceEqual(installedSkills),
+                "Review skill changes separately from coding tool changes.");
+            if (Bundle.CompareVersions(Kit.Version,pinned.FrameworkVersion) > 0)
+                return AdapterLayout.ForSkills(Kit,installedSkills,tools);
+            if (pinned.Package.SelectedSkills == null)
+                Require(Kit.ResolveModules(profile?.Modules ?? options ?? Defaults(pinned)).SequenceEqual(pinned.Modules),
+                    "Reconcile the module declaration before moving.");
+            return AdapterLayout.Prepare(Kit,pinned.Package,tools);
+        }
         if (skills != null)
         {
-            if (moving)
-            {
-                Require(skills.SequenceEqual(pinned!.Package.SkillNames()),
-                    "Review skill changes separately from coding tool changes.");
-                return AdapterLayout.Prepare(Kit,pinned!.Package,tools);
-            }
             if (pinned == null) legacy = LegacySkills.Find(root,skills.ToHashSet(StringComparer.Ordinal));
             return AdapterLayout.ForSkills(Kit,skills,tools);
         }
@@ -606,12 +644,6 @@ public sealed partial class Manager(Bundle kit)
         var requested = profile?.Modules ?? options ?? (downgrade ? pinned!.Requested : Defaults(pinned));
         if (profile == null && legacy.Names.Contains("ui-review")) requested = requested.Append("ui");
         var selected = requested.Where(n => n != "core").Distinct().Order(StringComparer.Ordinal).ToArray();
-        if (moving)
-        {
-            Require(Kit.ResolveModules(selected).SequenceEqual(pinned!.Modules),
-                "Reconcile the module declaration before moving.");
-            return AdapterLayout.Prepare(Kit,pinned.Package,tools);
-        }
         var layout = AdapterLayout.For(Kit,selected,tools);
         Require(!legacy.Names.Contains("ui-review") || layout.Package.Modules.Contains("ui"),
             "The project declaration omits UI review. Resolve the legacy UI workflow before adoption.");
@@ -645,11 +677,37 @@ public sealed partial class Manager(Bundle kit)
         var (root,checkout) = OpenForChange(folder);
         var lockBytes = Read(root,LockPath);
         var installed = Pin.Read(lockBytes) ?? throw new IOException("Praxis is not installed.");
-        var current = UndoJournal(root,lockBytes,out var original);
-        if (current == null || original?.Kind != JournalKind.Adoption)
-            throw new IOException("Full restoration needs the original adoption archive for this working copy.");
+        var history = ReadInstalledHistory(root,lockBytes);
         // An interrupted removal must be able to publish the previous lock.
         Checkout.CheckHistoryBoundary(root);
+        return history.Adoption == null ? PlanReceiptRemoval(root,checkout,installed,lockBytes!,history) :
+            PlanOriginalRestoration(root,checkout,installed,history.Undo!,history.Adoption);
+    }
+
+    private static Preview PlanReceiptRemoval(string root,Checkout checkout,Pin installed,byte[] lockBytes,InstalledHistory history)
+    {
+        HashSet<string> conflicts = [];
+        List<Image> images = [];
+        var active = history.Latest?.Images.ToDictionary(i => i.Path,StringComparer.Ordinal);
+        foreach (var (path,hash) in installed.Files.OrderBy(file => file.Key,StringComparer.Ordinal))
+        {
+            var actual = Read(root,path);
+            bool matches = active == null ? TextHash(actual) == hash : Digest(actual) == Digest(active[path].After);
+            if (WithinNestedProject(root,path) || !matches) conflicts.Add(path);
+            images.Add(new(path,actual,null));
+        }
+        var guidance = Read(root,LegacySkills.GuidancePath);
+        if (LegacySkills.TryRemoveRouting(guidance,installed.ToolIds,out var retained))
+            images.Add(new(LegacySkills.GuidancePath,guidance,retained));
+        if (WithinNestedProject(root,LockPath) || active != null && Digest(lockBytes) != Digest(active[LockPath].After))
+            conflicts.Add(LockPath);
+        images.Add(new(LockPath,lockBytes,null));
+        var sourceId = history.GapId == null ? history.Latest?.Id : $"{history.Latest?.Id}/unverified/{history.GapId}";
+        return ReviewRemoval(root,checkout,installed,images,conflicts,sourceId,historyWarning:history.Gap?.Warning);
+    }
+
+    private static Preview PlanOriginalRestoration(string root,Checkout checkout,Pin installed,Journal current,Journal original)
+    {
         var active = current.Images.ToDictionary(i => i.Path,StringComparer.Ordinal);
         var originals = original.Images.ToDictionary(i => i.Path,StringComparer.Ordinal);
         var legacy = original.LegacyPaths ?? [];
@@ -672,11 +730,12 @@ public sealed partial class Manager(Bundle kit)
                 var originalGuidance = originals[path];
                 if (original.Backup != null)
                 {
-                    RestoreReplacedGuidance(root,originalGuidance,actual,installed.ToolIds,images,conflicts);
+                    RestoreReplacedGuidance(root,originalGuidance with { BeforeAccess = originalGuidance.BeforeAccess ?? original.ReadAccess },actual,installed.ToolIds,images,conflicts);
                     continue;
                 }
                 var owned = originalGuidance with { After = LegacySkills.WithRouting(originalGuidance.Before,installed.ToolIds) };
                 if (!LegacySkills.TryRestoreGuidance(owned,actual,out target)) conflicts.Add(path);
+                if (target != null && originalGuidance.Before != null) restoreAccess = originalGuidance.BeforeAccess ?? original.ReadAccess;
             }
             else
             {
@@ -684,24 +743,42 @@ public sealed partial class Manager(Bundle kit)
                 if (legacy.Contains(path,StringComparer.Ordinal))
                 {
                     target = originals[path].Before;
-                    restoreAccess = originals[path].BeforeAccess ?? ProjectFileAccess.KeepPrivate;
+                    restoreAccess = originals[path].BeforeAccess ?? original.ReadAccess;
                 }
             }
             if (WithinNestedProject(root,path)) conflicts.Add(path);
             images.Add(new(path,actual,target,RestoreAccess:restoreAccess));
         }
+        return ReviewRemoval(root,checkout,installed,images,conflicts,current.Id + original.Id,original);
+    }
+
+    private static Preview ReviewRemoval(string root,Checkout checkout,Pin installed,List<Image> images,
+        HashSet<string> conflicts,string? sourceId,Journal? original = null,string? historyWarning = null)
+    {
         var declaration = Read(root,ProfilePath);
         // A removal must be safe to reverse even after its last write. Never
         // freeze an instruction conflict into an unrecoverable pending journal.
         string? proof = null, issue = null;
-        try { proof = IntegrationRoutes.Inspect(root,images,false); }
+        var routeWarnings = new List<string>();
+        try { proof = IntegrationRoutes.Inspect(root,images,false,warnings:routeWarnings); }
         catch (InvalidDataException e) { issue = e.Message; }
         return new(root,checkout,Operation.Uninstall,installed.FrameworkVersion,null,[],[],images.ToArray(),
-            conflicts,ProfileIdentity(root,declaration,ReadProfile(declaration)),current.Id + original.Id,
-            issue:issue,legacyPaths:original.LegacyPaths,routeProof:proof);
+            conflicts,ProfileIdentity(root,declaration,ReadProfile(declaration)),sourceId,
+            issue:issue,legacyPaths:original?.LegacyPaths,routeProof:proof,routeWarnings:routeWarnings,
+            restoresOriginalInstallation:original != null,historyWarning:historyWarning);
     }
 
     // Recovery addresses a pending transaction. Normal rollback uses the last matching local history.
+    /// <summary>Previews the recorded rollback, or a separately confirmed downgrade or removal when the record is unavailable.</summary>
+    public Preview PreviewRollback(string folder)
+    {
+        var (root,_) = OpenForChange(folder);
+        var lockBytes = Read(root,LockPath);
+        var installed = Pin.Read(lockBytes) ?? throw new IOException("Praxis is not installed.");
+        if (ReadInstalledHistory(root,lockBytes).Undo != null) return Undo(root);
+        return Bundle.CompareVersions(Kit.Version,installed.FrameworkVersion) < 0 ? DowngradeSkills(root) : Uninstall(root);
+    }
+
     /// <summary>Previews restoration for this checkout. Only applying the preview changes project files.</summary>
     public Preview Undo(string folder, bool recover = false)
     {
@@ -709,8 +786,10 @@ public sealed partial class Manager(Bundle kit)
         Require(!Projects.IsProtectedReleasePath(root),Projects.ProtectedRelease);
         var checkout = Checkout.Inspect(root);
         if (!recover) Require(LoadJournal(root,true) == null, "Recover the interrupted change first.");
-        Journal? adoption = null;
-        var journal = (recover ? LoadJournal(root,true) : UndoJournal(root,Read(root,LockPath),out adoption)) ??
+        var history = recover ? default : ReadInstalledHistory(root,Read(root,LockPath));
+        if (!recover && history.Undo == null && history.Gap is { Digest: not null } unusable)
+            throw new InvalidDataException(unusable.Warning);
+        var journal = (recover ? LoadJournal(root,true) : history.Undo) ??
                       throw new IOException("No local history for this operation.");
 
         List<Image> images = [];
@@ -722,7 +801,7 @@ public sealed partial class Manager(Bundle kit)
             var actual = Read(root,step.Path);
             if (!recover && journal.Backup != null && step.Path == LegacySkills.GuidancePath)
             {
-                RestoreReplacedGuidance(root,step,actual,applied!.ToolIds,images,conflicts);
+                RestoreReplacedGuidance(root,step with { BeforeAccess = step.BeforeAccess ?? journal.ReadAccess },actual,applied!.ToolIds,images,conflicts);
                 continue;
             }
             var target = recover ? step.Before : step.PinnedBefore ?? step.Before;
@@ -733,11 +812,11 @@ public sealed partial class Manager(Bundle kit)
             if (WithinNestedProject(root,step.Path) || !valid) conflicts.Add(step.Path);
             var original = applied != null && prior == null &&
                 journal.LegacyPaths?.Contains(step.Path,StringComparer.Ordinal) == true;
-            var restoreAccess = recover || step.Path == LegacySkills.GuidancePath || target == null ? null :
-                step.BeforeAccess ?? (original ? ProjectFileAccess.KeepPrivate : null);
+            var restoreAccess = recover || target == null ? null :
+                step.BeforeAccess ?? (original || step.Path == LegacySkills.GuidancePath && step.Before != null ? journal.ReadAccess : null);
             images.Add(new(step.Path,actual,target,RestoreAccess:restoreAccess));
         }
-        var from = Pin.Read(images[^1].Before);
+        var from = recover && conflicts.Contains(LockPath) ? null : Pin.Read(images[^1].Before);
         var to = Pin.Read(images[^1].After);
         if (to != null || !recover) Checkout.CheckHistoryBoundary(root);
         var profileBytes = Read(root,ProfilePath);
@@ -751,6 +830,7 @@ public sealed partial class Manager(Bundle kit)
         }
         bool switching = applied != null && prior != null && !prior.ToolIds.SequenceEqual(applied.ToolIds);
         string? proof = null, guidanceHash = null;
+        var routeWarnings = new List<string>();
         if (switching && !recover) images = IntegrationRoutes.Order(images);
         if (prior != null)
         {
@@ -763,31 +843,37 @@ public sealed partial class Manager(Bundle kit)
                     // Previously missing external files stay missing during a same-client
                     // restoration. Any change after preview needs fresh confirmation.
                     profileHash = ProfileIdentity(root,profileBytes,ReadProfile(profileBytes),allowMissingGuide:!switching);
-                    UndoJournal(root,journal.Images[^1].Before,out adoption);
+                    history = ReadInstalledHistory(root,journal.Images[^1].Before);
                 }
-                if (adoption?.LegacyPaths != null && !images.Any(i => i.Path == LegacySkills.GuidancePath))
+                if (history.Adoption?.LegacyPaths != null && !images.Any(i => i.Path == LegacySkills.GuidancePath))
                 {
                     var active = Read(root,LegacySkills.GuidancePath);
-                    if (!ValidRouting(adoption,prior,active)) issue = RoutingIssue;
+                    if (!ValidRouting(history.Adoption,prior,active)) issue = RoutingIssue;
                     guidanceHash = Digest(active);
                 }
-                else if (adoption == null && applied != null && !switching && !images.Any(i => i.Path == LegacySkills.GuidancePath) &&
+                else if (history.Adoption == null && applied != null && !switching && !images.Any(i => i.Path == LegacySkills.GuidancePath) &&
                     prior.Files.ContainsKey(".agents/framework/start.md"))
                 {
                     var active = Read(root,LegacySkills.GuidancePath);
                     if (LegacySkills.HasExactRouting(active,prior.ToolIds)) guidanceHash = Digest(active);
                 }
-                proof = IntegrationRoutes.Inspect(root,recover ? journal.Images : images,guidanceHash != null);
+                proof = IntegrationRoutes.Inspect(root,recover ? journal.Images : images,guidanceHash != null,warnings:routeWarnings,
+                    restoring:recover,acceptedConflicts:recover ? journal.ReturningConflicts : null);
             }
             catch (InvalidDataException e) when (recover) { issue = e.Message; }
         }
-        else if (!recover)
+        else
         {
-            try { proof = IntegrationRoutes.Inspect(root,images,false); }
+            try
+            {
+                if (recover) IntegrationRoutes.CheckFirstAdoptionRecoveryLinks(root,journal.Images,warnings:routeWarnings);
+                else proof = IntegrationRoutes.Inspect(root,images,false,warnings:routeWarnings);
+            }
             catch (InvalidDataException e) { issue = e.Message; }
         }
         return new(root,checkout,recover ? Operation.Recover : Operation.Rollback,from?.FrameworkVersion,to?.FrameworkVersion,
-            to?.Requested ?? [],to?.Modules ?? [],images.ToArray(),conflicts,profileHash,journal.Id,issue,
-            journal.LegacyPaths,routeProof:proof,interrupted:recover ? applied : null,guidanceHash:guidanceHash);
+            to?.Requested ?? [],to?.Modules ?? [],images.ToArray(),conflicts,profileHash,journal.Id + history.GapId,issue,
+            journal.LegacyPaths,routeProof:proof,interrupted:recover ? applied : null,guidanceHash:guidanceHash,routeWarnings:routeWarnings,
+            historyWarning:history.Gap?.Warning);
     }
 }

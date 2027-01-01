@@ -39,7 +39,7 @@ public partial class MainWindow : Window
         ? null : WorkspaceStore.ForUser()) { }
 
     internal MainWindow(WorkspaceStore? preferences,Func<string[]>? detectTools = null,
-        Func<Bundle>? readIncluded = null,Func<Bundle,bool>? confirmIncluded = null)
+        Func<Bundle>? readIncluded = null,Func<Bundle,bool>? confirmIncluded = null,ManagerUpdateCheck? updateCheck = null)
     {
         store = preferences;
         this.detectTools = detectTools ?? CodingToolDetection.Inspect;
@@ -48,6 +48,7 @@ public partial class MainWindow : Window
         FrameworkLibrary = new(store,() => settings,next => settings = next,
             () => PreferenceWarning.Visibility == Visibility.Visible,error => PreferenceIssue(error,false));
         InitializeComponent();
+        ConfigureUpdateChecks(updateCheck ?? ManagerUpdateCheck.Public);
         Style = (Style)FindResource(typeof(Window));
         Height = Math.Min(Height,SystemParameters.WorkArea.Height - 24);
         Width = Math.Min(Width,SystemParameters.WorkArea.Width - 24);
@@ -478,7 +479,7 @@ public partial class MainWindow : Window
             p.Root.Equals(active.Root,StringComparison.OrdinalIgnoreCase));
         ListLabel.Text = $"PROJECT   ({visible.Length})";
         Empty.Text = settings.Folders.Length + settings.Projects.Length == 0 ? "Add a scan folder or an individual project to begin." :
-            projects.Length == 0 ? "No projects found. Add a folder containing a Git repository, solution or project file."
+            projects.Length == 0 ? "No projects found. Use Add folder to find candidates, or Add project to select an individual folder."
             : "No matching projects.";
         Empty.Visibility = visible.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
         GettingStarted.Visibility = visible.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -495,7 +496,7 @@ public partial class MainWindow : Window
             $"{selected.Length} of {projects.Length} selected" + (hidden > 0 ? $"   ·   {hidden} outside filter" : "");
         if (deferred.Count > 0) Selection.Text += $"   ·   {deferred.Count} on hold";
         Review.IsEnabled = !stale && (targets.Any(p => !p.ChoicesOnHold && p.Tools.Length > 0) || ReviewableHolds.Any());
-        Undo.IsEnabled = !stale && selected.Any(p => p.Info.CanPreviewRollback);
+        Undo.IsEnabled = !stale && RollbackTargets(selected).Any(p => p.Info.CanUninstall);
         SelectUpdates.IsEnabled = Rows.Items.Cast<ProjectRow>().Any(p => p.IsUpdate);
         RemoveProjects.IsEnabled = RemovalTargets().Length > 0;
     }
@@ -514,33 +515,41 @@ public partial class MainWindow : Window
         var localFrameworks = FrameworkLibrary.LocalFrameworks;
         if (localFrameworks.Length > 0) Evidence.Text += "\nSaved releases (verified when selected)  —  " +
             string.Join(", ",localFrameworks.Select(k => k.Version));
-        Previous.Text = row.Info.UndoIssue ?? row.Info.UndoVersion switch
-        {
-            null => "No matching local rollback point.",
-            "Not installed" => "Roll back to remove the last installation.",
-            _ when row.Info.UndoTools.Length > 0 && !row.Info.UndoTools.SequenceEqual(row.Info.InstalledTools) =>
-                $"Roll back to {ProjectRow.ToolNames(row.Info.UndoTools)} with framework {row.Info.UndoVersion}.",
-            var version when version == row.Info.Version => "Rollback restores the previous skills and standards.",
-            var version => $"Roll back to {version}."
-        };
-        if (row.Info.Version != null && !row.Info.CanUninstall && !row.Info.Recovery)
-            Previous.Text += " Full uninstall requires the original installation history for this checkout.";
+        Previous.Text = DescribeProjectHistory(row.Info);
         Downgrade.Visibility = row.Info.Selection == ReleaseSelection.Newer && row.Info.Conflict == null
             ? Visibility.Visible : Visibility.Collapsed;
-        MoveIntegration.Visibility = (row.HasToolEdits || row.Info.Integration != null &&
-            row.ToolChoices.Contains(row.Destination)) && row.Info.CanUninstall
+        MoveIntegration.Visibility = row.Info.Version != null && (row.HasToolEdits || row.Info.Integration != null &&
+            row.ToolChoices.Contains(row.Destination))
             ? Visibility.Visible : Visibility.Collapsed;
         MoveIntegration.Content = row.HasToolEdits ? "Review coding tool changes…" : $"Move to {ProjectRow.Client(row.Destination)}…";
         MoveHint.Text = row.ChoicesOnHold ? "Choose Apply framework to review the pending choices before moving." :
-            row.Info.Selection != ReleaseSelection.Same ? $"To move, choose the installed {row.Info.Version} bundle." :
-            row.Info.Conflict != null ? "Resolve the conflict before moving." :
-            row.HasPendingSkillChange ? "Apply or revert skill changes before moving." : "";
-        MoveIntegration.IsEnabled = !stale && MoveHint.Text.Length == 0;
+            row.Info.Selection == ReleaseSelection.Newer ? "Choose the installed release or a newer release before changing coding tools." :
+            row.Info.Conflict != null ? "Resolve the conflict before changing coding tools." :
+            row.HasPendingSkillChange ? "Apply or revert skill changes before changing coding tools." : "";
+        MoveIntegration.IsEnabled = !stale && row.CanChooseTools && MoveHint.Text.Length == 0;
         MoveHint.Visibility = MoveIntegration.Visibility == Visibility.Visible && MoveHint.Text.Length > 0
             ? Visibility.Visible : Visibility.Collapsed;
         Uninstall.Visibility = row.Info.CanUninstall ? Visibility.Visible : Visibility.Collapsed;
         Recover.Visibility = row.Info.Recovery ? Visibility.Visible : Visibility.Collapsed;
         ShowSkills(row);
+    }
+
+    private static string DescribeProjectHistory(ProjectInfo info)
+    {
+        var description = info.UndoIssue ?? info.UndoVersion switch
+        {
+            null when info.CanUninstall => "No earlier installation record is available. Roll back can review an older selected release or removal of the current release.",
+            null => "No matching local rollback point.",
+            "Not installed" => "Roll back to remove the last installation.",
+            _ when info.UndoTools.Length > 0 && !info.UndoTools.SequenceEqual(info.InstalledTools) =>
+                $"Roll back to {ProjectRow.ToolNames(info.UndoTools)} with framework {info.UndoVersion}.",
+            var version when version == info.Version => "Rollback restores the previous skills and standards.",
+            var version => $"Roll back to {version}."
+        };
+        if (info.HistoryWarning is { } warning) description += " " + warning;
+        if (info.CanUninstall && !info.HasOriginalInstallationHistory)
+            description += " Uninstall can remove Praxis. Restoring the original files requires the installation history.";
+        return description;
     }
 
     private void ReleaseHeldChoices(ProjectRow row)
@@ -760,6 +769,33 @@ public partial class MainWindow : Window
             await LoadAsync(null);
         });
     }
+
+    private async void CompareGuidanceBackupClick(object sender,RoutedEventArgs e)
+    {
+        if (Rows.SelectedItem is not ProjectRow { CanCompareGuidanceBackup: true } row) return;
+        string filename = row.GuidanceBackups[0];
+        if (row.GuidanceBackups.Length > 1)
+        {
+            var picker = new Microsoft.Win32.OpenFileDialog
+            {
+                Title = "Choose an AGENTS.md backup", InitialDirectory = row.Root, FileName = filename,
+                Filter = "AGENTS.md backups|AGENTS.bak;AGENTS.bak.*", RestoreDirectory = true
+            };
+            if (picker.ShowDialog(this) != true) return;
+            if (!string.Equals(Path.GetDirectoryName(picker.FileName),row.Root,StringComparison.OrdinalIgnoreCase))
+            {
+                Notice.Text = "Choose a backup from the selected project folder.";
+                return;
+            }
+            filename = Path.GetFileName(picker.FileName);
+        }
+        await RunAsync("Reading project instructions…",async () =>
+        {
+            var pair = await Task.Run(() => GuidanceDocuments.CompareBackup(manager,row.Info,filename));
+            var viewer = new ProjectRoutingWindow(row.Root,row.Name,filename,pair.Active,pair.Backup) { Owner = this };
+            viewer.ShowDialog();
+        });
+    }
     private void SearchChanged(object sender,TextChangedEventArgs e) => Filter();
     private void RowChanged(object sender,SelectionChangedEventArgs e)
     {
@@ -803,6 +839,9 @@ public partial class MainWindow : Window
     private ProjectRow[] ApplyTargets(ProjectRow[] checkedRows) =>
         checkedRows.Length > 0 ? checkedRows :
         Rows.SelectedItem is ProjectRow { Selectable: true, ChoicesOnHold: false, Tools.Length: > 0 } row ? [row] : [];
+
+    private ProjectRow[] RollbackTargets(ProjectRow[] checkedRows) => checkedRows.Length > 0 ? checkedRows :
+        Rows.SelectedItem is ProjectRow { Info.CanUninstall: true } row ? [row] : [];
 
     internal async Task<ReviewWindow> CreateApplyReviewAsync()
     {
@@ -856,8 +895,8 @@ public partial class MainWindow : Window
         if (operation == Operation.Update) window = await CreateApplyReviewAsync();
         else
         {
-            ProjectRow[] chosen = operation is Operation.Move or Operation.Recover or Operation.Downgrade or Operation.Uninstall
-                ? [(ProjectRow)Rows.SelectedItem] : projects.Where(p => p.Checked).ToArray();
+            ProjectRow[] chosen = operation == Operation.Rollback ? RollbackTargets(projects.Where(p => p.Checked).ToArray()) :
+                [(ProjectRow)Rows.SelectedItem];
             var assessments = AssessmentStore.For(store);
             var preview = await AssessmentPreparation.RunAsync(() => ReviewItem.PrepareSelection(active,chosen,operation)
                 .Select(item => item.WithPreparedAssessment(active,assessments,operation)).ToArray(),Notice);

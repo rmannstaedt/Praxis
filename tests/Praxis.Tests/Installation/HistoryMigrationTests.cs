@@ -8,6 +8,39 @@ namespace Praxis.Tests;
 // Exercises the old checkout layout without touching the workstation's private history.
 public sealed partial class InstallerTests
 {
+    [Fact]
+    public void FormerProfileRecoversInPlaceThenMigratesOnlyItsVerifiedCheckout()
+    {
+        var path = Project();
+        var cancellation = TestContext.Current.CancellationToken;
+        manager.Apply(manager.Plan(path),cancellation);
+        var before = Snapshot(path);
+        var current = Manager.History(path);
+        var formerIndex = HistoryLocation.FormerIndex(path)!;
+        Directory.CreateDirectory(formerIndex);
+        var former = Path.Combine(formerIndex,Path.GetFileName(current));
+        var unrelated = Path.Combine(formerIndex,"unrelated.txt");
+        File.WriteAllText(unrelated,"Preserve this file.");
+        InterruptAtLock(manager.Plan(path,["wpf"]));
+        Directory.Move(current,former);
+
+        var fresh = new Manager(Bundle.BuiltIn);
+        Assert.True(Checkout.PendingInScope(lab)(path));
+        var recovery = fresh.Undo(path,true);
+        Assert.Equal(former,recovery.HistoryLocation);
+        fresh.Apply(recovery,cancellation);
+        Assert.Equal(before,Snapshot(path));
+        var update = fresh.Plan(path,["wpf"]);
+        Assert.Equal(current,update.HistoryLocation);
+        Assert.Equal(former,Manager.History(path));
+        fresh.Apply(update,cancellation);
+        Assert.False(Directory.Exists(former));
+        Assert.True(Directory.Exists(current));
+        Assert.Equal("Preserve this file.",File.ReadAllText(unrelated));
+        fresh.Apply(fresh.Undo(path),cancellation);
+        Assert.Equal(before,Snapshot(path));
+    }
+
     // Set PRAXIS_TRIAL_TEMP to a second volume's temporary directory to exercise real volume changes.
     [Fact]
     public void UpgradeOnlyHistoryMigratesAndRecoversAcrossDrives()
@@ -40,7 +73,7 @@ public sealed partial class InstallerTests
                 Assert.False(Checkout.SameVolume(path,lab));
             var snapshot = Snapshot(legacy);
             var approved = manager.Undo(path);
-            Assert.False(manager.Inspect(path).CanUninstall);
+            Assert.False(manager.Inspect(path).HasOriginalInstallationHistory);
             Assert.False(Directory.Exists(approved.HistoryLocation));
             Assert.Throws<InvalidDataException>(() => Manager.MigrateHistory(path,trial.FullName));
             Assert.Equal(approved.HistoryLocation,Manager.MigrateHistory(path,legacy));
@@ -145,6 +178,46 @@ public sealed partial class InstallerTests
         Directory.CreateDirectory(Path.GetDirectoryName(target)!);
         Directory.Move(source,target);
         return target;
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void MigrationPreservesAvailableHistoryForToolChangeOrUninstall(bool uninstall)
+    {
+        var path = Project();
+        var cancellation = TestContext.Current.CancellationToken;
+        manager.Apply(manager.Plan(path),cancellation);
+        manager.Apply(manager.Plan(path,["wpf"]),cancellation);
+        var latest = JournalAt(JournalPath(path));
+        var legacy = UseLegacyHistory(path,lab);
+        var stale = uninstall ? manager.Uninstall(path) : manager.ChangeTools(path,CodingTools.Supported);
+        Assert.True(stale.CanApply,stale.Issue);
+        File.Delete(Resolve(legacy,$"archive-{latest.PreviousId}.json"));
+        var before = Snapshot(path);
+        var afterArchiveLoss = Snapshot(lab);
+        Assert.Contains("preview is stale",Assert.Throws<InvalidDataException>(() => manager.Apply(stale,cancellation)).Message);
+        Assert.Equal(afterArchiveLoss,Snapshot(lab));
+        var partial = manager.Inspect(path);
+        Assert.Contains("is missing",partial.HistoryWarning);
+        Assert.True(partial.CanPreviewRollback);
+        Assert.True(manager.Undo(path).CanApply);
+        var change = uninstall ? manager.Uninstall(path) : manager.ChangeTools(path,CodingTools.Supported);
+        Assert.True(change.CanApply,change.Issue);
+        InterruptAtLock(change);
+        var fresh = new Manager(Bundle.BuiltIn);
+        fresh.Apply(fresh.Undo(path,true),cancellation);
+        Assert.Equal(before,Snapshot(path));
+        Assert.False(Directory.Exists(legacy));
+        fresh.Apply(uninstall ? fresh.Uninstall(path) : fresh.ChangeTools(path,CodingTools.Supported),cancellation);
+        Assert.True(File.Exists(Resolve(Manager.History(path),$"archive-{latest.Id}.json")));
+        if (uninstall) Assert.Null(fresh.Inspect(path).Version);
+        else
+        {
+            Assert.Equal(CodingTools.Supported,fresh.Inspect(path).InstalledTools);
+            fresh.Apply(fresh.Undo(path),cancellation);
+            Assert.Equal(before,Snapshot(path));
+        }
     }
 
     [Theory]

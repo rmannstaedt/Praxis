@@ -14,6 +14,14 @@ public static class Projects
         "bin","obj","node_modules","packages","artifacts","target","dist","Praxis-Lab","vendor"
     };
 
+    // Client/adoption metadata containers are inspected by the route reader at
+    // their owning directory. An ordinary directory named "skills" can itself
+    // contain a selected project and is not a client metadata container.
+    private static readonly HashSet<string> RouteContainers = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ".git", ".agents", ".claude", ".codex", ".praxis-history", ".ai", ".github"
+    };
+
     private static readonly HashSet<string> ReleaseFolders = new(StringComparer.OrdinalIgnoreCase)
     {
         "framework","kits","releases"
@@ -49,9 +57,40 @@ public static class Projects
 
     internal static bool IsProjectFile(FileInfo file) =>
         file.Extension.ToLowerInvariant() is ".sln" or ".slnx" or ".csproj" or ".fsproj" or ".vbproj" ||
-        file.Name.ToLowerInvariant() is "package.json" or "pyproject.toml" or "cargo.toml";
+        file.Name.ToLowerInvariant() is "package.json" or "pyproject.toml" or "cargo.toml" or "pom.xml" or
+            "build.gradle" or "build.gradle.kts" or "settings.gradle" or "settings.gradle.kts";
 
     internal static bool HasProjectFile(DirectoryInfo directory) => directory.EnumerateFiles().Any(IsProjectFile);
+
+    // A native, meaningful entry is a candidate indicator, not installation ownership.
+    internal static bool HasLocalSkills(string root,string relative,CancellationToken cancellation)
+    {
+        var location = Storage.Resolve(root,relative);
+        if (!Directory.Exists(location)) return false;
+        bool codex = relative != ".claude/skills";
+        return Visit(new DirectoryInfo(location),0);
+
+        bool Visit(DirectoryInfo directory,int depth)
+        {
+            cancellation.ThrowIfCancellationRequested();
+            if (depth > 0)
+            {
+                string path = Path.GetRelativePath(root,Path.Combine(directory.FullName,"SKILL.md")).Replace('\\','/');
+                var entry = new FileInfo(Storage.Resolve(root,path));
+                if (entry.Exists && entry.Length is > 0 and <= 65536 &&
+                    LegacySkills.DeclaredName(Storage.ReadCancellable(root,path,cancellation)!,requireDescription:codex) != null)
+                    return true;
+            }
+            if (depth == (codex ? 3 : 1)) return false;
+            foreach (var child in directory.EnumerateDirectories())
+            {
+                cancellation.ThrowIfCancellationRequested();
+                if (child.Name.StartsWith('.') || Ignore.Contains(child.Name) || child.Attributes.HasFlag(FileAttributes.ReparsePoint)) continue;
+                if (Visit(child,depth + 1)) return true;
+            }
+            return false;
+        }
+    }
 
     internal static bool InsideNestedRepository(string root,string directory)
     {
@@ -63,27 +102,50 @@ public static class Projects
         throw new IOException("The destination falls outside the selected project.");
     }
 
+    // Managed writes are guarded by actual nested installation ownership, not a Git marker.
+    // Discovery of unowned legacy files separately avoids annexing foreign checkouts.
+    internal static bool InsideNestedInstallation(string root,string directory)
+    {
+        for (string? current = directory; current != null; current = Path.GetDirectoryName(current))
+        {
+            if (current.Equals(root,StringComparison.OrdinalIgnoreCase)) return false;
+            if (HasInstallation(current) || File.Exists(Storage.Resolve(current,Storage.ProfilePath))) return true;
+            if (Directory.Exists(current) && Checkout.HasPending(current)) return true;
+        }
+        throw new IOException("The destination falls outside the selected project.");
+    }
+
     internal static bool HasInstallation(string root) =>
         File.Exists(Storage.Resolve(root,Storage.LockPath)) || File.Exists(Storage.Resolve(root,".agents/framework/catalog.json"));
 
-    // A Git parent's workflows are visible in its subprojects. Never introduce an
-    // inherited second installation above an existing one in that discovery scope.
-    // Called only for a chosen operation. Inventory keeps its normal scan limits.
-    internal static void CheckNestedInstallations(string root,Func<string,bool> hasPending)
+    // Enumerate in-scope physical descendants for preview, not automatic project suggestions.
+    // A nested Git marker matters to the clients' discovery defaults, not project eligibility.
+    internal static IEnumerable<(string Root,bool Visible)> RouteDescendants(string root,CancellationToken cancellation,ICollection<string> warnings)
     {
         var pending = new Stack<DirectoryInfo>();
         pending.Push(new(root));
         while (pending.TryPop(out var folder))
         {
-            foreach (var child in folder.EnumerateDirectories())
+            cancellation.ThrowIfCancellationRequested();
+            DirectoryInfo[] children;
+            try { children = folder.GetDirectories(); }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
             {
-                if (child.Name.StartsWith('.') || Ignore.Contains(child.Name) ||
-                    child.Attributes.HasFlag(FileAttributes.ReparsePoint) ||
-                    HasGitMarker(child.FullName)) continue;
-                Storage.Require(!hasPending(child.FullName) &&
-                    (!Directory.Exists(Path.Combine(child.FullName,".agents")) || !HasInstallation(child.FullName)),
-                    $"Praxis has a nested installation or pending change in this Git repository. Check {child.FullName}.");
-                pending.Push(child);
+                warnings.Add($"Cannot inspect nested client routes in {folder.FullName}: {error.Message}");
+                continue;
+            }
+            foreach (var child in children.OrderBy(d => d.FullName,StringComparer.OrdinalIgnoreCase))
+            {
+                cancellation.ThrowIfCancellationRequested();
+                if (Ignore.Contains(child.Name) || RouteContainers.Contains(child.Name)) continue;
+                if (child.Attributes.HasFlag(FileAttributes.ReparsePoint))
+                {
+                    warnings.Add($"Cannot inspect nested client routes through the linked directory {child.FullName}.");
+                    continue;
+                }
+                bool visible = !HasGitMarker(child.FullName);
+                yield return (child.FullName,visible);
+                if (visible) pending.Push(child);
             }
         }
     }
@@ -128,7 +190,8 @@ public static class Projects
                 if (manual || HasGitMarker(path) || File.Exists(Path.Combine(path,Storage.LockPath)) ||
                     File.Exists(Path.Combine(path,Storage.ProfilePath)) ||
                     File.Exists(Path.Combine(path,".agents/framework/catalog.json")) || HasProjectFile(dir) ||
-                    Checkout.HasPending(path) || IntegrationRoutes.OrphanedClaudeEntry(path,cancellation) != null)
+                    Checkout.HasPending(path) || IntegrationRoutes.OrphanedClaudeEntry(path,cancellation) != null ||
+                    new[] {".agents/skills",".codex/skills",".claude/skills"}.Any(relative => HasLocalSkills(path,relative,cancellation)))
                 {
                     if (manual) _ = dir.EnumerateFileSystemInfos().Any();
                     if (!omitted.Contains(path))

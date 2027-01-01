@@ -9,6 +9,7 @@
   <Folder Name="/build/">
     <Project Path="build/Praxis.Build/Praxis.Build.csproj" />
     <Project Path="build/Praxis.ClientInventory/Praxis.ClientInventory.csproj" />
+    <Project Path="build/Praxis.LegacyPermissionRepair/Praxis.LegacyPermissionRepair.csproj" />
     <File Path="setup/Package.targets" />
     <File Path="setup/Praxis.Manager.iss" />
     <File Path="Directory.Build.props" />

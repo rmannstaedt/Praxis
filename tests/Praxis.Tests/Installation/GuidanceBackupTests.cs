@@ -10,6 +10,52 @@ namespace Praxis.Tests;
 public sealed partial class InstallerTests
 {
     [Theory]
+    [InlineData("\n")]
+    [InlineData("\r\n")]
+    public void UninstallWithoutHistoryKeepsProjectInstructionsAndBackupAndCanRecover(string newline)
+    {
+        var cancellation = TestContext.Current.CancellationToken;
+        var path = Project();
+        Write(path,"AGENTS.md","Original project instructions.\r\n");
+        manager.Apply(manager.PlanSkills(path,["plan-runner"],CodingTools.Supported,true),cancellation);
+        var backup = File.ReadAllBytes(Resolve(path,"AGENTS.bak"));
+        var guidance = Resolve(path,"AGENTS.md");
+        var prefix = $"# Local rules{newline}Keep these instructions.";
+        var suffix = $"# Later project rules{newline}Build before release.{newline}";
+        File.WriteAllBytes(guidance,[..LegacySkills.WithRouting(Utf8.GetBytes(prefix),[..CodingTools.Supported]),..Utf8.GetBytes(suffix)]);
+        Directory.Move(Manager.History(path),Path.Combine(lab,"Offline history"));
+        var installed = Snapshot(path);
+        var status = manager.Inspect(path);
+        Assert.True(status.CanUninstall);
+        Assert.False(status.HasOriginalInstallationHistory);
+        var remove = manager.Uninstall(path);
+        Assert.True(remove.CanApply,remove.Issue);
+        Assert.False(remove.RestoresOriginalInstallation);
+        Assert.DoesNotContain(remove.Changes,change => change.Path == "AGENTS.bak");
+
+        var managed = remove.Changes.First(change => change.Kind == Change.Retire && change.Path != LockPath).Path;
+        var contents = File.ReadAllBytes(Resolve(path,managed));
+        File.AppendAllText(Resolve(path,managed),"Project edit");
+        Assert.Contains(manager.Uninstall(path).Changes,change => change.Path == managed && change.Kind == Change.Conflict);
+        File.WriteAllBytes(Resolve(path,managed),contents);
+        Assert.Throws<InterruptedWrite>(() => manager.Execute(remove,(phase,index) =>
+        {
+            if (phase == "published" && remove.Changes[index].Path == LockPath) throw new InterruptedWrite();
+        },cancellation));
+        var fresh = new Manager(manager.Kit);
+        Assert.True(fresh.Inspect(path).Recovery);
+        fresh.Apply(fresh.Undo(path,true),cancellation);
+        Assert.Equal(installed,Snapshot(path));
+
+        fresh.Apply(fresh.Uninstall(path),cancellation);
+        Assert.Equal(prefix+newline+suffix,File.ReadAllText(guidance));
+        Assert.Equal(backup,File.ReadAllBytes(Resolve(path,"AGENTS.bak")));
+        Assert.Null(fresh.Inspect(path).Version);
+        Assert.Null(fresh.Inspect(path).Issue);
+        Assert.Null(Read(path,".claude/skills/plan-runner/SKILL.md"));
+    }
+
+    [Theory]
     [InlineData(CodingTools.Codex,false)]
     [InlineData(CodingTools.ClaudeCode,true)]
     public void GuidanceBackupSurvivesRestartAndPreservesMergedRules(string client,bool uninstall)

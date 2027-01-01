@@ -76,11 +76,14 @@ internal sealed record WorkspaceSettings(int SchemaVersion,string[] Folders,stri
 }
 
 // UI preferences only. Checkout identity, pins, selection and history never come from this file.
-internal sealed class WorkspaceStore(string directory)
+internal sealed class WorkspaceStore(string directory,string? formerProfile = null)
 {
-    internal static WorkspaceStore ForUser() =>
-        new(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Praxis","Manager"));
+    internal static WorkspaceStore ForUser() => ForProfile(ManagerProfile.Local);
+    internal static WorkspaceStore ForProfile(string profile) =>
+        new(ManagerProfile.Directory(profile),profile);
     internal string Location => Path.Combine(directory,"workspaces.json");
+    internal string UpdatePreferenceLocation => Path.Combine(directory,"check-updates-at-startup.txt");
+    internal string? LegacyAssessmentLocation => formerProfile == null ? null : ManagerProfile.FindFormerData(formerProfile,"assessments");
     private static readonly JsonSerializerOptions Json = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase, WriteIndented = true,
@@ -109,27 +112,94 @@ internal sealed class WorkspaceStore(string directory)
                 throw new IOException("The preferences location contains a linked directory.");
     }
 
-    private byte[]? Read()
+    // Keep this opt-in outside the strict 1.9.9 workspace schema. Any unavailable preference means off.
+    internal bool LoadUpdatePreference()
     {
         try
         {
-            if (File.GetAttributes(Location).HasFlag(FileAttributes.ReparsePoint))
+            CheckDirectory();
+            var path = Praxis.Engine.Storage.Resolve(directory,Path.GetFileName(UpdatePreferenceLocation));
+            if (!File.Exists(path))
+                ImportLegacy(Path.GetFileName(path),bytes => bytes.AsSpan().SequenceEqual("true"u8) || bytes.AsSpan().SequenceEqual("false"u8));
+            using var stream = File.OpenRead(path);
+            if (stream.Length != 4) return false;
+            Span<byte> bytes = stackalloc byte[4];
+            stream.ReadExactly(bytes);
+            return bytes.SequenceEqual("true"u8);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        { return false; }
+    }
+
+    internal void SaveUpdatePreference(bool enabled)
+    {
+        CheckDirectory();
+        Directory.CreateDirectory(directory);
+        string path = Praxis.Engine.Storage.Resolve(directory,Path.GetFileName(UpdatePreferenceLocation));
+        string temporary = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        bool created = false;
+        try
+        {
+            using (var stream = new FileStream(temporary,FileMode.CreateNew,FileAccess.Write,FileShare.None))
+            {
+                created = true;
+                stream.Write(enabled ? "true"u8 : "false"u8);
+                stream.Flush(true);
+            }
+            Praxis.Engine.Storage.Resolve(directory,Path.GetFileName(path));
+            if (File.Exists(path)) File.Replace(temporary,path,null);
+            else File.Move(temporary,path);
+            created = false;
+        }
+        finally { if (created) File.Delete(temporary); }
+    }
+
+    private static byte[]? ReadPreferences(string path)
+    {
+        try
+        {
+            if (File.GetAttributes(path).HasFlag(FileAttributes.ReparsePoint))
                 throw new IOException("The preferences file is a link.");
-            return File.ReadAllBytes(Location);
+            return File.ReadAllBytes(path);
         }
         catch (FileNotFoundException) { return null; }
         catch (DirectoryNotFoundException) { return null; }
+    }
+
+    private static WorkspaceSettings Parse(byte[] bytes) =>
+        (JsonSerializer.Deserialize<WorkspaceSettings>(bytes,Json) ?? throw new InvalidDataException("Empty preferences.")).Validate();
+
+    private byte[]? ImportLegacy(string filename,Func<byte[],bool> recognised)
+    {
+        if (formerProfile == null) return null;
+        string source;
+        byte[]? bytes;
+        try
+        {
+            var candidate = ManagerProfile.FindFormerData(formerProfile,filename);
+            if (candidate == null) return null;
+            source = candidate;
+            bytes = ReadPreferences(source);
+            if (bytes == null || !recognised(bytes)) return null;
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidDataException or JsonException or ArgumentException)
+        {
+            return null;
+        }
+        Directory.CreateDirectory(directory);
+        var target = Praxis.Engine.Storage.Resolve(directory,filename);
+        try { ProjectTransfer.CreateCopy(target,bytes,restrictions:[ProjectFileAccess.Read(source)]); }
+        catch (IOException) when (File.Exists(target)) { return ReadPreferences(target); }
+        return bytes;
     }
 
     internal WorkspaceSettings Load()
     {
         loaded = valid = false;
         CheckDirectory();
-        observed = Read();
+        observed = ReadPreferences(Location) ?? ImportLegacy(Path.GetFileName(Location),bytes => { _ = Parse(bytes); return true; });
         loaded = true;
-        var settings = observed == null ? WorkspaceSettings.Empty :
-            (JsonSerializer.Deserialize<WorkspaceSettings>(observed,Json)
-                ?? throw new InvalidDataException("Empty preferences.")).Validate().AdoptIncludedRelease();
+        var settings = observed == null ? WorkspaceSettings.Empty : Parse(observed).AdoptIncludedRelease();
         valid = true;
         return settings;
     }
@@ -154,7 +224,7 @@ internal sealed class WorkspaceStore(string directory)
                 stream.Flush(true);
             }
             staged?.Invoke();
-            var current = Read();
+            var current = ReadPreferences(Location);
             if ((observed == null) != (current == null) || !current.AsSpan().SequenceEqual(observed))
                 throw new IOException("Another change was saved. Reload preferences first.");
             if (observed == null) File.Move(temporary,Location);

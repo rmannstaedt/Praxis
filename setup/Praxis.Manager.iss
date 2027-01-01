@@ -1,6 +1,11 @@
 #ifndef Payload
   #error Use the PackageManager MSBuild target
 #endif
+#if ManagerVersion == "1.9.10"
+  #ifndef LegacyRepair
+    #error Praxis 1.9.10 requires the standalone legacy permission repair utility
+  #endif
+#endif
 #define DisplayName "Praxis by Mannstaedt"
 #define DesktopShortcutComment "Praxis Manager desktop shortcut installed by Setup"
 #define IconSource "..\src\Praxis.Manager\Assets\Praxis.ico"
@@ -32,6 +37,7 @@ UninstallDisplayIcon={app}\{#ShortcutIcon}
 SetupIconFile={#IconSource}
 UninstallDisplayName={#DisplayName}
 UninstallLogMode=append
+SetupLogging=yes
 Compression=lzma2
 SolidCompression=yes
 #ifdef IsolatedTrial
@@ -63,6 +69,9 @@ Name: desktopicon; Description: "Create a &desktop shortcut"; Flags: unchecked
 
 [Files]
 Source: "{#Payload}\Praxis.Manager.exe"; DestDir: "{app}"; Flags: ignoreversion
+#if ManagerVersion == "1.9.10"
+Source: "{#LegacyRepair}\Praxis.LegacyPermissionRepair.exe"; DestDir: "{tmp}"; Flags: deleteafterinstall
+#endif
 Source: "{#IconSource}"; DestDir: "{app}"; DestName: "{#ShortcutIcon}"; Flags: ignoreversion
 Source: "{#Payload}\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#Payload}\YamlDotNet-LICENSE.txt"; DestDir: "{app}"; Flags: ignoreversion
@@ -503,10 +512,12 @@ end;
 
 var
   ReplacingInstallation: Boolean;
+  RepairLegacyPermissions: Boolean;
+  LegacyRepairStatus: String;
 
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 var
-  Target: String;
+  Target, PreviousVersion: String;
 begin
   Result := '';
   Target := ExpandConstant('{#Destination}');
@@ -523,11 +534,58 @@ begin
   else if WizardIsTaskSelected('desktopicon') and ShortcutConflicts(ExpandConstant('{#DesktopShortcut}.lnk'), Target, True) then
     Result := 'A different desktop shortcut already uses the name Praxis Manager. Rename it or leave the desktop shortcut option unchecked.'
   else
+  begin
     ReplacingInstallation := IsManagerDir(Target);
+    RepairLegacyPermissions := False;
+    if '{#ManagerVersion}' = '1.9.10' then
+    begin
+      { A fresh install can find remnants of 1.9.9; a reinstall of 1.9.10 must not
+        reinterpret later user customisation as legacy protection. }
+      if not FileExists(AddBackslash(Target) + 'Praxis.Manager.exe') then
+        RepairLegacyPermissions := True
+      else if GetVersionNumbersString(AddBackslash(Target) + 'Praxis.Manager.exe', PreviousVersion) then
+        RepairLegacyPermissions := (PreviousVersion = '1.9.9.0') or (PreviousVersion = '1.9.9');
+    end;
+  end;
 end;
 
 procedure CurPageChanged(Page: Integer);
 begin
   if (Page = wpFinished) and ReplacingInstallation then
     WizardForm.FinishedLabel.Caption := 'Setup replaced the existing installation of {#DisplayName}. You can open it from the Start menu.';
+  if (Page = wpFinished) and (LegacyRepairStatus <> '') then
+    WizardForm.FinishedLabel.Caption := WizardForm.FinishedLabel.Caption + #13#10 + #13#10 + LegacyRepairStatus;
+end;
+
+procedure CurStepChanged(CurStep: TSetupStep);
+var
+  ResultCode: Integer;
+  ReportPath, Parameters: String;
+  Report: AnsiString;
+begin
+  { Inherited permissions are restored only during the specific 1.9.10 upgrade.
+    The repair is idempotent and can also recognise remnants of a previous installation. }
+  if (CurStep <> ssPostInstall) or not RepairLegacyPermissions then Exit;
+  ReportPath := ExpandConstant('{tmp}\praxis-legacy-permissions.txt');
+  Parameters := '--repair-legacy-permissions "' + ReportPath + '"';
+#ifdef IsolatedTrial
+  Parameters := Parameters + ' "' + ExpandConstant('{src}\Trial profile') + '" --temporary-session';
+#endif
+  if Exec(ExpandConstant('{tmp}\Praxis.LegacyPermissionRepair.exe'), Parameters, ExpandConstant('{tmp}'), SW_HIDE,
+          ewWaitUntilTerminated, ResultCode) then
+  begin
+    if LoadStringFromFile(ReportPath, Report) then Log(String(Report));
+    if ResultCode = 0 then
+      LegacyRepairStatus := 'Legacy Praxis permissions checked and eligible protections repaired.'
+    else
+    begin
+      LegacyRepairStatus := 'Some legacy permissions could not be verified or repaired. Setup left them unchanged where possible. See the setup log and any legacy-permissions-repair report in the Manager data folder.';
+      Log('Legacy permissions repair returned ' + IntToStr(ResultCode));
+    end;
+  end
+  else
+  begin
+    LegacyRepairStatus := 'Windows could not start the legacy permissions repair. The Manager installation has otherwise completed.';
+    Log(LegacyRepairStatus);
+  end;
 end;

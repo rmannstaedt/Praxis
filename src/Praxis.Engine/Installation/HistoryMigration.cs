@@ -42,6 +42,9 @@ internal static class HistoryMigration
             complete && !remaining.SequenceEqual(expected) || remaining.Except(expected).Any() ||
             remaining.Any(name => !File.ReadAllBytes(Resolve(source,name)).AsSpan().SequenceEqual(File.ReadAllBytes(Resolve(destination,name)))))
             throw new IOException("Multiple private history locations disagree. Reconcile this checkout first.");
+        foreach (var name in remaining)
+            ProjectFileAccess.NoBroaderRead(ProjectFileAccess.Read(Resolve(source,name)),
+                ProjectFileAccess.Read(Resolve(destination,name)),Resolve(destination,name));
     }
 
     // Only the verified slot is retired. Another checkout or an unfamiliar file stops cleanup.
@@ -85,7 +88,7 @@ public sealed partial class Manager
         try
         {
             AssessmentHold.RequireAvailable(checkout,root);
-            Require(UndoJournal(root,Read(root,LockPath)) != null,"No matching rollback point for this checkout.");
+            Require(Pin.Read(Read(root,LockPath)) != null,"Praxis is not installed in this checkout.");
             return MigrateReserved(root,checkout).History;
         }
         finally { reservation.ReleaseMutex(); }
@@ -105,7 +108,8 @@ public sealed partial class Manager
             var installed = Read(root,LockPath);
             if (!checkout.Retiring)
             {
-                Verify(source);
+                var legacyId = Verify(source);
+                if (legacyId != null) checkout.RememberLegacy(legacyId);
                 Resolve(Path.GetDirectoryName(stage)!,Path.GetFileName(stage));
                 HistoryAccess.Prepare(stage);
                 var files = HistoryMigration.Names(source);
@@ -114,8 +118,12 @@ public sealed partial class Manager
                 {
                     var bytes = File.ReadAllBytes(Resolve(source,name));
                     var path = Resolve(stage,name);
-                    if (Checkout.Exists(path)) Check(File.ReadAllBytes(path),bytes,path);
-                    else ProjectTransfer.CreateCopy(path,bytes);
+                    if (Checkout.Exists(path))
+                    {
+                        Check(File.ReadAllBytes(path),bytes,path);
+                        ProjectFileAccess.NoBroaderRead(ProjectFileAccess.Read(Resolve(source,name)),ProjectFileAccess.Read(path),path);
+                    }
+                    else ProjectTransfer.CreateCopy(path,bytes,restrictions:[ProjectFileAccess.Read(Resolve(source,name))]);
                     checkpoint?.Invoke(name);
                 }
                 Verify(stage);
@@ -130,30 +138,41 @@ public sealed partial class Manager
             Require(Checkout.Inspect(root) == (checkout with { Retiring = true }),"The checkout changed during history migration.");
             Check(Read(root,LockPath),installed,LockPath);
 
-            void Verify(string folder)
+            string? Verify(string folder)
             {
+                string? legacyId = null;
                 Require(Read(folder,"pending.json") == null,"Recover the interrupted operation before moving history.");
                 Require(Read(folder,"assessment-hold.json") == null,"Finish the assessment before moving history.");
                 foreach (var name in HistoryMigration.Names(folder))
                 {
                     if (name is "writer" or "previous.json") continue;
+                    if (name == Checkout.LegacyIdentityRecord) { checkout.VerifyLegacyRecord(folder); continue; }
                     if (name == HistoryMigration.Receipt && folder != source) continue;
-                    if (name.StartsWith("archive-",StringComparison.Ordinal) && name.EndsWith(".json",StringComparison.Ordinal))
+                    if (name.StartsWith("unverified-",StringComparison.Ordinal) && name.EndsWith(".json",StringComparison.Ordinal) &&
+                        IsHash(name[11..^5])) continue;
+                    if (name.StartsWith("archive-",StringComparison.Ordinal) && name.EndsWith(".json",StringComparison.Ordinal) &&
+                        Guid.TryParseExact(name[8..^5],"N",out _))
                     {
-                        // Readoption can archive a completed uninstall outside the current undo chain.
-                        // Only the links followed by UndoJournal must point to forward installations.
-                        var record = ReadJournal(root,name,folder,checkout);
-                        Require(record?.Id == name[8..^5],"Archive identity differs from its filename.");
+                        // Copy the raw bytes of damaged archives as evidence without using them to establish ownership.
+                        Journal? record = null;
+                        try { record = ReadJournal(root,name,folder,checkout); }
+                        catch (Exception error) when (DamagedRecord(error)) { }
+                        if (record?.Id == name[8..^5]) Observe(record);
                     }
                     else Require(name.StartsWith("guidance-reviewed-",StringComparison.Ordinal) &&
                         name.EndsWith(".txt",StringComparison.Ordinal) && Guid.TryParseExact(name[18..^4],"N",out _) &&
                         GuidanceBackup.IsBackup(Utf8.GetString(Read(folder,name)!)),$"Unrecognised history file. Check {name}.");
                 }
-                var latest = ReadJournal(root,"previous.json",folder,checkout);
-                if (latest == null) return;
-                Require(installed == null ? MissingLockIssue(root,latest) == null : MatchesInstalledLock(latest,installed),
-                    "The local history does not match the installed framework. Reconcile the checkout before migration.");
-                _ = UndoJournal(root,installed ?? latest.Images[^1].After,out _,folder,checkout,latest:latest);
+                var records = ReadInstalledHistory(root,installed,folder,checkout);
+                if (records.Latest != null) Observe(records.Latest);
+                return legacyId;
+
+                void Observe(Journal record)
+                {
+                    if (record.CheckoutId == checkout.Id) return;
+                    Require(legacyId == null || legacyId == record.CheckoutId,"Legacy history contains different checkout identities.");
+                    legacyId = record.CheckoutId;
+                }
             }
         }
         HistoryMigration.Retire(source,destination,checkpoint);

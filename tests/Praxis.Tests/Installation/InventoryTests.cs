@@ -9,6 +9,39 @@ namespace Praxis.Tests;
 // Checks checkout discovery and cancellation during inventory reads.
 public sealed partial class InstallerTests
 {
+    [Theory]
+    [InlineData("pom.xml")]
+    [InlineData("build.gradle")]
+    [InlineData("build.gradle.kts")]
+    [InlineData("settings.gradle")]
+    [InlineData("settings.gradle.kts")]
+    public void JavaIndicatorsSuggestMarkerlessRoots(string indicator)
+    {
+        var root = Path.Combine(lab,"java");
+        Write(root,indicator,"");
+        Write(root,"nested/pom.xml","");
+        var cancellation = TestContext.Current.CancellationToken;
+        Assert.Equal([root],Projects.Discover([lab],cancellation:cancellation).Projects);
+        Assert.Contains(indicator,EnvironmentDetection.Inspect(root,cancellation:cancellation).ProjectFiles);
+        Assert.Contains(Path.Combine(root,"nested"),Projects.Discover([lab],[Path.Combine(root,"nested")],cancellation:cancellation).Projects);
+    }
+
+    [Theory]
+    [InlineData(".agents/skills","Codex")]
+    [InlineData(".codex/skills","Codex")]
+    [InlineData(".claude/skills","Claude Code")]
+    public void MeaningfulNativeSkillsSuggestMarkerlessRoots(string folder,string client)
+    {
+        var root = Path.Combine(lab,"native");
+        var empty = Path.Combine(lab,"empty");
+        Directory.CreateDirectory(Path.Combine(empty,folder,"unused"));
+        Write(root,folder+"/local/SKILL.md","---\nname: local\ndescription: Local work\n---\nLocal instructions.\n");
+        var cancellation = TestContext.Current.CancellationToken;
+        Assert.Equal([root],Projects.Discover([lab],cancellation:cancellation).Projects);
+        Assert.Contains(EnvironmentDetection.Inspect(root,cancellation:cancellation).Environments,e => e.Integration == client && e.Evidence.Contains(folder));
+        Assert.Empty(EnvironmentDetection.Inspect(empty,cancellation:cancellation).Environments);
+    }
+
     [Fact]
     public void RouteAndEnvironmentInventoryCanStopAfterInspectionStarts()
     {

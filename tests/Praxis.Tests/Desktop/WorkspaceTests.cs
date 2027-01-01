@@ -10,6 +10,74 @@ namespace Praxis.Tests;
 public sealed class WorkspaceTests : IDisposable
 {
     private readonly string lab = Directory.CreateTempSubdirectory("Praxis preferences ").FullName;
+
+    [Fact]
+    public void BrandedProfileImportsRecognisedPreferencesWithoutTakingOverTheFormerDirectory()
+    {
+        var old = new WorkspaceStore(Path.Combine(lab,"Praxis","Manager"));
+        old.Load();
+        old.Save(WorkspaceSettings.Empty with { Folders = [lab] });
+        old.SaveUpdatePreference(true);
+        var other = Path.Combine(lab,"Praxis","unrelated.txt");
+        File.WriteAllText(other,"Unrelated data");
+        var saved = File.ReadAllBytes(old.Location);
+
+        var branded = WorkspaceStore.ForProfile(lab);
+        Assert.Equal(Path.Combine(lab,"Praxis by Mannstaedt","Manager","workspaces.json"),branded.Location);
+        Assert.Equal([lab],branded.Load().Folders);
+        Assert.True(branded.LoadUpdatePreference());
+        Assert.Equal(saved,File.ReadAllBytes(branded.Location));
+        branded.Save(WorkspaceSettings.Empty);
+        branded.SaveUpdatePreference(false);
+        Assert.Empty(WorkspaceStore.ForProfile(lab).Load().Folders);
+        Assert.False(WorkspaceStore.ForProfile(lab).LoadUpdatePreference());
+        Assert.Equal(saved,File.ReadAllBytes(old.Location));
+        Assert.True(old.LoadUpdatePreference());
+        Assert.Equal("Unrelated data",File.ReadAllText(other));
+    }
+
+    [Fact]
+    public void BrandedProfileDoesNotFollowAJunctionInTheFormerNamespace()
+    {
+        var foreign = new WorkspaceStore(Path.Combine(lab,"Other program","Manager"));
+        foreign.Load();
+        foreign.Save(WorkspaceSettings.Empty with { Folders = [lab] });
+        foreign.SaveUpdatePreference(true);
+        var link = Path.Combine(lab,"Praxis");
+        Junction.Create(link,Path.GetDirectoryName(Path.GetDirectoryName(foreign.Location)!)!);
+        try
+        {
+            var branded = WorkspaceStore.ForProfile(lab);
+            Assert.Empty(branded.Load().Folders);
+            Assert.False(branded.LoadUpdatePreference());
+            Assert.Null(branded.LegacyAssessmentLocation);
+            Assert.False(File.Exists(branded.Location));
+            Assert.Equal([lab],foreign.Load().Folders);
+        }
+        finally { Directory.Delete(link); }
+    }
+
+    [Fact]
+    public void StartupUpdatesAreOptInAndDoNotChangeWorkspace()
+    {
+        var store = new WorkspaceStore(lab);
+        Assert.False(store.LoadUpdatePreference());
+        store.SaveUpdatePreference(true);
+        Assert.True(new WorkspaceStore(lab).LoadUpdatePreference());
+        Assert.False(File.Exists(store.Location));
+        store.SaveUpdatePreference(false);
+        Assert.False(new WorkspaceStore(lab).LoadUpdatePreference());
+        File.WriteAllText(store.UpdatePreferenceLocation,"invalid");
+        Assert.False(store.LoadUpdatePreference());
+        store.Load();
+        store.Save(WorkspaceSettings.Empty with { Folders = [lab] });
+        var existing = File.ReadAllBytes(store.Location);
+        store.SaveUpdatePreference(true);
+        Assert.Equal(existing,File.ReadAllBytes(store.Location));
+        Assert.Equal([lab],new WorkspaceStore(lab).Load().Folders);
+        using var locked = File.Open(store.UpdatePreferenceLocation,FileMode.Open,FileAccess.ReadWrite,FileShare.None);
+        Assert.False(new WorkspaceStore(lab).LoadUpdatePreference());
+    }
     public void Dispose()
     {
         if (Directory.GetParent(lab)?.FullName != Path.TrimEndingDirectorySeparator(Path.GetTempPath()) ||

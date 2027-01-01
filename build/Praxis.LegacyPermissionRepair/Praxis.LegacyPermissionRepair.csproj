@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <Version>1.9.10</Version>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/Praxis.Engine/Praxis.Engine.csproj" />
+    <InternalsVisibleTo Include="Praxis.Tests" />
+  </ItemGroup>
+</Project>

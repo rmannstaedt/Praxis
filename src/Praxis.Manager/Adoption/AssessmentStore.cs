@@ -1,5 +1,6 @@
 using System.IO;
 using System.Text;
+using System.Text.Json.Serialization;
 using Praxis.Engine;
 using static Praxis.Engine.Storage;
 
@@ -16,34 +17,46 @@ internal sealed record AssessmentSession(Guid Id,string Project,string CheckoutI
     public InstallationIdentity? ProposedInstall { get; init; }
     public bool ReplaceGuidance { get; init; }
     public bool UsesCheckoutHold { get; init; }
+    [JsonIgnore]
+    internal string? FormerStore { get; init; }
     internal string SkillDirectory => (Client == CodingTools.Codex ? AdapterLayout.CodexPrefix : AdapterLayout.ClaudePrefix) + Name;
     internal string StageDirectory => SkillDirectory[..(SkillDirectory.LastIndexOf('/') + 1)] + $".assessment-{Id:N}";
 }
 
 // Owns generated assessment material and temporary skill publication outside framework transactions.
-internal sealed partial class AssessmentStore(string root)
+internal sealed partial class AssessmentStore(string root,string? formerStore = null)
 {
-    internal static AssessmentStore For(WorkspaceStore? store) => new(store == null ? AssessmentHold.DefaultStore :
-        Path.Combine(Path.GetDirectoryName(store.Location)!,"assessments"));
+    internal static AssessmentStore For(WorkspaceStore? store) => store == null
+        ? new(AssessmentHold.DefaultStore,AssessmentHold.FormerStore)
+        : new(Path.Combine(Path.GetDirectoryName(store.Location)!,"assessments"),store.LegacyAssessmentLocation);
 
-    internal AssessmentSession? Resume(Preview preview) => Resume(preview.Project,preview.Checkout.Id);
+    internal AssessmentSession? Resume(Preview preview) => Resume(preview.Project,preview.Checkout);
 
     internal AssessmentSession? Resume(string project)
     {
         var root = Root(project);
-        return Resume(root,Checkout.Inspect(root).Id);
+        return Resume(root,Checkout.Inspect(root));
     }
 
-    private AssessmentSession? Resume(string project,string checkoutId)
+    private AssessmentSession? Resume(string project,Checkout checkout)
     {
-        var folder = CheckoutFolder(checkoutId);
+        var stores = formerStore == null ? new[] { root } : [root,formerStore];
+        var sessions = stores.SelectMany(location => AssessmentHold.RegistrationSlots(checkout,project,location)
+            .Select(id => Resume(project,id,location))).OfType<AssessmentSession>().ToArray();
+        Require(sessions.Length <= 1,"Multiple active framework assessments. Reconcile this project first.");
+        return sessions.SingleOrDefault();
+    }
+
+    private AssessmentSession? Resume(string project,string checkoutId,string location)
+    {
+        var folder = Resolve(location,checkoutId);
         var bytes = AdoptionEvidence.ReadBounded(Resolve(folder,"active.json"),128 * 1024);
         if (bytes == null) return null;
         var session = Decode<AssessmentSession>(bytes);
         Require(session.Project.Equals(project,StringComparison.OrdinalIgnoreCase) && session.CheckoutId == checkoutId,
             $"An assessment is recorded for a different project location. Check {folder}.");
         Validate(session);
-        return session;
+        return location == root ? session : session with { FormerStore = location };
     }
 
     internal (AssessmentSession? Session,AdoptionEvidence Evidence,string? Problem) OpenForReview(Preview preview)
@@ -85,8 +98,14 @@ internal sealed partial class AssessmentStore(string root)
         HistoryAccess.Prepare(folder);
         var output = OutputDirectory(session);
         HistoryAccess.Prepare(output);
-        Create(Resolve(output,"reviewed.json"),Encode(evidence));
-        WriteInventory(session,preview,evidence);
+        var restrictions = evidence.Documents.Where(document => document.Before != null)
+            .Select(document => ProjectFileAccess.Read(Resolve(project,document.Path)))
+            .Concat(preview.Images.Select(image => image.RestoreAccess).OfType<string>())
+            .Distinct(StringComparer.Ordinal).ToArray();
+        var inherited = ProjectFileAccess.Inherited(output);
+        foreach (var restriction in restrictions) ProjectFileAccess.NoBroaderRead(restriction,inherited,output);
+        ProjectTransfer.CreateCopy(Resolve(output,"reviewed.json"),Encode(evidence),restrictions:restrictions);
+        WriteInventory(session,preview,evidence,restrictions);
         var registration = Resolve(folder,"active.json");
         InstallSkill(preview.Checkout,session,registration);
         return Resume(preview)!;
@@ -118,8 +137,8 @@ internal sealed partial class AssessmentStore(string root)
         void Add(string relative,byte[] bytes)
         {
             var path = Resolve(stage,relative);
-            Require(!Projects.InsideNestedRepository(session.Project,Path.GetDirectoryName(path)!),
-                $"The prepared skill crosses a nested checkout. Check {path}.");
+            Require(!Projects.InsideNestedInstallation(session.Project,Path.GetDirectoryName(path)!),
+                $"The prepared skill crosses a nested installation. Check {path}.");
             Create(path,bytes);
             files.Add(new(relative,Checkout.PayloadFileKey(path),bytes));
             SaveRegistration(session with { Files = [..files] },registration,replace:true);
@@ -130,16 +149,16 @@ internal sealed partial class AssessmentStore(string root)
     {
         Validate(session);
         var checkout = Checkout.Inspect(Root(session.Project));
-        Require(checkout.Id == session.CheckoutId,"The checkout changed. Inspect the prepared skill at its original location.");
+        Require(checkout.Accepts(session.CheckoutId),"The checkout changed. Inspect the prepared skill at its original location.");
         return Reserve(checkout,() => CancelReserved(session));
     }
 
     private string CancelReserved(AssessmentSession session)
     {
         var checkout = Checkout.Inspect(Root(session.Project));
-        Require(checkout.Id == session.CheckoutId,
+        Require(checkout.Accepts(session.CheckoutId),
             "The checkout changed. Inspect the prepared skill at its original location.");
-        var folder = CheckoutFolder(session.CheckoutId);
+        var folder = CheckoutFolder(session);
         var registration = Resolve(folder,"active.json");
         HistoryAccess.Prepare(folder);
         var current = Decode<AssessmentSession>(AdoptionEvidence.ReadBounded(registration,128 * 1024) ??
@@ -148,6 +167,11 @@ internal sealed partial class AssessmentStore(string root)
         Require(current.Id == session.Id && current.Project == session.Project &&
             current.CheckoutId == session.CheckoutId,"The active assessment changed.");
         AssessmentHold.RequireOwner(checkout,current.Id);
+        if (current.CheckoutId != checkout.Id)
+        {
+            HistoryAccess.Prepare(checkout.History);
+            checkout.RememberLegacy(current.CheckoutId);
+        }
         var retained = new List<string>();
         RemoveSkillDirectory(current,current.SkillDirectory,retained);
         RemoveSkillDirectory(current,current.StageDirectory,retained);
@@ -171,13 +195,13 @@ internal sealed partial class AssessmentStore(string root)
         foreach (var file in session.Files)
         {
             var source = Resolve(path,file.Path);
-            if (Projects.InsideNestedRepository(session.Project,Path.GetDirectoryName(source)!) ||
+            if (Projects.InsideNestedInstallation(session.Project,Path.GetDirectoryName(source)!) ||
                 !RemoveOwnedFile(source,file,session.Id)) retained.Add(source);
         }
         if (session.Client == CodingTools.Codex)
         {
             var agents = Resolve(path,"agents");
-            if (!Projects.InsideNestedRepository(session.Project,agents)) RemoveEmpty(agents,retained);
+            if (!Projects.InsideNestedInstallation(session.Project,agents)) RemoveEmpty(agents,retained);
         }
         RemoveEmpty(path,retained);
     }
@@ -249,7 +273,7 @@ internal sealed partial class AssessmentStore(string root)
             AdoptionEvidence.ReadBounded(Resolve(folder,relative),256 * 1024) is { } copy && original.AsSpan().SequenceEqual(copy);
     }
 
-    private void WriteInventory(AssessmentSession session,Preview preview,AdoptionEvidence evidence)
+    private void WriteInventory(AssessmentSession session,Preview preview,AdoptionEvidence evidence,string[] restrictions)
     {
         var folder = OutputDirectory(session);
         var files = evidence.Documents.Select((document,index) => new AssessmentInventoryEntry(document.Path,
@@ -262,12 +286,12 @@ internal sealed partial class AssessmentStore(string root)
             if (bytes == null) return null;
             // Text copies are indexed by evidence number, outside all skill discovery folders.
             string path = $"{index:D3}-{side}.txt";
-            Create(Resolve(folder,path),bytes);
+            ProjectTransfer.CreateCopy(Resolve(folder,path),bytes,restrictions:restrictions);
             return path;
         }
     }
 
-    internal string OutputDirectory(AssessmentSession session) => Resolve(CheckoutFolder(session.CheckoutId),session.Id.ToString("N"));
+    internal string OutputDirectory(AssessmentSession session) => Resolve(CheckoutFolder(session),session.Id.ToString("N"));
     internal string ReportPath(AssessmentSession session) => Resolve(OutputDirectory(session),"report.json");
 
     internal string Prompt(AssessmentSession session)
@@ -294,8 +318,8 @@ internal sealed partial class AssessmentStore(string root)
         foreach (var file in session.Files)
         {
             var path = Resolve(folder,file.Path);
-            Require(!Projects.InsideNestedRepository(session.Project,Path.GetDirectoryName(path)!),
-                $"The prepared skill crosses a nested checkout. Check {path}.");
+            Require(!Projects.InsideNestedInstallation(session.Project,Path.GetDirectoryName(path)!),
+                $"The prepared skill crosses a nested installation. Check {path}.");
             Require(AdoptionEvidence.ReadBounded(path,128 * 1024) is { } bytes && bytes.AsSpan().SequenceEqual(file.Bytes) &&
                 Checkout.PayloadFileKey(path) == file.Identity,$"Prepared file changed. Check {path}.");
         }
@@ -338,11 +362,14 @@ internal sealed partial class AssessmentStore(string root)
 
     private string CheckoutFolder(string id) => Resolve(root,id);
 
+    private string CheckoutFolder(AssessmentSession session) =>
+        Resolve(session.FormerStore == null ? root : Root(session.FormerStore),session.CheckoutId);
+
     private static string ResolveProjectDirectory(AssessmentSession session,string relative)
     {
         var root = Root(session.Project);
         var folder = Resolve(root,relative);
-        Require(!Projects.InsideNestedRepository(root,folder),$"The prepared skill crosses a nested checkout. Check {folder}.");
+        Require(!Projects.InsideNestedInstallation(root,folder),$"The prepared skill crosses a nested installation. Check {folder}.");
         return folder;
     }
 

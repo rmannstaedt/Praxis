@@ -22,10 +22,10 @@
                                     <TextBlock Text="{Binding Folder}" Foreground="{StaticResource Muted}" FontSize="12" TextWrapping="Wrap"/>
                                     <TextBlock Text="{Binding Detail}" Margin="0,6,0,0" TextWrapping="Wrap"/>
                                     <StackPanel Margin="0,10,0,0" Visibility="{Binding CanChooseGuidance,Converter={StaticResource Visible}}">
-                                        <CheckBox x:Name="ReplaceGuidanceChoice" Content="Replace AGENTS.md and back up the original" FontWeight="Bold"
+                                        <CheckBox x:Name="ReplaceGuidanceChoice" Content="Replace AGENTS.md and back up the original as AGENTS.bak" FontWeight="Bold"
                                                   IsChecked="{Binding ReplaceGuidance,Mode=OneWay}"
                                                   Click="GuidanceChoiceClick" VerticalContentAlignment="Center"/>
-                                        <TextBlock Text="Leave unchecked to preserve the project’s instructions and integrate Praxis where possible."
+                                        <TextBlock Text="Clear this option to preserve the project’s instructions and integrate Praxis where possible."
                                                    TextWrapping="Wrap" Margin="20,3,0,0" Foreground="{StaticResource Muted}"/>
                                     </StackPanel>
                                     <WrapPanel Margin="0,8,0,0" Visibility="{Binding HasWorkflowActions,Converter={StaticResource Visible}}">

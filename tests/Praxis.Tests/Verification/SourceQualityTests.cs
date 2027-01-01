@@ -30,10 +30,12 @@ public sealed class SourceQualityTests
     private static readonly Project[] Projects = [
         new("build/Praxis.Build",[Yaml],[Yaml],[],[]),
         new("build/Praxis.ClientInventory",[],[],[],[]),
+        new("build/Praxis.LegacyPermissionRepair",[],[Yaml],["Praxis.Engine"],["Praxis.Engine"]),
         new("src/Praxis.Engine",[Yaml],[Yaml],[],[]),
         new("src/Praxis.Manager",[],[Yaml],["Praxis.Engine"],["Praxis.Engine"]),
         new("tests/Praxis.Tests",TestPackages,[..TestPackages,..TestDependencies,Yaml],
-            ["Praxis.Manager","Praxis.Build"],["Praxis.Engine","Praxis.Manager","Praxis.Build"])
+            ["Praxis.Manager","Praxis.Build","Praxis.LegacyPermissionRepair"],
+            ["Praxis.Engine","Praxis.Manager","Praxis.Build","Praxis.LegacyPermissionRepair"])
     ];
 
     private static IEnumerable<string> Inventory(string folder)
@@ -182,7 +184,8 @@ public sealed class SourceQualityTests
         {
             var relative = Path.GetRelativePath(packs,reference).Replace('\\','/');
             Assert.Matches(@"^Microsoft\.(NETCore|WindowsDesktop)\.App\.Ref/10\.0\.\d+/ref/net10\.0/[^/]+\.dll$",relative);
-            if (name is "Praxis.Engine" or "Praxis.Build" or "Praxis.ClientInventory") Assert.StartsWith("Microsoft.NETCore.",relative);
+            if (name is "Praxis.Engine" or "Praxis.Build" or "Praxis.ClientInventory" or "Praxis.LegacyPermissionRepair")
+                Assert.StartsWith("Microsoft.NETCore.",relative);
         }
     }
 

@@ -110,7 +110,10 @@ internal sealed class ClientIntegrationVerification(string lab,string codex,stri
             .GetProperty("response");
         Require(result.GetProperty("subtype").GetString()=="success" && result.GetProperty("request_id").GetString()=="inventory",
             "Missing Claude Code inventory.");
-        return result.GetProperty("response").GetProperty("commands").EnumerateArray().Select(c => c.GetProperty("name").GetString()!)
+        // Claude can ship a built-in command with the same name as a project skill.
+        return result.GetProperty("response").GetProperty("commands").EnumerateArray()
+            .Where(command => !command.TryGetProperty("builtin",out var builtin) || builtin.ValueKind != JsonValueKind.True)
+            .Select(command => command.GetProperty("name").GetString()!)
             .Where(Expected.Contains).Order().ToArray();
     }
 

@@ -29,8 +29,9 @@ internal record ReviewItem(string Name, string Folder, Preview? Preview, string 
     public bool HoldsTools { get; init; }
     internal ProjectRow? InstallSource { get; init; }
     internal bool HasOriginalGuidance { get; init; }
+    private bool RequestedGuidanceReplacement { get; init; }
     public bool CanChooseGuidance => HasOriginalGuidance && !HasPreparedAssessment;
-    public bool ReplaceGuidance => Preview?.ReplacesGuidance == true;
+    public bool ReplaceGuidance => Preview?.ReplacesGuidance ?? RequestedGuidanceReplacement;
     public bool OffersAssessment => Preview?.SupportsAssessment == true && PreparedAssessment?.Merge == null;
     internal AssessmentSession? PreparedAssessment { get; init; }
     public bool HasPreparedAssessment => PreparedAssessment != null;
@@ -69,7 +70,7 @@ internal record ReviewItem(string Name, string Folder, Preview? Preview, string 
     }
 
     // Keep blocked projects in the review with their reason so a batch cannot silently drop them.
-    public static ReviewItem Prepare(Manager manager,ProjectRow row,Operation operation,bool replaceGuidance = false,InstallationIdentity? proposal = null)
+    public static ReviewItem Prepare(Manager manager,ProjectRow row,Operation operation,bool? replaceGuidance = null,InstallationIdentity? proposal = null)
     {
         if (row.ChoicesOnHold && operation is Operation.Update or Operation.Move or Operation.Downgrade)
             return new(row.Name,row.Root,null,"Choose Apply framework to review the pending choices for this project.");
@@ -79,20 +80,25 @@ internal record ReviewItem(string Name, string Folder, Preview? Preview, string 
             return new(row.Name,row.Root,null,
                 "For an installed project, apply skill and coding tool changes separately. Restore the installed tool selection, apply the skills, then choose the new tools.");
         var (source,hasGuidance) = CaptureInstallSource(row,operation);
+        bool replacement = replaceGuidance ?? hasGuidance;
         try
         {
             var plan = operation switch
             {
-                Operation.Rollback or Operation.Recover => manager.Undo(row.Root,operation == Operation.Recover),
+                Operation.Rollback => manager.PreviewRollback(row.Root),
+                Operation.Recover => manager.Undo(row.Root,recover:true),
                 Operation.Move => manager.ChangeTools(row.Root,row.HasToolEdits ? row.Tools : [row.Destination]),
                 Operation.Downgrade => manager.DowngradeSkills(row.Root),
                 Operation.Uninstall => manager.Uninstall(row.Root),
-                _ => manager.PlanSkills(row.Root,row.Skills,row.Tools,replaceGuidance,proposal)
+                _ => manager.PlanSkills(row.Root,row.Skills,row.Tools,replacement,proposal)
             };
             if (plan.CheckoutToken != row.Info.CheckoutToken || plan.InstalledHash != row.Info.LockHash ||
                 (operation != Operation.Recover && plan.ProfileHash != row.Info.ProfileHash))
                 return new(row.Name,row.Root,null,"Project or verification settings changed. Refresh and review the selection again.");
-            var (versions,detail) = DescribeOperation(plan,operation);
+            var (versions,detail) = DescribeOperation(plan,operation == Operation.Rollback ? plan.Operation : operation);
+            if (operation == Operation.Rollback && plan.Operation != Operation.Rollback)
+                detail = "The previous installation record is unavailable. " + detail +
+                    (plan.Operation == Operation.Uninstall ? " To install an older framework instead, select it under Manage frameworks and reopen Roll back." : "");
             bool holdsSkills = row.HasSkillEdits &&
                 plan.Operation is Operation.Rollback or Operation.Uninstall or Operation.Move or Operation.Downgrade;
             bool holdsTools = row.HasToolEdits &&
@@ -113,11 +119,18 @@ internal record ReviewItem(string Name, string Folder, Preview? Preview, string 
             }
             return new(row.Name,row.Root,plan,$"{versions}\n{detail}")
             {
-                InstallSource = source, HasOriginalGuidance = hasGuidance, HoldsSkills = plan.CanApply && holdsSkills,
+                InstallSource = source, HasOriginalGuidance = hasGuidance, RequestedGuidanceReplacement = replacement,
+                HoldsSkills = plan.CanApply && holdsSkills,
                 HoldsTools = plan.CanApply && holdsTools
             };
         }
-        catch (Exception e) { return new(row.Name,row.Root,null,e.Message) { InstallSource = source, HasOriginalGuidance = hasGuidance }; }
+        catch (Exception e)
+        {
+            return new(row.Name,row.Root,null,e.Message)
+            {
+                InstallSource = source, HasOriginalGuidance = hasGuidance, RequestedGuidanceReplacement = replacement
+            };
+        }
     }
 
     private static string DescribeHistory(Preview plan)
@@ -168,18 +181,21 @@ internal record ReviewItem(string Name, string Folder, Preview? Preview, string 
             operation == Operation.Rollback ? $"Restore the previous {ProjectRow.ToolNames(plan.TargetTools)} installation of Praxis {plan.Target} and its skills and standards from local history." :
             "Install the selected skills and framework standards.");
         if (plan.CanApply && operation == Operation.Uninstall)
-            detail = $"Remove the active {ProjectRow.ToolNames(plan.SourceTools)} installation and restore the pre-adoption files in one operation.";
+            detail = plan.RestoresOriginalInstallation
+                ? $"Remove the active {ProjectRow.ToolNames(plan.SourceTools)} installation and restore the pre-adoption files in one operation."
+                : "Remove the verified Praxis files and any recognized Praxis section in AGENTS.md. The original installation history is missing. Any existing project backups are kept.";
         if (plan is { CanApply: true, ProjectRouting: not null })
             detail += (plan.Changes.Any(change => change.Path == LegacySkills.GuidancePath)
                 ? "\nApplying updates where the Praxis section points your coding assistant. The rest of AGENTS.md stays as it is."
                 : "\nAGENTS.md already points to the right Praxis skills. Applying leaves this file as it is.") +
-                " Full uninstall still requires the original installation history.";
+                " Restoring the original files during uninstall requires the installation history.";
         if (plan.SwitchesIntegration)
         {
             var source = ProjectRow.ToolNames(plan.SourceTools);
             var target = ProjectRow.ToolNames(plan.TargetTools);
+            var framework = plan.Installed == plan.Target ? plan.Target : $"{plan.Installed} → {plan.Target}";
             versions = operation == Operation.Recover ? $"Interrupted switch · restore {target} {plan.Target}" :
-                $"{source}   →   {target}   ·   Praxis {plan.Target}";
+                $"{source}   →   {target}   ·   Praxis {framework}";
             if (plan.CanApply)
             {
                 var additions = plan.TargetTools.Except(plan.SourceTools).ToArray();
@@ -187,12 +203,19 @@ internal record ReviewItem(string Name, string Folder, Preview? Preview, string 
                 var routes = additions.Select(id => $"Use {(id == CodingTools.Codex ? ".agents/skills/" : ".claude/skills/")} for {ProjectRow.Client(id)}.")
                     .Concat(removals.Select(id => $"Retire the {ProjectRow.Client(id)} entry points."));
                 detail = string.Join(" ",routes) +
-                    "\nRetain .agents/framework/, local companions, verification controls and project instructions outside the Praxis section. Start a fresh client session afterwards.";
+                    (plan.Installed != plan.Target && operation != Operation.Recover ? "\nReview the framework changes in the file list." : "") +
+                    "\nKeep local companions, verification controls and project instructions outside the Praxis section. Start a fresh client session afterwards.";
             }
         }
         if (plan.CanApply && operation is (Operation.Update or Operation.Downgrade) && !plan.Configured)
             detail += "\nPraxis has no project verification guide configured.";
-        return (versions,detail + DescribeGuidance(plan,operation));
+        detail += DescribeGuidance(plan,operation);
+        if (plan.HistoryWarning is { } historyWarning)
+            detail += $"\n{historyWarning} Review the available changes before deciding whether to continue.";
+        // All review rebuilds, including after assessment or conflict resolution,
+        // use this description so a current advisory never disappears silently.
+        if (plan.RouteWarnings.Count != 0) detail += "\n" + string.Join("\n",plan.RouteWarnings);
+        return (versions,detail);
     }
 
     private static string DescribeGuidance(Preview plan,Operation operation)
@@ -258,15 +281,6 @@ public partial class ReviewWindow : Window
         Closing += (_,e) => e.Cancel = choosing;
         Style = (Style)FindResource(typeof(Window));
         Height = Math.Min(Height,SystemParameters.WorkArea.Height - 24);
-        Heading.Text = operation switch
-        {
-            Operation.Move => "Review integration move",
-            Operation.Uninstall => "Review full Praxis uninstall",
-            Operation.Downgrade => "Review downgrade",
-            Operation.Rollback => "Review rollback",
-            Operation.Recover => "Review recovery",
-            _ => "Review changes"
-        };
         RefreshReview();
     }
 
@@ -276,25 +290,37 @@ public partial class ReviewWindow : Window
         Items.ItemsSource = null;
         Items.ItemsSource = items;
         int n = items.Count(r => r.Ready);
+        var action = operation == Operation.Rollback && n == 1 ? items.Single(i => i.Ready).Preview!.Operation : operation;
+        Heading.Text = action switch
+        {
+            Operation.Move => "Review integration move",
+            Operation.Uninstall => "Review Praxis uninstall",
+            Operation.Downgrade => "Review downgrade",
+            Operation.Rollback => "Review rollback",
+            Operation.Recover => "Review recovery",
+            _ => "Review changes"
+        };
         var projects = n == 1 ? "1 project" : $"{n} projects";
         var held = items.Count(item => item.NeedsChoice);
         var confirmsWorkflowChanges = items.Any(item => item.Ready && item.CanDeferWorkflowChange);
         Summary.Text = $"{n} ready   ·   {items.Length - n - held} skipped   ·   {items.Where(i => i.Ready).Sum(i => i.Files.Length)} file changes";
         if (held > 0) Summary.Text += $"   ·   {held} on hold";
-        if (operation is Operation.Update or Operation.Downgrade or Operation.Move) Summary.Text += $"   ·   Manifest {kitId[..12]}…";
+        if (action is Operation.Update or Operation.Downgrade or Operation.Move) Summary.Text += $"   ·   Manifest {kitId[..12]}…";
         if (items.Any(i => i.HoldsSkills || i.HoldsTools))
             Summary.Text += "\nPending choices will be available for review after the operation.";
-        Summary.ToolTip = operation is Operation.Update or Operation.Downgrade or Operation.Move ? kitId : null;
+        Summary.ToolTip = action is Operation.Update or Operation.Downgrade or Operation.Move ? kitId : null;
         Footer.Text = n == 0 && held > 0 ? "Choose how to handle a project’s pending choices to continue." :
             confirmsWorkflowChanges ? "Accept and apply confirms the changes shown for every ready project. You can inspect details or defer a project before applying." :
             items.Any(item => item.HasPreparedAssessment && !item.AssessmentAllowsRecovery) ?
                 "Complete or cancel a prepared assessment before applying to that project." :
             n == 0 ? "No changes can be applied. Close this preview to return to the project list." :
-            operation == Operation.Move ? "Only this project will move. Credentials, conversations and subscriptions stay with their respective clients." :
-            operation == Operation.Uninstall ? "This ends the adoption for the project shown above. Manager and your other projects stay in place." :
-            operation == Operation.Downgrade ? "Only this project will change. Roll back to return to its current version." :
+            action == Operation.Move ? "Only this project will move. Credentials, conversations and subscriptions stay with their respective clients." :
+            action == Operation.Uninstall ? "This ends the adoption for the project shown above. Manager and your other projects stay in place." :
+            action == Operation.Downgrade ? "Only this project will change. Roll back to return to its current version." :
             "Only the ready projects will change. Each is checked and applied separately. Local rollback history stays outside the worktree.";
-        Confirm.Content = operation switch
+        if (items.Any(item => item.Ready && item.Preview?.HistoryWarning != null))
+            Footer.Text += " Continue with the verified changes shown?";
+        Confirm.Content = action switch
         {
             Operation.Rollback => $"Roll back {projects}",
             Operation.Move => n == 1 ? MoveLabel(items.Single(i => i.Ready).Preview!) : "Change coding tools",

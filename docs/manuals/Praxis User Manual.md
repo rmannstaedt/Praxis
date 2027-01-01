@@ -4,9 +4,9 @@ Preview a framework change, fit it to your project, and recover when plans chang
 
 ## Install and find your bearings
 
-Praxis by Mannstaedt installs engineering skills and guidance for Codex and Claude Code. This manual covers the Windows application **1.9.9** and the included framework **1.7.6**.
+Praxis by Mannstaedt installs engineering skills and guidance for Codex and Claude Code. This manual covers the Windows application **1.9.10** and the included framework **1.7.7**.
 
-1. On Windows x64, install the x64 .NET 10 Desktop Runtime if it is missing. Run **PraxisManager-1.9.9-x64.exe** and review the license terms.
+1. On Windows x64, install the x64 .NET 10 Desktop Runtime if it is missing. Run **PraxisManager-1.9.10-x64.exe** and review the license terms.
 2. Setup adds a per-user **Praxis Manager** shortcut to Start. Select **Create a desktop shortcut** if you also want one on the desktop.
 3. On the last page, choose **Launch Praxis by Mannstaedt**, **Open the user manual (PDF)**, or both. Select **Finish**.
 
@@ -18,9 +18,23 @@ Praxis by Mannstaedt installs engineering skills and guidance for Codex and Clau
 | **Framework release** at the top right | The release selected for new previews. |
 | **Settings** | Coding tools, both offline guides, and **About → View license**. |
 
+## Upgrading from 1.9.9 (1.9.10)
+
+During installation of Manager 1.9.10, setup uses a temporary standalone repair executable for a one-time compatibility repair for Windows permissions imposed by Praxis 1.9.9. It restores ordinary parent-folder inheritance on the files and folders it can establish were protected by Praxis itself. It does not change ownership, elevate privileges, reset unrelated folders, or override customised permissions. If setup cannot verify a repair, it reports the location and continues installing Manager. The repair does not update or reinstall any project framework. Normal operation and later startup never perform permission repair.
+
+Framework rollback restores the previous project framework, not the Manager application. If you choose to reinstall Manager 1.9.9 yourself, it may refuse to use repaired history or history written by a later Manager. Praxis 1.9.10 never restores the old protective permissions to enable that older version. Use the current Manager to roll back a project framework.
+
+## Check for Manager updates (1.9.10)
+
+Choose **Settings → Check for updates** to check whether a newer stable Praxis Manager installer is available in the published GitHub releases. If one is available, Manager offers the release page, where you may choose to download the installer yourself.
+
+If you prefer, enable **Settings → Check for updates at startup**. This option is **disabled by default** and is remembered between sessions. The startup check does not interrupt your work when no newer installer is available or the check cannot be completed.
+
+**Praxis only notifies you of updates. It never automatically downloads or installs them, and checking for Manager updates never changes your selected framework or any installed project skills.**
+
 ## Add projects and choose skills
 
-Choose **Add folder** to scan a workspace, or **Add project** to add one exact folder. Use **Find a project** to narrow the list. **Remove** removes the entry from the workspace list. **Rescan** can rediscover a project in a saved scan folder.
+Choose **Add folder** to scan a workspace, or **Add project** to add one exact folder. Automatic scanning suggests projects from local build and skill indicators, including Java Maven and Gradle. Add any folder directly, even an empty or nested one. Only demonstrated conflicts in client discovery or an actual file or recovery obstacle prevent installation; sharing a Git repository does not. Use **Find a project** to narrow the list. **Remove** removes the entry from the workspace list. **Rescan** can rediscover a project in a saved scan folder.
 
 ![Projects shows a batch of two checked projects. The details pane follows the highlighted row.](images/projects.png)
 
@@ -30,7 +44,7 @@ Choose **Add folder** to scan a workspace, or **Add project** to add one exact f
 
 ## Preview and apply a change
 
-Open **Apply framework** to see a read-only preview. Expand **Inspect file decisions** to see the paths and kinds of change. Read messages for projects marked **Skipped**, **Conflict**, or **On hold**. A batch applies its ready projects independently. Reopen each selected coding tool after a successful change so it discovers the updated instructions.
+Open **Apply framework** to see a read-only preview. Expand **Inspect file decisions** to see the paths and kinds of change. Read messages for projects marked **Skipped**, **Conflict**, or **On hold**. Discovery predictions use documented local client defaults; a specific unresolved visibility concern is advisory. A batch applies its ready projects independently. Reopen each selected coding tool after a successful change so it discovers the updated instructions.
 
 ![The review identifies two ready projects and offers an individual file list for each.](images/review.png)
 
@@ -64,9 +78,9 @@ You decide | Review the evidence and choose which changes to apply.
 
 Select **View AGENTS.md** when the preview offers it. For a proposed change, it shows the full file before and after. Use **Go to Praxis section** or **Open project folder** to inspect the relevant instructions.
 
-![Replacement is a per-project choice. The confirmation still shows projects that are ready and skipped.](images/guidance.png)
+![Replacement is a per-project choice. The preview names the backup before you confirm.](images/guidance.png)
 
-1. On first installation, leave **Replace AGENTS.md and back up the original** unchecked to preserve the project’s instructions and integrate Praxis where possible.
+1. On first installation, **Replace AGENTS.md and back up the original as AGENTS.bak** starts checked when the file exists. Clear it to keep the project’s instructions active.
 2. If you choose replacement, check the backup name before applying. Manager uses `AGENTS.bak` or a free numbered name such as `AGENTS.bak.1`. Rules found only in that backup are inactive until you merge them into the new file.
 3. After applying, open **Review and merge AGENTS.md** for a project marked **Pending guidance review**. Merge the instructions yourself or ask your coding assistant for a proposal with **Copy merge prompt**. Keep the Praxis section intact. Choose **Refresh files**, then **Mark reviewed** when satisfied.
 
@@ -83,6 +97,8 @@ Select **View AGENTS.md** when the preview offers it. For a proposed change, it 
 3. When Manager finds edits to a saved release, accept the prompt to review them if you want to proceed. Inspect changed and excluded files, enter a newer version, then choose **Add and use framework**.
 4. Return to Projects and use **Apply framework** to preview the effect on each checkout. Removing a local registration keeps its files and installed project copies.
 
+To add or switch clients on an installed project, use its **Coding tools** selector and open **Review coding tool changes**. If the selected release is newer, the preview shows the framework update alongside the tool change.
+
 ## Recover or remove
 
 Choose the action that matches the change you want to reverse.
@@ -90,10 +106,12 @@ Choose the action that matches the change you want to reverse.
 | Action | Use it when… |
 | --- | --- |
 | **Roll back** | You want to return to the last recorded Praxis state. The first rollback can restore the pre-adoption instructions. |
-| **Uninstall Praxis** | You want to remove the framework from one checkout and restore its pre-adoption files. The complete adoption history is required. |
+| **Uninstall Praxis** | Remove the framework from one checkout. Manager restores pre-adoption files when their history can be verified. Otherwise it removes the verified Praxis files and keeps project backups such as `AGENTS.bak`. |
 | **Preview recovery** | An operation was interrupted. Read the recovery plan before applying another change. |
 | **Installed apps → Praxis by Mannstaedt → Uninstall** | You want to remove the Windows application. The installed project skills, preferences and local history remain available. |
 
-Back up the checkout, `AGENTS.bak` and the history in `%LOCALAPPDATA%\Praxis\Manager\History\v3` together. Review marked conflicts before applying. If you edited the active instructions after replacement, the rollback preview names a separate backup for those edits.
+Back up the checkout, `AGENTS.bak` and the history in `%LOCALAPPDATA%\Praxis by Mannstaedt\Manager\History\v3` together. Review marked conflicts before applying. If you edited the active instructions after replacement, the rollback preview names a separate backup for those edits.
+
+When a history record is missing or damaged, the preview explains what Praxis can still verify and asks whether to continue. **Roll back** can review an older selected release or removal of the current release when exact restoration is unavailable. Use **Compare AGENTS.md backup** to compare an available backup with the active instructions.
 
 > For deployment, release verification, and history backup, use **Settings → Administrator’s guide**.

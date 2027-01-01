@@ -4,7 +4,7 @@ Praxis by Mannstaedt helps teams bring their engineering standards to AI-assiste
 
 [Guiding AI coding agents with Praxis](<docs/marketing/Guiding AI Coding Agents with Praxis.md>) shows how Franz Ruben Mannstaedt directs AI-assisted work, checks the results and tests engineering rules. [Download the PDF](<docs/marketing/Guiding AI Coding Agents with Praxis.pdf>).
 
-The current source builds version 1.9.9 with framework 1.7.6. Use **Skills** in the project details to choose individual skills. The application includes all framework standards when you apply the selection. See the [framework manifest](kits/1.7.6/manifest.json), [engineering standards](framework/guidance/standards.md) and [independent skill audit](docs/Skill-Audit-1.7.1.md).
+The published version is 1.9.9 with framework 1.7.6. The development branch is preparing 1.9.10 under [Plan 011](docs/plans/011-praxis-1.9.10.md), with framework 1.7.7 selected for its candidate build. It is not yet a released replacement. Use **Skills** in the project details to choose individual skills. The application includes all framework standards when you apply the selection. See the [released framework manifest](kits/1.7.6/manifest.json), [candidate manifest](kits/1.7.7/manifest.json), [engineering standards](framework/guidance/standards.md) and [independent skill audit](docs/Skill-Audit-1.7.1.md).
 
 ## Install
 

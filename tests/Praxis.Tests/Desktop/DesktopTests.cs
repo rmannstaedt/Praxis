@@ -17,6 +17,222 @@ namespace Praxis.Tests;
 // Exercises WPF interactions to verify visible state follows actual project and draft changes.
 public sealed class DesktopTests(DesktopFixture fixture) : IClassFixture<DesktopFixture>
 {
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ScanPreviewAndApplyNeedNoClientLaunch(bool clientsPresent) => fixture.Run(lab =>
+    {
+        var commands = Directory.CreateDirectory(Path.Combine(lab,"Client commands")).FullName;
+        var sentinel = Path.Combine(commands,"client-launched.txt");
+        if (clientsPresent)
+        {
+            // These represent the supported npm command layout. A launch would leave a trace.
+            foreach (var (command,package) in new[] { ("codex","@openai/codex"),("claude","@anthropic-ai/claude-code") })
+            {
+                var packages = Directory.CreateDirectory(Path.Combine(commands,"node_modules",package)).FullName;
+                File.WriteAllText(Path.Combine(packages,"package.json"),"{}");
+                File.WriteAllText(Path.Combine(commands,command + ".cmd"),$"@echo launched > \"{sentinel}\"\r\n");
+            }
+        }
+        var detected = CodingToolDetection.Find([commands],false);
+        Assert.Equal(clientsPresent ? CodingTools.Supported : [],detected);
+        var project = Directory.CreateDirectory(Path.Combine(lab,"Project")).FullName;
+        var store = new WorkspaceStore(Path.Combine(lab,"Settings"));
+        store.Load();
+        store.Save(WorkspaceSettings.Empty with
+        {
+            Projects = [project],
+            CodingTools = CodingToolPreferences.Initial with { ManualTools = [..CodingTools.Supported] }
+        });
+        var window = new MainWindow(store,detectTools:() => CodingToolDetection.Find([commands],false));
+        Await(window.StartAsync());
+        var row = Assert.Single(window.Rows.Items.Cast<ProjectRow>());
+        Assert.Equal(project,row.Root);
+        Assert.Equal(clientsPresent ? [] : CodingTools.Supported,row.UndetectedToolChoices);
+        row.SetTools(CodingTools.Supported);
+        // The actual Manager review and Engine apply operate on files with either detection result.
+        var manager = new Manager(Bundle.BuiltIn);
+        var review = ReviewItem.Prepare(manager,row,Operation.Update);
+        Assert.True(review.Ready,review.Detail);
+        manager.Apply(review.Preview!);
+        Await(window.ScanAsync());
+        Assert.Equal(CodingTools.Supported,manager.Inspect(project).InstalledTools);
+        Assert.False(File.Exists(sentinel));
+    });
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void NestedInstallationPreviewNamesBothConflictingPaths(bool childFirst) => fixture.Run(lab =>
+    {
+        var parent = Directory.CreateDirectory(Path.Combine(lab,"Parent project")).FullName;
+        var child = Directory.CreateDirectory(Path.Combine(parent,"Child project")).FullName;
+        Directory.CreateDirectory(Path.Combine(parent,".git","refs","heads"));
+        File.WriteAllText(Path.Combine(parent,".git","HEAD"),"ref: refs/heads/main\n");
+        var installed = childFirst ? child : parent;
+        var selected = childFirst ? parent : child;
+        var manager = new Manager(Bundle.BuiltIn);
+        manager.Apply(manager.PlanSkills(installed,["plan-runner"],[CodingTools.Codex]));
+        var row = new ProjectRow(manager,selected);
+        row.SetSkills(["plan-runner"]);
+        var review = ReviewItem.Prepare(manager,row,Operation.Update);
+        var dialog = new ReviewWindow([review],Operation.Update,manager.Kit.Id);
+        var displayed = Assert.Single(dialog.Reviews);
+        Assert.False(displayed.Ready);
+        Assert.False(dialog.Confirm.IsEnabled);
+        Assert.Contains("Codex",displayed.Detail);
+        foreach (var root in new[] { installed,selected })
+            Assert.Contains(root.Replace('\\','/') + "/.agents/skills/plan-runner/SKILL.md",
+                displayed.Detail.Replace('\\','/'),StringComparison.OrdinalIgnoreCase);
+        Assert.Null(manager.Inspect(selected).Version);
+        Assert.Equal(manager.Kit.Version,manager.Inspect(installed).Version);
+    });
+
+    [Fact]
+    public void AdvisoryRouteWarningsRemainInRefreshedReviewDescriptions() => fixture.Run(lab =>
+    {
+        var path = Directory.CreateDirectory(Path.Combine(lab,"Project")).FullName;
+        var control = Path.Combine(path,"AGENTS.override.md");
+        File.WriteAllBytes(control,[0xff,0xff]);
+        var manager = new Manager(Bundle.BuiltIn);
+        var row = new ProjectRow(manager,path);
+        var review = ReviewItem.Prepare(manager,row,Operation.Update);
+        Assert.True(review.Ready,review.Detail);
+        var warning = Assert.Single(review.Preview!.RouteWarnings,warning => warning.Contains(control,StringComparison.OrdinalIgnoreCase));
+        Assert.Contains(warning,review.Detail);
+        var refreshed = manager.Refresh(review.Preview!);
+        Assert.True(refreshed.CanApply);
+        // Conflict resolution and assessment preparation use this shared description.
+        var (_,detail) = ReviewItem.DescribeOperation(refreshed,Operation.Update);
+        Assert.Contains(warning,detail);
+        Assert.Equal(1,detail.Split(warning,StringSplitOptions.None).Length - 1);
+    });
+
+    [Fact]
+    public void UpdateChecksAreOptionalAndNotifyWithoutInstalling() => fixture.Run(lab =>
+    {
+        var store = new WorkspaceStore(Path.Combine(lab,"Settings"));
+        using var handler = new UpdateReply();
+        using var http = new System.Net.Http.HttpClient(handler);
+        var checker = new ManagerUpdateCheck(http);
+        var first = new MainWindow(store,updateCheck:checker);
+        Await(first.CheckStartupUpdateAsync());
+        Assert.False(first.StartupUpdatesItem.IsChecked);
+        Assert.Equal(0,handler.Requests);
+        Assert.Equal(Visibility.Collapsed,first.ManagerUpdateNotice.Visibility);
+        first.SetStartupUpdatePreference(true);
+        var second = new MainWindow(store,updateCheck:checker);
+        Assert.True(second.StartupUpdatesItem.IsChecked);
+        Await(second.CheckStartupUpdateAsync());
+        Await(second.CheckStartupUpdateAsync());
+        Assert.Equal(1,handler.Requests);
+        Assert.Equal(Visibility.Visible,second.ManagerUpdateNotice.Visibility);
+        Assert.Equal(Visibility.Visible,second.ManagerReleasePage.Visibility);
+        Assert.Contains("download the installer manually",second.ManagerUpdateMessage.Text);
+        Await(second.CheckManagerUpdateAsync(manual:true));
+        Assert.Equal(2,handler.Requests);
+        Assert.False(File.Exists(store.Location));
+    });
+
+    // Supplies a newer release without starting the browser, network or installer.
+    private sealed class UpdateReply(string? response = null) : System.Net.Http.HttpMessageHandler
+    {
+        internal int Requests { get; private set; }
+        protected override Task<System.Net.Http.HttpResponseMessage> SendAsync(System.Net.Http.HttpRequestMessage request,CancellationToken cancellationToken)
+        {
+            Requests++;
+            Assert.Equal(ManagerUpdateCheck.Latest,request.RequestUri);
+            const string release = """
+                {"tag_name":"v99.0.0","draft":false,"prerelease":false,"html_url":"https://github.com/rmannstaedt/Praxis/releases/tag/v99.0.0","assets":[{"name":"PraxisManager-99.0.0-x64.exe","state":"uploaded","size":123}]}
+                """;
+            return Task.FromResult(new System.Net.Http.HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content = new System.Net.Http.StringContent(response ?? release) });
+        }
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void StartupDoesNotAnnounceCurrentOrUnavailableRelease(bool current) => fixture.Run(lab =>
+    {
+        var store = new WorkspaceStore(Path.Combine(lab,"Settings"));
+        store.SaveUpdatePreference(true);
+        using var handler = new UpdateReply(current ? "{\"tag_name\":\"v1.0.0\",\"draft\":false,\"prerelease\":false}" : "invalid json");
+        using var http = new System.Net.Http.HttpClient(handler);
+        var window = new MainWindow(store,updateCheck:new ManagerUpdateCheck(http));
+        Await(window.CheckStartupUpdateAsync());
+        Assert.Equal(1,handler.Requests);
+        Assert.Equal(Visibility.Collapsed,window.ManagerUpdateNotice.Visibility);
+        window.SetStartupUpdatePreference(false);
+        Await(window.CheckManagerUpdateAsync(manual:true));
+        Assert.Equal(2,handler.Requests);
+        Assert.Equal(Visibility.Visible,window.ManagerUpdateNotice.Visibility);
+        Assert.Equal(Visibility.Collapsed,window.ManagerReleasePage.Visibility);
+    });
+
+    [Fact]
+    public void InFlightUpdateCheckReturnsControlAndSuppressesAnotherRequest() => fixture.Run(lab =>
+    {
+        var store = new WorkspaceStore(Path.Combine(lab,"Settings"));
+        string project = Directory.CreateDirectory(Path.Combine(lab,"Empty project")).FullName;
+        string local = Path.Combine(project,"notes.txt");
+        File.WriteAllText(local,"User-owned notes.");
+        store.Load();
+        store.Save(WorkspaceSettings.Empty with { Projects = [project] });
+        store.SaveUpdatePreference(true);
+        using var handler = new DeferredUpdateReply();
+        using var http = new System.Net.Http.HttpClient(handler);
+        var window = new MainWindow(store,updateCheck:new ManagerUpdateCheck(http));
+        Task first = window.CheckStartupUpdateAsync();
+        Assert.False(first.IsCompleted);
+        Assert.False(window.CheckUpdatesItem.IsEnabled);
+        Assert.True(window.CheckManagerUpdateAsync(manual:true).IsCompletedSuccessfully);
+        Assert.Equal(1,handler.Requests);
+        Await(window.StartAsync());
+        Assert.False(first.IsCompleted);
+        Assert.Equal([project],new WorkspaceStore(Path.GetDirectoryName(store.Location)!).Load().Projects);
+        Assert.Equal("User-owned notes.",File.ReadAllText(local));
+        handler.Complete();
+        Await(first);
+        Assert.True(window.CheckUpdatesItem.IsEnabled);
+        Assert.Equal(Visibility.Collapsed,window.ManagerUpdateNotice.Visibility);
+        Assert.Equal([project],new WorkspaceStore(Path.GetDirectoryName(store.Location)!).Load().Projects);
+        Assert.Equal("User-owned notes.",File.ReadAllText(local));
+    });
+
+    [Fact]
+    public void InvalidStartupPreferenceDoesNotRequestMetadata() => fixture.Run(lab =>
+    {
+        var store = new WorkspaceStore(Path.Combine(lab,"Settings"));
+        store.SaveUpdatePreference(true);
+        File.WriteAllText(store.UpdatePreferenceLocation,"invalid");
+        using var handler = new UpdateReply();
+        using var http = new System.Net.Http.HttpClient(handler);
+        var checker = new ManagerUpdateCheck(http);
+        var window = new MainWindow(store,updateCheck:checker);
+        Await(window.CheckStartupUpdateAsync());
+        Assert.False(window.StartupUpdatesItem.IsChecked);
+        Assert.Equal(0,handler.Requests);
+        store.SaveUpdatePreference(true);
+        using var locked = File.Open(store.UpdatePreferenceLocation,FileMode.Open,FileAccess.ReadWrite,FileShare.None);
+        var unreadable = new MainWindow(store,updateCheck:checker);
+        Await(unreadable.CheckStartupUpdateAsync());
+        Assert.False(unreadable.StartupUpdatesItem.IsChecked);
+        Assert.Equal(0,handler.Requests);
+    });
+
+    // Keeps a controlled metadata request outstanding until the offscreen test releases it.
+    private sealed class DeferredUpdateReply : System.Net.Http.HttpMessageHandler
+    {
+        private readonly TaskCompletionSource<System.Net.Http.HttpResponseMessage> pending = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        internal int Requests { get; private set; }
+        protected override Task<System.Net.Http.HttpResponseMessage> SendAsync(System.Net.Http.HttpRequestMessage request,CancellationToken cancellationToken)
+        {
+            Requests++;
+            return pending.Task.WaitAsync(cancellationToken);
+        }
+        internal void Complete() => pending.SetResult(new(System.Net.HttpStatusCode.ServiceUnavailable));
+    }
+
     private static MainWindow Open(WorkspaceStore store) => new(store,() => [..CodingTools.Supported]);
 
     private static readonly string[] Names = ["Audio catalogue","Client portal","Document tools","Library service","Notes","Photo archive","Studio"];
@@ -103,7 +319,7 @@ public sealed class DesktopTests(DesktopFixture fixture) : IClassFixture<Desktop
         Assert.Equal("Appl_y framework…",initial.Review.Content);
         Assert.StartsWith("Included framework\n",Assert.IsType<string>(initial.Release.Tag));
         Assert.IsAssignableFrom<BitmapSource>(initial.Icon);
-        Assert.Equal(new[] {"_Coding tools…","_User manual","Administrator's _guide","_About"},
+        Assert.Equal(new[] {"_Coding tools…","_User manual","Administrator's _guide","Check for up_dates","Check for updates at _startup","_About"},
             initial.SettingsButton.ContextMenu.Items.OfType<MenuItem>().Select(item => (string)item.Header));
         var about = new AboutWindow();
         Assert.Equal("About Praxis by Mannstaedt",about.Title);
@@ -137,8 +353,21 @@ public sealed class DesktopTests(DesktopFixture fixture) : IClassFixture<Desktop
         Assert.Equal(project,Assert.IsType<ProjectRow>(initial.Rows.SelectedItem).Root);
         Assert.True(initial.Review.IsEnabled);
         Assert.Equal($"Preview for {names[0]}",initial.Selection.Text);
-        Assert.Contains("Full uninstall requires the original installation history",initial.Previous.Text);
-        Assert.Equal(Visibility.Collapsed,initial.Uninstall.Visibility);
+        Assert.Contains("Uninstall can remove Praxis",initial.Previous.Text);
+        Assert.Equal(Visibility.Visible,initial.Uninstall.Visibility);
+        var withoutHistory = Assert.IsType<ProjectRow>(initial.Rows.SelectedItem);
+        Assert.True(CheckToolPicker(initial,withoutHistory).IsEnabled);
+        Assert.True(initial.Undo.IsEnabled);
+        var fallback = ReviewItem.Prepare(manager,withoutHistory,Operation.Rollback);
+        Assert.True(fallback.Ready,fallback.Detail);
+        Assert.Equal(Operation.Uninstall,fallback.Preview!.Operation);
+        Assert.Contains("previous installation record is unavailable",fallback.Detail);
+        var rollbackReview = new ReviewWindow([fallback],Operation.Rollback,manager.Kit.Id);
+        Assert.Equal("Uninstall Praxis",rollbackReview.Confirm.Content);
+        rollbackReview.Close();
+        var removal = ReviewItem.Prepare(manager,withoutHistory,Operation.Uninstall);
+        Assert.True(removal.Ready,removal.Detail);
+        Assert.Contains("The original installation history is missing",removal.Detail);
         Assert.Null(initial.FindName("Locate"));
         Directory.Move(movedHistory,history);
         Await(initial.ScanAsync());
@@ -193,7 +422,7 @@ public sealed class DesktopTests(DesktopFixture fixture) : IClassFixture<Desktop
         var reviews = rows.Where(p => p.Checked).Select(p => ReviewItem.Prepare(manager,p,Operation.Update)).ToArray();
         var preview = new ReviewWindow(reviews,Operation.Update,manager.Kit.Id);
         Assert.All(reviews,item => Assert.True(item.HasFiles));
-        Assert.All(reviews,item => Assert.Contains(@"%LOCALAPPDATA%\Praxis\Manager\History\v3\",item.Detail));
+        Assert.All(reviews,item => Assert.Contains(@"%LOCALAPPDATA%\Praxis by Mannstaedt\Manager\History\v3\",item.Detail));
         Assert.Equal("Apply to 2 projects",preview.Confirm.Content);
         Assert.False(File.Exists(Path.Combine(rows[1].Root,".agents/framework.lock.json")));
         var skipped = new ReviewWindow([ReviewItem.Prepare(manager,rows[3],Operation.Update)],Operation.Update,manager.Kit.Id);
@@ -272,6 +501,35 @@ public sealed class DesktopTests(DesktopFixture fixture) : IClassFixture<Desktop
         var resumed = again.Rows.Items.Cast<ProjectRow>().Single(r => r.Root == project);
         Assert.True(resumed.Checked);
         Assert.Equal(["architecture-review"],resumed.Skills);
+    });
+
+    [Fact]
+    public void MissingHistoryCanReviewAnOlderReleaseAndCompareTheAvailableGuidanceBackup() => fixture.Run(lab =>
+    {
+        var manager = new Manager(Bundle.BuiltIn);
+        var path = Directory.CreateDirectory(Path.Combine(lab,"With previous guidance")).FullName;
+        File.WriteAllText(Path.Combine(path,"AGENTS.md"),"Use the project verification instructions.");
+        manager.Apply(manager.PlanSkills(path,["plan-runner"],[CodingTools.Codex],replaceGuidance:true));
+        Directory.Move(Manager.History(path),Path.Combine(lab,"Offline history"));
+        var older = new Manager(Bundle.Open(Path.Combine(Repository.Root,"kits","1.7.6","manifest.json")));
+        var row = new ProjectRow(older,path);
+        var item = ReviewItem.Prepare(older,row,Operation.Rollback);
+        Assert.True(item.Ready,item.Detail);
+        Assert.Equal(Operation.Downgrade,item.Preview!.Operation);
+        Assert.Equal("1.7.6",item.Preview.Target);
+        Assert.Contains("previous installation record is unavailable",item.Detail);
+        var review = new ReviewWindow([item],Operation.Rollback,older.Kit.Id);
+        Assert.Equal("Install older release",review.Confirm.Content);
+        review.Close();
+
+        var filename = Assert.Single(row.GuidanceBackups);
+        var pair = GuidanceDocuments.CompareBackup(older,row.Info,filename);
+        var viewer = new ProjectRoutingWindow(path,row.Name,filename,pair.Active,pair.Backup);
+        Assert.Equal("AGENTS.bak",viewer.ProposedLabel.Content);
+        Assert.Contains("record is unavailable",viewer.Summary.Text);
+        Assert.Equal("Use the project verification instructions.",viewer.Proposed.Text);
+        Assert.Equal(pair.Active,File.ReadAllText(Path.Combine(path,"AGENTS.md")));
+        viewer.Close();
     });
 
     [Fact]
@@ -908,29 +1166,44 @@ public sealed class DesktopTests(DesktopFixture fixture) : IClassFixture<Desktop
         var other = Directory.CreateDirectory(Path.Combine(lab,"Other guidance")).FullName;
         File.WriteAllText(Path.Combine(path,"AGENTS.md"),"See .agents/skills/code-review/SKILL.md for local rules.");
         File.WriteAllText(Path.Combine(other,"AGENTS.md"),"Keep other rules.");
+        var legacy = Directory.CreateDirectory(Path.Combine(other,".ai","skills","code-review")).FullName;
+        File.WriteAllText(Path.Combine(legacy,"SKILL.md"),"---\nname: code-review\ndescription: Local review\n---\nKeep other review rules.");
         var store = new AssessmentStore(Path.Combine(lab,"Merge sessions"));
         var rows = new[] { new ProjectRow(manager,path),new ProjectRow(manager,other) };
         var review = new ReviewWindow(ReviewItem.PrepareSelection(manager,rows,Operation.Update),Operation.Update,
             manager.Kit.Id,assessmentManager:manager,assessments:store);
-        Assert.False(review.Reviews[0].Ready);
+        Assert.True(review.Reviews[0].Ready,review.Reviews[0].Detail);
         Assert.True(review.Reviews[0].CanChooseGuidance);
         Assert.True(review.Reviews[1].Ready);
+        Assert.True(review.Reviews[1].ReplaceGuidance);
         Render(review,870,685,"guidance-replacement-checkbox");
         var row = Assert.IsType<ContentPresenter>(review.Items.ItemContainerGenerator.ContainerFromIndex(0));
         var replace = Assert.IsType<CheckBox>(review.Items.ItemTemplate.FindName("ReplaceGuidanceChoice",row));
-        Assert.Equal("Replace AGENTS.md and back up the original",replace.Content);
+        Assert.Equal("Replace AGENTS.md and back up the original as AGENTS.bak",replace.Content);
         Assert.Equal(FontWeights.Bold,replace.FontWeight);
         Assert.True(replace.Focusable);
-        Assert.False(replace.IsChecked);
-        Await(review.ChooseGuidanceAsync(review.Reviews[0],true));
-        Assert.True(review.Reviews[0].Ready,review.Reviews[0].Detail);
         Assert.True(review.Reviews[0].ReplaceGuidance);
+        Assert.True(replace.IsChecked);
         Assert.Contains("AGENTS.bak",review.Reviews[0].Detail);
-        Assert.False(review.Reviews[1].ReplaceGuidance);
         Assert.Equal("Accept and apply to 2 projects",review.Confirm.Content);
         Await(review.ChooseGuidanceAsync(review.Reviews[0],false));
         Assert.False(review.Reviews[0].Ready);
+        Assert.False(review.Reviews[0].ReplaceGuidance);
+        Assert.True(review.Reviews[1].ReplaceGuidance);
         Await(review.ChooseGuidanceAsync(review.Reviews[0],true));
+        Await(review.ChooseGuidanceAsync(review.Reviews[1],false));
+        var preserved = review.Reviews[1].Preview!;
+        Assert.True(preserved.CanApply,preserved.Issue);
+        Assert.False(preserved.ReplacesGuidance);
+        var preserveSession = store.Prepare(manager,preserved,AdoptionEvidence.Capture(preserved),CodingTools.Codex);
+        var preservedAgain = ReviewItem.Prepare(manager,rows[1],Operation.Update).WithPreparedAssessment(manager,store,Operation.Update);
+        Assert.Equal(preserveSession.Id,preservedAgain.PreparedAssessment!.Id);
+        Assert.False(preservedAgain.ReplaceGuidance);
+        Assert.False(preservedAgain.Ready);
+        Assert.Equal(preserveSession.ProposedInstall,Pin.Read(preservedAgain.Preview!.Images[^1].After)!.Identity);
+        Assert.Equal(preserved.Changes.ToArray(),preservedAgain.Preview.Changes.ToArray());
+        store.Cancel(preserveSession);
+        Assert.Equal(preserved.Id,manager.Refresh(preservedAgain.Preview).Id);
         review.DeferWorkflowChange(review.Reviews[1]);
         Assert.False(review.Reviews[1].Ready);
         Assert.False(review.Reviews[1].CanChooseGuidance);
@@ -1206,6 +1479,13 @@ public sealed class DesktopTests(DesktopFixture fixture) : IClassFixture<Desktop
         File.WriteAllBytes(instructions,bytes);
         var update = ReviewItem.Prepare(manager,new ProjectRow(manager,copy),Operation.Update);
         Assert.True(update.ReviewsProjectRouting,update.Detail);
+        var chooseTools = new ProjectRow(manager,copy);
+        Assert.True(chooseTools.CanChooseTools);
+        chooseTools.SetTools(CodingTools.Supported);
+        var move = ReviewItem.Prepare(manager,chooseTools,Operation.Update);
+        Assert.True(move.Ready,move.Detail);
+        Assert.Equal(Operation.Move,move.Preview!.Operation);
+        Assert.Contains($"Praxis 1.7.2 → {manager.Kit.Version}",move.Detail);
         VerifyProjectRoutingViewer(manager,copy,update,bytes);
         var blocked = new ReviewItem("Conflicting project",Path.Combine(lab,"Conflict"),null,"Reconcile the overriding AGENTS.override.md.");
         var mixed = new ReviewWindow([adoption,update,blocked],Operation.Update,manager.Kit.Id);

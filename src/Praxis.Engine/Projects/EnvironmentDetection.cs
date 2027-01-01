@@ -19,7 +19,7 @@ public static class EnvironmentDetection
 {
     private static readonly EnvironmentMarker[] Known =
     [
-        new("Codex","OpenAI",[".codex/config.toml",".codex/skills",".codex/agents"]),
+        new("Codex","OpenAI",[".codex/config.toml",".agents/skills",".codex/skills",".codex/agents"]),
         new("Claude Code","Anthropic",["CLAUDE.md","CLAUDE.local.md",".claude/CLAUDE.md",".claude/settings.json",
             ".claude/rules",".claude/commands",
             ".claude/settings.local.json",".claude/skills",".claude/agents"])
@@ -69,21 +69,15 @@ public static class EnvironmentDetection
                 warnings.Add($"Skipped {relative} — {e.Message}");
                 return false;
             }
-            if (relative is ".claude/skills" or ".claude/rules" or ".claude/commands")
+            if (relative is ".agents/skills" or ".codex/skills" or ".claude/skills" or ".claude/rules" or ".claude/commands")
             {
                 // A move can leave empty skill folders behind. Those alone are
                 // insufficient evidence of an installed Claude Code integration.
                 try
                 {
                     if (!Directory.Exists(location)) return false;
-                    if (relative != ".claude/skills") return ContainsMarkdown(location,cancellation);
-                    foreach (var skill in new DirectoryInfo(location).EnumerateDirectories())
-                    {
-                        cancellation.ThrowIfCancellationRequested();
-                        if (!skill.Attributes.HasFlag(FileAttributes.ReparsePoint) &&
-                            File.Exists(Resolve(root,relative + "/" + skill.Name + "/SKILL.md"))) return true;
-                    }
-                    return false;
+                    return relative is ".claude/rules" or ".claude/commands" ? ContainsMarkdown(location,cancellation) :
+                        Projects.HasLocalSkills(root,relative,cancellation);
                 }
                 catch (Exception e) when (e is IOException or UnauthorizedAccessException)
                 {
@@ -93,7 +87,7 @@ public static class EnvironmentDetection
             }
             return relative switch
             {
-                ".codex/skills" or ".codex/agents" or ".claude/agents" or ".agents/skills"
+                ".codex/agents" or ".claude/agents"
                     => Directory.Exists(location),
                 ".codex/config.toml" or "CLAUDE.md" or "CLAUDE.local.md" or ".claude/CLAUDE.md" or ".claude/settings.json" or
                     ".claude/settings.local.json" or "AGENTS.md" or ProfilePath => File.Exists(location),

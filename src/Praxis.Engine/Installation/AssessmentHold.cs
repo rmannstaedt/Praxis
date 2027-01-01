@@ -10,15 +10,15 @@ internal sealed record AssessmentHold(int SchemaVersion,string CheckoutId,Guid S
     private const int LegacyLimit = 128 * 1024;
     private const string Held = "Finish or cancel the prepared framework assessment before applying to this project.";
 
-    internal static string DefaultStore => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData,Environment.SpecialFolderOption.DoNotVerify),
-        "Praxis","Manager","assessments");
+    internal static string DefaultStore => Path.Combine(ManagerProfile.Directory(ManagerProfile.Local),"assessments");
+    internal static string? FormerStore =>
+        ManagerProfile.FindFormerData(ManagerProfile.Local,"assessments");
 
     internal string SkillDirectory => (Client == CodingTools.Codex ? AdapterLayout.CodexPrefix : AdapterLayout.ClaudePrefix) + Name;
     internal string StageDirectory => SkillDirectory[..SkillDirectory.LastIndexOf('/')] + $"/.assessment-{SessionId:N}";
 
     internal static void RequireAvailable(Checkout checkout,string project) =>
-        Require(ReadHold(checkout) is not { Cleaned: false } && ReadLegacy(checkout,project,DefaultStore) == null,Held);
+        Require(ReadHold(checkout) is not { Cleaned: false } && ReadDefaultRegistration(checkout,project) == null,Held);
 
     internal static void Begin(Checkout checkout,Guid id,string client,string name)
     {
@@ -66,11 +66,20 @@ internal sealed record AssessmentHold(int SchemaVersion,string CheckoutId,Guid S
     internal static void Admit(Preview preview,string? legacyStore = null)
     {
         var hold = ReadHold(preview.Checkout);
-        if (hold is not { Cleaned: false }) hold = ReadLegacy(preview.Checkout,preview.Project,legacyStore ?? DefaultStore);
+        if (hold is not { Cleaned: false }) hold = legacyStore == null ? ReadDefaultRegistration(preview.Checkout,preview.Project) :
+            ReadLegacy(preview.Checkout,preview.Project,legacyStore);
         if (hold == null) return;
         Require(preview.Operation == Operation.Recover,Held);
         var issue = RecoveryIssue(preview,hold.SkillDirectory,hold.StageDirectory);
         Require(issue == null,issue!);
+    }
+
+    private static AssessmentHold? ReadDefaultRegistration(Checkout checkout,string project)
+    {
+        var current = ReadLegacy(checkout,project,DefaultStore);
+        var former = FormerStore is { } location ? ReadLegacy(checkout,project,location) : null;
+        Require(current == null || former == null,"Multiple active framework assessments. Reconcile this project first.");
+        return current ?? former;
     }
 
     internal static string? RecoveryIssue(Preview preview,string skill,string stage) =>
@@ -96,18 +105,57 @@ internal sealed record AssessmentHold(int SchemaVersion,string CheckoutId,Guid S
     internal static AssessmentHold? ReadLegacy(Checkout checkout,string project,string root)
     {
         Require(Path.IsPathFullyQualified(root),"Cannot locate the private Praxis assessment folder for this Windows user.");
-        var path = Resolve(root,$"{checkout.Id}/active.json");
-        return ReadRecord(path,LegacyLimit,bytes =>
+        var records = RegistrationSlots(checkout,project,root).Select(ReadSlot).OfType<AssessmentHold>().ToArray();
+        Require(records.Length <= 1,"Multiple active framework assessments. Reconcile this project first.");
+        return records.SingleOrDefault();
+
+        AssessmentHold? ReadSlot(string id)
         {
-            using var document = JsonDocument.Parse(bytes,new JsonDocumentOptions { AllowDuplicateProperties = false });
-            var data = document.RootElement;
-            Require(data.GetProperty("project").GetString()?.Equals(project,StringComparison.OrdinalIgnoreCase) == true,
-                $"The assessment belongs to a different project location. Check {path}.");
-            var hold = new AssessmentHold(1,data.GetProperty("checkoutId").GetString()!,data.GetProperty("id").GetGuid(),
-                data.GetProperty("client").GetString()!,data.GetProperty("name").GetString()!,false);
-            Validate(hold,checkout,path);
-            return hold;
-        });
+            var path = Resolve(root,$"{id}/active.json");
+            return ReadRecord(path,LegacyLimit,bytes =>
+            {
+                using var document = JsonDocument.Parse(bytes,new JsonDocumentOptions { AllowDuplicateProperties = false });
+                var data = document.RootElement;
+                Require(data.GetProperty("project").GetString()?.Equals(project,StringComparison.OrdinalIgnoreCase) == true,
+                    $"The assessment belongs to a different project location. Check {path}.");
+                var hold = new AssessmentHold(1,data.GetProperty("checkoutId").GetString()!,data.GetProperty("id").GetGuid(),
+                    data.GetProperty("client").GetString()!,data.GetProperty("name").GetString()!,false);
+                Require(hold.CheckoutId == id,$"Assessment identity differs from its slot. Check {path}.");
+                Validate(hold,checkout,path);
+                return hold;
+            });
+        }
+    }
+
+    // Older registrations are addressed by their former composite ID, not their physical
+    // directory. Detect an unmatched registration at this same project path without adopting it.
+    internal static string[] RegistrationSlots(Checkout checkout,string project,string root)
+    {
+        var ids = checkout.KnownIds().Distinct(StringComparer.Ordinal).ToArray();
+        if (!Directory.Exists(root)) return ids;
+        foreach (var directory in new DirectoryInfo(Root(root)).EnumerateDirectories())
+        {
+            if (!IsHash(directory.Name) || ids.Contains(directory.Name,StringComparer.Ordinal) ||
+                directory.Attributes.HasFlag(FileAttributes.ReparsePoint)) continue;
+            var path = Path.Combine(directory.FullName,"active.json");
+            bool matches;
+            try
+            {
+                path = Resolve(directory.FullName,"active.json");
+                var bytes = AdoptionEvidence.ReadBounded(path,LegacyLimit);
+                if (bytes == null) continue;
+                using var document = JsonDocument.Parse(bytes,new JsonDocumentOptions { AllowDuplicateProperties = false });
+                matches = document.RootElement.TryGetProperty("project",out var owner) && owner.GetString()?.Equals(project,StringComparison.OrdinalIgnoreCase) == true;
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidDataException or JsonException or InvalidOperationException)
+            {
+                System.Diagnostics.Trace.TraceWarning($"Cannot inspect an unrelated assessment registration at {path}: {error.Message}");
+                continue;
+            }
+            if (matches)
+                throw new InvalidDataException($"Cannot establish the original checkout identity of the prepared assessment. Preserve {path} for reconciliation.");
+        }
+        return ids;
     }
 
     private static T? ReadRecord<T>(string path,int limit,Func<byte[],T> read) where T : class
@@ -121,7 +169,7 @@ internal sealed record AssessmentHold(int SchemaVersion,string CheckoutId,Guid S
     }
 
     private static void Validate(AssessmentHold hold,Checkout checkout,string path) =>
-        Require(hold.SchemaVersion == 1 && hold.CheckoutId == checkout.Id && hold.SessionId != Guid.Empty &&
+        Require(hold.SchemaVersion == 1 && checkout.Accepts(hold.CheckoutId) && hold.SessionId != Guid.Empty &&
             CodingTools.Supported.Contains(hold.Client) && KitInventory.IsSkillName(hold.Name) &&
             hold.Name.StartsWith("praxis-framework-adoption",StringComparison.Ordinal),$"Invalid framework assessment hold in {path}.");
 

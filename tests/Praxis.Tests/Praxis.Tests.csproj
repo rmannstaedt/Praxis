@@ -18,6 +18,7 @@
     <PackageReference Include="xunit.runner.visualstudio" Version="4.0.2" PrivateAssets="all" />
     <ProjectReference Include="../../src/Praxis.Manager/Praxis.Manager.csproj" />
     <ProjectReference Include="../../build/Praxis.Build/Praxis.Build.csproj" />
+    <ProjectReference Include="../../build/Praxis.LegacyPermissionRepair/Praxis.LegacyPermissionRepair.csproj" />
     <None Include="../fixtures/Pilot.json" Link="Cases.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../docs/contracts/example-lock.json" Link="example-lock.json" CopyToOutputDirectory="PreserveNewest" />
 

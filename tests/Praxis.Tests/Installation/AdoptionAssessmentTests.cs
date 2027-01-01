@@ -11,6 +11,31 @@ public sealed partial class InstallerTests
 {
     private const string AdoptionSkill = ".agents/skills/code-review/SKILL.md";
 
+    [Fact]
+    public void AdoptionAssessmentResumesInFormerProfileAndStartsNewWorkInBrandedProfile()
+    {
+        var path = Project();
+        Write(path,"AGENTS.md","Project verification instructions.");
+        var profile = Path.Combine(lab,".test-profile");
+        var former = new AssessmentStore(Path.Combine(profile,"Praxis","Manager","assessments"));
+        var branded = AssessmentStore.For(WorkspaceStore.ForProfile(profile));
+        var first = manager.PlanSkills(path,["plan-runner"],[CodingTools.Codex],replaceGuidance:true);
+        var prepared = former.Prepare(manager,first,AdoptionEvidence.Capture(first),CodingTools.Codex);
+        var currentHistory = Manager.History(path);
+        var oldHistory = Directory.CreateDirectory(HistoryLocation.FormerIndex(path)!).FullName;
+        Directory.Move(currentHistory,Path.Combine(oldHistory,Path.GetFileName(currentHistory)));
+        var resumed = Assert.IsType<AssessmentSession>(branded.Resume(path));
+        Assert.Equal(prepared.Id,resumed.Id);
+        Assert.Equal(former.ReportPath(prepared),branded.ReportPath(resumed));
+        Assert.Equal("Temporary skill removed.",branded.Cancel(resumed));
+        Assert.Null(branded.Resume(path));
+
+        var replacement = manager.PlanSkills(path,["plan-runner"],[CodingTools.Codex],replaceGuidance:true);
+        var active = branded.Prepare(manager,replacement,AdoptionEvidence.Capture(replacement),CodingTools.Codex);
+        Assert.StartsWith(Path.Combine(profile,"Praxis by Mannstaedt","Manager","assessments"),branded.ReportPath(active));
+        Assert.Equal("Temporary skill removed.",branded.Cancel(active));
+    }
+
     [Theory]
     [InlineData(CodingTools.Codex)]
     [InlineData(CodingTools.ClaudeCode)]
@@ -55,7 +80,7 @@ public sealed partial class InstallerTests
         }
         manager.Apply(plan,TestContext.Current.CancellationToken);
         Assert.Equal(manager.Kit.Version,manager.Inspect(copy).Version);
-        Assert.False(manager.Inspect(copy).CanUninstall);
+        Assert.False(manager.Inspect(copy).HasOriginalInstallationHistory);
         Assert.Equal(LegacySkills.WithRouting(Utf8.GetBytes(prefix),CodingTools.Codex).Concat(Utf8.GetBytes(suffix)).ToArray(),
             File.ReadAllBytes(agents));
         manager.Apply(manager.Undo(copy),TestContext.Current.CancellationToken);
@@ -201,7 +226,7 @@ public sealed partial class InstallerTests
         var parent = Path.GetDirectoryName(path)!;
         Write(path,AdoptionSkill,LegacyEntry("code-review"));
         var plan = manager.PlanSkills(path,["code-review"],[CodingTools.Codex]);
-        Assert.StartsWith(Path.Combine(lab,".test-profile","Praxis","Manager","History"),plan.Checkout.History);
+        Assert.StartsWith(Path.Combine(lab,".test-profile","Praxis by Mannstaedt","Manager","History"),plan.Checkout.History);
         var store = new AssessmentStore(Path.Combine(lab,"Assessments"));
         var session = store.Prepare(manager,plan,AdoptionEvidence.Capture(plan),CodingTools.Codex);
         Assert.True(Directory.Exists(plan.Checkout.History));
@@ -262,6 +287,32 @@ public sealed partial class InstallerTests
         Assert.Null(AssessmentHold.ReadLegacy(checkout,project,location));
         Assert.Null(store.Resume(project));
         AssessmentHold.Admit(plan,location);
+    }
+
+    [Fact]
+    public void AdoptionAssessmentDoesNotBindAnUnmatchedRegistrationToAReplacementProject()
+    {
+        var project = Project();
+        var checkout = Checkout.Inspect(project,TestContext.Current.CancellationToken);
+        var location = Path.Combine(lab,"Assessments");
+        var unknown = new string('A',64);
+        Assert.DoesNotContain(unknown,checkout.KnownIds());
+        var slot = Directory.CreateDirectory(Path.Combine(location,unknown)).FullName;
+        var registration = Path.Combine(slot,"active.json");
+        var old = new AssessmentSession(Guid.NewGuid(),Path.Combine(lab,"Unrelated"),unknown,CodingTools.Codex,
+            "praxis-framework-adoption","",[]);
+        File.WriteAllBytes(registration,Encode(old));
+        var store = new AssessmentStore(location);
+        Assert.Null(store.Resume(project));
+        Assert.Null(AssessmentHold.ReadLegacy(checkout,project,location));
+
+        // An unknown composite identity at this path cannot be treated as ours, or ignored.
+        File.WriteAllBytes(registration,Encode(old with { Project = project }));
+        var before = File.ReadAllBytes(registration);
+        Assert.Contains("original checkout identity",Assert.Throws<InvalidDataException>(() => store.Resume(project)).Message);
+        Assert.Contains("original checkout identity",Assert.Throws<InvalidDataException>(() =>
+            AssessmentHold.ReadLegacy(checkout,project,location)).Message);
+        Assert.Equal(before,File.ReadAllBytes(registration));
     }
 
     [Fact]
@@ -363,25 +414,25 @@ public sealed partial class InstallerTests
     }
 
     [Fact]
-    public void AdoptionAssessmentDoesNotPrepareInsideNestedGitCheckout()
+    public void AdoptionAssessmentCanPrepareAndCancelWithNestedGitMarker()
     {
         var path = Project();
         manager.Apply(manager.PlanSkills(path,[],[CodingTools.Codex]),TestContext.Current.CancellationToken);
         var next = new Manager(Bundle.Open(NextKit()));
-        var upgrade = next.PlanSkills(path,[],[CodingTools.Codex]);
-        Assert.True(upgrade.CanApply,upgrade.Issue);
         var nested = Directory.CreateDirectory(Resolve(path,".agents/skills")).FullName;
         Run(nested,"git","init","-q");
+        var upgrade = next.PlanSkills(path,[],[CodingTools.Codex]);
+        Assert.True(upgrade.CanApply,upgrade.Issue);
         var before = Snapshot(path);
         var store = new AssessmentStore(Path.Combine(lab,"Assessments"));
-        var refusal = Assert.Throws<InvalidDataException>(() =>
-            store.Prepare(next,upgrade,AdoptionEvidence.Capture(upgrade),CodingTools.Codex));
-        Assert.Contains("nested checkout",refusal.Message);
+        var session = store.Prepare(next,upgrade,AdoptionEvidence.Capture(upgrade),CodingTools.Codex);
+        Assert.NotEmpty(AssessmentStore.ReadPreparedSkill(session));
+        Assert.Equal("Temporary skill removed.",store.Cancel(session));
         Assert.Equal(before,Snapshot(path));
     }
 
     [Fact]
-    public void AdoptionAssessmentPreservesNestedCheckoutCreatedInsidePreparedSkill()
+    public void AdoptionAssessmentCancelsOwnedFilesAfterGitMarkerAddedPreservingGitData()
     {
         var path = Project();
         Write(path,AdoptionSkill,LegacyEntry("code-review"));
@@ -390,6 +441,25 @@ public sealed partial class InstallerTests
         var session = store.Prepare(manager,plan,AdoptionEvidence.Capture(plan),CodingTools.Codex);
         var nested = Resolve(path,session.SkillDirectory + "/agents");
         Run(nested,"git","init","-q");
+        var git = Resolve(nested,".git");
+        var before = Snapshot(git);
+        Assert.NotEmpty(AssessmentStore.ReadPreparedSkill(session));
+        Assert.Contains("Preserved files or folders",store.Cancel(session));
+        Assert.Equal(before,Snapshot(git));
+        Assert.Null(Read(nested,"openai.yaml"));
+        Assert.Null(Read(path,session.SkillDirectory + "/SKILL.md"));
+    }
+
+    [Fact]
+    public void AdoptionAssessmentPreservesFilesWhenNestedProjectDeclaresOwnership()
+    {
+        var path = Project();
+        Write(path,AdoptionSkill,LegacyEntry("code-review"));
+        var plan = manager.PlanSkills(path,["code-review"],[CodingTools.Codex]);
+        var store = new AssessmentStore(Path.Combine(lab,"Assessments"));
+        var session = store.Prepare(manager,plan,AdoptionEvidence.Capture(plan),CodingTools.Codex);
+        var nested = Resolve(path,session.SkillDirectory + "/agents");
+        Write(nested,ProfilePath,"{}");
         var before = Snapshot(nested);
         Assert.Contains("openai.yaml",store.Cancel(session));
         Assert.Equal(before,Snapshot(nested));

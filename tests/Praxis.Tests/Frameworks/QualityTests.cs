@@ -44,7 +44,7 @@ public sealed partial class InstallerTests
         Run(root.FullName,"dotnet",builder,"verify-indexed",manager.Kit.Version);
         var bundledArchive = Bundle.Open(Path.Combine(root.FullName,"kits",manager.Kit.Version,"manifest.json"));
         Assert.Equal(bundledArchive.Id,manager.Kit.Id);
-        Assert.Equal("1.7.6",manager.Kit.Version);
+        Assert.Equal("1.7.7",manager.Kit.Version);
         var future = NextKit();
         var registration = KitRegistration.Verify(Bundle.Open(future),Hash(File.ReadAllBytes(future)));
         var next = new Manager(registration.Open());
@@ -257,7 +257,7 @@ public sealed partial class InstallerTests
         var kit = Bundle.BuiltIn;
         var selected = Environment.GetEnvironmentVariable("PRAXIS_PACKAGED_FRAMEWORK");
         if (selected == null)
-            Assert.Equal("3866F5AED5D1E16B52C4ED0F1CAAE732CB28D128ADDE1BC121D248E46762E987",kit.Id);
+            Assert.Equal("E3413485F352DA619A69D75C6ED8CCC14E3641927FF3B7C432E91FBEF48D8336",kit.Id);
         var version = selected ?? kit.Version;
         var archive = Bundle.Open(Path.Combine(Repository.Root,"kits",version,"manifest.json"));
         Assert.Equal(version,kit.Version);
@@ -299,7 +299,9 @@ public sealed partial class InstallerTests
         string path = Project();
         var preview = manager.Plan(path);
         bool reached = false;
-        void ChangeCheckout() => Write(path,".git/HEAD","ref: refs/heads/changed\n");
+        // Changing a branch no longer invalidates the preview. Changing actual
+        // project instructions still does, on either side of the reservation.
+        void ChangeCheckout() => Write(path,"AGENTS.md","Personal instructions changed.\n");
         if (change == "before") ChangeCheckout();
         void Run() => manager.Execute(preview,beforeReservation:() =>
         {

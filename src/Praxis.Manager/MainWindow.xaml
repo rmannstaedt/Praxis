@@ -24,6 +24,8 @@
                             <MenuItem x:Name="UserManualItem" Header="_User manual" Click="UserManualClick"/>
                             <MenuItem x:Name="AdministratorsGuideItem" Header="Administrator's _guide" Click="AdministratorsGuideClick"/>
                             <Separator/>
+                            <MenuItem x:Name="CheckUpdatesItem" Header="Check for up_dates" Click="CheckUpdatesClick"/>
+                            <MenuItem x:Name="StartupUpdatesItem" Header="Check for updates at _startup" IsCheckable="True" Click="StartupUpdatesClick"/>
                             <MenuItem x:Name="AboutItem" Header="_About" Click="AboutClick"/>
                         </ContextMenu>
                     </Button.ContextMenu>
@@ -59,6 +61,13 @@
             </DockPanel>
         </Border>
         <StackPanel Grid.Row="1" Margin="26,18,26,16">
+        <Border x:Name="ManagerUpdateNotice" Visibility="Collapsed" CornerRadius="6" Background="{StaticResource AttentionSurface}" Padding="12" Margin="0,0,0,12">
+            <DockPanel>
+                <Button DockPanel.Dock="Right" Content="Dismiss" Click="DismissUpdateClick" Margin="8,0,0,0"/>
+                <Button DockPanel.Dock="Right" x:Name="ManagerReleasePage" Content="Open release page" Click="OpenReleasePageClick" Margin="8,0,0,0"/>
+                <TextBlock x:Name="ManagerUpdateMessage" TextWrapping="Wrap" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite"/>
+            </DockPanel>
+        </Border>
         <Border x:Name="PreferenceWarning" Visibility="Collapsed" CornerRadius="6" Background="{StaticResource AttentionSurface}" Padding="12" Margin="0,0,0,12">
             <DockPanel>
                 <Button DockPanel.Dock="Right" x:Name="ResetPreferences" Content="Back up and reset…" Click="ResetClick"
@@ -182,6 +191,8 @@
                         <TextBlock x:Name="DetailsText" TextWrapping="Wrap" Foreground="{StaticResource Muted}" FontSize="13"/>
                         <Button x:Name="ReviewGuidance" Content="Review and merge _AGENTS.md…" Click="ReviewGuidanceClick"
                                 Margin="0,10,0,2" Visibility="{Binding SelectedItem.PendingGuidanceReview,ElementName=Rows,Converter={StaticResource Visible},FallbackValue=Collapsed}"/>
+                        <Button Content="Compare AGENTS.md _backup…" Click="CompareGuidanceBackupClick"
+                                Margin="0,10,0,2" Visibility="{Binding SelectedItem.CanCompareGuidanceBackup,ElementName=Rows,Converter={StaticResource Visible},FallbackValue=Collapsed}"/>
                         <Expander Header="Project and tool evidence" Margin="0,8,2,2" FontSize="13">
                             <TextBlock x:Name="Evidence" Margin="4,6,0,4" Foreground="{StaticResource Muted}" TextWrapping="Wrap" FontSize="13"/>
                         </Expander>

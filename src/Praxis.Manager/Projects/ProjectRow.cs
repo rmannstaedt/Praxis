@@ -13,6 +13,8 @@ internal sealed class ProjectRow : INotifyPropertyChanged
     private readonly Manager manager;
     public ProjectInfo Info { get; }
     public bool PendingGuidanceReview => Info.PendingGuidance != null;
+    internal string[] GuidanceBackups { get; }
+    public bool CanCompareGuidanceBackup => GuidanceBackups.Length > 0;
     public ProjectEvidence Evidence { get; }
     public string Name => Path.GetFileName(Root);
     public string Root => Info.Root;
@@ -63,8 +65,7 @@ internal sealed class ProjectRow : INotifyPropertyChanged
             Refresh();
         }
     }
-    public bool CanChooseTools => !ChoicesOnHold && ToolChoices.Length > 0 && Selectable && Info.Conflict == null &&
-        (Info.Version == null || Info.CanUninstall && Info.Selection == ReleaseSelection.Same);
+    public bool CanChooseTools => !ChoicesOnHold && ToolChoices.Length > 0 && Selectable && Info.Conflict == null;
     public bool CanEdit => !ChoicesOnHold && Selectable && Info.Conflict == null && Info.Selection != ReleaseSelection.Newer;
     public bool Selectable => !Info.Recovery && Info.Issue == null && Info.CheckoutToken != null;
     bool check;
@@ -82,6 +83,8 @@ internal sealed class ProjectRow : INotifyPropertyChanged
         this.manager = manager;
         detectedTools ??= CodingTools.Supported;
         Info = manager.InspectForScan(folder,token);
+        GuidanceBackups = Info.CheckoutToken != null && !Info.HasOriginalInstallationHistory && !Info.Recovery
+            ? GuidanceDocuments.AvailableBackups(Info.Root) : [];
         Evidence = EnvironmentDetection.Inspect(Info.Root,cancellation:token);
         var detected = Evidence.Environments.Select(m => m.Integration).ToList();
         foreach (var tool in Info.InstalledTools)
@@ -96,6 +99,7 @@ internal sealed class ProjectRow : INotifyPropertyChanged
             $"{m.Integration} · {m.Provider}  —  {string.Join(", ",m.Evidence)}"));
         if (Evidence.SharedGuidance.Length > 0) lines.Add("Shared guidance  —  " + string.Join(", ",Evidence.SharedGuidance));
         lines.AddRange(Evidence.Warnings);
+        lines.AddRange(Info.RouteWarnings);
         foreach (var model in Evidence.Models) lines.Add($"Configured model  —  {model.Name} · {model.Path}");
         lines.Add(Evidence.Models.Length == 0 ? "Model unknown. File markers cannot identify a live session." :
             "The live session’s model is unknown. Settings can be overridden.");
@@ -209,7 +213,7 @@ internal sealed class ProjectRow : INotifyPropertyChanged
                     IsUpdate = Info.Selection == ReleaseSelection.Upgrade;
                     bool changed = HasSkillEdits;
                     bool standardsUpdate = !fresh && !Info.UsesSkillSelection;
-                    HasPendingSkillChange = !fresh && !IsUpdate && changed;
+                    HasPendingSkillChange = !fresh && changed;
                     Status = fresh ? "Unmanaged" : IsUpdate ? "Update available" :
                         HasToolEdits ? "Tool change" : HasPendingSkillChange ? "Skill change" :
                         standardsUpdate ? "Standards update" : "Current";
