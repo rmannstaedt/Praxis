@@ -7,6 +7,8 @@ description: Evaluate behaviour-preserving changes to ownership, dependencies, a
 
 Start with the [shared guidance](../../framework/start.md). If `references/project-guidance.md` exists, check its applicability and use the matching local instructions. Apply the [review policy](../../framework/policy.md) for scope, evidence, independence and corrections.
 
+Use the [My Thoughts progress log](../../framework/start.md#my-thoughts-progress-log) for longer refactor planning tasks.
+
 ## When to investigate structure
 
 - A code review or architecture review found structural drift.

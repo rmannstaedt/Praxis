@@ -81,7 +81,7 @@ public sealed partial class InstallerTests
             Assert.Equal(snapshot,Snapshot(checkout.History));
             Assert.False(Directory.Exists(legacy));
             Assert.Equal(third,Snapshot(path));
-            var permissions = ProjectFileAccess.Read(Resolve(path,LockPath));
+            var permissions = ReadAccess(Resolve(path,LockPath));
             InterruptAtLock(manager.Undo(path));
             Assert.True(Checkout.HasPending(path));
             if (!Checkout.SameVolume(path,checkout.History))
@@ -97,7 +97,7 @@ public sealed partial class InstallerTests
             var restarted = new Manager(Bundle.BuiltIn);
             restarted.Apply(restarted.Undo(path,true),cancellation);
             Assert.Equal(third,Snapshot(path));
-            Assert.Equal(permissions,ProjectFileAccess.Read(Resolve(path,LockPath)));
+            Assert.Equal(permissions,ReadAccess(Resolve(path,LockPath)));
             restarted.Apply(restarted.Undo(path),cancellation);
             Assert.Equal(second,Snapshot(path));
             restarted.Apply(restarted.Undo(path),cancellation);
@@ -125,7 +125,7 @@ public sealed partial class InstallerTests
         File.Delete(JournalPath(path));
         Create(Resolve(path,"AGENTS.md"),LegacySkills.WithRouting(null,CodingTools.ClaudeCode));
         var before = Snapshot(path);
-        var access = ProjectFileAccess.Read(Resolve(path,LockPath));
+        var access = ReadAccess(Resolve(path,LockPath));
         var update = manager.Plan(path);
         Assert.True(update.CanApply,update.Issue);
         Assert.Equal(update.Images[^1].Before,update.Images[^1].After);
@@ -135,7 +135,7 @@ public sealed partial class InstallerTests
         },cancellation));
         var history = Manager.History(path);
         var journal = JournalAt(Resolve(history,"pending.json"));
-        Assert.Equal(access,journal.Images[^1].BeforeAccess);
+        Assert.Null(journal.Images[^1].BeforeAccess);
         if (!Checkout.SameVolume(history,path))
         {
             var slot = journal.Id + "-" + Hash(Utf8.GetBytes(LockPath)) + ".old";
@@ -146,7 +146,7 @@ public sealed partial class InstallerTests
         var restarted = new Manager(Bundle.BuiltIn);
         restarted.Apply(restarted.Undo(path,true),cancellation);
         Assert.Equal(before,Snapshot(path));
-        Assert.Equal(access,ProjectFileAccess.Read(Resolve(path,LockPath)));
+        Assert.Equal(access,ReadAccess(Resolve(path,LockPath)));
     }
 
     private void VerifyCompetingArrival(string root)
@@ -271,8 +271,40 @@ public sealed partial class InstallerTests
         if (condition == "different") Write(profile,"previous.json","different");
         if (condition == "corrupt") Write(legacy,"previous.json","broken");
         var before = Snapshot(lab);
+        if (condition == "unknown")
+        {
+            Assert.Throws<InvalidDataException>(() => Manager.MigrateHistory(project,legacy));
+            Assert.Equal(before,Snapshot(lab));
+            var applied = Assert.Single(manager.ApplyBatch([manager.Uninstall(project)]));
+            Assert.True(applied.Succeeded,applied.Detail);
+            Assert.Equal("retain",File.ReadAllText(Resolve(legacy,"personal.txt")));
+            Assert.Null(Read(project,LockPath));
+            return;
+        }
         Assert.NotNull(Record.Exception(() => manager.Apply(manager.Undo(project),TestContext.Current.CancellationToken)));
         Assert.Equal(before,Snapshot(lab));
+    }
+
+    [Fact]
+    public void FormerHistoryCanMoveToAFolderWithDifferentWindowsPermissions()
+    {
+        var path = Project();
+        manager.Apply(manager.Plan(path),TestContext.Current.CancellationToken);
+        var destination = Manager.History(path);
+        var index = HistoryLocation.FormerIndex(path)!;
+        Directory.CreateDirectory(index);
+        var former = Path.Combine(index,Path.GetFileName(destination));
+        Directory.Move(destination,former);
+        var writer = new FileInfo(Resolve(former,"writer"));
+        RestrictForAnotherAccount(writer);
+        var access = ReadAccess(writer.FullName);
+
+        var moved = Assert.Single(manager.ApplyBatch([manager.ChangeTools(path,CodingTools.Supported)]));
+        Assert.True(moved.Succeeded,moved.Detail);
+        Assert.Equal(destination,Manager.History(path));
+        Assert.False(Directory.Exists(former));
+        Assert.NotEqual(access,ReadAccess(Resolve(destination,"writer")));
+        Assert.Equal(CodingTools.Supported,manager.Inspect(path).InstalledTools);
     }
 
     [Fact]

@@ -4,8 +4,8 @@
   "adoptionId": "2d8b1a8e-fae6-47da-a3e5-00ebc5782ef1",
   "package": {
     "schemaVersion": 2,
-    "frameworkVersion": "1.7.7",
-    "manifestId": "E3413485F352DA619A69D75C6ED8CCC14E3641927FF3B7C432E91FBEF48D8336",
+    "frameworkVersion": "1.7.9",
+    "manifestId": "960E7705A64510198B53B18A9C66A8E08AD66D2EC4E893F76507A6D9A5431AFF",
     "contracts": {
       "manifest": 1,
       "project": 2,
@@ -47,18 +47,18 @@
       ".agents/framework/policy.md": "B81FDAF407E87C71D9EC7C35EB0D697F0FEAF5F92DD397D8CC7D9114F60FCFAB",
       ".agents/framework/project.schema.json": "1E75672A4A3EAF8A14604C843489867B2B2ACC727FF7AA2AD8D97BE259F5901A",
       ".agents/framework/review.schema.json": "9A543DBF525B78F3DB0D93315F7EC6572208718AEDDCDC871BECDF8EF180898F",
-      ".agents/framework/standards.md": "410CD88535B2E123C9CB5F3E54D101EE63907A926FE7667CA64DE9B037F4A841",
-      ".agents/framework/start.md": "03DCB5590805D2C631686683D685D30A65EFC1D549E6F05A0802E95E25A8EACE",
-      ".agents/skills/architecture-review/SKILL.md": "C248E895D3E18A5BB8F31CAC297C19C0F9AFBDD04FA1F91A80FBCE4A6B824B27",
-      ".agents/skills/code-review/SKILL.md": "FFA99573E90708177B7F5EC1FE722CF47EFA85DEF215E6700289E9772645D084",
+      ".agents/framework/standards.md": "8941FCA7EA9FF4F82F6818BC5C541970A7A1858D888D3B60E91C8DA866B11138",
+      ".agents/framework/start.md": "B737AC7BA482C2E13A127269195DF9CBCE1D1E2E2C2741AB1E27CCBE575EE1AE",
+      ".agents/skills/architecture-review/SKILL.md": "81C254936FCA34236BBBBDF6976726662475D6FEFC7EB170D9A3277084DE8703",
+      ".agents/skills/code-review/SKILL.md": "EB59959067421468D194E73905E1FCAA2B6CE0A25943C06FFBC9CCACAFC93AB3",
       ".agents/skills/code-review/references/code-review-checks.md": "B87B660E5970621C1F9BB1560EF5E65A3A49835456BC5FB4D7D5CCFDFC24A76E",
-      ".agents/skills/documentation-refresh/SKILL.md": "AEFE365529C8715570EDBE2794E5ED81490F814CF3549CEE9B43394668553E77",
+      ".agents/skills/documentation-refresh/SKILL.md": "15153796E4C1BFB3116ED14AA83C622D4535F935F652981F62516B6D0EC2C669",
       ".agents/skills/domain-analysis/SKILL.md": "EAE6245E216F2A9808D1CFB24F6452126ECE2D12F8678CF55E37811DD9AE12EB",
       ".agents/skills/handoff-generation/SKILL.md": "B831FEF2132482EF62B12E63F9736CFCBA9209CD4F7DAB3741D11413BFCDD12B",
-      ".agents/skills/implementation-plan/SKILL.md": "30CA4D7784C8FAF8AB040844FDC60494C2413F39CB600CCEE4916FBDD73323D9",
-      ".agents/skills/plan-runner/SKILL.md": "8B97CB0A9E2E9B67AAF267EA7753AD1DCC7CE5AB6CECE6E29A308EF307236673",
-      ".agents/skills/refactor-planning/SKILL.md": "2C3E285D75078E6C69F655D37F9F9760DA5BA171763B4B11117076EED79B3269",
-      ".agents/skills/ui-review/SKILL.md": "57020B047B695B02EDF2BCE7E8B4A8CD6D1EB50F53136A70C026FB235AFB4EC2"
+      ".agents/skills/implementation-plan/SKILL.md": "1A7AA4D0E49B5E73B3E01CCECA67E4320E05199F505AF2E0DA0C13A608B0234B",
+      ".agents/skills/plan-runner/SKILL.md": "46EE9D6D73F09E4E3D23AECAD834035768EA3EDD2BA026EB133579976558B3AF",
+      ".agents/skills/refactor-planning/SKILL.md": "9AFA2957D1EFE7AEDC8BCB8BFB241E63F477FED7FF409329AA9873CE8D62EB04",
+      ".agents/skills/ui-review/SKILL.md": "8C8E0FD614860DB76E46DBABED17CA0401525B74FBE91AAF8C0001AD93DF4F2F"
     },
     "integrations": [
       {
@@ -100,7 +100,7 @@
     ],
     "inventory": {
       "schemaVersion": 2,
-      "frameworkVersion": "1.7.7",
+      "frameworkVersion": "1.7.9",
       "contracts": {
         "manifest": 1,
         "project": 2,
@@ -185,7 +185,7 @@
           "source": "catalog.json",
           "module": null,
           "path": null,
-          "sha256": "864D28BD39085F5EE70BB23A264FEE488E1EA1986E2B36E49AA77DA2F88A36B2"
+          "sha256": "EC0061857995C91A11F0BA8C66516573A2990A91DB5136211BF5DD923A6C437C"
         },
         {
           "source": "guidance/modules/database.md",
@@ -257,25 +257,25 @@
           "source": "guidance/standards.md",
           "module": "core",
           "path": ".agents/framework/standards.md",
-          "sha256": "410CD88535B2E123C9CB5F3E54D101EE63907A926FE7667CA64DE9B037F4A841"
+          "sha256": "8941FCA7EA9FF4F82F6818BC5C541970A7A1858D888D3B60E91C8DA866B11138"
         },
         {
           "source": "guidance/start.md",
           "module": "core",
           "path": ".agents/framework/start.md",
-          "sha256": "03DCB5590805D2C631686683D685D30A65EFC1D549E6F05A0802E95E25A8EACE"
+          "sha256": "B737AC7BA482C2E13A127269195DF9CBCE1D1E2E2C2741AB1E27CCBE575EE1AE"
         },
         {
           "source": "skills/architecture-review/SKILL.md",
           "module": "core",
           "path": ".agents/skills/architecture-review/SKILL.md",
-          "sha256": "C248E895D3E18A5BB8F31CAC297C19C0F9AFBDD04FA1F91A80FBCE4A6B824B27"
+          "sha256": "81C254936FCA34236BBBBDF6976726662475D6FEFC7EB170D9A3277084DE8703"
         },
         {
           "source": "skills/code-review/SKILL.md",
           "module": "core",
           "path": ".agents/skills/code-review/SKILL.md",
-          "sha256": "FFA99573E90708177B7F5EC1FE722CF47EFA85DEF215E6700289E9772645D084"
+          "sha256": "EB59959067421468D194E73905E1FCAA2B6CE0A25943C06FFBC9CCACAFC93AB3"
         },
         {
           "source": "skills/code-review/references/code-review-checks.md",
@@ -287,7 +287,7 @@
           "source": "skills/documentation-refresh/SKILL.md",
           "module": "core",
           "path": ".agents/skills/documentation-refresh/SKILL.md",
-          "sha256": "AEFE365529C8715570EDBE2794E5ED81490F814CF3549CEE9B43394668553E77"
+          "sha256": "15153796E4C1BFB3116ED14AA83C622D4535F935F652981F62516B6D0EC2C669"
         },
         {
           "source": "skills/domain-analysis/SKILL.md",
@@ -305,25 +305,25 @@
           "source": "skills/implementation-plan/SKILL.md",
           "module": "core",
           "path": ".agents/skills/implementation-plan/SKILL.md",
-          "sha256": "30CA4D7784C8FAF8AB040844FDC60494C2413F39CB600CCEE4916FBDD73323D9"
+          "sha256": "1A7AA4D0E49B5E73B3E01CCECA67E4320E05199F505AF2E0DA0C13A608B0234B"
         },
         {
           "source": "skills/plan-runner/SKILL.md",
           "module": "core",
           "path": ".agents/skills/plan-runner/SKILL.md",
-          "sha256": "8B97CB0A9E2E9B67AAF267EA7753AD1DCC7CE5AB6CECE6E29A308EF307236673"
+          "sha256": "46EE9D6D73F09E4E3D23AECAD834035768EA3EDD2BA026EB133579976558B3AF"
         },
         {
           "source": "skills/refactor-planning/SKILL.md",
           "module": "core",
           "path": ".agents/skills/refactor-planning/SKILL.md",
-          "sha256": "2C3E285D75078E6C69F655D37F9F9760DA5BA171763B4B11117076EED79B3269"
+          "sha256": "9AFA2957D1EFE7AEDC8BCB8BFB241E63F477FED7FF409329AA9873CE8D62EB04"
         },
         {
           "source": "skills/ui-review/SKILL.md",
           "module": "ui",
           "path": ".agents/skills/ui-review/SKILL.md",
-          "sha256": "57020B047B695B02EDF2BCE7E8B4A8CD6D1EB50F53136A70C026FB235AFB4EC2"
+          "sha256": "8C8E0FD614860DB76E46DBABED17CA0401525B74FBE91AAF8C0001AD93DF4F2F"
         }
       ],
       "retired": []

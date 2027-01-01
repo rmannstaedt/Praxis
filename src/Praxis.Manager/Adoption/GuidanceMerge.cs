@@ -89,10 +89,10 @@ internal sealed partial class AssessmentStore
             pair.Verify(manager);
             var active = Resume(pair.Project.Root,checkout);
             var cleanup = active?.Merge == pair.Review ? CancelReserved(active) : "";
-            checkout = Manager.MigrateReserved(pair.Project.Root,checkout);
+            checkout = Manager.MigrateForOperation(pair.Project.Root,checkout,out var historyWarning);
             HistoryAccess.Prepare(checkout.History);
             Create(Resolve(checkout.History,pair.Review.Receipt),Utf8.GetBytes(pair.Review.Backup));
-            return cleanup;
+            return string.Join(Environment.NewLine,new[] { cleanup,historyWarning }.Where(message => !string.IsNullOrEmpty(message)));
         });
     }
 }

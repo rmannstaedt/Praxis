@@ -294,7 +294,7 @@ public sealed partial class Manager
             VerifySide(after,image.After,image.Path);
         }
         Require(allowed.Count == 0, "Incomplete project history.");
-        return journal with { ReadAccess = ProjectFileAccess.Read(Resolve(location,name)) };
+        return journal;
 
         void VerifySide(Pin? pin,byte[]? content,string path)
         {
@@ -315,7 +315,7 @@ public sealed partial class Manager
             return;
         }
         var staging = Resolve(History(root),Guid.NewGuid().ToString("N") + ".json");
-        ProjectTransfer.CreateCopy(staging,bytes,restrictions:[ProjectFileAccess.Read(Resolve(History(root),"previous.json"))]);
+        ProjectTransfer.CreateCopy(staging,bytes);
         File.Move(staging,Resolve(History(root),file));
     }
 
@@ -353,12 +353,6 @@ public sealed partial class Manager
             throw;
         }
     }
-
-    static void Park(string path,string slot,byte[] expected,string? access = null,bool replacing = false) =>
-        ProjectTransfer.Park(path,slot,expected,access,replacing);
-
-    static void PublishFile(string slot,string path,byte[] expected,string? currentAccess,string? originalAccess = null) =>
-        ProjectTransfer.Publish(slot,path,expected,currentAccess,originalAccess);
 
     // A stale approval must fail before publication, including after waiting for another writer.
     /// <summary>Revalidates the confirmed preview under a writer reservation, then applies it.</summary>
@@ -407,14 +401,16 @@ public sealed partial class Manager
             var current = ConfirmReady(preview);
             AssessmentHold.Admit(current);
             cancellation.ThrowIfCancellationRequested();
+            string? migrationWarning = null;
             if (current.Checkout.Legacy != null && current.Operation != Operation.Recover)
             {
-                MigrateReserved(root,current.Checkout);
+                MigrateForOperation(root,current.Checkout,out migrationWarning);
                 current = ConfirmReady(preview);
                 AssessmentHold.Admit(current);
                 cancellation.ThrowIfCancellationRequested();
             }
-            return Publish(root,current,checkpoint);
+            var warnings = Publish(root,current,checkpoint);
+            return migrationWarning == null ? warnings : [migrationWarning,..warnings];
         }
         finally { reservation.ReleaseMutex(); }
     }
@@ -470,21 +466,7 @@ public sealed partial class Manager
             }
         }
         else if (previous != null) current.Checkout.RememberLegacy(previous.CheckoutId);
-        // Recovery parks an existing lock even when a routing-only change leaves its bytes intact.
-        var images = current.Images.Select(image => image.Before == null ? image :
-            image with { BeforeAccess = ProjectFileAccess.Read(Resolve(root,image.Path)) }).ToArray();
-        // Check a replacement's ordinary destination permissions and actual write access
-        // before storing a journal or removing any project file. This is observation only.
-        for (int i = 0; i < images.Length; i++)
-        {
-            var image = images[i];
-            if (image.Before == null || image.After == null || !MayMove(image)) continue;
-            images[i] = image with { InPlaceFileKey = ProjectTransfer.CheckReplacement(Resolve(root,image.Path),image.Before,image.BeforeAccess!) };
-        }
-        var restrictions = images.SelectMany(image => new[] { image.BeforeAccess,image.RestoreAccess }).OfType<string>()
-            .Where(s => s.Length != 0).Distinct(StringComparer.Ordinal).ToArray();
-        var historyAccess = ProjectFileAccess.Inherited(history);
-        foreach (var restriction in restrictions) ProjectFileAccess.NoBroaderRead(restriction,historyAccess,history);
+        var images = current.Images;
         var change = images[^1];
         var before = Pin.Read(change.Before);
         var after = Pin.Read(change.After);
@@ -507,8 +489,8 @@ public sealed partial class Manager
         try
         {
             foreach (var image in journal.Images.Where(i => Digest(i.Before) != Digest(i.After) && i.After != null))
-                ProjectTransfer.CreateCopy(Slot(history,journal,image,"new"),image.After!,restrictions:[image.BeforeAccess,image.RestoreAccess]);
-            ProjectTransfer.CreateCopy(draft,Encode(new Envelope(Hash(Encode(journal)),journal)),restrictions:restrictions);
+                ProjectTransfer.CreateCopy(Slot(history,journal,image,"new"),image.After!);
+            ProjectTransfer.CreateCopy(draft,Encode(new Envelope(Hash(Encode(journal)),journal)));
             File.Move(draft,pending);
             begun = true;
             bool destinationVerified = false;
@@ -531,18 +513,10 @@ public sealed partial class Manager
                 Require(!WithinNestedProject(root,image.Path),$"The destination now belongs to a nested Git project. {image.Path}");
                 Check(Read(root,image.Path),image.Before,image.Path);
                 if (Digest(image.Before) == Digest(image.After)) continue;
-                if (image.InPlaceFileKey is { } identity)
-                {
-                    if (image.Path == LockPath) { VerifyPayload(); Checkout.CheckHistoryBoundary(root); }
-                    ProjectTransfer.WriteExisting(Resolve(root,image.Path),Slot(history,journal,image,"old"),Slot(history,journal,image,"new"),
-                        image.Before!,image.After!,identity,image.BeforeAccess,image.RestoreAccess,saved:() => checkpoint?.Invoke("parked",i));
-                    checkpoint?.Invoke("published",i);
-                    continue;
-                }
                 if (image.Before != null)
                 {
                     var parked = Slot(history,journal,image,"old");
-                    Park(Resolve(root,image.Path),parked,image.Before,image.BeforeAccess,replacing:image.After != null);
+                    ProjectTransfer.Park(Resolve(root,image.Path),parked,image.Before);
                 }
                 checkpoint?.Invoke("parked",i);
                 if (image.Path == LockPath) VerifyPayload();
@@ -554,7 +528,7 @@ public sealed partial class Manager
                     var destination = Resolve(root,image.Path);
                     Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
                     var staged = Slot(history,journal,image,"new");
-                    PublishFile(staged,destination,image.After,image.BeforeAccess,image.RestoreAccess);
+                    ProjectTransfer.Publish(staged,destination,image.After);
                 }
                 checkpoint?.Invoke("published",i);
             }
@@ -614,7 +588,7 @@ public sealed partial class Manager
         var name = $"unverified-{record.Digest}.json";
         var existing = Read(history,name);
         if (existing != null) Check(existing,raw,name);
-        else ProjectTransfer.CreateCopy(Resolve(history,name),raw!,restrictions:[ProjectFileAccess.Read(Resolve(history,record.Record))]);
+        else ProjectTransfer.CreateCopy(Resolve(history,name),raw!);
     }
 
     // Keep an incomplete installation unpublished. The pending journal remains the
@@ -647,7 +621,7 @@ public sealed partial class Manager
         Require(checkout.Accepts(journal.CheckoutId) && Checkout.Inspect(root) == checkout,
             "The working copy changed. Recovery pending.");
         // A normally movable lock must be unpublished even if returning routes
-        // now conflict. A protected in-place lock cannot be parked; the pending
+        // now conflict. A legacy in-place lock stays at its path; the pending
         // journal remains authoritative and we verify before any write.
         if (marker.InPlaceFileKey != null) VerifyReturningIntegration();
         DiscardUnpublishedCopies(root,history,journal);
@@ -659,9 +633,8 @@ public sealed partial class Manager
         var actual = Read(root,LockPath);
         var state = RecoveryState(history,journal,marker,actual);
         Require(state != Restoration.Conflict,"Missing or changed recovery lock.");
-        string? markerAccess = actual != null && marker.Before != null ? ProjectFileAccess.Read(target) : null;
         if (marker.InPlaceFileKey != null) { /* Keep the same file object and republish its original bytes last. */ }
-        else if (state == Restoration.ParkPublished) Park(target,staged,marker.After!,markerAccess,replacing:marker.Before != null);
+        else if (state == Restoration.ParkPublished) ProjectTransfer.Park(target,staged,marker.After!);
         else if (state == Restoration.AlreadyRestored && marker.Before != null)
         {
             // An external restore can replace a published marker while its original
@@ -670,15 +643,15 @@ public sealed partial class Manager
             if (marker.After != null && !File.Exists(staged))
             {
                 var draft = Resolve(history,Guid.NewGuid().ToString("N") + ".tmp");
-                ProjectTransfer.CreateCopy(draft,marker.After,restrictions:[marker.BeforeAccess,marker.RestoreAccess]);
+                ProjectTransfer.CreateCopy(draft,marker.After);
                 MoveChecked(draft,staged,marker.After);
             }
-            if (!File.Exists(old)) Park(target,old,marker.Before,markerAccess,replacing:true);
+            if (!File.Exists(old)) ProjectTransfer.Park(target,old,marker.Before);
             else
             {
                 Check(File.ReadAllBytes(old),marker.Before,old);
                 var duplicate = Resolve(history,Guid.NewGuid().ToString("N") + ".returned");
-                Park(target,duplicate,marker.Before,markerAccess,replacing:true);
+                ProjectTransfer.Park(target,duplicate,marker.Before);
                 // Keep both copies until the private backup has been rechecked.
                 Check(File.ReadAllBytes(old),marker.Before,old);
                 Check(File.ReadAllBytes(duplicate),marker.Before,duplicate);
@@ -704,24 +677,21 @@ public sealed partial class Manager
                 if (image.InPlaceFileKey is { } identity)
                 {
                     VerifyReturningIntegration();
-                    ProjectTransfer.WriteExisting(path,Slot(history,journal,image,"new"),Slot(history,journal,image,"old"),
-                        image.After!,image.Before!,identity,null,image.BeforeAccess,restoring:true);
+                    ProjectTransfer.RestoreExisting(path,Slot(history,journal,image,"old"),image.After!,image.Before!,identity);
                     continue;
                 }
-                string? currentAccess = action == Restoration.ParkPublished && image.Before != null ? ProjectFileAccess.Read(path) : null;
                 if (action == Restoration.ParkPublished)
                 {
                     // A retained document can gain a dependency between two recovery steps.
                     if (marker.Before == null && image.Before == null)
                         IntegrationRoutes.CheckFirstAdoptionRecoveryLinks(root,journal.Images,removing:image.Path);
-                    Park(path,Slot(history,journal,image,"new"),image.After!,currentAccess,replacing:image.Before != null);
+                    ProjectTransfer.Park(path,Slot(history,journal,image,"new"),image.After!);
                 }
                 if (image.Before != null)
                 {
                     if (image.Path == LegacySkills.GuidancePath || image.Path.EndsWith("/SKILL.md",StringComparison.Ordinal) || image.Path.StartsWith(".claude/",StringComparison.Ordinal))
                         VerifyReturningIntegration();
-                    var originalAccess = image.BeforeAccess ?? (journal.LegacyPaths?.Contains(image.Path,StringComparer.Ordinal) == true || image.Path == LegacySkills.GuidancePath ? ProjectFileAccess.KeepPrivate : null);
-                    PublishFile(Slot(history,journal,image,"old"),Resolve(root,image.Path),image.Before,currentAccess,originalAccess);
+                    ProjectTransfer.Publish(Slot(history,journal,image,"old"),path,image.Before);
                 }
             }
             catch (Exception e) { errors.Add(e.Message); }
@@ -742,9 +712,9 @@ public sealed partial class Manager
             if (marker.InPlaceFileKey is { } identity)
             {
                 if (state == Restoration.ParkPublished)
-                    ProjectTransfer.WriteExisting(target,staged,old,marker.After!,marker.Before,identity,null,marker.BeforeAccess,restoring:true);
+                    ProjectTransfer.RestoreExisting(target,old,marker.After!,marker.Before,identity);
             }
-            else PublishFile(old,Resolve(root,LockPath),marker.Before,markerAccess,marker.BeforeAccess);
+            else ProjectTransfer.Publish(old,Resolve(root,LockPath),marker.Before);
         }
         Check(Read(root,LockPath),marker.Before,LockPath);
         Require(Checkout.Inspect(root) == checkout,"Checkout changed before recovery completed.");

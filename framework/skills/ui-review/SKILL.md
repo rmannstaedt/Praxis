@@ -9,6 +9,8 @@ Start with the [shared guidance](../../framework/start.md). If `references/proje
 
 Remain read-only unless explicitly asked for fixes. An independent reviewer reports findings to the implementer. Review any UI stack for clarity, trust, truthful state, accessibility, safe interaction, recovery, maintainability and performance.
 
+Use the [My Thoughts progress log](../../framework/start.md#my-thoughts-progress-log) for longer UI reviews.
+
 ## Purpose and triggers
 
 For each important state, can a user explain the following?

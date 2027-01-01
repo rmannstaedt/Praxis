@@ -172,13 +172,11 @@ internal sealed class WorkspaceStore(string directory,string? formerProfile = nu
     private byte[]? ImportLegacy(string filename,Func<byte[],bool> recognised)
     {
         if (formerProfile == null) return null;
-        string source;
         byte[]? bytes;
         try
         {
-            var candidate = ManagerProfile.FindFormerData(formerProfile,filename);
-            if (candidate == null) return null;
-            source = candidate;
+            var source = ManagerProfile.FindFormerData(formerProfile,filename);
+            if (source == null) return null;
             bytes = ReadPreferences(source);
             if (bytes == null || !recognised(bytes)) return null;
         }
@@ -188,7 +186,7 @@ internal sealed class WorkspaceStore(string directory,string? formerProfile = nu
         }
         Directory.CreateDirectory(directory);
         var target = Praxis.Engine.Storage.Resolve(directory,filename);
-        try { ProjectTransfer.CreateCopy(target,bytes,restrictions:[ProjectFileAccess.Read(source)]); }
+        try { ProjectTransfer.CreateCopy(target,bytes); }
         catch (IOException) when (File.Exists(target)) { return ReadPreferences(target); }
         return bytes;
     }

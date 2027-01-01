@@ -6,32 +6,27 @@ using static Praxis.Engine.Storage;
 
 namespace Praxis.Engine;
 
-// Copy under stable handles and retire the original only after verification. Files are created
-// in their destination's permission domain on every drive layout; none receives a custom ACL.
+// Copies under stable Windows handles and retires the original only after verifying the saved bytes.
 internal static class ProjectTransfer
 {
-    internal static void Park(string path,string slot,byte[] expected,string? access,bool replacing = false)
+    internal static void Park(string path,string slot,byte[] expected)
     {
-        using var source = OpenChecked(path,expected,replacing);
+        using var source = OpenChecked(path,expected);
         if (slot.EndsWith(".new",StringComparison.Ordinal) && (Proof(slot) != null ||
             !Checkout.SameVolume(Path.GetDirectoryName(path)!,Path.GetDirectoryName(slot)!)))
             Require(Checkout.FileSystemKey(source.SafeFileHandle,path) == Proof(slot),
                 $"The published file was replaced. Check {path}.");
-        var current = ProjectFileAccess.Read(source);
-        if (access != null) ProjectFileAccess.Same(access,current,path);
-        if (replacing) ProjectFileAccess.Same(current,ProjectFileAccess.Inherited(Path.GetDirectoryName(path)!),path);
-        if (!Checkout.Exists(slot)) CreateCopy(slot,expected,restrictions:[current]);
+        if (!Checkout.Exists(slot)) CreateCopy(slot,expected);
         using var saved = File.OpenRead(slot);
         Verify(saved,expected);
-        ProjectFileAccess.NoBroaderRead(current,ProjectFileAccess.Read(saved),slot);
         SetDeletion(source,true);
     }
 
-    internal static void Publish(string slot,string path,byte[] expected,string? currentAccess,string? originalAccess)
+    internal static void Publish(string slot,string path,byte[] expected)
     {
         using var source = OpenChecked(slot,expected);
         var stage = TemporaryPath(path,slot);
-        var identity = CreateCopy(stage,expected,slot,restrictions:[originalAccess == ProjectFileAccess.KeepPrivate ? ProjectFileAccess.Read(source) : originalAccess],sameAs:currentAccess);
+        var identity = CreateCopy(stage,expected,slot);
         File.Move(stage,path);
         using var saved = File.OpenRead(path);
         Require(Checkout.FileSystemKey(saved.SafeFileHandle,path) == identity,$"File replaced during publication. Check {path}.");
@@ -40,18 +35,12 @@ internal static class ProjectTransfer
     }
 
     // Keep an incomplete copy delete-pending even if the process exits during the write.
-    internal static string CreateCopy(string path,byte[] expected,string? slot = null,IEnumerable<string?>? restrictions = null,string? sameAs = null)
+    internal static string CreateCopy(string path,byte[] expected,string? slot = null)
     {
-        using var file = new FileInfo(path).Create(FileMode.CreateNew,FileSystemRights.Write | FileSystemRights.Delete | FileSystemRights.ReadPermissions,
+        using var file = new FileInfo(path).Create(FileMode.CreateNew,FileSystemRights.Write | FileSystemRights.Delete,
             FileShare.None,4096,FileOptions.None,fileSecurity:null);
         var identity = Checkout.FileSystemKey(file.SafeFileHandle,path);
         SetDeletion(file,true);
-        if (sameAs != null || restrictions != null)
-        {
-            var actual = ProjectFileAccess.Read(file);
-            if (sameAs != null) ProjectFileAccess.Same(sameAs,actual,path);
-            foreach (var restriction in restrictions ?? []) ProjectFileAccess.NoBroaderRead(restriction,actual,path);
-        }
         file.Write(expected);
         file.Flush(true);
         // A crash between rename and source removal can leave two equal files. Only the
@@ -103,51 +92,22 @@ internal static class ProjectTransfer
     private static string TemporaryPath(string path,string slot) =>
         Resolve(Path.GetDirectoryName(path)!,$".praxis-{Path.GetFileName(slot)}.tmp");
 
-    internal static string? CheckReplacement(string path,byte[] expected,string access)
+    // Older pending journals can require restoration on the same physical file object.
+    internal static void RestoreExisting(string path,string savedSlot,byte[] published,byte[] original,string identity)
     {
-        bool preserveFile = !ProjectFileAccess.Equivalent(access,ProjectFileAccess.Inherited(Path.GetDirectoryName(path)!));
-        using var file = preserveFile ? OpenExistingForWrite(path,expected) : OpenChecked(path,expected,write:true);
-        ProjectFileAccess.Same(access,ProjectFileAccess.Read(file),path);
-        if (preserveFile) RequireSingleLink(file);
-        return preserveFile ? Checkout.FileSystemKey(file.SafeFileHandle,path) : null;
-    }
-
-    // Older Praxis releases could leave protected files in an ordinary directory.
-    // Updating the existing object through its permitted write handle preserves every
-    // permission instead of replacing that object with a differently inherited one.
-    internal static void WriteExisting(string path,string originalSlot,string stagedSlot,byte[] before,byte[] after,
-        string identity,string? access,string? originalAccess,bool restoring = false,Action? saved = null)
-    {
-        using var file = OpenExistingForWrite(path,before);
+        using var file = new FileInfo(path).Create(FileMode.Open,FileSystemRights.Read | FileSystemRights.WriteData,
+            FileShare.Read,4096,FileOptions.None,fileSecurity:null);
+        Verify(file,published);
         Require(Checkout.FileSystemKey(file.SafeFileHandle,path) == identity,$"The existing file was replaced. Check {path}.");
         RequireSingleLink(file);
-        var current = ProjectFileAccess.Read(file);
-        if (access != null) ProjectFileAccess.Same(access,current,path);
-        ProjectFileAccess.NoBroaderRead(originalAccess,current,path);
-        if (!restoring)
-        {
-            if (!Checkout.Exists(originalSlot)) CreateCopy(originalSlot,before,restrictions:[current]);
-            using var backup = File.OpenRead(originalSlot);
-            Verify(backup,before);
-            ProjectFileAccess.NoBroaderRead(current,ProjectFileAccess.Read(backup),originalSlot);
-        }
-        using (var staged = File.OpenRead(stagedSlot)) Verify(staged,after);
-        saved?.Invoke();
+        using (var saved = File.OpenRead(savedSlot)) Verify(saved,original);
         RequireSingleLink(file);
         file.Position = 0;
-        file.Write(after);
-        file.SetLength(after.Length);
+        file.Write(original);
+        file.SetLength(original.Length);
         file.Flush(true);
         file.Position = 0;
-        Verify(file,after);
-    }
-
-    private static FileStream OpenExistingForWrite(string path,byte[] expected)
-    {
-        var file = new FileInfo(path).Create(FileMode.Open,FileSystemRights.Read | FileSystemRights.WriteData,
-            FileShare.Read,4096,FileOptions.None,fileSecurity:null);
-        try { Verify(file,expected); return file; }
-        catch { file.Dispose(); throw; }
+        Verify(file,original);
     }
 
     internal static void RequireSingleLink(FileStream file)
@@ -164,10 +124,9 @@ internal static class ProjectTransfer
     [DllImport("kernel32.dll",SetLastError=true)]
     private static extern bool GetFileInformationByHandleEx(SafeFileHandle file,int infoClass,out FileStandardInfo information,int size);
 
-    private static FileStream OpenChecked(string path,byte[] expected,bool write = false)
+    private static FileStream OpenChecked(string path,byte[] expected)
     {
-        var file = new FileInfo(path).Create(FileMode.Open,FileSystemRights.Read | FileSystemRights.Delete |
-            (write ? FileSystemRights.WriteData : 0),
+        var file = new FileInfo(path).Create(FileMode.Open,FileSystemRights.Read | FileSystemRights.Delete,
             FileShare.Read,4096,FileOptions.None,fileSecurity:null);
         try { Verify(file,expected); return file; }
         catch { file.Dispose(); throw; }

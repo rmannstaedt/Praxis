@@ -4,7 +4,7 @@ Pilot framework changes, maintain a verified library, and keep enough local hist
 
 ## Deploy the Windows application
 
-Praxis by Mannstaedt **1.9.10** ships framework **1.7.7**. Setup runs per user on Windows x64 and requires the x64 .NET 10 Desktop Runtime. The standard installation path is `%LOCALAPPDATA%\Programs\Praxis Manager`.
+Praxis by Mannstaedt **1.9.10** ships framework **1.7.9**. Setup runs per user on Windows x64 and requires the x64 .NET 10 Desktop Runtime. The standard installation path is `%LOCALAPPDATA%\Programs\Praxis Manager`.
 
 ```flow
 Confirm prerequisites | Windows x64 and the .NET 10 Desktop Runtime.
@@ -84,6 +84,8 @@ Review before restoring | Use the preview to verify what the operation would put
 | The framework must come out entirely | Use **Uninstall Praxis**. Its preview shows whether Manager can restore displaced files from the checkout’s history. |
 | Preferences are inaccessible or invalid | Restore access and use **Reload**, or use **Back up and reset** when offered for damaged contents. |
 
-Use one Windows account per checkout. Back up `%LOCALAPPDATA%\Praxis by Mannstaedt\Manager\History\v3` with the checkout. Manager verifies and moves earlier history for each checkout on its next approved change. Recover interrupted work first. Use the current Manager after migration.
+Use one Windows account per checkout. Back up `%LOCALAPPDATA%\Praxis by Mannstaedt\Manager\History\v3` with the checkout. Manager attempts to move earlier history on the next approved change. If it cannot complete the move, the operation can use verified history in its current location. Recover interrupted work at its original location first.
+
+New history files, assessment copies, imported preferences, and replacement or restored project files inherit their destination folder’s Windows permissions. Use folder permissions to control access to shared history and assessment copies. Manager reports the affected path for Windows I/O errors during project changes or assessment preparation.
 
 > Keep the receipt and history intact during diagnosis. A preview identifies missing or damaged history and asks whether to continue using the verified records and files. Manager retains the damaged records. When recovery reports a file conflict, inspect the named path and reconcile the edit before retrying.

@@ -9,11 +9,7 @@ Start with the [shared guidance](../../framework/start.md). If `references/proje
 
 ## Keep a running progress log
 
-Start a fresh log for every run, including when resuming an existing plan. Create a blank personal Page titled **Weekly Update**, open it in the right sidebar, and rename it **My Thoughts**. Preserve earlier logs.
-
-If the client cannot create and update a Page, create a fresh Markdown document titled **My Thoughts** in a writable location for run artifacts. Open the log in the sidebar or editor the client provides. If the client cannot show the log alongside the conversation, share its link and post the updates in chat too. In a text-only client with no writable document surface, post the running log in chat under **My Thoughts**.
-
-Post the first update before carrying out plan work. As you go, summarize what you are doing and why, significant decisions or options, what verification found, and any blockers. Post while the user can still steer the work. Finish the log with the outcome and any remaining work. Keep the plan's execution record current throughout.
+Once the implementation plan is identified, start a fresh [My Thoughts progress log](../../framework/start.md#my-thoughts-progress-log) for every run, including when resuming a plan, regardless of expected duration. Use the implementation plan's title as the work title. Post the first update before carrying out plan work and keep the plan's execution record current throughout.
 
 ## Required standards
 

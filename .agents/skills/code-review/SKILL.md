@@ -7,6 +7,8 @@ description: Review code for defects, regression risk, safety, contracts, SOLID,
 
 Start with the [shared guidance](../../framework/start.md). If `references/project-guidance.md` exists, check its applicability and use the matching local instructions. Apply the [review policy](../../framework/policy.md) for scope, evidence, independence and corrections.
 
+Use the [My Thoughts progress log](../../framework/start.md#my-thoughts-progress-log) for longer code reviews.
+
 ## Purpose and triggers
 
 Review correctness, safety, readability, maintainability, efficiency under realistic loads, standards and local design. Invoke after meaningful implementation, agent-authored source changes, fixes or a feature spanning files and subsystems. Use before commit or merge, when effects extend beyond the diff, and for a general audit or standards question. Include public contracts, CLI, external processes, services, UI behaviour, security, persistence, databases and artifacts.

@@ -30,7 +30,7 @@ internal static class GuidanceBackup
             var name = index == 0 ? BaseName : BaseName + "." + index.ToString(CultureInfo.InvariantCulture);
             var path = Resolve(root,name);
             if (Directory.Exists(path) || File.Exists(path)) continue;
-            return new(name,null,content,RestoreAccess:ProjectFileAccess.Read(Resolve(root,LegacySkills.GuidancePath)));
+            return new(name,null,content);
         }
         throw new IOException("No available name for the AGENTS.md backup.");
     }
@@ -49,7 +49,7 @@ internal static class GuidanceBackup
         if (active == null || !LegacySkills.HasExactRouting(active,tools)) return false;
         if (!active.AsSpan().SequenceEqual(LegacySkills.WithRouting(null,tools)))
             images.Add(Copy(root,active));
-        images.Add(new(LegacySkills.GuidancePath,active,guidance.Before,RestoreAccess:guidance.BeforeAccess));
+        images.Add(new(LegacySkills.GuidancePath,active,guidance.Before));
         return true;
     }
 

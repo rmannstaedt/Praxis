@@ -9,6 +9,8 @@ Start with the [shared guidance](../../framework/start.md). If `references/proje
 
 A request for a plan authorises planning. Leave production changes, execution and release to their own requests. Use `refactor-planning` for structural redesign, moving responsibilities, changing abstractions or dependency direction and investigating design drift. Use `plan-runner` for authorised execution.
 
+Use the [My Thoughts progress log](../../framework/start.md#my-thoughts-progress-log) for longer planning tasks.
+
 ## When to plan
 
 - The task crosses multiple files, layers, projects, services, workers, UI surfaces, database objects, artifact formats, or runtime boundaries.

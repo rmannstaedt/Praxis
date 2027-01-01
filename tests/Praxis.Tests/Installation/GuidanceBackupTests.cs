@@ -62,6 +62,8 @@ public sealed partial class InstallerTests
     {
         var path = Project();
         Write(path,"AGENTS.md","# Local rules\r\nRun the migration checks.\r\n");
+        RestrictForAnotherAccount(new FileInfo(Resolve(path,"AGENTS.md")));
+        var originalAccess = ReadAccess(Resolve(path,"AGENTS.md"));
         Write(path,"AGENTS.bak","Keep existing backups");
         Write(path,"AGENTS.bak.1","Older instructions");
         if (!uninstall) Write(path,AdoptionSkill,LegacyEntry("code-review"));
@@ -73,6 +75,7 @@ public sealed partial class InstallerTests
         Assert.True(plan.CanApply,plan.Issue);
         Assert.Equal(before,Snapshot(path));
         manager.Apply(plan,TestContext.Current.CancellationToken);
+        Assert.NotEqual(originalAccess,ReadAccess(Resolve(path,"AGENTS.bak.2")));
         var restarted = new Manager(Bundle.BuiltIn);
         var info = restarted.Inspect(path);
         Assert.Null(info.Issue);

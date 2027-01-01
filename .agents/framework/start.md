@@ -8,6 +8,16 @@ Read the project's `AGENTS.md`, `.agents/project-profile.md`, active decisions a
 2. Use [engineering standards](standards.md) and the [review policy](policy.md). Read the selected modules from `.agents/framework.lock.json` when present. An optional `.agents/framework.json` declares project choices and names the project’s own Markdown verification guide. Read that guide before selecting commands. A project without a declaration can use its existing build and test documentation. Use the module table below to identify every applicable guide, including dependencies. Keep SDK selections, supported provider versions and tool commands local.
 3. For each outcome keep the requirement, responsible component, affected readers, verification, limitations and remaining obligations together. Use stable IDs from the project. Carry this evidence between plan, reviews, corrections, documentation and handoff. Link one existing record instead of copying mutable status across documents.
 
+## My Thoughts progress log
+
+When a skill calls for a log on longer tasks, use roughly 30 seconds as the cutoff. Estimate the duration at the start and open the log up front if the work is likely to exceed it. If a brief task grows, start the log when that becomes clear and record what has already happened. For longer tasks performed inside a run that already has a log, send progress to the caller for that log. Use the reporting channel permitted by the assignment.
+
+For a fresh log, create a blank personal Page titled **Weekly Update**, open it in the right sidebar, and rename it **My Thoughts · [work title] · [creation date and time]**. Use the title specified by the skill or a short description of the work. Format the local creation time like **1 Jan 2027, 13:17**. Preserve earlier logs.
+
+If the client cannot create and update a Page, create a fresh Markdown document with the same title in a writable location for run artifacts. Open it in the sidebar or editor the client provides. If the client cannot show the log alongside the conversation, share its link and post the updates in chat too. In a text-only client with no writable document surface, post the running log in chat under the same title.
+
+Post the first update when the log opens. As you work, summarize what you are doing and why, significant decisions or options, what verification found, and any blockers. Post while the user can still steer the work. Finish with the outcome and any remaining work.
+
 ## Required standards
 
 Before introducing cryptography or giving a checksum a new role, apply the [cryptography decision](standards.md#before-introducing-cryptography). This includes prototypes and direct edits without a plan. Reuse an explicit decision for the same purpose and scope. Resolve any new choice with the project owner before implementing it.

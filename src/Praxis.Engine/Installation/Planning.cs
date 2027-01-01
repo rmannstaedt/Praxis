@@ -35,7 +35,7 @@ public record ProjectInfo(string Root, string? Version, string[] Modules, bool C
     public bool UsesSkillSelection { get; init; }
 }
 
-// Records file content and permissions needed to reverse a failed write.
+// Records file images for recovery. Legacy access fields retain journal checksums and support setup repair.
 internal record Image(string Path, byte[]? Before, byte[]? After,
     [property:JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? BeforeAccess = null,
     [property:JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? RestoreAccess = null,
@@ -54,8 +54,6 @@ internal record Journal(int SchemaVersion, string Project, string CheckoutId, st
 {
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string[]? ReturningConflicts { get; init; }
-    [JsonIgnore]
-    internal string? ReadAccess { get; init; }
     internal Image? Backup => Images.FirstOrDefault(image => GuidanceBackup.IsBackup(image.Path));
 }
 // Keeps a checksum with the journal to detect damaged recovery data.
@@ -215,7 +213,8 @@ public sealed class Preview
             legacyPaths?.Contains(i.Path,StringComparer.Ordinal) == true && target == null ? Change.Restore :
             i.After == null ? Change.Retire : i.Before == null ? Change.Add : Change.Update,
             Digest(i.Before), Digest(i.After))).ToImmutableArray();
-        var restoreAccess = images.Where(i => i.RestoreAccess != null).Select(i => new { i.Path,i.RestoreAccess });
+        // Keep the identity of earlier previews that carried no access metadata.
+        var restoreAccess = Array.Empty<object>();
         Id = Hash(Encode(new { project, checkout, operation, installed, target, requested, modules, Changes, profileHash, sourceId,
             issue, legacyPaths, routeProof, guidanceHash, SourceTools, TargetTools, restoreAccess }));
     }
@@ -724,30 +723,25 @@ public sealed partial class Manager(Bundle kit)
             var actual = Read(root,path);
             var expected = path == original.Backup?.Path ? original.Backup.After : active.GetValueOrDefault(path)?.After;
             byte[]? target = null;
-            string? restoreAccess = null;
             if (path == LegacySkills.GuidancePath)
             {
                 var originalGuidance = originals[path];
                 if (original.Backup != null)
                 {
-                    RestoreReplacedGuidance(root,originalGuidance with { BeforeAccess = originalGuidance.BeforeAccess ?? original.ReadAccess },actual,installed.ToolIds,images,conflicts);
+                    RestoreReplacedGuidance(root,originalGuidance,actual,installed.ToolIds,images,conflicts);
                     continue;
                 }
                 var owned = originalGuidance with { After = LegacySkills.WithRouting(originalGuidance.Before,installed.ToolIds) };
                 if (!LegacySkills.TryRestoreGuidance(owned,actual,out target)) conflicts.Add(path);
-                if (target != null && originalGuidance.Before != null) restoreAccess = originalGuidance.BeforeAccess ?? original.ReadAccess;
             }
             else
             {
                 if (Digest(actual) != Digest(expected)) conflicts.Add(path);
                 if (legacy.Contains(path,StringComparer.Ordinal))
-                {
                     target = originals[path].Before;
-                    restoreAccess = originals[path].BeforeAccess ?? original.ReadAccess;
-                }
             }
             if (WithinNestedProject(root,path)) conflicts.Add(path);
-            images.Add(new(path,actual,target,RestoreAccess:restoreAccess));
+            images.Add(new(path,actual,target));
         }
         return ReviewRemoval(root,checkout,installed,images,conflicts,current.Id + original.Id,original);
     }
@@ -801,7 +795,7 @@ public sealed partial class Manager(Bundle kit)
             var actual = Read(root,step.Path);
             if (!recover && journal.Backup != null && step.Path == LegacySkills.GuidancePath)
             {
-                RestoreReplacedGuidance(root,step with { BeforeAccess = step.BeforeAccess ?? journal.ReadAccess },actual,applied!.ToolIds,images,conflicts);
+                RestoreReplacedGuidance(root,step,actual,applied!.ToolIds,images,conflicts);
                 continue;
             }
             var target = recover ? step.Before : step.PinnedBefore ?? step.Before;
@@ -810,11 +804,7 @@ public sealed partial class Manager(Bundle kit)
                     ? LegacySkills.ReverseGuidance(step,actual,applied,prior,out target)
                     : Digest(actual) == Digest(step.After);
             if (WithinNestedProject(root,step.Path) || !valid) conflicts.Add(step.Path);
-            var original = applied != null && prior == null &&
-                journal.LegacyPaths?.Contains(step.Path,StringComparer.Ordinal) == true;
-            var restoreAccess = recover || target == null ? null :
-                step.BeforeAccess ?? (original || step.Path == LegacySkills.GuidancePath && step.Before != null ? journal.ReadAccess : null);
-            images.Add(new(step.Path,actual,target,RestoreAccess:restoreAccess));
+            images.Add(new(step.Path,actual,target));
         }
         var from = recover && conflicts.Contains(LockPath) ? null : Pin.Read(images[^1].Before);
         var to = Pin.Read(images[^1].After);

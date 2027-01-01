@@ -44,7 +44,7 @@ public sealed partial class InstallerTests
         Run(root.FullName,"dotnet",builder,"verify-indexed",manager.Kit.Version);
         var bundledArchive = Bundle.Open(Path.Combine(root.FullName,"kits",manager.Kit.Version,"manifest.json"));
         Assert.Equal(bundledArchive.Id,manager.Kit.Id);
-        Assert.Equal("1.7.7",manager.Kit.Version);
+        Assert.Equal("1.7.9",manager.Kit.Version);
         var future = NextKit();
         var registration = KitRegistration.Verify(Bundle.Open(future),Hash(File.ReadAllBytes(future)));
         var next = new Manager(registration.Open());
@@ -257,7 +257,7 @@ public sealed partial class InstallerTests
         var kit = Bundle.BuiltIn;
         var selected = Environment.GetEnvironmentVariable("PRAXIS_PACKAGED_FRAMEWORK");
         if (selected == null)
-            Assert.Equal("E3413485F352DA619A69D75C6ED8CCC14E3641927FF3B7C432E91FBEF48D8336",kit.Id);
+            Assert.Equal("960E7705A64510198B53B18A9C66A8E08AD66D2EC4E893F76507A6D9A5431AFF",kit.Id);
         var version = selected ?? kit.Version;
         var archive = Bundle.Open(Path.Combine(Repository.Root,"kits",version,"manifest.json"));
         Assert.Equal(version,kit.Version);

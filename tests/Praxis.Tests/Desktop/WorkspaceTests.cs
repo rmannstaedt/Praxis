@@ -1,6 +1,8 @@
 using Praxis.Desktop;
 using Praxis.Engine;
 using System.IO;
+using System.Security.AccessControl;
+using System.Security.Principal;
 using System.Text.Json;
 using Xunit;
 
@@ -21,12 +23,26 @@ public sealed class WorkspaceTests : IDisposable
         var other = Path.Combine(lab,"Praxis","unrelated.txt");
         File.WriteAllText(other,"Unrelated data");
         var saved = File.ReadAllBytes(old.Location);
+        using var identity = WindowsIdentity.GetCurrent();
+        foreach (var formerPath in new[] { old.Location,old.UpdatePreferenceLocation })
+        {
+            var oldAccess = new FileSecurity();
+            oldAccess.SetAccessRuleProtection(true,false);
+            oldAccess.AddAccessRule(new FileSystemAccessRule(identity.User!,FileSystemRights.FullControl,AccessControlType.Allow));
+            oldAccess.AddAccessRule(new FileSystemAccessRule(new SecurityIdentifier(WellKnownSidType.AnonymousSid,null),
+                FileSystemRights.ReadData,AccessControlType.Deny));
+            var preference = new FileInfo(formerPath);
+            preference.SetAccessControl(oldAccess);
+            Assert.True(preference.GetAccessControl().AreAccessRulesProtected);
+        }
 
         var branded = WorkspaceStore.ForProfile(lab);
         Assert.Equal(Path.Combine(lab,"Praxis by Mannstaedt","Manager","workspaces.json"),branded.Location);
         Assert.Equal([lab],branded.Load().Folders);
         Assert.True(branded.LoadUpdatePreference());
         Assert.Equal(saved,File.ReadAllBytes(branded.Location));
+        Assert.False(new FileInfo(branded.Location).GetAccessControl().AreAccessRulesProtected);
+        Assert.False(new FileInfo(branded.UpdatePreferenceLocation).GetAccessControl().AreAccessRulesProtected);
         branded.Save(WorkspaceSettings.Empty);
         branded.SaveUpdatePreference(false);
         Assert.Empty(WorkspaceStore.ForProfile(lab).Load().Folders);

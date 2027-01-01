@@ -442,10 +442,10 @@ public sealed partial class InstallerTests : IDisposable
     [Fact]
     public void IncludedReleaseMatchesVerifiedKitAndPilotRules()
     {
-        Assert.Equal("1.7.7",manager.Kit.Version);
+        Assert.Equal("1.7.9",manager.Kit.Version);
         Assert.Equal(Repository.ManagerVersion,typeof(Bundle).Assembly.GetName().Version);
         Assert.Equal(Repository.ManagerVersion,typeof(MainWindow).Assembly.GetName().Version);
-        Assert.Equal("E3413485F352DA619A69D75C6ED8CCC14E3641927FF3B7C432E91FBEF48D8336",manager.Kit.Id);
+        Assert.Equal("960E7705A64510198B53B18A9C66A8E08AD66D2EC4E893F76507A6D9A5431AFF",manager.Kit.Id);
         Assert.Equal(24,manager.Kit.Files.Count);
         using var json = JsonDocument.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory,"Cases.json")));
         var cases = json.RootElement.GetProperty("fileCases");

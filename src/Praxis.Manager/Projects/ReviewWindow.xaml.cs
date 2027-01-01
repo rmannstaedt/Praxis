@@ -137,7 +137,8 @@ internal record ReviewItem(string Name, string Folder, Preview? Preview, string 
     {
         if (plan.HistoryLocation != plan.Checkout.Destination) return $"\nLocal history  {plan.HistoryLocation}";
         var move = plan.Checkout.Legacy is { } legacy
-            ? $"\nPraxis will verify and move this checkout’s history from {legacy} to your Windows profile." : "";
+            ? $"\nPraxis will try to verify and move this checkout’s history from {legacy} to your Windows profile. " +
+              "If it cannot safely complete the copy, the operation can use history in its current location." : "";
         return $"{move}\nLocal history  {HistoryLocation.Display(plan.Checkout)}";
     }
 

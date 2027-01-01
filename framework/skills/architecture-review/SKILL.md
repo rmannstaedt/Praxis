@@ -31,6 +31,8 @@ Use normal verification or `code-review` for small local edits, bugs, implementa
 
 Remain read-only. Start with the [shared guidance](../../framework/start.md), any applicable local instructions in `references/project-guidance.md`, the [engineering standards](../../framework/standards.md) and applicable technology guidance. Apply the [review policy](../../framework/policy.md) for scope, verification, independent review and corrections.
 
+Use the [My Thoughts progress log](../../framework/start.md#my-thoughts-progress-log) for longer architecture reviews.
+
 ## Required standards
 
 Use the [standards index](../../framework/standards.md) and [review policy](../../framework/policy.md) with the matching modules below. Apply Architecture Principles and Layer contracts. Name the five SOLID checks, test actual dependencies and trace domain identity, projections, state and recovery to the next reader. Compare responsibility headers and XML guarantees with actual ownership. Report missing mandatory explanations in scope.

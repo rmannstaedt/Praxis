@@ -42,9 +42,6 @@ internal static class HistoryMigration
             complete && !remaining.SequenceEqual(expected) || remaining.Except(expected).Any() ||
             remaining.Any(name => !File.ReadAllBytes(Resolve(source,name)).AsSpan().SequenceEqual(File.ReadAllBytes(Resolve(destination,name)))))
             throw new IOException("Multiple private history locations disagree. Reconcile this checkout first.");
-        foreach (var name in remaining)
-            ProjectFileAccess.NoBroaderRead(ProjectFileAccess.Read(Resolve(source,name)),
-                ProjectFileAccess.Read(Resolve(destination,name)),Resolve(destination,name));
     }
 
     // Only the verified slot is retired. Another checkout or an unfamiliar file stops cleanup.
@@ -94,6 +91,19 @@ public sealed partial class Manager
         finally { reservation.ReleaseMutex(); }
     }
 
+    // Keep using the authoritative source when a move fails before promotion.
+    internal static Checkout MigrateForOperation(string root,Checkout checkout,out string? warning)
+    {
+        warning = null;
+        try { return MigrateReserved(root,checkout); }
+        catch (Exception error) when (!checkout.Retiring &&
+            (error is IOException or UnauthorizedAccessException || DamagedRecord(error)) && Checkout.Inspect(root) == checkout)
+        {
+            warning = $"Praxis kept the history in {checkout.History}. It could not move it to the new location. {error.Message}";
+            return checkout;
+        }
+    }
+
     internal static Checkout MigrateReserved(string root,Checkout checkout,Action<string>? checkpoint = null)
     {
         if (checkout.Legacy is not { } source) return checkout;
@@ -119,11 +129,8 @@ public sealed partial class Manager
                     var bytes = File.ReadAllBytes(Resolve(source,name));
                     var path = Resolve(stage,name);
                     if (Checkout.Exists(path))
-                    {
                         Check(File.ReadAllBytes(path),bytes,path);
-                        ProjectFileAccess.NoBroaderRead(ProjectFileAccess.Read(Resolve(source,name)),ProjectFileAccess.Read(path),path);
-                    }
-                    else ProjectTransfer.CreateCopy(path,bytes,restrictions:[ProjectFileAccess.Read(Resolve(source,name))]);
+                    else ProjectTransfer.CreateCopy(path,bytes);
                     checkpoint?.Invoke(name);
                 }
                 Verify(stage);

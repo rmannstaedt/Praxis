@@ -7,6 +7,10 @@ description: Execute or resume authorised stages of an existing plan. Gather kno
 
 Start with the [shared guidance](../../framework/start.md). If `references/project-guidance.md` exists, check its applicability and use the matching local instructions. Apply the [review policy](../../framework/policy.md) for scope, evidence, independence and corrections.
 
+## Keep a running progress log
+
+Once the implementation plan is identified, start a fresh [My Thoughts progress log](../../framework/start.md#my-thoughts-progress-log) for every run, including when resuming a plan, regardless of expected duration. Use the implementation plan's title as the work title. Post the first update before carrying out plan work and keep the plan's execution record current throughout.
+
 ## Required standards
 
 Use the [standards index](../../framework/standards.md) and [review policy](../../framework/policy.md) with the matching modules below. Before editing, perform author preflight and identify the applicable standards for the stage. Give every authored C# class, interface, enum and record a short `//` responsibility and purpose header, including partial declarations, nested types, migrations and test helpers. Check public-method guarantees, XML contracts and inline rationale as you work. Update stale explanations with the change. Verify the declaration inventory and resolve violations before claiming completion.
@@ -142,7 +146,7 @@ Keep the current next stage and last runner update visible in the plan's existin
 
 ### Report each stage
 
-Give a concise stage update as execution continues. Link to the durable record for detail. Account for the selected plan, executed stage, changed files, implementation summary, tests added or updated, verification and results, plan updates, deviations, new risks or questions, user-action classification, exact user action when blocked, automatic continuation and its destination, and the next recommended stage. Say **No blocking user action** when work can continue and name the stage you are starting. Use **User action required** for a prerequisite only the user can supply. Identify the affected stage and continue independent work. List recommendations separately from current prerequisites and pending acceptance.
+Post a concise stage update in the running log as execution continues. Link to the durable record for detail. Account for the selected plan, executed stage, changed files, implementation summary, tests added or updated, verification and results, plan updates, deviations, new risks or questions, user-action classification, exact user action when blocked, automatic continuation and its destination, and the next recommended stage. Say **No blocking user action** when work can continue and name the stage you are starting. Use **User action required** for a prerequisite only the user can supply. Identify the affected stage and continue independent work. List recommendations separately from current prerequisites and pending acceptance.
 
 **Before ending a run:** Check whether any authorised implementation, correction, review or verification remains actionable. If so, continue working instead of issuing a final status report. A progress checkpoint, failed test, pending review or a recorded next stage is not a reason to end the run. End only when the requested scope is complete, the user explicitly pauses it, or every remaining authorised task is genuinely blocked; identify the actual blocker and affected work in that case.
 

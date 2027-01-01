@@ -98,14 +98,8 @@ internal sealed partial class AssessmentStore(string root,string? formerStore = 
         HistoryAccess.Prepare(folder);
         var output = OutputDirectory(session);
         HistoryAccess.Prepare(output);
-        var restrictions = evidence.Documents.Where(document => document.Before != null)
-            .Select(document => ProjectFileAccess.Read(Resolve(project,document.Path)))
-            .Concat(preview.Images.Select(image => image.RestoreAccess).OfType<string>())
-            .Distinct(StringComparer.Ordinal).ToArray();
-        var inherited = ProjectFileAccess.Inherited(output);
-        foreach (var restriction in restrictions) ProjectFileAccess.NoBroaderRead(restriction,inherited,output);
-        ProjectTransfer.CreateCopy(Resolve(output,"reviewed.json"),Encode(evidence),restrictions:restrictions);
-        WriteInventory(session,preview,evidence,restrictions);
+        ProjectTransfer.CreateCopy(Resolve(output,"reviewed.json"),Encode(evidence));
+        WriteInventory(session,preview,evidence);
         var registration = Resolve(folder,"active.json");
         InstallSkill(preview.Checkout,session,registration);
         return Resume(preview)!;
@@ -113,7 +107,8 @@ internal sealed partial class AssessmentStore(string root,string? formerStore = 
 
     private static void InstallSkill(Checkout checkout,AssessmentSession session,string registration)
     {
-        checkout = Manager.MigrateReserved(session.Project,checkout);
+        checkout = Manager.MigrateForOperation(session.Project,checkout,out var historyWarning);
+        if (historyWarning != null) System.Diagnostics.Trace.TraceWarning(historyWarning);
         // Exclusive registration also prevents two Manager windows preparing the same project.
         SaveRegistration(session,registration,replace:false);
         AssessmentHold.Begin(checkout,session.Id,session.Client,session.Name);
@@ -273,7 +268,7 @@ internal sealed partial class AssessmentStore(string root,string? formerStore = 
             AdoptionEvidence.ReadBounded(Resolve(folder,relative),256 * 1024) is { } copy && original.AsSpan().SequenceEqual(copy);
     }
 
-    private void WriteInventory(AssessmentSession session,Preview preview,AdoptionEvidence evidence,string[] restrictions)
+    private void WriteInventory(AssessmentSession session,Preview preview,AdoptionEvidence evidence)
     {
         var folder = OutputDirectory(session);
         var files = evidence.Documents.Select((document,index) => new AssessmentInventoryEntry(document.Path,
@@ -286,7 +281,7 @@ internal sealed partial class AssessmentStore(string root,string? formerStore = 
             if (bytes == null) return null;
             // Text copies are indexed by evidence number, outside all skill discovery folders.
             string path = $"{index:D3}-{side}.txt";
-            ProjectTransfer.CreateCopy(Resolve(folder,path),bytes,restrictions:restrictions);
+            ProjectTransfer.CreateCopy(Resolve(folder,path),bytes);
             return path;
         }
     }

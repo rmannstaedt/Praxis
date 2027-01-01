@@ -7,6 +7,8 @@ description: Refresh or audit documentation and agent context after changes to c
 
 Start with the [shared guidance](../../framework/start.md). If `references/project-guidance.md` exists, check its applicability and use the matching local instructions.
 
+Use the [My Thoughts progress log](../../framework/start.md#my-thoughts-progress-log) for longer documentation updates and audits.
+
 ## When to refresh
 
 - After meaningful implementation work.

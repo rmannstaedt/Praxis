@@ -342,6 +342,9 @@ public sealed partial class InstallerTests
     {
         var path = Project();
         Write(path,AdoptionSkill,LegacyEntry("code-review"));
+        Write(path,"AGENTS.md","Keep these project instructions.");
+        RestrictForAnotherAccount(new FileInfo(Resolve(path,"AGENTS.md")));
+        var originalAccess = ReadAccess(Resolve(path,"AGENTS.md"));
         const string name = "praxis-framework-adoption";
         Write(path,$"{root}/{name}/SKILL.md",LegacyEntry(name));
         var plan = manager.PlanSkills(path,["code-review"],[client]);
@@ -367,6 +370,8 @@ public sealed partial class InstallerTests
         Assert.Equal(edit,Utf8.GetString(Read(path,prepared.SkillDirectory + "/SKILL.md")!));
         Assert.NotNull(Read(path,prepared.SkillDirectory + "/user-note.md"));
         Assert.Equal(LegacyEntry(name),Utf8.GetString(Read(path,$"{root}/{name}/SKILL.md")!));
+        Assert.Equal("Keep these project instructions.",File.ReadAllText(Resolve(path,"AGENTS.md")));
+        Assert.Equal(originalAccess,ReadAccess(Resolve(path,"AGENTS.md")));
         Assert.Null(Read(path,LockPath));
     }
 

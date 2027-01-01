@@ -40,6 +40,10 @@ Before removing apparent dead code, trace entry points, configuration, dynamic c
 
 **Hard requirement.** Record the exact revision and environment, checks performed, failures, skips, unavailable prerequisites and evidence locations. Preserve project restrictions on desktop use, live data and real services. A passing substitute cannot establish behaviour specific to a different engine or environment.
 
+**Hard requirement.** Create a dedicated scratch subdirectory for each verification run under the current user's system temporary directory or the project's established temporary or artifacts area. Use a location that fits the checks and the project's conventions. If neither location meets a check's path requirements, use an existing scratch area that does. Apply this rule across languages and build tools.
+
+Save only the reports needed to document or reproduce the checks in the project's existing verification folder. After saving those reports, remove the run's disposable files and directories when verification finishes, including after a failed or cancelled run.
+
 **Strong default.** Use disposable, deterministic fixtures. Control clocks, randomness and scheduling. Demonstrate the failing case on the old behaviour, the correction and a neighbouring success path. Include the first reader that acts on the result. Prove the final observable state after restart or cancellation where relevant. Check builds, dependency locks and generated output when their inputs change. Record versions and comparable measurements for performance claims.
 
 **Advice.** A compact state table often clarifies which operation owns recovery and which outcomes can safely be retried.

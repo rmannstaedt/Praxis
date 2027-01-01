@@ -73,7 +73,7 @@ internal static class LegacyPermissionRepair
             $"Permissions changed before legacy repair. Check {path}.");
         Require(file.Length == expected.Length && Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(file)) == Hash(expected),
             $"The legacy managed file changed. Check {path}.");
-        var inherited = ProjectFileAccess.Inherited(info.DirectoryName!);
+        var inherited = InheritedFile(info.DirectoryName!);
         EnableInheritance(security);
         file.SetAccessControl(security);
         VerifyInherited(file.GetAccessControl(),observed,inherited,path);
@@ -116,6 +116,13 @@ internal static class LegacyPermissionRepair
         probe.Create();
         try { return probe.GetAccessControl(Sections).GetSecurityDescriptorSddlForm(Sections); }
         finally { probe.Delete(recursive:false); }
+    }
+
+    private static string InheritedFile(string parent)
+    {
+        var path = Resolve(parent,$".praxis-permissions-{Guid.NewGuid():N}.tmp");
+        using var probe = new FileStream(path,FileMode.CreateNew,FileAccess.ReadWrite,FileShare.None,4096,FileOptions.DeleteOnClose);
+        return probe.GetAccessControl().GetSecurityDescriptorSddlForm(Sections);
     }
 
     private static void VerifyInherited(FileSystemSecurity actual,FileSystemSecurity original,string expected,string path)

@@ -18,21 +18,14 @@ public sealed partial class InstallerTests
     static void SaveJournal(string path,Journal journal) =>
         File.WriteAllBytes(path,Encode(new Envelope(Hash(Encode(journal)),journal)));
 
-    [Fact]
-    public void PermissionComparisonRejectsNewReadOrPermissionChangingGrants()
+    static string ReadAccess(string path)
     {
-        const string restricted = "O:SYD:(A;;FR;;;SY)(A;;FR;;;WD)";
-        const string broader = "O:SYD:(A;;FR;;;SY)(A;;FRWD;;;WD)";
-        const string otherReader = "O:SYD:(A;;FR;;;SY)(A;;FR;;;WD)(A;;FR;;;AU)";
-        ProjectFileAccess.NoBroaderRead(restricted,restricted,"ordinary file");
-        Assert.Throws<InvalidDataException>(() => ProjectFileAccess.NoBroaderRead(restricted,broader,"broader file"));
-        Assert.Throws<InvalidDataException>(() => ProjectFileAccess.NoBroaderRead(restricted,otherReader,"additional reader"));
-        Assert.Throws<InvalidDataException>(() => ProjectFileAccess.NoBroaderRead(
-            "O:SYD:(D;;FR;;;WD)(A;;FR;;;WD)","O:SYD:(A;;FR;;;WD)(D;;FR;;;WD)","reordered deny"));
+        const AccessControlSections sections = AccessControlSections.Access | AccessControlSections.Owner;
+        return new FileInfo(path).GetAccessControl(sections).GetSecurityDescriptorSddlForm(sections);
     }
 
     [Fact]
-    public void RestrictedOriginalIsNotCopiedOrReplacedUnderBroaderPermissions()
+    public void HistoryCopiesUseWindowsPermissionsInASharedFolder()
     {
         var path = Project(Path.Combine(new string('p',86),"ACL fixture"));
         Write(path,Runner,LegacyEntry("plan-runner"));
@@ -48,26 +41,151 @@ public sealed partial class InstallerTests
         originalAccess.SetAccessRuleProtection(true,false);
         originalAccess.AddAccessRule(new FileSystemAccessRule(identity.User!,FileSystemRights.FullControl,AccessControlType.Allow));
         originalSkill.SetAccessControl(originalAccess);
-        var recordedAccess = ProjectFileAccess.Read(originalSkill.FullName);
+        var recordedAccess = ReadAccess(originalSkill.FullName);
         var preview = manager.Plan(path);
         Assert.Contains(preview.Images,image => image.Path == Runner && image.Before != null);
-        var before = Snapshot(path);
+        var originalBytes = File.ReadAllBytes(originalSkill.FullName);
         var shared = Directory.CreateDirectory(preview.HistoryLocation);
         var access = shared.GetAccessControl();
         access.AddAccessRule(new FileSystemAccessRule(world,FileSystemRights.ReadAndExecute,
             InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit,PropagationFlags.None,AccessControlType.Allow));
         shared.SetAccessControl(access);
-        var inherited = ProjectFileAccess.Inherited(shared.FullName);
+        var ordinary = Path.Combine(shared.FullName,"ordinary.txt");
+        File.WriteAllText(ordinary,"ordinary");
+        var inherited = ReadAccess(ordinary);
+        File.Delete(ordinary);
         Assert.NotEqual(recordedAccess,inherited);
-        Assert.Throws<InvalidDataException>(() => ProjectFileAccess.NoBroaderRead(recordedAccess,inherited,shared.FullName));
 
-        var error = Assert.Throws<InvalidDataException>(() => manager.Apply(preview,TestContext.Current.CancellationToken));
-        Assert.Contains("permissions",error.Message,StringComparison.OrdinalIgnoreCase);
-        Assert.False(File.Exists(JournalPath(path)));
+        var result = Assert.Single(manager.ApplyBatch([preview]));
+        Assert.True(result.Succeeded,result.Detail);
+        Assert.Equal(originalBytes,JournalAt(JournalPath(path)).Images.Single(image => image.Path == Runner).Before);
+        Assert.Equal(inherited,ReadAccess(JournalPath(path)));
         Assert.False(File.Exists(Path.Combine(preview.HistoryLocation,"pending.json")));
-        Assert.Equal(before,Snapshot(path));
-        Assert.Equal(recordedAccess,ProjectFileAccess.Read(originalSkill.FullName));
         Assert.Equal(access.GetSecurityDescriptorSddlForm(AccessControlSections.Access),shared.GetAccessControl().GetSecurityDescriptorSddlForm(AccessControlSections.Access));
+    }
+
+    [Theory]
+    [InlineData("update")]
+    [InlineData("skills")]
+    [InlineData("tools")]
+    [InlineData("downgrade")]
+    [InlineData("rollback")]
+    [InlineData("uninstall")]
+    public void ProjectFileChangesUseWindowsDestinationPermissions(string action)
+    {
+        var path = Project();
+        var cancellation = TestContext.Current.CancellationToken;
+        var older = new Manager(Bundle.Open(Path.Combine(Repository.Root,"kits","1.7.7","manifest.json")));
+        older.Apply(older.Plan(path),cancellation);
+        if (action is "skills" or "downgrade" or "rollback") manager.Apply(manager.Plan(path),cancellation);
+        var active = action == "downgrade" ? older : manager;
+        var preview = action switch
+        {
+            "skills" => active.PlanSkills(path,active.Kit.Skills.Where(skill => skill != "plan-runner"),[CodingTools.Codex]),
+            "tools" => active.ChangeTools(path,CodingTools.Supported),
+            "downgrade" => active.DowngradeSkills(path),
+            "rollback" => active.Undo(path),
+            "uninstall" => active.Uninstall(path),
+            _ => active.Plan(path)
+        };
+        Assert.True(preview.CanApply,preview.Issue);
+        var marker = new FileInfo(Resolve(path,LockPath));
+        RestrictForAnotherAccount(marker);
+        using var identity = WindowsIdentity.GetCurrent();
+        var markerAccess = marker.GetAccessControl();
+        markerAccess.AddAccessRule(new FileSystemAccessRule(identity.User!,FileSystemRights.WriteData,AccessControlType.Deny));
+        marker.SetAccessControl(markerAccess);
+        Assert.Throws<UnauthorizedAccessException>(() => new FileStream(marker.FullName,FileMode.Open,FileAccess.Write).Dispose());
+        var access = ReadAccess(marker.FullName);
+        var sibling = Path.Combine(marker.DirectoryName!,"ordinary.txt");
+        File.WriteAllText(sibling,"ordinary");
+        var inherited = ReadAccess(sibling);
+        File.Delete(sibling);
+        Assert.NotEqual(access,inherited);
+
+        var completed = Assert.Single(active.ApplyBatch([preview]));
+        Assert.True(completed.Succeeded,completed.Detail);
+        Assert.Equal(preview.Target,active.Inspect(path).Version);
+        Assert.Equal(preview.TargetTools,active.Inspect(path).InstalledTools);
+        if (preview.Target != null) Assert.Equal(inherited,ReadAccess(marker.FullName));
+    }
+
+    [Fact]
+    public void WindowsRefusalToSaveHistoryReportsThePathBeforeChangingTheProject()
+    {
+        var path = Project();
+        manager.Apply(manager.Plan(path),TestContext.Current.CancellationToken);
+        var preview = manager.Plan(path,["wpf"]);
+        var history = new DirectoryInfo(Manager.History(path));
+        var before = Snapshot(path);
+        var restricted = history.GetAccessControl();
+        using var identity = WindowsIdentity.GetCurrent();
+        var deny = new FileSystemAccessRule(identity.User!,FileSystemRights.CreateFiles,AccessControlType.Deny);
+        restricted.AddAccessRule(deny);
+        history.SetAccessControl(restricted);
+        try
+        {
+            var result = Assert.Single(manager.ApplyBatch([preview]));
+            Assert.False(result.Succeeded);
+            Assert.Contains(history.FullName,result.Detail,StringComparison.OrdinalIgnoreCase);
+            Assert.Equal(before,Snapshot(path));
+            Assert.False(Checkout.HasPending(path));
+        }
+        finally
+        {
+            var restored = history.GetAccessControl();
+            restored.RemoveAccessRuleSpecific(deny);
+            history.SetAccessControl(restored);
+        }
+        manager.Apply(preview,TestContext.Current.CancellationToken);
+        Assert.Contains("wpf",manager.Inspect(path).Modules);
+    }
+
+    [Fact]
+    public void RecoveryRestoresALegacyInPlaceLockWithoutComparingPermissions()
+    {
+        var path = Project();
+        var cancellation = TestContext.Current.CancellationToken;
+        manager.Apply(manager.Plan(path),cancellation);
+        var marker = new FileInfo(Resolve(path,LockPath));
+        RestrictForAnotherAccount(marker);
+        var before = Snapshot(path);
+        var access = ReadAccess(marker.FullName);
+        var identity = Checkout.PayloadFileKey(marker.FullName);
+        var change = manager.Plan(path,["wpf"]);
+        Assert.Throws<InterruptedWrite>(() => manager.Execute(change,(phase,index) =>
+        {
+            if (phase == "before" && change.Images[index].Path == LockPath) throw new InterruptedWrite();
+        },cancellation));
+        var pending = Path.Combine(change.HistoryLocation,"pending.json");
+        var journal = JournalAt(pending);
+        var original = journal.Images[^1];
+        Assert.Null(original.BeforeAccess);
+        Assert.Null(original.RestoreAccess);
+        Assert.Null(original.InPlaceFileKey);
+        // Earlier releases recorded the original object's identity before rewriting its bytes.
+        journal.Images[^1] = original with { BeforeAccess = access, InPlaceFileKey = identity };
+        SaveJournal(pending,journal);
+        Create(Path.Combine(change.HistoryLocation,journal.Id + "-" + Hash(Utf8.GetBytes(LockPath)) + ".old"),original.Before!);
+        File.WriteAllBytes(marker.FullName,original.After!);
+        Assert.Equal(identity,Checkout.PayloadFileKey(marker.FullName));
+        var restarted = new Manager(Bundle.BuiltIn);
+        restarted.Apply(restarted.Undo(path,true),cancellation);
+        Assert.Equal(before,Snapshot(path));
+        Assert.Equal(identity,Checkout.PayloadFileKey(marker.FullName));
+        Assert.Equal(access,ReadAccess(marker.FullName));
+        Assert.False(Checkout.HasPending(path));
+    }
+
+    private static void RestrictForAnotherAccount(FileInfo file)
+    {
+        using var identity = WindowsIdentity.GetCurrent();
+        var acl = new FileSecurity();
+        acl.SetAccessRuleProtection(true,false);
+        acl.AddAccessRule(new FileSystemAccessRule(identity.User!,FileSystemRights.FullControl,AccessControlType.Allow));
+        acl.AddAccessRule(new FileSystemAccessRule(new SecurityIdentifier(WellKnownSidType.AnonymousSid,null),
+            FileSystemRights.ReadData,AccessControlType.Deny));
+        file.SetAccessControl(acl);
     }
 
     [Fact]
@@ -82,11 +200,11 @@ public sealed partial class InstallerTests
         manager.Apply(preview,cancellation);
         Assert.Equal(historySibling.GetAccessControl().GetSecurityDescriptorSddlForm(AccessControlSections.Access),
             new DirectoryInfo(preview.HistoryLocation).GetAccessControl().GetSecurityDescriptorSddlForm(AccessControlSections.Access));
-        Assert.Equal(ProjectFileAccess.Read(ordinary),ProjectFileAccess.Read(JournalPath(path)));
+        Assert.Equal(ReadAccess(ordinary),ReadAccess(JournalPath(path)));
         var lockPath = Resolve(path,LockPath);
         string ordinaryProject = Path.Combine(Path.GetDirectoryName(lockPath)!,"ordinary.txt");
         File.WriteAllText(ordinaryProject,"ordinary");
-        Assert.Equal(ProjectFileAccess.Read(ordinaryProject),ProjectFileAccess.Read(lockPath));
+        Assert.Equal(ReadAccess(ordinaryProject),ReadAccess(lockPath));
         manager.Apply(manager.Uninstall(path),cancellation);
         Assert.Equal("ordinary",File.ReadAllText(ordinaryProject));
     }
