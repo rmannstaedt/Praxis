@@ -123,7 +123,7 @@ public sealed partial class InstallerTests
         var cancellation = TestContext.Current.CancellationToken;
         manager.Apply(manager.Plan(path),cancellation);
         File.Delete(JournalPath(path));
-        Create(Resolve(path,"AGENTS.md"),LegacySkills.WithRouting(null,CodingTools.ClaudeCode));
+        Create(Resolve(path,"AGENTS.md"),LegacySkills.WithRouting(null,Bundle.BuiltIn.Data.SchemaVersion,CodingTools.ClaudeCode));
         var before = Snapshot(path);
         var access = ReadAccess(Resolve(path,LockPath));
         var update = manager.Plan(path);

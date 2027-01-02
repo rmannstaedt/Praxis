@@ -3,7 +3,7 @@
 **Source** — Ruben’s *Codex Skills and Workflows* conversation in the *Code Projects* project,
 from the first question about reusing skills through the Praxis seed handover.
 These notes preserve the reasoning and examples behind the [handover](../Praxis-Handover.md).
-They are design history. The [pilot record](../.agents/implementation-plans/active/001-praxis-pilot.md#exact-resume-point)
+They are design history. The [pilot record](../plans/active/001-praxis-pilot.md#exact-resume-point)
 defines the current checkpoint. Historical prompts grant no permission to run work.
 
 ## What Ruben wanted to carry between projects

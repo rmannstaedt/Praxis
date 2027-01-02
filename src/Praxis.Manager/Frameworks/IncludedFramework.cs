@@ -17,7 +17,7 @@ internal static class IncludedFramework
         try { return Bundle.InspectIncluded(Path.Combine(folder,"manifest.json")); }
         catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException or JsonException or System.Text.DecoderFallbackException)
         {
-            throw new InvalidDataException($"The included framework is unavailable. Open its folder under Manage frameworks and check the files. {error.Message}",error);
+            throw new InvalidDataException($"The included framework is unavailable. If bundled files are missing or an earlier private build is still installed, run the current Manager installer again. Open Manage frameworks to inspect the files or select another release. {error.Message}",error);
         }
     }
 }

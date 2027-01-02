@@ -249,6 +249,21 @@ internal static class Repository
     public static string Root { get; } = FindRoot();
     public static Version ManagerVersion { get; } = ReadManagerVersion();
 
+    public static string BundleVersion { get; } =
+        XDocument.Load(Path.Combine(Root,"Directory.Build.props")).Descendants("FrameworkVersion").Single().Value;
+
+    // The compatibility run also builds Manager with the original 1.7.9 default.
+    internal static string GuideFolder => BundleVersion == "1.7.9" ? "framework" : "guidance";
+    internal static string Shared => ".agents/" + GuideFolder;
+
+    public static string BundleId => BundleVersion switch
+    {
+        "1.7.9" => "960E7705A64510198B53B18A9C66A8E08AD66D2EC4E893F76507A6D9A5431AFF",
+        "1.8.0" => "5C7901CD4752A509A5AFA3533E4D3713B86F9BBD80947F3A96CF101FE715E11F",
+        "1.8.1" => "BB799F697075CB96C5B843A6B318C142D9592C52CE6867D7C51C9999BA2EC2F9",
+        _ => throw new InvalidDataException("Record the reviewed bundle identity before changing the default.")
+    };
+
     private static Version ReadManagerVersion()
     {
         var properties = XDocument.Load(Path.Combine(Root,"Directory.Build.props"));

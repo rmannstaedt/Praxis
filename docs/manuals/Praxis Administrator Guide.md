@@ -4,7 +4,7 @@ Pilot framework changes, maintain a verified library, and keep enough local hist
 
 ## Deploy the Windows application
 
-Praxis by Mannstaedt **1.9.11** ships framework **1.7.9**. Setup runs per user on Windows x64 and requires the x64 .NET 10 Desktop Runtime. The standard installation path is `%LOCALAPPDATA%\Programs\Praxis Manager`.
+Praxis by Mannstaedt **1.10.0** ships framework **1.8.1**. Setup runs per user on Windows x64 and requires the x64 .NET 10 Desktop Runtime. The standard installation path is `%LOCALAPPDATA%\Programs\Praxis Manager`.
 
 ```flow
 Confirm prerequisites | Windows x64 and the .NET 10 Desktop Runtime.
@@ -12,17 +12,17 @@ Verify the install set | Check the installer and its companions against SHA256SU
 Install and confirm | Open the app and check both versions in About.
 ```
 
-1. Distribute `PraxisManager-1.9.11-x64.exe` with `SHA256SUMS.txt`, both PDF guides, the Praxis license and the YamlDotNet notice. The local installer is unsigned. Obtain the expected checksum through a trusted channel before comparing it.
+1. Distribute `PraxisManager-1.10.0-x64.exe` with `SHA256SUMS.txt`, both PDF guides, the Praxis license and the YamlDotNet notice. The local installer is unsigned. Obtain the expected checksum through a trusted channel before comparing it.
 2. Run setup under the intended Windows account. The **Praxis Manager** Start shortcut is per user. The desktop shortcut is optional. The completion page offers to launch the app and open the user manual.
 3. Open **Settings → About** and confirm the application and included framework versions. Review **View license** for the Community and Professional terms and third-party notice. The framework carries its own MIT notice.
 
 > Close the application and any open installation files before upgrading or repairing. Use the same Windows account for an in-place upgrade. Windows removal is under **Installed apps → Praxis by Mannstaedt**.
 
-## One-time 1.9.9 permissions repair in 1.9.11 setup
+## One-time 1.9.9 permissions repair in 1.10.0 setup
 
-The 1.9.11 upgrade installer temporarily extracts a separate repair executable and runs it synchronously under the intended Windows account, before Manager starts. Only demonstrated old Praxis protection is removed; the current parent Windows policy is authoritative. The repair does not replay saved ACLs, take ownership, elevate or reset arbitrary folders. Incomplete historical evidence, unknown material, customised permissions and interrupted operations are reported, not guessed at. An unsuccessful repair does not stop installation; review the reported paths in the Manager data folder. Routine Manager operations and later startup never manage permissions. This repair does not apply or update a framework in any project.
+The 1.10.0 upgrade installer temporarily extracts a separate repair executable and runs it synchronously under the intended Windows account, before Manager starts. Only demonstrated old Praxis protection is removed; the current parent Windows policy is authoritative. The repair does not replay saved ACLs, take ownership, elevate or reset arbitrary folders. Incomplete historical evidence, unknown material, customised permissions and interrupted operations are reported, not guessed at. An unsuccessful repair does not stop installation; review the reported paths in the Manager data folder. Routine Manager operations and later startup never manage permissions. This repair does not apply or update a framework in any project.
 
-Framework rollback restores the previous project framework, not the Manager application. If you choose to reinstall Manager 1.9.9 yourself, it may refuse to use repaired history or history written by a later Manager. Praxis 1.9.11 never restores the old protective permissions to enable that older version. Use the current Manager to roll back a project framework.
+Framework rollback restores the previous project framework, not the Manager application. If you choose to reinstall Manager 1.9.9 yourself, it may refuse to use repaired history or history written by a later Manager. Praxis 1.10.0 never restores the old protective permissions to enable that older version. Use the current Manager to roll back a project framework.
 
 ## Know which state you are changing
 
@@ -57,7 +57,7 @@ On first adoption with an existing `AGENTS.md`, the replacement checkbox starts 
 
 - **Review project workflows** can identify replaced workflows and preserves the developer’s final choice. Assessment is optional and uses the developer’s own coding client. Review which project documents are being supplied before running the prompt.
 - Assessment material is stored under `%LOCALAPPDATA%\Praxis by Mannstaedt\Manager\assessments`. A prepared assessment holds the affected checkout until it is finished or cancelled. Unrelated projects can still proceed. Recovery of an interrupted write may proceed if it protects the assessment’s files.
-- For a project marked **Pending guidance review**, review and merge the original and new `AGENTS.md` before marking review complete. Keep the Praxis section and the untouched backup. Manager 1.9.3 and later record replacements in history format 5.
+- Use **Compare AGENTS.md before and after** during preview to inspect the proposed active file. After replacement, you can recover rules in your editor or open **Review saved instructions** to compare the inactive backup. If the original or generated section cannot be verified, Manager lets you confirm the other changes while keeping the active file and any saved copies.
 
 ## Maintain the framework library
 
@@ -68,6 +68,22 @@ Use **Add existing release** to verify a local manifest, ownership and links, in
 1. Use **Create draft** to edit a copy. Supporting Markdown stays with its skill. Use a newer framework version to publish its verified files and ownership with **Add framework**.
 2. When selecting a changed release, read the reported changes and excluded files. For protected sources Manager can use the user library under `%LOCALAPPDATA%\Praxis by Mannstaedt\Manager\frameworks`. Save the verified result as a new version.
 3. Preview any retirement on representative projects. Manager retires unchanged managed paths, preserves project-owned companion guidance and flags local edits for review. **Remove from list** forgets the registration and keeps its files.
+
+## Deploy topic-based guidance
+
+Manager **1.10.0** supports the earlier catalogue formats and the new schema 3 used by framework **1.8.0**. Upgrade Manager first. The **1.9.11** reader accepts framework **1.7.9** but cannot open schema 3. Use the compatible reader for recovery and framework rollback before reverting Manager. Preserve earlier kits and each checkout’s history.
+
+### Decide where rules belong
+
+Shared guidance explains how to preserve user choices and verify real guarantees. Keep product-specific approval rules, timing, access requirements and verification commands in the project. Compare both lost safeguards and newly restricted actions during an assessment. Resolve superseded instructions before raising a conflict. An assessment is advisory. Merging project instructions needs explicit approval.
+
+### Add a topic
+
+1. Create a draft from a schema 3 kit. Under **guidance**, add a Markdown file such as `languages/python.md`. Use lowercase portable paths. Keep project instructions outside the draft.
+2. Add a line to `guidance/index.md` or a reachable subject guide. For example, use `- Read [Python](languages/python.md) — Python source`. Append a vertical bar surrounded by spaces and a relative Markdown link for each prerequisite.
+3. Reload and review. Use one declaration per topic, remove stale links and resolve prerequisite cycles. Save a newer release and verify it on a disposable project. Preview the new files, cancel once, apply, restart and test rollback.
+
+Every shared topic is installed even with no skills. Each client reads the applicable subjects and prerequisites. A topic can move or be renamed in a new kit without a Manager rebuild.
 
 ## Manage local edits and backups
 
@@ -81,11 +97,11 @@ Treat a folder marked **Incomplete** as a partial backup. If an optional copy fa
 
 ### Recover and roll back
 
-History format 6 distinguishes local contents from the supplied framework bytes. Use Manager 1.9.11 or later to recover an interrupted operation that involves local edits. Keep the receipt and history together. Recovery restores the actual pre-operation files even if the user declined a separate copy.
+History format 6 distinguishes local contents from the supplied framework bytes. Use Manager 1.9.11 or later with a compatible framework reader to recover an interrupted operation that involves local edits. Keep the receipt and history together. Recovery restores the actual pre-operation files even if the user declined a separate copy.
 
-Rollback skips repairs with no effective change. It retains changes of coding tools and skills at the same release. When the old supplied file is unavailable, the preview can restore a recorded local version. When the previous installation is unavailable, select an older release for downgrade or review removal.
+Rollback restores the files recorded before an upgrade, including edits, from the history journal. The separate backup is optional. Rollback skips repairs with no effective change and reverses real tool and skill changes. If the previous installation is unavailable, review a downgrade or removal.
 
-> During acceptance, change an installed skill in a disposable checkout. Preview an update, cancel once and compare the file. Then apply with backups selected. Check the saved file against the edit, roll back and confirm that the previous framework is restored.
+> During acceptance, change an installed skill in a disposable checkout. Preview an update, cancel once and compare the file. Apply with backups selected and compare the saved file with the edit. Roll back and verify the previous framework and the edited file in the project.
 
 ## Back up and recover safely
 

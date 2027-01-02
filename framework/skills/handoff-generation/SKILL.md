@@ -5,7 +5,7 @@ description: Prepare or refresh the project handoff after significant work, part
 
 # Hand work over
 
-Start with the [shared guidance](../../framework/start.md). If `references/project-guidance.md` exists, check its applicability and use the matching local instructions.
+Start with the [shared guidance](../../guidance/start.md). If `references/project-guidance.md` exists, check its applicability and use the matching local instructions.
 
 A future session should be able to resume without chat history. Honour explicit handover requests and carry forward pending acceptance conditions.
 
@@ -15,24 +15,17 @@ A future session should be able to resume without chat history. Honour explicit 
 - After partial progress where another session may continue.
 - When work is blocked by a decision, access issue, failing verification, stale plan, or user testing requirement.
 - Before running `plan-runner` across sessions.
-- After architecture, documentation, project-profile, or standards work that future sessions need to know about.
+- After work on architecture, documentation, project instructions or standards that future sessions need to know about.
 
 Skip a tiny self-contained edit unless the user requests a handoff.
 
 ## Required standards
 
-Use the [standards index](../../framework/standards.md) and [review policy](../../framework/policy.md) with the matching modules below. Carry applicable standards, declared scope, missing guidance, comment coverage, open violations, verification evidence and required acceptance forward. Keep proposals and independently verified results distinct.
+Follow the [standards index](../../guidance/index.md), matching prerequisites and [review policy](../../guidance/policy.md) for this assignment. Carry applicable standards, declared scope, missing guidance, comment coverage, open violations, verification evidence and required acceptance forward. Keep proposals and independently verified results distinct.
 
-## Supporting modules
+## User choice
 
-Use the guides to check the assumptions the next session will inherit. Resolve the guides in the `modules/` directory beside the shared `start.md`. Apply every matching rule, including dependencies.
-
-- Read `ui.md` for interaction evidence, explicit desktop holds or UI reproduction steps. For Windows Presentation Foundation, also read `wpf.md` and `dotnet.md`.
-- Read `dotnet.md` for build configuration, runtime issues or pending tests in managed projects.
-- Read `services.md` for running work, interrupted jobs and retry or shutdown obligations. Use `durable-files.md` for staged artifacts, outstanding publication and safe cleanup.
-- Read `database.md` for stored state, recovery, pending migrations or transactions. Add `sqlite.md` for SQLite and `sqlserver.md` for SQL Server wherever each is used.
-
-If a matching guide is absent, name the gap and the evidence still needed. Use available project guidance and keep unresolved obligations open.
+Separate active decisions, proposals and superseded rules. Carry authority, available actions and real limits forward. Prevent an old refusal from becoming policy in the next session. Recheck scope when new effects appear, after a retry and on resumption. Read added topics before acting. Apply the common rules even when this is the only skill installed.
 
 ## Reconstruct current state
 
@@ -63,7 +56,7 @@ Use the local template when present. Put the immediate resume point near the top
 
 ## Handle common pause points
 
-- **Cryptography decision.** Link the [decision and its scope](../../framework/standards.md#before-introducing-cryptography). If it is open, name the affected step and what can proceed. Preserve limits on experiments so a later session cannot mistake a prototype for approval to ship.
+- **Cryptography decision.** Link the [decision and its scope](../../guidance/security/cryptography.md). If it is open, name the affected step and what can proceed. Preserve limits on experiments so a later session cannot mistake a prototype for approval to ship.
 - **Mid-stage.** State what is already applied and what would be unsafe to repeat. For an interrupted write, identify the authoritative receipt or state to inspect before retry. Record the current owning stage.
 - **After a rejection.** Preserve every open finding and the rejected proposal. Link the correction, proof still required and the last accepted coverage. Keep the plan active where a stage remains open.
 - **Pending acceptance.** Identify the precise artifact and checks already performed. Keep the required user scenario, prerequisites, expected outcome and dependent release action visible. Never infer acceptance from a build or a lack of response.

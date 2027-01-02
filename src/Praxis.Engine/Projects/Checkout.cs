@@ -197,13 +197,9 @@ internal sealed record Checkout(string Id, string Destination, string Project, u
 
     internal static bool Exists(string path)
     {
-        try
-        {
-            Require(!File.GetAttributes(path).HasFlag(FileAttributes.ReparsePoint),$"Linked project boundary at {path}.");
-            return true;
-        }
-        catch (FileNotFoundException) { return false; }
-        catch (DirectoryNotFoundException) { return false; }
+        if (AttributesAt(path) is not { } attributes) return false;
+        Require(!attributes.HasFlag(FileAttributes.ReparsePoint),$"Linked project boundary at {path}.");
+        return true;
     }
 
     // Combines volume and file identifiers to recognise a replaced checkout at the same path.

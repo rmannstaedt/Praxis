@@ -189,10 +189,11 @@ public sealed partial class Manager
     private static bool IsReconciledRouting(Journal journal,Pin? before,Pin? after,Image image)
     {
         if (!SameClientReconciliation(before,after) || journal.LegacyPaths != null ||
-            journal.Kind is not (JournalKind.Upgrade or JournalKind.Modules or JournalKind.Rollback)) return false;
+            (journal.Kind is not (JournalKind.Upgrade or JournalKind.Modules or JournalKind.Rollback) &&
+             !(journal.Kind == JournalKind.Downgrade && before!.StartPath != after!.StartPath))) return false;
         // The inverse transition may restore the exact prior generated variant from the journal.
         var rollback = journal.Kind == JournalKind.Rollback;
-        var proposed = LegacySkills.PlanProjectRouting(rollback ? image.After : image.Before,after!.ToolIds);
+        var proposed = LegacySkills.PlanProjectRouting(rollback ? image.After : image.Before,rollback ? before! : after!);
         var expected = rollback ? image.Before : image.After;
         return proposed != null && expected != null && proposed.Document.AsSpan().SequenceEqual(expected);
     }
@@ -225,6 +226,9 @@ public sealed partial class Manager
             local == journal.Images.Any(image => image.LocalBefore || image.LocalAfter),
             "The history format does not match the recorded local changes.");
         if (local) ValidateLocalEdits(journal,before,after);
+        if (journal.PreservesGuidance)
+            Require(before != null && !journal.Images.Any(i => i.Path == LegacySkills.GuidancePath ||
+                GuidanceBackup.IsBackup(i.Path)), "Preserved project instructions cannot be changed by this transaction.");
         if (journal.SchemaVersion == 2)
             Require(journal.Images.All(image => image.BeforeAccess == null && image.RestoreAccess == null),
                 "Project file permissions require history format 3.");
@@ -246,7 +250,7 @@ public sealed partial class Manager
                     Require(after.Files.GetValueOrDefault(path) == before.Files[path],"A move cannot change shared files.");
             }
             foreach (var image in journal.Images.Where(i => i.Path == LegacySkills.GuidancePath))
-                Require(LegacySkills.TrySwitch(image.Before,before.ToolIds,after.ToolIds,out var routed) &&
+                Require(LegacySkills.TrySwitch(image.Before,before,after,out var routed) &&
                     Digest(routed) == Digest(image.After),"Invalid switch of project guidance.");
         }
         if (SameClientReconciliation(before,after))
@@ -257,7 +261,7 @@ public sealed partial class Manager
             Require(before != null && after == null && journal.PreviousId == null,"Invalid uninstall record.");
             if (journal.LegacyPaths == null)
                 foreach (var image in journal.Images.Where(i => i.Path == LegacySkills.GuidancePath))
-                    Require(LegacySkills.TryRemoveRouting(image.Before,before!.ToolIds,out var retained) &&
+                    Require(LegacySkills.TryRemoveRouting(image.Before,before!,out var retained) &&
                         Digest(retained) == Digest(image.After),"Invalid removal of project guidance.");
         }
         else if (journal.Kind == JournalKind.Rollback)
@@ -308,7 +312,8 @@ public sealed partial class Manager
         if (journal.Kind == JournalKind.Uninstall && journal.Images.Any(i => i.Path == LegacySkills.GuidancePath))
             allowed.Add(LegacySkills.GuidancePath);
         allowed.UnionWith(legacy);
-        if (legacy.Count != 0 || journal.Backup != null) allowed.Add(LegacySkills.GuidancePath);
+        if (legacy.Count != 0 && !journal.PreservesGuidance || journal.Backup != null)
+            allowed.Add(LegacySkills.GuidancePath);
         allowed.UnionWith(journal.Images.Select(i => i.Path).Where(GuidanceBackup.IsBackup));
         var unique = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { LockPath };
         foreach (var image in journal.Images[..^1])
@@ -516,11 +521,16 @@ public sealed partial class Manager
         var returningConflicts = new SortedSet<string>(StringComparer.Ordinal);
         if (before != null && current.RouteProof != null)
         {
-            var originalProof = IntegrationRoutes.Inspect(root,images,current.GuidanceHash != null,restoring:true,collectConflicts:returningConflicts);
+            var originalProof = IntegrationRoutes.Inspect(root,images,current.GuidanceHash != null,restoring:true,
+                collectConflicts:returningConflicts,preservesGuidance:current.PreservesGuidance);
             Require(originalProof == current.RouteProof,"Project instructions or skills changed. Review the integration again.");
         }
         var journal = new Journal(format,root,current.Checkout.Id,null,Guid.NewGuid().ToString("N"),kind,previousId,
-            images,current.LegacyPaths) { ReturningConflicts = returningConflicts.Count == 0 ? null : [..returningConflicts] };
+            images,current.LegacyPaths)
+        {
+            ReturningConflicts = returningConflicts.Count == 0 ? null : [..returningConflicts],
+            PreservesGuidance = current.PreservesGuidance
+        };
         ValidateTransition(journal,before,after);
         LegacySkills.Validate(journal,before == null,after == null);
         var copies = current.BackupLocalEdits == true ? LocalCopies.Save(current,journal) : null;
@@ -602,7 +612,8 @@ public sealed partial class Manager
             void CheckRoutes()
             {
                 if (current.RouteProof != null)
-                    Require(IntegrationRoutes.Inspect(root,journal.Images,current.GuidanceHash != null) == current.RouteProof,
+                    Require(IntegrationRoutes.Inspect(root,journal.Images,current.GuidanceHash != null,
+                        preservesGuidance:journal.PreservesGuidance) == current.RouteProof,
                         "Project instructions or skills changed. Review the integration again.");
             }
         }
@@ -619,8 +630,33 @@ public sealed partial class Manager
             else ReportCleanup(Cleanup(history,journal));
             throw;
         }
+        TrimRetiredGuidance(root,journal.Images);
         var cleanup = Cleanup(history,journal);
         return copies == null ? cleanup : [$"Local edits saved in {copies}",..cleanup];
+    }
+
+    // Clean up only known guidance paths after publication. A nonempty folder, a
+    // link or an unavailable folder stays in place. Never enumerate project content.
+    private static void TrimRetiredGuidance(string root,Image[] images)
+    {
+        foreach (var prefix in new[] { KitInventory.LegacyRoot, KitInventory.TopicRoot })
+        {
+            if (!images.Any(image => image.Path == prefix + "start.md" &&
+                image.Before != null && image.After == null)) continue;
+
+            var folders = new HashSet<string>(StringComparer.Ordinal) { prefix.TrimEnd('/') };
+            foreach (var image in images)
+            {
+                if (!image.Path.StartsWith(prefix,StringComparison.Ordinal)) continue;
+                var parent = image.Path[..image.Path.LastIndexOf('/')];
+                while (folders.Add(parent)) parent = parent[..parent.LastIndexOf('/')];
+            }
+            foreach (var folder in folders.OrderByDescending(path => path.Length))
+            {
+                try { Directory.Delete(Resolve(root,folder),recursive:false); }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+            }
+        }
     }
 
     private static void PreserveUnverifiedHistory(string history,HistoryGap record)
@@ -655,7 +691,8 @@ public sealed partial class Manager
             }
             if (current.GuidanceHash != null)
                 Require(Digest(Read(root,LegacySkills.GuidancePath)) == current.GuidanceHash,RoutingIssue);
-            var proof = IntegrationRoutes.Inspect(root,journal.Images,current.GuidanceHash != null,restoring:true,acceptedConflicts:journal.ReturningConflicts);
+            var proof = IntegrationRoutes.Inspect(root,journal.Images,current.GuidanceHash != null,restoring:true,
+                acceptedConflicts:journal.ReturningConflicts,preservesGuidance:current.PreservesGuidance);
             Require(current.RouteProof == null || proof == current.RouteProof,
                 "Client instructions changed. Review recovery again.");
         }

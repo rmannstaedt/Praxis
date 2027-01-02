@@ -6,7 +6,7 @@
 
 Product owner: Franz Ruben Mannstaedt · 31 December 2026 · Proposed acceptance baseline for review
 
-Read the proposed [behaviour specification](Praxis-v2-Behaviour.feature.md) alongside [Plan 010](../../../../.agents/implementation-plans/active/010-praxis-v2.md). They describe what a user can expect from Praxis v2 and how the team will deliver and verify it. Both await review.
+Read the proposed [behaviour specification](Praxis-v2-Behaviour.feature.md) alongside [Plan 010](../../../plans/active/010-praxis-v2.md). They describe what a user can expect from Praxis v2 and how the team will deliver and verify it. Both await review.
 
 [Questions Praxis can answer](#what-an-engineer-can-ask-praxis) · [Guided workflow](#from-an-idea-to-production) · [Live decisions](#engineering-decisions-beside-the-conversation) · [Living requirements](#what-survives-a-finished-plan) · [Design and sign-off](#the-two-design-documents) · [Test-driven design](#test-driven-design) · [Independent tests](#independent-authorship-of-adverse-tests) · [Design selection](#5-design-principle-selection) · [Comparison](#6-design-principle-comparison) · [Impact](#7-find-the-consequences-of-a-change) · [Progress](#8-check-progress-against-evidence) · [Knowledge recovery](#10-recover-knowledge-from-selected-discussions) · [Acceptance](#end-to-end-acceptance)
 
@@ -508,4 +508,4 @@ The earlier OpenSpec discussion raised useful research questions. The following 
 | Does the extra discipline earn its cost? | Compare ordinary project guidance, OpenSpec, Praxis and their combination under matched conditions. Include sound and defective examples, unfamiliar systems and independent assessment. |
 | Can other tools benefit? | Explore additional coding clients and read-only access to the same status report from an editor or command line. Automate more objective checks only when their evidence and limitations are understood. |
 
-The [delivery plan](../../../../.agents/implementation-plans/active/010-praxis-v2.md#investigations-outside-the-release-criteria) keeps these investigations separate from implementation.
+The [delivery plan](../../../plans/active/010-praxis-v2.md#investigations-outside-the-release-criteria) keeps these investigations separate from implementation.

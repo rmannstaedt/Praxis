@@ -72,19 +72,20 @@ internal sealed class KitBuilder
         var catalog = JsonSerializer.Deserialize<Catalog>(Text(Path.Combine(folder,"catalog.json")),Json)
             ?? throw new InvalidDataException("Empty framework catalogue.");
         Version = catalog.FrameworkVersion;
-        if (catalog.Contracts != Contracts.Current || catalog.SchemaVersion is not (1 or 2) ||
+        if (catalog.Contracts != Contracts.Current || !Supports(catalog.SchemaVersion) ||
             !Regex.IsMatch(Version,@"\A1\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\z") ||
             !System.Version.TryParse(Version,out _))
             throw new InvalidDataException("Invalid catalogue or release version.");
-        if (catalog.SchemaVersion == KitInventory.Version)
+        if (HasInventory(catalog.SchemaVersion))
         {
             foreach (var path in paths) files.Add(path,ReadSource(folder,path));
             var manifest = Describe(catalog,files.Select(file => KeyValuePair.Create(file.Key,Digest(file.Value))));
             foreach (var entry in manifest.Files.Where(entry => entry.Source.EndsWith("/SKILL.md",StringComparison.Ordinal)))
-                KitInventory.ValidateSkill(entry.Path!,Utf8.GetString(files[entry.Source]));
+                KitInventory.ValidateSkill(catalog.SchemaVersion,entry.Path!,Utf8.GetString(files[entry.Source]));
             var destinations = manifest.Files.Where(entry => entry.Path != null)
                 .ToDictionary(entry => entry.Path!,entry => files[entry.Source],StringComparer.Ordinal);
-            MarkdownAnchors.CheckClientLayouts(destinations);
+            if (catalog.SchemaVersion == Topics) TopicIndex.Validate(destinations);
+            MarkdownAnchors.CheckClientLayouts(catalog.SchemaVersion,destinations);
             MarkdownAnchors.CheckTargets(destinations);
             files.Add("manifest.json",EncodeDocument(manifest));
             return;

@@ -14,7 +14,7 @@ For every new question or manual step, identify the decision it supports or the 
 
 ## Reading the v2 design
 
-Start with [what Praxis does today](Praxis-v2-Behaviour.feature.md#current-behaviour), then read [what v2 would add](Praxis-v2-Behaviour.feature.md#proposed-v2-behaviour). [Plan 010](../.agents/implementation-plans/active/010-praxis-v2.md) describes how to deliver and check those outcomes. The specification and plan await review together.
+Start with [what Praxis does today](Praxis-v2-Behaviour.feature.md#current-behaviour), then read [what v2 would add](Praxis-v2-Behaviour.feature.md#proposed-v2-behaviour). [Plan 010](plans/active/010-praxis-v2.md) describes how to deliver and check those outcomes. The specification and plan await review together.
 
 [Questions Praxis can answer](#what-an-engineer-can-ask-praxis) · [Guided workflow](#from-an-idea-to-production) · [Live decisions](#engineering-decisions-beside-the-conversation) · [Living requirements](#what-survives-a-finished-plan) · [Design and sign-off](#the-two-design-documents) · [What counts as a behaviour](#what-counts-as-a-behaviour) · [Independent specification](#independent-behaviour-specification-and-reconciliation) · [Test-driven design](#test-driven-design) · [Independent tests](#independent-authorship-of-adverse-tests) · [Design selection](#5-design-principle-selection) · [Comparison](#6-design-principle-comparison) · [Impact](#7-find-the-consequences-of-a-change) · [Progress](#8-check-progress-against-evidence) · [Knowledge recovery](#10-recover-knowledge-from-selected-discussions) · [Acceptance](#end-to-end-acceptance)
 
@@ -24,7 +24,7 @@ Consider a team inheriting a system after its original architect has left. The c
 
 The priority is the quality and continuity of work on a project. **Agent Teams is deferred to v3 for reconsideration.** General team management, inter-agent messaging, scheduling, provider coordination and a team dashboard are outside v2. An independent subagent writing a behaviour specification and tests for a particular change is in scope. Existing independent review obligations still apply. The product direction comes from Ruben’s v2 brief and follow-up. The detailed behaviours and acceptance cases below are proposals for that scope. They do not authorise implementation or release.
 
-**How to read this document.** The 85 numbered requirements describe the intended product. Draft 4 describes 133 existing behaviours and 151 proposed ones. Its [87 acceptance scenarios](Praxis-v2-Behaviour.feature.md#acceptance-scenarios) give specific examples. The [behaviour checks](../.agents/implementation-plans/active/010-praxis-v2.md#behaviour-checks) also cover results that need direct observation. The [further proposals](#further-proposals-to-investigate) remain outside the release criteria. The 14 steps of a developer’s journey are separate from the delivery plan. The plan has 17 stages. The [preliminary stage](../.agents/implementation-plans/active/010-praxis-v2.md#p00--close-the-56-gaps-in-existing-behaviour-tests) protects current behaviour before the 16 development stages begin.
+**How to read this document.** The 85 numbered requirements describe the intended product. Draft 4 describes 133 existing behaviours and 151 proposed ones. Its [87 acceptance scenarios](Praxis-v2-Behaviour.feature.md#acceptance-scenarios) give specific examples. The [behaviour checks](plans/active/010-praxis-v2.md#behaviour-checks) also cover results that need direct observation. The [further proposals](#further-proposals-to-investigate) remain outside the release criteria. The 14 steps of a developer’s journey are separate from the delivery plan. The plan has 17 stages. The [preliminary stage](plans/active/010-praxis-v2.md#p00--close-the-56-gaps-in-existing-behaviour-tests) protects current behaviour before the 16 development stages begin.
 
 ## What an engineer can ask Praxis
 
@@ -260,7 +260,7 @@ Imagine two reminders are due. Anna cancels on time. Ben cancels too late. One a
 
 The independent specification author may also write the executable checks while eligible under ADV-01–ADV-05. The design author can propose examples. Before counting them as independent tests, the testing author must derive and own their cases and assertions. The person resolving business policy, the user accepting the pair and the independent engineering reviewer have distinct responsibilities. Agreement on the requirements alone authorises no coding.
 
-The [earlier comparison of scenarios](reviews/praxis-v2/Reconciliation.md) and [comparison of behaviour lists](../.agents/implementation-plans/active/010-praxis-v2.md#how-the-behaviour-lists-were-reconciled) show how the drafts for Praxis v2 were combined. The current design still awaits agreement.
+The [earlier comparison of scenarios](reviews/praxis-v2/Reconciliation.md) and [comparison of behaviour lists](plans/active/010-praxis-v2.md#how-the-behaviour-lists-were-reconciled) show how the drafts for Praxis v2 were combined. The current design still awaits agreement.
 
 ### Test-driven design
 
@@ -510,7 +510,7 @@ The next maintainer can ask why the application preserves a pairing, find the re
 | SAFE-04 | Apply the [guiding principle](#guiding-principle) to every workflow. Reuse reliable records, limit processing to authorised roots and surface missing coverage. Ask for human input only when a decision, permission or observation requires it. | Resume an agreed change in another client. Praxis reuses confirmed answers, identifies any new decision and preserves the checks. A small correction creates no empty records. Cancel a large refresh and reopen it. Work is not duplicated, private data stays private and earlier results are labelled as such. |
 | SAFE-05 | Preserve the [current behaviours](Praxis-v2-Behaviour.feature.md#current-behaviour) of Manager 1.9.9 and framework 1.7.6 through upgrade unless the owner agrees to a specific change. | On matching project copies, compare the selected targets, preview, applied files and restored files before and after upgrade. Show any difference against the affected behaviour number. |
 
-**Before v2 development**, [P00](../.agents/implementation-plans/active/010-praxis-v2.md#p00--close-the-56-gaps-in-existing-behaviour-tests) closes the [56 gaps in existing application tests](reviews/praxis-v2/Existing-Behaviour-Coverage.md#coverage-by-feature). The team will extend 46 partial checks and cover 10 missing outcomes across Manager, the engine and Windows setup. These checks protect the application during development and belong to the engineering team. Users do not have to repeat them for each project.
+**Before v2 development**, [P00](plans/active/010-praxis-v2.md#p00--close-the-56-gaps-in-existing-behaviour-tests) closes the [56 gaps in existing application tests](reviews/praxis-v2/Existing-Behaviour-Coverage.md#coverage-by-feature). The team will extend 46 partial checks and cover 10 missing outcomes across Manager, the engine and Windows setup. These checks protect the application during development and belong to the engineering team. Users do not have to repeat them for each project.
 
 ## End-to-end acceptance
 
@@ -564,4 +564,4 @@ The earlier OpenSpec discussion raised useful research questions. The following 
 | Does the extra discipline earn its cost? | Compare ordinary project guidance, OpenSpec, Praxis and their combination under matched conditions. Include sound and defective examples, unfamiliar systems and independent assessment. |
 | Can other tools benefit? | Explore additional coding clients and read-only access to the same status report from an editor or command line. Automate more objective checks only when their evidence and limitations are understood. |
 
-The [delivery plan](../.agents/implementation-plans/active/010-praxis-v2.md#investigations-outside-the-release-criteria) keeps these investigations separate from implementation.
+The [delivery plan](plans/active/010-praxis-v2.md#investigations-outside-the-release-criteria) keeps these investigations separate from implementation.

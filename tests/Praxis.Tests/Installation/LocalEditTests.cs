@@ -32,6 +32,54 @@ public sealed partial class InstallerTests
     }
 
     [Theory]
+    [InlineData(CodingTools.Codex,Runner,true,false)]
+    [InlineData(CodingTools.ClaudeCode,ClaudeRunner,true,false)]
+    [InlineData(CodingTools.Codex,Runner,false,false)]
+    [InlineData(CodingTools.Codex,Runner,true,true)]
+    public async Task LocalEditRollbackRestoresTheFileFromBeforeUpgrade(string client,string skill,bool backUp,bool legacy)
+    {
+        var root = Project();
+        var token = TestContext.Current.CancellationToken;
+        var old = ArchivedRelease("1.7.8");
+        old.Apply(old.PlanSkills(root,old.Kit.Skills,[client]),token);
+        var originalReceipt = Read(root,LockPath);
+        EditInstalled(root,skill);
+        var edited = Read(root,skill);
+
+        var upgrade = ReviewEdit(manager,new ProjectRow(manager,root),Operation.Update,skill);
+        upgrade.BackUpLocalEdits = backUp;
+        await ApplyEdit(manager,upgrade);
+        Assert.False(Read(root,skill)!.SequenceEqual(edited!));
+        if (backUp)
+        {
+            var backup = Assert.IsType<string>(manager.Inspect(root).BackupFolder);
+            Assert.Equal(edited,Read(Assert.Single(Directory.GetDirectories(backup)),skill));
+        }
+        else Assert.Null(manager.Inspect(root).BackupFolder);
+        if (legacy)
+        {
+            var path = JournalPath(root);
+            var record = JournalAt(path);
+            Assert.Contains(record.Images,image => image.Path == skill && image.PinnedBefore != null);
+            SaveJournal(path,record with { SchemaVersion = 4,
+                Images = record.Images.Select(image => image with { LocalBefore = false }).ToArray() });
+        }
+
+        var reopened = new Manager(manager.Kit);
+        var rollback = ReviewItem.Prepare(reopened,new ProjectRow(reopened,root),Operation.Rollback);
+        Assert.True(rollback.Ready,rollback.Detail);
+        Assert.Contains("recorded local state",rollback.Detail);
+        Assert.Contains(skill,rollback.Detail);
+        await ApplyEdit(reopened,rollback);
+        Assert.Equal(edited,Read(root,skill));
+        Assert.Equal(originalReceipt,Read(root,LockPath));
+        var result = reopened.Inspect(root);
+        Assert.Equal("1.7.8",result.Version);
+        Assert.Contains(skill,result.LocalEdits);
+        Assert.Null(result.HistoryWarning);
+    }
+
+    [Theory]
     [InlineData(CodingTools.Codex,Runner)]
     [InlineData(CodingTools.ClaudeCode,ClaudeRunner)]
     public async Task LocalEditRollbackSkipsRepairsButKeepsSelectionChanges(string client,string skill)
@@ -108,14 +156,11 @@ public sealed partial class InstallerTests
         EditInstalled(root,skill);
         File.AppendAllText(Resolve(root,skill),"A second edit.\n");
         var back = ReviewEdit(manager,new ProjectRow(manager,root),Operation.Rollback,skill);
-        if (history != "complete")
-        {
-            Assert.Contains("recorded local state",back.Detail);
-            Assert.Contains(skill,back.Detail);
-        }
+        Assert.Contains("recorded local state",back.Detail);
+        Assert.Contains(skill,back.Detail);
         await ApplyEdit(manager,back);
-        Assert.Equal(history == "complete" ? clean : edited,Read(root,skill));
-        await ApplyEdit(manager,ReviewItem.Prepare(manager,new ProjectRow(manager,root),Operation.Update));
+        Assert.Equal(edited,Read(root,skill));
+        await ApplyEdit(manager,ReviewEdit(manager,new ProjectRow(manager,root),Operation.Update,skill));
 
         EditInstalled(root,skill);
         ChangeHistory();
@@ -134,12 +179,13 @@ public sealed partial class InstallerTests
             await ApplyEdit(old,ReviewItem.Prepare(old,otherSkill,Operation.Update));
             Assert.Equal(edited,Read(root,skill));
         }
+        var beforeDeselection = Read(root,skill);
         var skills = new ProjectRow(old,root);
         skills.SetSkills(skills.Skills.Where(name => name != "plan-runner"));
         await ApplyEdit(old,ReviewEdit(old,skills,Operation.Update,skill));
         Assert.Null(Read(root,skill));
         old.Apply(old.PreviewRollback(root),token);
-        Assert.Equal(clean,Read(root,skill));
+        Assert.Equal(beforeDeselection,Read(root,skill));
         EditInstalled(root,skill);
         ChangeHistory();
         var tools = new ProjectRow(old,root);

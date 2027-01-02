@@ -58,6 +58,8 @@ internal record Journal(int SchemaVersion, string Project, string CheckoutId, st
 {
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string[]? ReturningConflicts { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool PreservesGuidance { get; init; }
     internal Image? Backup => Images.FirstOrDefault(image => GuidanceBackup.IsBackup(image.Path));
 }
 // Keeps a checksum with the journal to detect damaged recovery data.
@@ -79,6 +81,7 @@ public sealed class Preview
     public bool SwitchesIntegration => SourceTools.Count > 0 && TargetTools.Count > 0 && !SourceTools.SequenceEqual(TargetTools);
     internal string? GuidanceHash { get; }
     internal ProjectRoutingChange? ProjectRouting { get; }
+    internal Image? GuidanceImage => Images.SingleOrDefault(image => image.Path == LegacySkills.GuidancePath);
     internal string? RouteProof { get; }
     public string? Target { get; }
     public ImmutableArray<string> Modules { get; }
@@ -117,6 +120,7 @@ public sealed class Preview
     public string? Issue { get; }
     public string? HistoryWarning { get; }
     public IReadOnlyList<string> RouteWarnings { get; }
+    internal bool PreservesGuidance { get; }
     public int LegacyFileCount => LegacyPaths?.Length ?? 0;
     public bool Blocked => Issue != null || Changes.Any(c => c.Kind == Change.Conflict);
     public bool CanApply => !Blocked && (Operation == Operation.Recover || Changes.Any(c => c.Kind != Change.Unchanged));
@@ -153,17 +157,22 @@ public sealed class Preview
     public void SaveConflictCopy(string path,string destination)
     {
         var local = InspectConflict(path).Local ?? throw new InvalidDataException("There is no local file to copy.");
-        var full = Path.GetFullPath(destination);
-        var folder = ConflictCopyFolder(full);
-        Create(Resolve(folder,Path.GetFileName(full)),local);
+        Create(ConflictCopyPath(destination),local);
     }
 
-    private string ConflictCopyFolder(string file)
+    private string ConflictCopyPath(string file)
     {
-        var folder = Root(Path.GetDirectoryName(file)!);
-        foreach (var root in new[]{Project,Checkout.History,Checkout.Destination})
-            Require(!Within(folder,root),"Save the local copy outside the project and its private history.");
-        return folder;
+        var full = Path.GetFullPath(file);
+        var folder = Root(Path.GetDirectoryName(full)!);
+        Require(!Within(folder,Checkout.History) && !Within(folder,Checkout.Destination),
+            "Choose a location outside the project's private history.");
+        if (Within(folder,Project))
+        {
+            var relative = Path.GetRelativePath(Project,full).Replace('\\','/');
+            Require(!Images.Any(image => image.Path.Equals(relative,StringComparison.OrdinalIgnoreCase)),
+                "Choose a separate filename outside the paths being reviewed.");
+        }
+        return Resolve(folder,Path.GetFileName(full));
 
         static bool Within(string path,string root) => path.Equals(root,StringComparison.OrdinalIgnoreCase) ||
             path.StartsWith(root + Path.DirectorySeparatorChar,StringComparison.OrdinalIgnoreCase);
@@ -182,14 +191,14 @@ public sealed class Preview
         foreach (var (path,backup) in saved)
         {
             var file = InspectConflict(path);
-            var folder = ConflictCopyFolder(backup);
-            Require(Digest(Read(folder,Path.GetFileName(backup))) == Digest(file.Local),
+            var copy = ConflictCopyPath(backup);
+            Require(Digest(Read(Path.GetDirectoryName(copy)!,Path.GetFileName(copy))) == Digest(file.Local),
                 $"The saved copy is missing or differs from the reviewed local file. Check {backup}.");
             conflicts.Remove(path);
         }
         return new Preview(Project,Checkout,Operation,Installed,Target,Requested,[..Modules],Images,
             conflicts,ProfileHash,sourceId,Issue,LegacyPaths,RouteProof,guidanceHash:GuidanceHash,
-            projectRouting:ProjectRouting,routeWarnings:RouteWarnings,historyWarning:HistoryWarning)
+            projectRouting:ProjectRouting,routeWarnings:RouteWarnings,historyWarning:HistoryWarning,preservesGuidance:PreservesGuidance)
         {
             original = this,
             backups = saved
@@ -201,7 +210,7 @@ public sealed class Preview
         string[] modules, Image[] images, HashSet<string> conflicts, string? profileHash, string? sourceId,
         string? issue = null, string[]? legacyPaths = null, string? routeProof = null, Pin? interrupted = null,
         string? guidanceHash = null,ProjectRoutingChange? projectRouting = null,IEnumerable<string>? routeWarnings = null,
-        bool restoresOriginalInstallation = false,string? historyWarning = null)
+        bool restoresOriginalInstallation = false,string? historyWarning = null,bool preservesGuidance = false)
     {
         Project = project;
         this.sourceId = sourceId;
@@ -219,6 +228,7 @@ public sealed class Preview
         RouteProof = routeProof;
         RouteWarnings = Array.AsReadOnly(routeWarnings?.Distinct().ToArray() ?? []);
         GuidanceHash = guidanceHash;
+        PreservesGuidance = preservesGuidance;
         ProjectRouting = projectRouting;
         RestoresOriginalInstallation = restoresOriginalInstallation;
         LocalEdits = images.Where(i => i.LocalBefore && conflicts.Contains(i.Path) && Digest(i.Before) != Digest(i.After))
@@ -237,7 +247,8 @@ public sealed class Preview
             Digest(i.Before), Digest(i.After))).ToImmutableArray();
         // Keep the identity of earlier previews that carried no access metadata.
         var restoreAccess = Array.Empty<object>();
-        Id = Hash(Encode(new { project, checkout, operation, installed, target, requested, modules, Changes, profileHash, sourceId,
+        var previewSource = preservesGuidance ? sourceId + "/preserved-guidance" : sourceId;
+        Id = Hash(Encode(new { project, checkout, operation, installed, target, requested, modules, Changes, profileHash, sourceId = previewSource,
             issue, legacyPaths, routeProof, guidanceHash, SourceTools, TargetTools, restoreAccess }));
     }
 }
@@ -290,7 +301,8 @@ public sealed partial class Manager(Bundle kit)
         if (IntegrationRoutes.OrphanedClaudeEntry(root,cancellation,warnings) is { } path)
             return $"{message} Check {path}.";
         if (ReadCancellable(root,".agents/framework/catalog.json",cancellation) != null ||
-            ReadCancellable(root,".agents/framework/start.md",cancellation) != null)
+            ReadCancellable(root,KitInventory.LegacyRoot + "start.md",cancellation) != null ||
+            ReadCancellable(root,KitInventory.TopicRoot + "start.md",cancellation) != null)
             return message;
         if (latest?.Images[^1].After != null && latest.Images.Any(i =>
             i.After != null && i.Path != LockPath && Digest(i.Before) != Digest(i.After) &&
@@ -330,14 +342,10 @@ public sealed partial class Manager(Bundle kit)
                 var mismatch = previous.Images.FirstOrDefault(image =>
                 {
                     cancellation.ThrowIfCancellationRequested();
+                    if (image.Path == LegacySkills.GuidancePath || GuidanceBackup.IsBackup(image.Path)) return false;
                     if (WithinNestedProject(root,image.Path)) return true;
                     if (pin!.Files.ContainsKey(image.Path)) return false;
-                    var actual = ReadCancellable(root,image.Path,cancellation);
-                    if (image.Path == LegacySkills.GuidancePath && previous.Backup != null)
-                        return !LegacySkills.HasExactRouting(actual,pin!.ToolIds);
-                    return image.Path == LegacySkills.GuidancePath && !SameClientReconciliation(pin,prior)
-                        ? !LegacySkills.ReverseGuidance(image,actual,pin,prior,out _)
-                        : Digest(actual) != Digest(image.After);
+                    return Digest(ReadCancellable(root,image.Path,cancellation)) != Digest(image.After);
                 });
                 if (mismatch != null)
                     warning = $"Rollback unavailable. Check the exact file bytes and location of {mismatch.Path}.";
@@ -356,20 +364,17 @@ public sealed partial class Manager(Bundle kit)
             var routeWarnings = new List<string>();
             var selection = SelectionFor(pin);
             if (selection == ReleaseSelection.Same && pin.ManifestId != Kit.Id) conflict = "Same version with a different manifest.";
-            if (adoption?.LegacyPaths != null &&
-                !ValidRouting(adoption,pin,ReadCancellable(root,LegacySkills.GuidancePath,cancellation)))
-            {
-                conflict = warning = RoutingIssue;
-                undo = null;
-            }
+            var preservesGuidance = adoption?.LegacyPaths != null &&
+                !ValidRouting(adoption,pin,ReadCancellable(root,LegacySkills.GuidancePath,cancellation));
             if (conflict == null)
             {
                 try
                 {
                     var existingRoute = adoption == null && LegacySkills.PlanProjectRouting(
-                        ReadCancellable(root,LegacySkills.GuidancePath,cancellation),pin.ToolIds) != null;
+                        ReadCancellable(root,LegacySkills.GuidancePath,cancellation),pin) != null;
                     IntegrationRoutes.Inspect(root,pin.Files.Keys.Select(p => new Image(p,null,null)),
-                        adoption?.LegacyPaths != null || existingRoute,inventory:pin,cancellation:cancellation,warnings:routeWarnings);
+                        !preservesGuidance && (adoption?.LegacyPaths != null || existingRoute),inventory:pin,
+                        cancellation:cancellation,warnings:routeWarnings,preservesGuidance:preservesGuidance);
                 }
                 catch (InvalidDataException e) { conflict = e.Message; }
             }
@@ -412,14 +417,14 @@ public sealed partial class Manager(Bundle kit)
         _ => ReleaseSelection.Same
     };
 
-    private const string RoutingIssue = "Reconcile the managed section of AGENTS.md before changing Praxis.";
+    private const string RoutingIssue = "AGENTS.md changed after preview. Review the project again.";
 
     static bool ValidRouting(Journal? adoption,Pin pin,byte[]? active)
     {
         if (adoption?.LegacyPaths == null) return true;
         var original = adoption.Images.Single(i => i.Path == LegacySkills.GuidancePath);
-        if (adoption.Backup != null) return LegacySkills.HasExactRouting(active,pin.ToolIds);
-        var owned = original with { After = LegacySkills.WithRouting(original.Before,pin.ToolIds) };
+        if (adoption.Backup != null) return LegacySkills.HasExactRouting(active,pin);
+        var owned = original with { After = LegacySkills.WithRouting(original.Before,pin) };
         return LegacySkills.TryRestoreGuidance(owned,active,out _);
     }
 
@@ -614,42 +619,43 @@ public sealed partial class Manager(Bundle kit)
             Require(pinned == null,"Replacing AGENTS.md is available only on first installation.");
             var original = Read(root,LegacySkills.GuidancePath) ?? throw new IOException("AGENTS.md is missing. Refresh the preview.");
             images.Add(GuidanceBackup.Copy(root,original));
-            images.Add(new(LegacySkills.GuidancePath,original,LegacySkills.WithRouting(null,tools)));
+            images.Add(new(LegacySkills.GuidancePath,original,LegacySkills.WithRouting(null,next)));
         }
         else if (legacy.Files.Count > 0)
         {
             var guidance = Read(root,LegacySkills.GuidancePath);
             Require(guidance == null || !Utf8.GetString(guidance).Contains("## Praxis engineering workflows",StringComparison.Ordinal),
                 "Existing Praxis routing in AGENTS.md needs reconciliation before adoption.");
-            images.Add(new(LegacySkills.GuidancePath,guidance,LegacySkills.WithRouting(guidance,tools)));
+            images.Add(new(LegacySkills.GuidancePath,guidance,LegacySkills.WithRouting(guidance,next)));
         }
         string? guidanceHash = null;
         ProjectRoutingChange? projectRouting = null;
+        bool preservesGuidance = false;
         if (pinned != null && adoption?.LegacyPaths != null)
         {
             var active = Read(root,LegacySkills.GuidancePath);
-            Require(ValidRouting(adoption,pinned,active),RoutingIssue);
-            if (moving)
-            {
-                if (!LegacySkills.TrySwitch(active,pinned.ToolIds,next.ToolIds,out var routed))
-                    conflicts.Add(LegacySkills.GuidancePath);
+            if (!ValidRouting(adoption,pinned,active)) preservesGuidance = true;
+            else if (!LegacySkills.RoutingChanged(pinned,next)) guidanceHash = Digest(active);
+            else if (LegacySkills.TrySwitch(active,pinned,next,out var routed))
                 images.Add(new(LegacySkills.GuidancePath,active,routed));
-            }
-            else guidanceHash = Digest(active);
+            else preservesGuidance = true;
         }
         else if (pinned != null && moving && adoption == null)
         {
             var active = Read(root,LegacySkills.GuidancePath);
-            if (LegacySkills.TrySwitch(active,pinned.ToolIds,next.ToolIds,out var routed))
+            if (LegacySkills.TrySwitch(active,pinned,next,out var routed))
                 images.Add(new(LegacySkills.GuidancePath,active,routed));
         }
         else if (pinned != null && adoption == null)
         {
             // A copied receipt can identify unchanged client routes without establishing ownership of AGENTS.md.
             var active = Read(root,LegacySkills.GuidancePath);
-            if (downgrade && LegacySkills.HasExactRouting(active,pinned.ToolIds)) guidanceHash = Digest(active);
-            else if (!downgrade && next.Files.ContainsKey(".agents/framework/start.md") &&
-                LegacySkills.PlanProjectRouting(active,pinned.ToolIds) is { } reviewed)
+            if (downgrade && pinned.StartPath == next.StartPath)
+            {
+                if (LegacySkills.HasExactRouting(active,pinned)) guidanceHash = Digest(active);
+            }
+            else if (next.Files.ContainsKey(next.StartPath) &&
+                LegacySkills.PlanProjectRouting(active,next) is { } reviewed)
             {
                 projectRouting = reviewed;
                 if (active!.AsSpan().SequenceEqual(reviewed.Document)) guidanceHash = Digest(active);
@@ -665,7 +671,8 @@ public sealed partial class Manager(Bundle kit)
         string? proof = null;
         var routeWarnings = new List<string>();
         var issue = pinned == null ? MissingLockIssue(root,latest,warnings:routeWarnings) : null;
-        try { if (issue == null) proof = IntegrationRoutes.Inspect(root,images,guidanceHash != null,warnings:routeWarnings); }
+        try { if (issue == null) proof = IntegrationRoutes.Inspect(root,images,guidanceHash != null,
+            warnings:routeWarnings,preservesGuidance:preservesGuidance); }
         catch (InvalidDataException e) when (pinned != null && adoption == null && !publish)
         {
             // A copied pin has no authority over the old checkout's guidance. Keep
@@ -678,7 +685,7 @@ public sealed partial class Manager(Bundle kit)
             package.Requested,package.Modules,images.ToArray(),conflicts,profileHash,sourceId,
             issue:issue,
             legacyPaths:legacy.Files.Count == 0 && !replaceGuidance ? null : legacy.Files.Keys.ToArray(),routeProof:proof,guidanceHash:guidanceHash,
-            projectRouting:projectRouting,routeWarnings:routeWarnings,historyWarning:history.Gap?.Warning);
+            projectRouting:projectRouting,routeWarnings:routeWarnings,historyWarning:history.Gap?.Warning,preservesGuidance:preservesGuidance);
     }
 
     // Keep older declarations readable for established installations and
@@ -705,7 +712,7 @@ public sealed partial class Manager(Bundle kit)
             return AdapterLayout.ForSkills(Kit,skills,tools);
         }
 
-        var editable = Kit.Data.SchemaVersion == KitInventory.Version;
+        var editable = KitInventory.HasInventory(Kit.Data.SchemaVersion);
         if (pinned == null && !editable) legacy = LegacySkills.Find(root);
         var requested = profile?.Modules ?? options ?? (downgrade ? pinned!.Requested : Defaults(pinned));
         if (profile == null && legacy.Names.Contains("ui-review")) requested = requested.Append("ui");
@@ -727,13 +734,16 @@ public sealed partial class Manager(Bundle kit)
         return paths;
     }
 
-    // Both first-install rollback and full uninstall preserve a later merge the same way.
-    private static void RestoreReplacedGuidance(string root,Image original,byte[]? active,string[] tools,
-        List<Image> images,HashSet<string> conflicts)
+    // Restore the original and retire its saved copy together, or leave both files alone.
+    private static bool RestoreReplacedGuidance(string root,Image original,Image backup,Pin pin,List<Image> images)
     {
-        if (!WithinNestedProject(root,original.Path) && GuidanceBackup.Restore(root,original,active,tools,images)) return;
-        conflicts.Add(original.Path);
-        images.Add(new(original.Path,active,original.Before));
+        if (WithinNestedProject(root,original.Path) || WithinNestedProject(root,backup.Path)) return false;
+        var saved = Read(root,backup.Path);
+        if (Digest(saved) != Digest(backup.After)) return false;
+        List<Image> restoration = [new(backup.Path,saved,null)];
+        if (!GuidanceBackup.Restore(root,original,Read(root,original.Path),pin,restoration)) return false;
+        images.AddRange(restoration);
+        return true;
     }
 
     // Restore only the active package and the displaced originals. A file retired by
@@ -767,7 +777,7 @@ public sealed partial class Manager(Bundle kit)
             images.Add(new(path,actual,null));
         }
         var guidance = Read(root,LegacySkills.GuidancePath);
-        if (LegacySkills.TryRemoveRouting(guidance,installed.ToolIds,out var retained))
+        if (LegacySkills.TryRemoveRouting(guidance,installed,out var retained))
             images.Add(new(LegacySkills.GuidancePath,guidance,retained));
         if (WithinNestedProject(root,LockPath) || active != null && Digest(lockBytes) != Digest(active[LockPath].After))
             conflicts.Add(LockPath);
@@ -784,26 +794,23 @@ public sealed partial class Manager(Bundle kit)
         HashSet<string> conflicts = [];
         List<Image> images = [];
         var paths = RestorationPaths(installed,legacy);
-        if (original.Backup is { } saved)
-        {
-            paths.Insert(0,saved.Path);
-            if (!paths.Contains(LegacySkills.GuidancePath)) paths.Add(LegacySkills.GuidancePath);
-        }
+        bool preservesGuidance = original.Backup is { } saved &&
+            !RestoreReplacedGuidance(root,originals[LegacySkills.GuidancePath],saved,installed,images);
         foreach (var path in paths.Append(LockPath))
         {
+            if (path == LegacySkills.GuidancePath && original.Backup != null) continue;
             var actual = Read(root,path);
-            var expected = path == original.Backup?.Path ? original.Backup.After : active.GetValueOrDefault(path)?.After;
+            var expected = active.GetValueOrDefault(path)?.After;
             byte[]? target = null;
             if (path == LegacySkills.GuidancePath)
             {
                 var originalGuidance = originals[path];
-                if (original.Backup != null)
+                var owned = originalGuidance with { After = LegacySkills.WithRouting(originalGuidance.Before,installed) };
+                if (!LegacySkills.TryRestoreGuidance(owned,actual,out target))
                 {
-                    RestoreReplacedGuidance(root,originalGuidance,actual,installed.ToolIds,images,conflicts);
+                    preservesGuidance = true;
                     continue;
                 }
-                var owned = originalGuidance with { After = LegacySkills.WithRouting(originalGuidance.Before,installed.ToolIds) };
-                if (!LegacySkills.TryRestoreGuidance(owned,actual,out target)) conflicts.Add(path);
             }
             else
             {
@@ -819,23 +826,25 @@ public sealed partial class Manager(Bundle kit)
             if (WithinNestedProject(root,path)) conflicts.Add(path);
             images.Add(new(path,actual,target));
         }
-        return ReviewRemoval(root,checkout,installed,images,conflicts,current.Id + original.Id,original);
+        return ReviewRemoval(root,checkout,installed,images,conflicts,current.Id + original.Id,original,
+            preservesGuidance:preservesGuidance);
     }
 
     private static Preview ReviewRemoval(string root,Checkout checkout,Pin installed,List<Image> images,
-        HashSet<string> conflicts,string? sourceId,Journal? original = null,string? historyWarning = null)
+        HashSet<string> conflicts,string? sourceId,Journal? original = null,string? historyWarning = null,
+        bool preservesGuidance = false)
     {
         var declaration = Read(root,ProfilePath);
         // A removal must be safe to reverse even after its last write. Never
         // freeze an instruction conflict into an unrecoverable pending journal.
         string? proof = null, issue = null;
         var routeWarnings = new List<string>();
-        try { proof = IntegrationRoutes.Inspect(root,images,false,warnings:routeWarnings); }
+        try { proof = IntegrationRoutes.Inspect(root,images,false,warnings:routeWarnings,preservesGuidance:preservesGuidance); }
         catch (InvalidDataException e) { issue = e.Message; }
         return new(root,checkout,Operation.Uninstall,installed.FrameworkVersion,null,[],[],images.ToArray(),
             conflicts,ProfileIdentity(root,declaration,ReadProfile(declaration)),sourceId,
             issue:issue,legacyPaths:original?.LegacyPaths,routeProof:proof,routeWarnings:routeWarnings,
-            restoresOriginalInstallation:original != null,historyWarning:historyWarning);
+            restoresOriginalInstallation:original != null,historyWarning:historyWarning,preservesGuidance:preservesGuidance);
     }
 
     // Recovery addresses a pending transaction. Normal rollback uses the last matching local history.
@@ -866,15 +875,17 @@ public sealed partial class Manager(Bundle kit)
         HashSet<string> conflicts = [];
         var prior = Pin.Read(journal.Images[^1].Before);
         var applied = Pin.Read(journal.Images[^1].After);
+        var replacement = recover ? null : journal.Backup;
+        bool preservesGuidance = recover ? journal.PreservesGuidance : replacement != null &&
+            !RestoreReplacedGuidance(root,journal.Images.Single(i => i.Path == LegacySkills.GuidancePath),
+                replacement,applied!,images);
         foreach (var step in journal.Images)
         {
+            if (replacement != null && (step.Path == LegacySkills.GuidancePath || step.Path == replacement.Path)) continue;
             var actual = Read(root,step.Path);
-            if (!recover && journal.Backup != null && step.Path == LegacySkills.GuidancePath)
-            {
-                RestoreReplacedGuidance(root,step,actual,applied!.ToolIds,images,conflicts);
-                continue;
-            }
-            var target = recover ? step.Before : step.PinnedBefore ?? step.Before;
+            // The supplied baseline proves the receipt. An existing before image
+            // is the file the project actually had, including any local edit.
+            var target = step.Before ?? (recover ? null : step.PinnedBefore);
             if (!recover && applied!.Files.TryGetValue(step.Path,out var hash) && !WithinNestedProject(root,step.Path))
             {
                 var previousHash = prior?.Files.GetValueOrDefault(step.Path);
@@ -884,12 +895,16 @@ public sealed partial class Manager(Bundle kit)
                 images.Add(ReviewManaged(step.Path,actual,target,hash,step,conflicts,previousHash));
                 continue;
             }
+            if (!recover && step.Path == LegacySkills.GuidancePath &&
+                !LegacySkills.ReverseGuidance(step,actual,applied,prior,out target))
+            {
+                preservesGuidance = true;
+                continue;
+            }
             bool valid = recover ? RecoveryState(checkout.History,journal,step,actual) != Restoration.Conflict :
-                step.Path == LegacySkills.GuidancePath && !SameClientReconciliation(applied,prior)
-                    ? LegacySkills.ReverseGuidance(step,actual,applied,prior,out target)
-                    : Digest(actual) == Digest(step.After);
+                step.Path == LegacySkills.GuidancePath || Digest(actual) == Digest(step.After);
             if (WithinNestedProject(root,step.Path) || !valid) conflicts.Add(step.Path);
-            var restoringEdit = !recover && step.LocalBefore && step.PinnedBefore == null &&
+            var restoringEdit = !recover && step.LocalBefore &&
                 prior != null && !SameSuppliedText(target,prior.Files[step.Path]);
             images.Add(new(step.Path,actual,target,LocalAfter:restoringEdit));
         }
@@ -922,20 +937,20 @@ public sealed partial class Manager(Bundle kit)
                     profileHash = ProfileIdentity(root,profileBytes,ReadProfile(profileBytes),allowMissingGuide:!switching);
                     history = ReadInstalledHistory(root,journal.Images[^1].Before);
                 }
-                if (history.Adoption?.LegacyPaths != null && !images.Any(i => i.Path == LegacySkills.GuidancePath))
+                if (!preservesGuidance && history.Adoption?.LegacyPaths != null && !images.Any(i => i.Path == LegacySkills.GuidancePath))
                 {
                     var active = Read(root,LegacySkills.GuidancePath);
-                    if (!ValidRouting(history.Adoption,prior,active)) issue = RoutingIssue;
-                    guidanceHash = Digest(active);
+                    if (ValidRouting(history.Adoption,prior,active)) guidanceHash = Digest(active);
+                    else preservesGuidance = true;
                 }
-                else if (history.Adoption == null && applied != null && !switching && !images.Any(i => i.Path == LegacySkills.GuidancePath) &&
-                    prior.Files.ContainsKey(".agents/framework/start.md"))
+                else if (!preservesGuidance && history.Adoption == null && applied != null && !switching && !images.Any(i => i.Path == LegacySkills.GuidancePath) &&
+                    prior.Files.ContainsKey(prior.StartPath))
                 {
                     var active = Read(root,LegacySkills.GuidancePath);
-                    if (LegacySkills.HasExactRouting(active,prior.ToolIds)) guidanceHash = Digest(active);
+                    if (LegacySkills.HasExactRouting(active,prior)) guidanceHash = Digest(active);
                 }
                 proof = IntegrationRoutes.Inspect(root,recover ? journal.Images : images,guidanceHash != null,warnings:routeWarnings,
-                    restoring:recover,acceptedConflicts:recover ? journal.ReturningConflicts : null);
+                    restoring:recover,acceptedConflicts:recover ? journal.ReturningConflicts : null,preservesGuidance:preservesGuidance);
             }
             catch (InvalidDataException e) when (recover) { issue = e.Message; }
         }
@@ -944,13 +959,13 @@ public sealed partial class Manager(Bundle kit)
             try
             {
                 if (recover) IntegrationRoutes.CheckFirstAdoptionRecoveryLinks(root,journal.Images,warnings:routeWarnings);
-                else proof = IntegrationRoutes.Inspect(root,images,false,warnings:routeWarnings);
+                else proof = IntegrationRoutes.Inspect(root,images,false,warnings:routeWarnings,preservesGuidance:preservesGuidance);
             }
             catch (InvalidDataException e) { issue = e.Message; }
         }
         return new(root,checkout,recover ? Operation.Recover : Operation.Rollback,from?.FrameworkVersion,to?.FrameworkVersion,
             to?.Requested ?? [],to?.Modules ?? [],images.ToArray(),conflicts,profileHash,journal.Id + history.GapId,issue,
             journal.LegacyPaths,routeProof:proof,interrupted:recover ? applied : null,guidanceHash:guidanceHash,routeWarnings:routeWarnings,
-            historyWarning:history.Gap?.Warning);
+            historyWarning:history.Gap?.Warning,preservesGuidance:preservesGuidance);
     }
 }

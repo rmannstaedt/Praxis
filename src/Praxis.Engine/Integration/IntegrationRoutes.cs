@@ -15,7 +15,8 @@ internal static partial class IntegrationRoutes
     // The managed paths themselves have separate, exact journal images.
     internal static string Inspect(string root,IEnumerable<Image> images,bool managedGuidance,Pin? inventory = null,
         CancellationToken cancellation = default,ICollection<string>? warnings = null,bool restoring = false,
-        ICollection<string>? collectConflicts = null,IReadOnlyCollection<string>? acceptedConflicts = null)
+        ICollection<string>? collectConflicts = null,IReadOnlyCollection<string>? acceptedConflicts = null,
+        bool preservesGuidance = false)
     {
         cancellation.ThrowIfCancellationRequested();
         var owned = images.Select(i => i.Path).ToHashSet(StringComparer.OrdinalIgnoreCase);
@@ -64,7 +65,7 @@ internal static partial class IntegrationRoutes
         var scope = new Scope(names,codex,claude,changing,root,cancellation,new(StringComparer.Ordinal),target,
             Paths(before).Union(Paths(after)).Any(p => p.StartsWith(".claude/skills/",StringComparison.Ordinal)),collectConflicts,acceptedConflicts)
             { LinkTargets = linkTargets };
-        var proofs = new List<string> { InspectDirectory(root,images,owned,scope,managedGuidance,restoring) };
+        var proofs = new List<string> { InspectDirectory(root,images,owned,scope,managedGuidance,restoring,preservesGuidance,warnings) };
         InspectRelationships(scope,inventory == null,proofs);
         cancellation.ThrowIfCancellationRequested();
         foreach (var warning in scope.Warnings) warnings?.Add(warning);
@@ -324,7 +325,8 @@ internal static partial class IntegrationRoutes
         return copied == 0 ? text : prose.Append(text,copied,text.Length-copied).ToString();
     }
 
-    private static string InspectDirectory(string root,IEnumerable<Image> images,HashSet<string> owned,Scope scope,bool managedGuidance,bool restoring)
+    private static string InspectDirectory(string root,IEnumerable<Image> images,HashSet<string> owned,Scope scope,
+        bool managedGuidance,bool restoring,bool preservesGuidance,ICollection<string>? advisories)
     {
         var (names,codex,claude,changing,_,cancellation,_,_,_,_,_) = scope;
         var observations = new SortedDictionary<string,string?>(StringComparer.Ordinal);
@@ -353,7 +355,8 @@ internal static partial class IntegrationRoutes
                 continue;
             }
             var bytes = Observe(path,true);
-            if (bytes == null) continue;
+            // Bind the current document to the preview, but leave its routing to the owner.
+            if (bytes == null || preservesGuidance && path == LegacySkills.GuidancePath) continue;
             if (!claude && ClaudeGuidance.Contains(path))
             {
                 CheckLinks(scope,root,path,System.Text.Encoding.UTF8.GetString(bytes));
@@ -371,10 +374,19 @@ internal static partial class IntegrationRoutes
             }
             if (path == "AGENTS.override.md" && !string.IsNullOrWhiteSpace(Utf8.GetString(bytes)) &&
                 (managedGuidance || scope.Target != null && images.Any(image => image.Path == LegacySkills.GuidancePath &&
-                    LegacySkills.HasExactRouting(restoring ? image.Before : image.After,scope.Target.ToolIds))))
+                    LegacySkills.HasExactRouting(restoring ? image.Before : image.After,scope.Target))))
                 scope.Competing($"Reconcile the overriding {Path.Combine(root,path)} before activating Praxis.",bytes);
-            bool localGuidance = path == LegacySkills.GuidancePath && managedGuidance;
-            CheckInstructions(path,bytes,localGuidance);
+            if (path == LegacySkills.GuidancePath && managedGuidance)
+            {
+                // The verified paragraph stays in place. Local references remain the owner's choice.
+                try { CheckInstructions(path,bytes,managed:true,checkSkillMentions:changing.Count != 0); }
+                catch (InvalidDataException)
+                {
+                    // Undo may restore a link target. Bind the file bytes, not this directional advice.
+                    advisories?.Add("AGENTS.md contains Praxis instructions or links that may need attention after applying. Praxis will keep the file as it is.");
+                }
+            }
+            else CheckInstructions(path,bytes);
         }
         // A project companion outlives its optional module. Verify all known
         // companions without reserving inactive names in other clients.
@@ -456,7 +468,7 @@ internal static partial class IntegrationRoutes
                 $"Reconcile competing engineering instructions in {path}.");
         }
 
-        void CheckInstructions(string path,byte[] content,bool managed = false)
+        void CheckInstructions(string path,byte[] content,bool managed = false,bool checkSkillMentions = true)
         {
             // Only the exact installed section is ours. A copied rule elsewhere in
             // the same document must still be checked, including during an undo.
@@ -470,26 +482,18 @@ internal static partial class IntegrationRoutes
             text = CheckLinks(scope,root,path,text);
             Require(!text.Contains("# Praxis engineering workflows",StringComparison.OrdinalIgnoreCase) &&
                 !text.Contains(".claude/rules/praxis.md",StringComparison.OrdinalIgnoreCase) &&
-                !names.Any(n => text.Contains("skills/" + n + "/",StringComparison.OrdinalIgnoreCase)),
+                (!checkSkillMentions || !names.Any(n => text.Contains("skills/" + n + "/",StringComparison.OrdinalIgnoreCase))),
                 $"Reconcile competing engineering instructions in {path}.");
         }
 
     }
 
     private static string OutsideSection(string text)
-        {
-            string[][] routes = [[CodingTools.Codex],[CodingTools.ClaudeCode],[.. CodingTools.Supported]];
-            foreach (var binding in routes)
-            foreach (var prefix in new[]{"","\r\n"})
-            {
-                var bytes = Utf8.GetBytes(prefix);
-                var section = Utf8.GetString(LegacySkills.WithRouting(bytes,binding).AsSpan(bytes.Length));
-                int start = text.IndexOf(section,StringComparison.Ordinal);
-                // The owned section starts and ends with a line break. Preserve
-                // the boundary in the analysis view so a following import remains
-                // at the start of its own line even after a newline-free prefix.
-                if (start >= 0) return text[..start] + "\n" + text[(start+section.Length)..];
-            }
-            return text;
-        }
+    {
+        var bytes = Utf8.GetBytes(text);
+        if (LegacySkills.LocateGeneratedSection(bytes) is not { } route) return text;
+        // Keep the boundary so an import following the generated section starts on its own line.
+        return Utf8.GetString(bytes.AsSpan(0,route.Start)) + "\n" +
+            Utf8.GetString(bytes.AsSpan(route.Start+route.Length));
+    }
 }

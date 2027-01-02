@@ -245,7 +245,7 @@ public sealed partial class InstallerTests
     public void UnknownContractsAreRefusedBeforePayloadOrProjectAccess()
     {
         string path = Path.Combine(lab,"manifest.json");
-        var original = Encode(Bundle.Baseline with { SchemaVersion = 999 });
+        var original = Encode(Bundle.Legacy with { SchemaVersion = 999 });
         foreach (var bytes in new byte[][] { original, [.. original, 10] })
         {
             File.WriteAllBytes(path,bytes);
@@ -415,7 +415,7 @@ public sealed partial class InstallerTests
         var path = Project();
         var cancellation = TestContext.Current.CancellationToken;
         manager.Apply(manager.Plan(path),cancellation);
-        var nested = Resolve(path,".agents/framework");
+        var nested = Resolve(path,Repository.Shared);
         Run(nested,"git","init","--template=","--quiet");
         var marker = Snapshot(nested).Where(entry => entry.StartsWith(".git\\",StringComparison.Ordinal)).ToArray();
         manager.Apply(manager.Undo(path),cancellation);
@@ -1173,7 +1173,7 @@ public sealed partial class InstallerTests
             Integrations = [codex,other]
         };
         var loaded = Decode<Package>(Encode(both));
-        const string shared = ".agents/framework/standards.md";
+        var shared = Repository.Shared + "/standards.md";
         Assert.Contains(shared,loaded.Resolve("codex","project-skills").Shared);
         Assert.Contains(shared,loaded.Resolve("fixture","read").Shared);
         Assert.Throws<InvalidDataException>(() => loaded.Resolve("fixture","unverified"));

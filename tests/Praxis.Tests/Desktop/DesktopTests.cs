@@ -305,7 +305,7 @@ public sealed class DesktopTests(DesktopFixture fixture) : IClassFixture<Desktop
         manager.Apply(manager.Plan(project,["ui"]));
         var conflict = Path.Combine(lab,names[3]);
         manager.Apply(manager.Plan(conflict));
-        File.AppendAllText(Path.Combine(conflict,".agents/framework/start.md"),"local");
+        File.AppendAllText(Path.Combine(conflict,Repository.Shared + "/start.md"),"local");
         var store = new WorkspaceStore(Path.Combine(lab,"Settings"));
         var initial = Open(store);
         Await(initial.StartAsync());
@@ -533,11 +533,96 @@ public sealed class DesktopTests(DesktopFixture fixture) : IClassFixture<Desktop
         var filename = Assert.Single(row.GuidanceBackups);
         var pair = GuidanceDocuments.CompareBackup(older,row.Info,filename);
         var viewer = new ProjectRoutingWindow(path,row.Name,filename,pair.Active,pair.Backup);
+        Assert.Equal("Current _AGENTS.md",viewer.CurrentLabel.Content);
         Assert.Equal("AGENTS.bak",viewer.ProposedLabel.Content);
         Assert.Contains("record is unavailable",viewer.Summary.Text);
         Assert.Equal("Use the project verification instructions.",viewer.Proposed.Text);
         Assert.Equal(pair.Active,File.ReadAllText(Path.Combine(path,"AGENTS.md")));
         viewer.Close();
+    });
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void UpgradeKeepsManuallyReviewedInstructionsWithoutRequiringSavedReview(bool editGeneratedParagraph) => fixture.Run(lab =>
+    {
+        Manager Release(string version) => new(Bundle.Open(Path.Combine(Repository.Root,"kits",version,"manifest.json")));
+        var older = Release("1.8.0");
+        var newer = Release("1.8.1");
+        var path = Directory.CreateDirectory(Path.Combine(lab,"Manual instructions")).FullName;
+        var file = Path.Combine(path,"AGENTS.md");
+        File.WriteAllText(file,"Use the project verification instructions.");
+        older.Apply(older.PlanSkills(path,["ui-review"],[CodingTools.Codex],replaceGuidance:true));
+        var original = File.ReadAllText(file);
+        var manual = editGeneratedParagraph
+            ? original.Replace("For engineering workflows","For my workflows")
+            : "For interface work, use .agents/skills/ui-review/SKILL.md.\n" + original;
+        File.WriteAllText(file,manual);
+        var row = new ProjectRow(newer,path);
+        Assert.True(row.PendingGuidanceReview);
+        Assert.Null(row.Info.Conflict);
+        var item = ReviewItem.Prepare(newer,row,Operation.Update);
+        Assert.True(item.Ready,item.Detail);
+        Assert.Equal(editGeneratedParagraph,item.Preview!.PreservesGuidance);
+        if (editGeneratedParagraph) Assert.Contains("keep your current AGENTS.md",item.Detail);
+        Assert.DoesNotContain(item.Files,file => file.Name == "AGENTS.md");
+        var another = Directory.CreateDirectory(Path.Combine(lab,"New project")).FullName;
+        File.WriteAllText(Path.Combine(another,"AGENTS.md"),"This project has its own instructions.");
+        var replacement = ReviewItem.Prepare(newer,new ProjectRow(newer,another),Operation.Update);
+        Assert.True(replacement.Preview!.ReplacesGuidance);
+        var review = new ReviewWindow([item,replacement],Operation.Update,newer.Kit.Id);
+        Render(review,760,480,"edited-guidance-upgrade");
+        Assert.True(review.Confirm.IsEnabled);
+        if (editGeneratedParagraph) Assert.Contains("projects marked to keep AGENTS.md",review.Footer.Text);
+        newer.Apply(item.Preview!);
+        Assert.Equal("1.8.1",newer.Inspect(path).Version);
+        Assert.Equal(manual,File.ReadAllText(file));
+        review.Close();
+    });
+
+    [Fact]
+    public void UninstallConflictShowsTheRequiredActionWithFileDecisionsClosed() => fixture.Run(lab =>
+    {
+        var manager = new Manager(Bundle.BuiltIn);
+        var path = Directory.CreateDirectory(Path.Combine(lab,"Conflict preview")).FullName;
+        const string retired = ".ai/skills/old-review/SKILL.md";
+        var file = Path.Combine(path,retired);
+        var directory = Directory.CreateDirectory(Path.GetDirectoryName(file)!).FullName;
+        File.WriteAllText(file,"---\nname: code-review\ndescription: Old local workflow\n---\nRun the old review.");
+        manager.Apply(manager.PlanSkills(path,["code-review"],[CodingTools.Codex]));
+        const string current = "Project-owned file at the previous workflow's path.";
+        File.WriteAllText(file,current);
+        var item = ReviewItem.Prepare(manager,new ProjectRow(manager,path),Operation.Uninstall);
+        Assert.False(item.Ready);
+        Assert.True(item.Files.Length > 20);
+        var review = new ReviewWindow([item],Operation.Uninstall,manager.Kit.Id);
+        Render(review,760,480,"uninstall-conflict");
+        var row = Assert.IsType<ContentPresenter>(review.Items.ItemContainerGenerator.ContainerFromIndex(0));
+        var decisions = Assert.IsType<Expander>(review.Items.ItemTemplate.FindName("FileDecisions",row));
+        decisions.IsExpanded = false;
+        Render(review,760,480,"uninstall-conflict");
+        var selected = Assert.IsType<ConflictReview>(review.ConflictFiles.SelectedItem);
+        Assert.Equal(retired,selected.File.Name);
+        Assert.Equal(Visibility.Visible,review.ConflictPanel.Visibility);
+        Assert.True(review.CompareConflict.IsEnabled && review.CompareConflict.IsTabStop);
+        Assert.True(review.CompareConflict.TranslatePoint(new Point(),(Grid)review.Content).Y <
+            review.Items.TranslatePoint(new Point(),(Grid)review.Content).Y);
+        Assert.Contains("Review the file conflict above",review.Footer.Text);
+        Assert.False(review.Confirm.IsEnabled);
+
+        var preview = selected.Item.Preview!;
+        var dialog = new FileConflictWindow(preview,selected.File.Name,null,null);
+        Assert.Equal("_Current file",dialog.CurrentFileLabel.Content);
+        Assert.Equal(current,dialog.Local.Text);
+        var picker = dialog.CreateCopyDialog();
+        Assert.Equal(directory,picker.InitialDirectory);
+        Assert.Equal("SKILL.md.local",picker.FileName);
+        var copy = Path.Combine(picker.InitialDirectory,picker.FileName);
+        preview.SaveConflictCopy(retired,copy);
+        Assert.Equal(current,File.ReadAllText(copy));
+        Assert.Equal(current,File.ReadAllText(file));
+        dialog.Close();
+        review.Close();
     });
 
     [Fact]
@@ -572,7 +657,7 @@ public sealed class DesktopTests(DesktopFixture fixture) : IClassFixture<Desktop
         Assert.Equal(["ui-review"],ReviewItem.Prepare(manager,afterRecovery,Operation.Update).Preview!.TargetSkills);
         Assert.False(interrupted.Checked);
         Assert.False(interrupted.Selectable);
-        var partialFile = Path.Combine(pending.Root,".agents","framework","start.md");
+        var partialFile = Path.Combine(pending.Root,Repository.Shared,"start.md");
         File.WriteAllText(partialFile,"Incomplete installation");
         Await(again.ScanAsync());
         var partial = again.Rows.Items.Cast<ProjectRow>().Single(r => r.Root == pending.Root);
@@ -1092,6 +1177,9 @@ public sealed class DesktopTests(DesktopFixture fixture) : IClassFixture<Desktop
         Await(window.ScanAsync());
         Assert.False(window.UsingIncludedFramework);
         Assert.Empty(window.Rows.Items);
+        Assert.Equal(Visibility.Visible,window.GettingStarted.Visibility);
+        Assert.Equal(Visibility.Collapsed,window.Details.Visibility);
+        Assert.Contains("run the current Manager installer again",window.Notice.Text);
         foreach (var source in Directory.EnumerateFiles(IncludedFramework.Folder,"*",SearchOption.AllDirectories))
         {
             var destination = Path.Combine(folder,Path.GetRelativePath(IncludedFramework.Folder,source));
@@ -1100,6 +1188,9 @@ public sealed class DesktopTests(DesktopFixture fixture) : IClassFixture<Desktop
         }
         Await(window.ScanAsync());
         var row = Assert.IsType<ProjectRow>(Assert.Single(window.Rows.Items));
+        window.Rows.SelectedItem = row;
+        Assert.Equal(Visibility.Collapsed,window.GettingStarted.Visibility);
+        Assert.Equal(Visibility.Visible,window.Details.Visibility);
         row.Checked = true;
         var guidance = Path.Combine(folder,"guidance","start.md");
         File.AppendAllText(guidance,"\n[Broken link](absent.md)\n");
@@ -1122,7 +1213,7 @@ public sealed class DesktopTests(DesktopFixture fixture) : IClassFixture<Desktop
         Assert.True(updated.Checked);
         Assert.True(updated.IsUpdate);
         revised.Apply(revised.PlanSkills(project,["code-review"],[CodingTools.Codex]));
-        var installed = Path.Combine(project,".agents","framework","start.md");
+        var installed = Path.Combine(project,Repository.Shared,"start.md");
         Assert.Contains("Reviewed local guidance.",File.ReadAllText(installed));
         Assert.Equal(ReleaseSelection.Same,revised.Inspect(project).Selection);
         var restarted = Open();
@@ -1193,6 +1284,15 @@ public sealed class DesktopTests(DesktopFixture fixture) : IClassFixture<Desktop
         Assert.True(review.Reviews[0].ReplaceGuidance);
         Assert.True(replace.IsChecked);
         Assert.Contains("AGENTS.bak",review.Reviews[0].Detail);
+        var compare = Assert.IsType<Button>(review.Items.ItemTemplate.FindName("CompareGuidance",row));
+        Assert.Equal(Visibility.Visible,compare.Visibility);
+        var item = review.Reviews[0];
+        var comparison = new ProjectRoutingWindow(item.Name,item.Preview!,item.Ready);
+        Assert.Equal(File.ReadAllText(Path.Combine(path,"AGENTS.md")),comparison.Current.Text);
+        Assert.Equal(Storage.Utf8.GetString(item.Preview!.GuidanceImage!.After!),comparison.Proposed.Text);
+        Assert.Contains("saves the current file as AGENTS.bak",comparison.Explanation.Text);
+        Assert.DoesNotContain("local rules",comparison.Proposed.Text);
+        comparison.Close();
         Assert.Equal("Accept and apply to 2 projects",review.Confirm.Content);
         Await(review.ChooseGuidanceAsync(review.Reviews[0],false));
         Assert.False(review.Reviews[0].Ready);
@@ -1483,10 +1583,12 @@ public sealed class DesktopTests(DesktopFixture fixture) : IClassFixture<Desktop
             File.WriteAllBytes(file,image.After!);
         }
         var instructions = Path.Combine(copy,"AGENTS.md");
-        var bytes = LegacySkills.WithRouting("Project instructions.\n"u8.ToArray(),CodingTools.Codex);
+        var bytes = LegacySkills.WithRouting("Project instructions.\n"u8.ToArray(),Bundle.BuiltIn.Data.SchemaVersion,CodingTools.Codex);
         File.WriteAllBytes(instructions,bytes);
         var update = ReviewItem.Prepare(manager,new ProjectRow(manager,copy),Operation.Update);
-        Assert.True(update.ReviewsProjectRouting,update.Detail);
+        Assert.True(update.CanCompareGuidance,update.Detail);
+        File.WriteAllBytes(instructions,LegacySkills.WithRouting("Project instructions.\n"u8.ToArray(),
+            older.Kit.Data.SchemaVersion,CodingTools.Codex));
         var chooseTools = new ProjectRow(manager,copy);
         Assert.True(chooseTools.CanChooseTools);
         chooseTools.SetTools(CodingTools.Supported);
@@ -1494,6 +1596,7 @@ public sealed class DesktopTests(DesktopFixture fixture) : IClassFixture<Desktop
         Assert.True(move.Ready,move.Detail);
         Assert.Equal(Operation.Move,move.Preview!.Operation);
         Assert.Contains($"Praxis 1.7.2 → {manager.Kit.Version}",move.Detail);
+        File.WriteAllBytes(instructions,bytes);
         VerifyProjectRoutingViewer(manager,copy,update,bytes);
         var blocked = new ReviewItem("Conflicting project",Path.Combine(lab,"Conflict"),null,"Reconcile the overriding AGENTS.override.md.");
         var mixed = new ReviewWindow([adoption,update,blocked],Operation.Update,manager.Kit.Id);
@@ -1507,6 +1610,67 @@ public sealed class DesktopTests(DesktopFixture fixture) : IClassFixture<Desktop
         Assert.Equal(adoption.Folder,Assert.Single(mixed.Reviews,item => item.Ready).Folder);
         mixed.Close();
     }
+
+    [Fact]
+    public void UpgradeReviewShowsActiveAndProposedGuidanceWithHistory() => fixture.Run(lab =>
+    {
+        var path = Directory.CreateDirectory(Path.Combine(lab,"Upgrade with history")).FullName;
+        const string userRules = "# Project rules\nRun the project checks before release.\n";
+        var guidance = Path.Combine(path,"AGENTS.md");
+        File.WriteAllText(guidance,userRules);
+        var old = new Manager(Bundle.Open(Path.Combine(Repository.Root,"kits","1.7.7","manifest.json")));
+        old.Apply(old.PlanSkills(path,["plan-runner"],[CodingTools.Codex],replaceGuidance:true));
+        var active = userRules + File.ReadAllText(guidance);
+        File.WriteAllText(guidance,active);
+        var manager = new Manager(Bundle.BuiltIn);
+        var item = ReviewItem.Prepare(manager,new ProjectRow(manager,path),Operation.Update);
+        Assert.True(item.Ready,item.Detail);
+        Assert.Null(item.Preview!.ProjectRouting);
+        if (Repository.GuideFolder == "framework")
+        {
+            Assert.False(item.CanCompareGuidance);
+            return;
+        }
+
+        Assert.True(item.CanCompareGuidance);
+        var comparison = new ProjectRoutingWindow(item.Name,item.Preview,item.Ready);
+        Assert.Equal(active,comparison.Current.Text);
+        Assert.Contains(".agents/framework/start.md",comparison.Current.Text);
+        var proposed = active.Replace(".agents/framework/start.md",".agents/guidance/start.md",StringComparison.Ordinal);
+        Assert.Equal(proposed,comparison.Proposed.Text);
+        Assert.Equal(active,File.ReadAllText(guidance));
+        Assert.Equal(userRules,File.ReadAllText(Path.Combine(path,"AGENTS.bak")));
+        Render(comparison,950,630,"guidance-before-and-after");
+        comparison.Close();
+        manager.Apply(item.Preview);
+        Assert.Equal(proposed,File.ReadAllText(guidance));
+
+        var removal = ReviewItem.Prepare(manager,new ProjectRow(manager,path),Operation.Uninstall);
+        Assert.True(removal.Ready,removal.Detail);
+        Assert.True(removal.CanCompareGuidance);
+        var uninstall = new ReviewWindow([removal],Operation.Uninstall,manager.Kit.Id);
+        Assert.Equal("Uninstall Praxis",uninstall.Confirm.Content);
+        Assert.Contains("This ends the adoption",uninstall.Footer.Text);
+        uninstall.Close();
+    });
+
+    [Fact]
+    public void GuidanceComparisonHandlesAnOriginalFileWithAnotherEncoding() => fixture.Run(lab =>
+    {
+        var path = Directory.CreateDirectory(Path.Combine(lab,"Non-UTF-8 guidance")).FullName;
+        var file = Path.Combine(path,"AGENTS.md");
+        byte[] original = [0xE9,0x0A];
+        File.WriteAllBytes(file,original);
+        var manager = new Manager(Bundle.BuiltIn);
+        var item = ReviewItem.Prepare(manager,new ProjectRow(manager,path),Operation.Update);
+        Assert.True(item.Ready,item.Detail);
+        Assert.True(item.CanCompareGuidance);
+        var comparison = new ProjectRoutingWindow(item.Name,item.Preview!,item.Ready);
+        Assert.Contains("cannot display as UTF-8",comparison.Current.Text);
+        Assert.Equal(Storage.Utf8.GetString(item.Preview!.GuidanceImage!.After!),comparison.Proposed.Text);
+        Assert.Equal(original,File.ReadAllBytes(file));
+        comparison.Close();
+    });
 
     private static void VerifyProjectRoutingViewer(Manager manager,string folder,ReviewItem unchanged,byte[] instructions)
     {
@@ -1524,7 +1688,7 @@ public sealed class DesktopTests(DesktopFixture fixture) : IClassFixture<Desktop
         view.Close();
         Assert.Equal(instructions,File.ReadAllBytes(path));
 
-        byte[] before = [..LegacySkills.WithRouting("# Local instructions\r\n"u8.ToArray(),CodingTools.ClaudeCode),.."\r\n## Verification\r\nBuild before release.\r\n"u8];
+        byte[] before = [..LegacySkills.WithRouting("# Local instructions\r\n"u8.ToArray(),Bundle.BuiltIn.Data.SchemaVersion,CodingTools.ClaudeCode),.."\r\n## Verification\r\nBuild before release.\r\n"u8];
         File.WriteAllBytes(path,before);
         try
         {

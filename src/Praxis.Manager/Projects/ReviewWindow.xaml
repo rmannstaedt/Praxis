@@ -4,11 +4,21 @@
     Title="Praxis by Mannstaedt  ·  Preview" WindowStartupLocation="CenterOwner" Width="870" Height="685" MinWidth="720" MinHeight="480">
     <Grid Margin="24,18">
         <Grid.RowDefinitions>
-            <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
         <TextBlock x:Name="Heading" FontWeight="SemiBold" FontSize="23"/>
         <TextBlock x:Name="Summary" Grid.Row="1" Margin="0,6,0,14" TextWrapping="Wrap" Foreground="{StaticResource Muted}"/>
-        <Border Grid.Row="2" Style="{StaticResource Panel}" Padding="4">
+        <StackPanel x:Name="ConflictPanel" Grid.Row="2" Margin="0,0,0,12" Visibility="Collapsed">
+            <TextBlock Text="File conflicts need attention" FontWeight="SemiBold" Margin="0,0,0,6"/>
+            <DockPanel>
+                <Button x:Name="CompareConflict" DockPanel.Dock="Right" Content="_Compare and resolve…"
+                        Click="ResolveRequiredConflictClick" Margin="8,0,0,0"/>
+                <ComboBox x:Name="ConflictFiles" DisplayMemberPath="Label"
+                          ToolTip="{Binding SelectedItem.Label,RelativeSource={RelativeSource Self}}"
+                          AutomationProperties.Name="File conflict to review"/>
+            </DockPanel>
+        </StackPanel>
+        <Border Grid.Row="3" Style="{StaticResource Panel}" Padding="4">
             <ScrollViewer VerticalScrollBarVisibility="Auto">
                 <ItemsControl x:Name="Items">
                     <ItemsControl.ItemTemplate>
@@ -45,12 +55,12 @@
                                         <CheckBox x:Name="ReplaceGuidanceChoice" Content="Replace AGENTS.md and back up the original as AGENTS.bak" FontWeight="Bold"
                                                   IsChecked="{Binding ReplaceGuidance,Mode=OneWay}"
                                                   Click="GuidanceChoiceClick" VerticalContentAlignment="Center"/>
-                                        <TextBlock Text="Clear this option to preserve the project’s instructions and integrate Praxis where possible."
+                                        <TextBlock Text="With this option selected, your assistant will use the replacement file. Compare both versions below. Clear the option to keep your current rules active."
                                                    TextWrapping="Wrap" Margin="20,3,0,0" Foreground="{StaticResource Muted}"/>
                                     </StackPanel>
                                     <WrapPanel Margin="0,8,0,0" Visibility="{Binding HasWorkflowActions,Converter={StaticResource Visible}}">
-                                        <Button Content="View _AGENTS.md…" Click="ReviewProjectRoutingClick" Margin="0,0,8,0"
-                                                Visibility="{Binding ReviewsProjectRouting,Converter={StaticResource Visible}}"/>
+                                        <Button x:Name="CompareGuidance" Content="Compare _AGENTS.md before and after…" Click="ReviewProjectRoutingClick" Margin="0,0,8,0"
+                                                Visibility="{Binding CanCompareGuidance,Converter={StaticResource Visible}}"/>
                                         <Button Content="_Review project workflows…" Click="AssessClick" Margin="0,0,8,0"
                                                 Visibility="{Binding OffersAssessment,Converter={StaticResource Visible}}"/>
                                         <Button Content="Cancel prepared assess_ment" Click="CancelPreparedClick" Margin="0,0,8,0"
@@ -77,16 +87,12 @@
                                             <Button Content="Keep current choices" Click="PendingChoiceClick" Margin="0,0,0,4"/>
                                         </WrapPanel>
                                     </StackPanel>
-                                    <Expander Header="{Binding Header}" Margin="0,9,0,0" Foreground="{StaticResource Accent}"
+                                    <Expander x:Name="FileDecisions" Header="{Binding Header}" Margin="0,9,0,0" Foreground="{StaticResource Accent}"
                                         Visibility="{Binding HasFiles,Converter={StaticResource Visible}}" IsExpanded="{Binding Expanded,Mode=OneTime}">
                                         <ItemsControl ItemsSource="{Binding Files}" Margin="12,5,0,0">
                                             <ItemsControl.ItemTemplate>
                                                 <DataTemplate>
                                                     <DockPanel Margin="0,3" ToolTip="{Binding Fingerprints}">
-                                                        <Button DockPanel.Dock="Right" Content="_Compare and resolve…"
-                                                                Visibility="{Binding IsConflict,Converter={StaticResource Visible}}"
-                                                                Tag="{Binding DataContext,RelativeSource={RelativeSource AncestorType=Expander}}"
-                                                                Click="ResolveConflictClick" Margin="8,0,0,0"/>
                                                         <TextBlock Text="{Binding Label}" Style="{StaticResource ReviewLabel}" Width="93"/>
                                                         <TextBlock Text="{Binding Name}" Foreground="{StaticResource Ink}" TextWrapping="Wrap" FontSize="13"/>
                                                     </DockPanel>
@@ -101,9 +107,9 @@
                 </ItemsControl>
             </ScrollViewer>
         </Border>
-        <TextBlock Grid.Row="3" Margin="0,12,0,0" TextWrapping="Wrap" FontSize="13" Foreground="{StaticResource Muted}"
+        <TextBlock Grid.Row="4" Margin="0,12,0,0" TextWrapping="Wrap" FontSize="13" Foreground="{StaticResource Muted}"
                    x:Name="Footer" AutomationProperties.LiveSetting="Polite"/>
-        <StackPanel Grid.Row="4" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
+        <StackPanel Grid.Row="5" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
             <Button x:Name="Dismiss" Content="Cancel" IsCancel="True" Padding="22,8" ToolTip="Close this preview and keep the project files as they are."/>
             <Button x:Name="Confirm" Style="{StaticResource Primary}" Margin="12,0,0,0" Click="ConfirmClick"
                 ToolTip="Apply the reviewed file changes to the ready projects."/>

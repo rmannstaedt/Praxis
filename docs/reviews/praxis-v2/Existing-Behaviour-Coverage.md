@@ -2,7 +2,7 @@
 
 **31 December 2026 · Manager 1.9.9 · Framework 1.7.6 · Source and tests at `15697e7`**
 
-Of the [133 current behaviours in Draft 4](../../Praxis-v2-Behaviour.feature.md#current-behaviour), **67 have direct automated evidence, 46 have partial evidence and 20 have no matching automated check that I could find**. The 66 gaps include 56 application behaviours assigned to [P00](../../../.agents/implementation-plans/active/010-praxis-v2.md#p00--close-the-56-gaps-in-existing-behaviour-tests) and 10 agent outcomes deferred for future evaluation. These are gaps in the evidence. They do not establish that the product is broken.
+Of the [133 current behaviours in Draft 4](../../Praxis-v2-Behaviour.feature.md#current-behaviour), **67 have direct automated evidence, 46 have partial evidence and 20 have no matching automated check that I could find**. The 66 gaps include 56 application behaviours assigned to [P00](../../plans/active/010-praxis-v2.md#p00--close-the-56-gaps-in-existing-behaviour-tests) and 10 agent outcomes deferred for future evaluation. These are gaps in the evidence. They do not establish that the product is broken.
 
 **Baseline note (1 January 2027).** These are the original 1.9.9 evidence counts, not a new 1.9.10 audit. [Plan 011](../../plans/011-praxis-1.9.10.md) records the approved corrections, candidate evidence and pending acceptance. In particular B069's old same-repository rule is superseded by D2, and the original 56 P00 application gaps remain traceable until a matching baseline is approved.
 
@@ -30,7 +30,7 @@ This is a focused reading of the [test source](../../../tests/Praxis.Tests/), in
 
 ## What to do before changing the product
 
-Use [P00 in Plan 010](../../../.agents/implementation-plans/active/010-praxis-v2.md#p00--close-the-56-gaps-in-existing-behaviour-tests) to establish a repeatable baseline on disposable copies of 1.9.9. The original findings below remain the starting measurement. The owner has assigned the 46 partial and 10 missing checks in M01–M09 to this preliminary stage. No implementation stage has started.
+Use [P00 in Plan 010](../../plans/active/010-praxis-v2.md#p00--close-the-56-gaps-in-existing-behaviour-tests) to establish a repeatable baseline on disposable copies of 1.9.9. The original findings below remain the starting measurement. The owner has assigned the 46 partial and 10 missing checks in M01–M09 to this preliminary stage. No implementation stage has started.
 
 1. **Protect the right project first.** Start with B019–B030. Check A and B, hide A, highlight C and inspect the preview. Apply must target A and B. Remove must name only B. Clear the checks and confirm rollback is disabled. Compare names as well as counts. Repeat with no visible checks.
 2. **Protect existing work.** Cover cancellation, keeping local edits, backups, adoption and rollback. Check the original files, the proposed changes, the state immediately after confirmation and the state after recovery. Keep an untouched neighbouring project as a control.

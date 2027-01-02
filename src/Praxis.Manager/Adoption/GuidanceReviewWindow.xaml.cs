@@ -23,7 +23,7 @@ public partial class GuidanceReviewWindow : Window
         Closing += (_,e) => e.Cancel = busy;
         ProjectTitle.Text = pair.Project.Root;
         ProjectTitle.ToolTip = pair.Project.Root;
-        OriginalLabel.Text = "Original · " + pair.Review.Backup;
+        OriginalLabel.Text = "Inactive backup · " + pair.Review.Backup;
         Clients.ItemsSource = pair.Project.InstalledTools.ToDictionary(client => client,ProjectRow.Client);
         Clients.SelectedIndex = 0;
         Display(prepared);

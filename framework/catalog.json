@@ -1,6 +1,6 @@
 {
-  "frameworkVersion": "1.7.9",
-  "schemaVersion": 2,
+  "frameworkVersion": "1.8.2",
+  "schemaVersion": 3,
   "contracts": {
     "manifest": 1,
     "project": 2,

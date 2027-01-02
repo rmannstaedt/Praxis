@@ -79,7 +79,8 @@ public sealed class SourceQualityTests
                 .Where(p => !p.StartsWith(project.Path+"/obj/",StringComparison.Ordinal)).ToArray();
             var expected = sources.Where(p => p.StartsWith(project.Path+"/",StringComparison.Ordinal) &&
                 (p.EndsWith(".cs") || p.EndsWith(".xaml"))).ToList();
-            if (name == "Praxis.Build") expected.AddRange(["src/Praxis.Engine/Frameworks/KitContract.cs","src/Praxis.Engine/Frameworks/MarkdownAnchors.cs"]);
+            if (name == "Praxis.Build") expected.AddRange(["src/Praxis.Engine/Frameworks/KitContract.cs","src/Praxis.Engine/Frameworks/MarkdownAnchors.cs",
+                "src/Praxis.Engine/Frameworks/TopicIndex.cs"]);
             Same(expected,code);
             var csharp = code.Where(p => p.EndsWith(".cs")).ToArray();
             ValidateRules(configs.Select(p => AnalyzerConfig.Parse(File.ReadAllText(p),p)).ToArray(),csharp);

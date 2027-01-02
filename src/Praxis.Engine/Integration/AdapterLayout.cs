@@ -21,6 +21,14 @@ internal sealed record AdapterLayout(Package Package, IReadOnlyDictionary<string
         from the project root. If project instructions conflict, stop and ask.
         """.ReplaceLineEndings("\n") + "\n");
 
+    // Earlier receipts bind the original rule bytes, including their line endings.
+    private static readonly byte[] TopicRule = Utf8.GetBytes(Utf8.GetString(RuleBytes).Replace(
+        "If project instructions conflict, stop and ask.",
+        "Apply current decisions within scope. Resolve explicit supersession first. Ask only about remaining material conflicts.",
+        StringComparison.Ordinal).Replace(KitInventory.LegacyRoot,KitInventory.TopicRoot,StringComparison.Ordinal));
+
+    internal static byte[] RuleFor(int schema) => schema == KitInventory.Topics ? TopicRule : RuleBytes;
+
     private const string CompanionMarker = "For this integration, the sibling companion named in the shared guidance resolves to ";
 
     // A copy in either client's discovery path can come from either layout.
@@ -30,7 +38,8 @@ internal sealed record AdapterLayout(Package Package, IReadOnlyDictionary<string
         bytes.AsSpan().IndexOf("# Praxis engineering workflows"u8) >= 0 ||
         bytes.AsSpan().IndexOf(Utf8.GetBytes(RuleMarker)) >= 0 ||
         bytes.AsSpan().IndexOf(Utf8.GetBytes(CompanionMarker)) >= 0 ||
-        (bytes.AsSpan().IndexOf("../../framework/start.md"u8) >= 0 && LegacySkills.Name(bytes) != null);
+        ((bytes.AsSpan().IndexOf("../../framework/start.md"u8) >= 0 ||
+          bytes.AsSpan().IndexOf("../../guidance/start.md"u8) >= 0) && LegacySkills.Name(bytes) != null);
 
     internal static string Destination(string path,string id) =>
         id == "claude-code" ? MarkdownAnchors.ClaudePath(path) : path;
@@ -107,8 +116,9 @@ internal sealed record AdapterLayout(Package Package, IReadOnlyDictionary<string
         var codex = original.Resolve("codex","project-skills","shared-guidance");
         var files = new ManagedFiles();
         var contents = new Dictionary<string,byte[]>(StringComparer.Ordinal);
-        files.Add(Rule,Hash(RuleBytes));
-        contents.Add(Rule,RuleBytes);
+        var rule = RuleFor(original.SchemaVersion);
+        files.Add(Rule,Hash(rule));
+        contents.Add(Rule,rule);
         foreach (var shared in codex.Shared)
         {
             if (shared.EndsWith(".md",StringComparison.OrdinalIgnoreCase))
@@ -124,7 +134,7 @@ internal sealed record AdapterLayout(Package Package, IReadOnlyDictionary<string
             text = ProjectLinks(text,path,dest,original,kit);
             if (path.EndsWith("/SKILL.md",StringComparison.Ordinal))
             {
-                MarkdownAnchors.CheckSkillMapping(text);
+                MarkdownAnchors.CheckSkillMapping(original.SchemaVersion,text);
                 var canonical = "`../../../.agents/skills/" + tail.Split('/')[0] + "/references/project-guidance.md`";
                 text = text.Replace(MarkdownAnchors.Companion,canonical,StringComparison.Ordinal);
                 text += "\n" + CompanionMarker +

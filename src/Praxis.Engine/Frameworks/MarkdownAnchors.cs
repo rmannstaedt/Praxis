@@ -14,7 +14,7 @@ internal static class MarkdownAnchors
 
     // Rehearse the links visible with just the owning skill selected. Shared guidance
     // must also work with zero skills. Engine uses the same projection for live layouts.
-    internal static void CheckClientLayouts(IReadOnlyDictionary<string,byte[]> files)
+    internal static void CheckClientLayouts(int schema,IReadOnlyDictionary<string,byte[]> files)
     {
         foreach (var (path,bytes) in files)
         {
@@ -26,7 +26,7 @@ internal static class MarkdownAnchors
             if (path.EndsWith(".md",StringComparison.Ordinal))
                 _ = ProjectLinks(text,path,path,Selected,files.ContainsKey,projectToClaude:false);
             var projected = ProjectLinks(text,path,mapped,Selected,files.ContainsKey);
-            if (path.EndsWith("/SKILL.md",StringComparison.Ordinal)) CheckSkillMapping(projected);
+            if (path.EndsWith("/SKILL.md",StringComparison.Ordinal)) CheckSkillMapping(schema,projected);
         }
     }
 
@@ -36,9 +36,9 @@ internal static class MarkdownAnchors
     internal static string ClaudePath(string path) => path.StartsWith(CodexPrefix,StringComparison.Ordinal)
         ? ClaudePrefix + path[CodexPrefix.Length..] : path;
 
-    internal static void CheckSkillMapping(string text)
+    internal static void CheckSkillMapping(int schema,string text)
     {
-        if (!LinkProse(text).Contains("](../../../.agents/framework/start.md)",StringComparison.Ordinal) ||
+        if (!LinkProse(text).Contains($"](../../../{KitInventory.StartPath(schema)})",StringComparison.Ordinal) ||
             !text.Contains(Companion,StringComparison.Ordinal))
             throw new InvalidDataException("The skill needs a reviewed Claude Code mapping.");
     }
@@ -152,7 +152,7 @@ internal static class MarkdownAnchors
         return anchors;
     }
 
-    private static string LinkProse(string document,bool keepCodeSpans = false)
+    internal static string LinkProse(string document,bool keepCodeSpans = false)
     {
         var prose = document.ToCharArray();
         var blocks = new CodeBlocks();

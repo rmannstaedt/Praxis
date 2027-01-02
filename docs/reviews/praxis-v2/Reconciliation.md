@@ -2,7 +2,7 @@
 
 **31 December 2026 · Historical review of the 87 acceptance scenarios in Draft 3**
 
-The [current specification](../../Praxis-v2-Behaviour.feature.md) keeps these scenarios after the numbered behaviours. [Plan 010](../../../.agents/implementation-plans/active/010-praxis-v2.md#how-the-behaviour-lists-were-reconciled) records the comparison of the behaviour lists for Draft 4. Only the current specification and plan go forward for agreement.
+The [current specification](../../Praxis-v2-Behaviour.feature.md) keeps these scenarios after the numbered behaviours. [Plan 010](../../plans/active/010-praxis-v2.md#how-the-behaviour-lists-were-reconciled) records the comparison of the behaviour lists for Draft 4. Only the current specification and plan go forward for agreement.
 
 [Comparison decisions](#what-changed) · [Independent check of the new process](#applying-the-new-rule-to-itself) · [Outstanding decisions](#what-remains-open)
 
@@ -91,7 +91,7 @@ The second author saw P1–P6 only after giving J001–J010. The comparison adde
 - Draft 4 supersedes Draft 3. No implementation permission is recorded here.
 - The booking and reminder rules are sample policies. The responsible domain owner settles missing policy. The person approving the design can have a different role. Ambiguous authority leaves work pending.
 - The author records and comparisons document this design exercise. The reliability of client isolation, author evidence and the practical exceptions for unit tests still require the D13 investigation. A missing independent specification holds the affected design under REC-02 and REC-06.
-- The first-use journey, reader comprehension, actual test results and recovery behaviour need implementation and observation. See [U16](../../../.agents/implementation-plans/active/010-praxis-v2.md#reconcile-a-design-before-work-begins) for the repeatable exercise.
+- The first-use journey, reader comprehension, actual test results and recovery behaviour need implementation and observation. See [U16](../../plans/active/010-praxis-v2.md#reconcile-a-design-before-work-begins) for the repeatable exercise.
 
 [001]: ../../Praxis-v2-Behaviour.feature.md#example-001--a-bookstore-owner-sees-what-a-customer-will-pay
 [002]: ../../Praxis-v2-Behaviour.feature.md#example-002--resolve-an-ambiguity-before-presenting-it-as-a-promise

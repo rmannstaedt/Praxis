@@ -24,10 +24,16 @@ internal record Manifest(int SchemaVersion, string FrameworkVersion, Contracts C
 internal record Catalog(string FrameworkVersion, int SchemaVersion, Contracts Contracts,
     Dictionary<string, Module> Modules);
 
-// Defines the schema 2 inventory independently of the release that ships with Manager.
+// Defines the versioned inventory independently of the release that ships with Manager.
 internal static class KitInventory
 {
-    internal const int Version = 2;
+    internal const int Topics = 3;
+    internal const string TopicRoot = ".agents/guidance/";
+    internal const string LegacyRoot = ".agents/framework/";
+    internal static string GuidanceRoot(int schema) => schema == Topics ? TopicRoot : LegacyRoot;
+    internal static string StartPath(int schema) => GuidanceRoot(schema) + "start.md";
+    internal static bool HasInventory(int schema) => schema is 2 or Topics;
+    internal static bool Supports(int schema) => schema == 1 || HasInventory(schema);
     internal static readonly JsonSerializerOptions Json = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase, AllowDuplicateProperties = false,
@@ -61,13 +67,13 @@ internal static class KitInventory
         }
     }
 
-    internal static void ValidateSkill(string path,string text)
+    internal static void ValidateSkill(int schema,string path,string text)
     {
         var name = path.Split('/')[2];
         Require(DeclaredSkillName(text,requireDescription:true) == name,$"The declared skill name does not match {path}.");
         Require(text.StartsWith($"---\nname: {name}\ndescription: ",StringComparison.Ordinal) &&
             Regex.IsMatch(text,@"\A---\nname: [a-z][a-z0-9-]*\ndescription: [^\s\n][^\n]*\n---\n",RegexOptions.NonBacktracking) &&
-            Regex.IsMatch(text,@"\]\(\.\./\.\./framework/start\.md(?:#[^)]*)?\)",RegexOptions.NonBacktracking) &&
+            Regex.IsMatch(text,$@"\]\(\.\./\.\./{(schema == Topics ? "guidance" : "framework")}/start\.md(?:#[^)]*)?\)",RegexOptions.NonBacktracking) &&
             Regex.IsMatch(text,@"(?:^|[\s`(])references/project-guidance\.md(?:$|[\s`)]|\.(?:\s|$))",RegexOptions.NonBacktracking),
             $"Incomplete skill header or project guidance in {path}.");
     }
@@ -115,25 +121,32 @@ internal static class KitInventory
         return result;
     }
 
-    internal static Dictionary<string,Entry> Guidance(Dictionary<string,Module> modules)
+    private static Dictionary<string,Entry> Guidance(int schema,Dictionary<string,Module> modules)
     {
+        var root = GuidanceRoot(schema);
         var files = new Dictionary<string,Entry>(StringComparer.Ordinal)
         {
             ["catalog.json"] = new("catalog.json",null,null,""),
-            ["LICENSE"] = new("LICENSE","core",".agents/framework/LICENSE","")
+            ["LICENSE"] = new("LICENSE","core",root + "LICENSE","")
         };
         foreach (var name in new[] {"start.md","policy.md","standards.md","project.schema.json","review.schema.json"})
-            files.Add("guidance/" + name,new("guidance/" + name,"core",".agents/framework/" + name,""));
+            files.Add("guidance/" + name,new("guidance/" + name,"core",root + name,""));
+        if (schema == Topics)
+        {
+            files.Add("guidance/index.md",new("guidance/index.md","core",root + "index.md",""));
+            return files;
+        }
         foreach (var module in modules.Keys.Where(name => name != "core"))
-            files.Add($"guidance/modules/{module}.md",new($"guidance/modules/{module}.md",module,$".agents/framework/modules/{module}.md",""));
+            files.Add($"guidance/modules/{module}.md",new($"guidance/modules/{module}.md",module,$"{root}modules/{module}.md",""));
         return files;
     }
 
     internal static Manifest Describe(Catalog catalogue,IEnumerable<KeyValuePair<string,string>> digests)
     {
         ValidateModules(catalogue.Modules);
-        var entries = Inventory(catalogue.Modules,digests.OrderBy(pair => pair.Key,StringComparer.Ordinal)).ToArray();
-        return new(Version,catalogue.FrameworkVersion,catalogue.Contracts,catalogue.Modules,entries,[]);
+        Require(HasInventory(catalogue.SchemaVersion),"Unsupported authoring format.");
+        var entries = Inventory(catalogue.SchemaVersion,catalogue.Modules,digests.OrderBy(pair => pair.Key,StringComparer.Ordinal)).ToArray();
+        return new(catalogue.SchemaVersion,catalogue.FrameworkVersion,catalogue.Contracts,catalogue.Modules,entries,[]);
     }
 
     internal static void Validate(Manifest manifest)
@@ -141,7 +154,7 @@ internal static class KitInventory
         Require(manifest.Retired.Length == 0,"Invalid framework inventory.");
         ValidateModules(manifest.Modules);
         var declared = manifest.Files.Select(file => KeyValuePair.Create(file.Source,file.Sha256));
-        Require(Inventory(manifest.Modules,declared).SequenceEqual(manifest.Files),"Invalid framework file ownership.");
+        Require(Inventory(manifest.SchemaVersion,manifest.Modules,declared).SequenceEqual(manifest.Files),"The framework manifest lists project file paths that this version of Manager cannot use.");
     }
 
     private static void ValidateModules(Dictionary<string,Module> modules)
@@ -153,10 +166,10 @@ internal static class KitInventory
                 $"Unknown module or incompatible dependencies for {name}.");
     }
 
-    private static IEnumerable<Entry> Inventory(Dictionary<string,Module> modules,IEnumerable<KeyValuePair<string,string>> digests)
+    private static IEnumerable<Entry> Inventory(int schema,Dictionary<string,Module> modules,IEnumerable<KeyValuePair<string,string>> digests)
     {
         var skills = SkillModules(modules);
-        var guidance = Guidance(modules);
+        var guidance = Guidance(schema,modules);
         var paths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var entries = new HashSet<string>(StringComparer.Ordinal);
         foreach (var (path,hash) in digests)
@@ -168,6 +181,12 @@ internal static class KitInventory
                 yield return guide with { Sha256 = hash };
                 continue;
             }
+            if (schema == Topics && path.StartsWith("guidance/",StringComparison.Ordinal))
+            {
+                Require(IsTopic(path),$"Invalid shared topic {path}.");
+                yield return new(path,"core",".agents/" + path,hash);
+                continue;
+            }
             var skill = SkillFile(path,skills,hash);
             if (path.EndsWith("/SKILL.md",StringComparison.Ordinal)) entries.Add(path.Split('/')[1]);
             yield return skill;
@@ -175,15 +194,30 @@ internal static class KitInventory
         Require(guidance.Count == 0 && entries.SetEquals(skills.Keys),"The framework is missing required guidance or a skill entry.");
     }
 
-    private static Entry SkillFile(string path,IReadOnlyDictionary<string,string> skills,string hash)
+    // Restrict new portable topic paths to stable, unambiguous directory and file names.
+    internal static bool IsTopic(string path) =>
+        Regex.IsMatch(path,@"\Aguidance/(?:[a-z0-9][a-z0-9_-]*/)*[a-z0-9][a-z0-9_-]*\.md\z",RegexOptions.NonBacktracking) &&
+        path.Split('/').All(IsFileComponent) && !IsProjectCompanion(path) &&
+        // The root licence is installed as a file, even on a case-insensitive volume.
+        !path.StartsWith("guidance/license/",StringComparison.Ordinal) &&
+        !path.EndsWith("/skill.md",StringComparison.Ordinal);
+
+    // Draft deletion and package creation must agree on which Markdown belongs to a skill.
+    internal static string SkillOwner(string path)
     {
         var parts = path.Split('/');
         Require(parts.Length >= 3 && parts[0] == "skills" && parts.All(part => IsFileComponent(part) && !part.StartsWith('.')) &&
             path.EndsWith(".md",StringComparison.OrdinalIgnoreCase) && !IsProjectCompanion(path) &&
             (!parts[^1].Equals("SKILL.md",StringComparison.OrdinalIgnoreCase) || parts.Length == 3 && parts[^1] == "SKILL.md"),
             $"Expected a skill entry or supporting Markdown file at {path}. Project guidance is project-owned.");
-        if (!skills.TryGetValue(parts[1],out var owner))
-            throw new InvalidDataException($"Missing SKILL.md or module assignment for {parts[1]}.");
+        return parts[1];
+    }
+
+    private static Entry SkillFile(string path,IReadOnlyDictionary<string,string> skills,string hash)
+    {
+        var skill = SkillOwner(path);
+        if (!skills.TryGetValue(skill,out var owner))
+            throw new InvalidDataException($"Missing SKILL.md or module assignment for {skill}.");
         return new(path,owner,".agents/" + path,hash);
     }
 

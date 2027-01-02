@@ -5,11 +5,11 @@ description: Review the entire UI by default for usability, visual design, acces
 
 # Review the user interface
 
-Start with the [shared guidance](../../framework/start.md). If `references/project-guidance.md` exists, check its applicability and use the matching local instructions. Apply the [review policy](../../framework/policy.md) for scope, evidence, independence and corrections.
+Start with the [shared guidance](../../guidance/start.md). If `references/project-guidance.md` exists, check its applicability and use the matching local instructions. Apply the [review policy](../../guidance/policy.md) for scope, evidence, independence and corrections.
 
 Remain read-only unless explicitly asked for fixes. An independent reviewer reports findings to the implementer. Review any UI stack for clarity, trust, truthful state, accessibility, safe interaction, recovery, maintainability and performance.
 
-Use the [My Thoughts progress log](../../framework/start.md#my-thoughts-progress-log) for longer UI reviews.
+Use the [My Thoughts progress log](../../guidance/start.md#my-thoughts-progress-log) for longer UI reviews.
 
 ## Purpose and triggers
 
@@ -26,18 +26,11 @@ Include templates, resources, styles, converters, dispatcher work, markup, code 
 
 ## Required standards
 
-Use the [standards index](../../framework/standards.md) and [review policy](../../framework/policy.md) with the matching modules below. Apply UI Design Standards and the matching interaction checks. For WPF cover editor transitions, focus, selection, layout persistence and grouped or virtualised navigation. Compare what users see with stored values and backend outcomes. Check comments explaining non-obvious WPF mechanics.
+Follow the [standards index](../../guidance/index.md), matching prerequisites and [review policy](../../guidance/policy.md) for this assignment. Apply the relevant interface and interaction checks. For WPF cover editor transitions, focus, selection, layout persistence and grouped or virtualised navigation. Compare what users see with stored values and backend outcomes. Check comments explaining non-obvious WPF mechanics.
 
-## Supporting modules
+## User choice
 
-Identify the UI framework from the profile, project definitions, actual source, bindings and registrations. Inspect each stack in a mixed project. Resolve the guides in the `modules/` directory beside the shared `start.md`. Apply every matching rule, including dependencies.
-
-- Read [`ui.md`](../../framework/modules/ui.md) for every journey, including visual, keyboard and accessibility checks. For Windows Presentation Foundation, also read `wpf.md` and `dotnet.md`.
-- Read `dotnet.md` for managed models, command lifetimes, asynchronous work or runtime tests in managed projects.
-- Read `services.md` for status, delays, worker progress or cancellation driven by a service. Use `durable-files.md` for import, file selection, publishing, restore or progress based on files.
-- Read `database.md` for editing, refresh or confirmation that depends on stored records. Add `sqlite.md` for SQLite and `sqlserver.md` for SQL Server wherever each is used.
-
-If a matching guide is absent, name the gap and the evidence still needed. Use available project guidance and keep unresolved obligations open.
+First exercise legitimate actions from mouse and keyboard through command availability, validation and the real effect. Apply the five questions to hidden or disabled controls, then review explanations and recovery. Trace a justified refusal separately. Recheck scope when new effects appear, after a retry and on resumption. Read added topics before acting. Apply the common rules even when this is the only skill installed.
 
 ## Inputs and scope
 
@@ -102,7 +95,7 @@ Test each point against the actual behaviour and its contract.
 - Technical IDs, internal enum names, artifact paths, raw exceptions, and implementation details stay out of the primary user path unless needed for action.
 - Errors say what failed, what can be done, and where detail is available.
 - Privacy, account, environment, tenant, destination, and trust boundaries are visible where relevant.
-- Compare “Verified” or “Trusted” with the [evidence the operation actually requires](../../framework/standards.md#before-introducing-cryptography). A file that matches its supplied checksum may still have an unknown publisher. Check what the user sees and can do when evidence is missing or fails.
+- Compare “Verified” or “Trusted” with the [evidence the operation actually requires](../../guidance/security/cryptography.md). A file that matches its supplied checksum may still have an unknown publisher. Check what the user sees and can do when evidence is missing or fails.
 - The UI remains responsive during background work.
 - Large lists/tables are virtualized or otherwise bounded where necessary.
 - Layout survives expected window sizes, zoom levels, density, localization, and text expansion.
@@ -115,7 +108,7 @@ Test each point against the actual behaviour and its contract.
 | First launch, then a slow refresh with cached results | Distinguish loading, empty, stale and failed states. Keep existing work visible when safe. Confirm the user knows what can be done. |
 | Open A, edit and save. Open B without touching its fields, discard and reopen. Repeat after discarding A. | Compare the visible values, identity, dirty state and stored records at every step. Loading B must preserve B. |
 | Start a search or validation on A, switch to B, finish B then A | Late work cannot overwrite B, steal focus, enable an invalid action or report completion for the wrong request. |
-| Select an eligible row by mouse and keyboard with every checkbox clear, then check a batch and select a different row | The primary action for the row becomes available on selection. If the action also handles batches, show which selection takes precedence and verify that the preview names the same targets, including any outside the filter. |
+| Where lists support row or batch actions, try mouse and keyboard with a selected row, a checked batch and different targets | Follow the product’s selection contract. A batch-only action uses the checked items. Verify any row action reaches the intended row. Explain precedence where both exist. Compare preview and actual targets, including hidden items. |
 | Sort, filter, refresh or recycle a row between selecting it and acting | The action still addresses the intended identity. Check hidden selections, multi-select and a target removed elsewhere. |
 | Use Enter on a selected row, inside text input and during editing | The intended action fires once. Text entry, composition, navigation and explicit cancellation still work. |
 | Close a modal with keyboard only, return to its trigger, then remove the trigger and repeat | Focus returns to a meaningful, visible location. Verify the accessible name, role, value, state and announced result. |
@@ -131,7 +124,7 @@ Apply these checks to destructive, irreversible, privileged, privacy-sensitive, 
 - Action scope, count, affected object, account/environment/tenant/destination, and consequence are visible before action.
 - Confirmation text names the actual action and object rather than only asking "Are you sure?".
 - Defaults favor inspection and safety over speed when mistakes are costly.
-- Partial, failed, skipped, cancelled, unverified, unauthorized, unstable, or incomplete states are not displayed as success.
+- Check each claim separately. A completed copy may be shown as copied. A failed check cannot be shown as verified. Preserve authorised continuation after an advisory mismatch and distinguish partial, skipped, cancelled, failed and uncertain effects.
 - Warnings include concrete reason and affected scope where practical.
 - Recovery, undo, rollback, restore, report, or audit path is available when the risk model requires it.
 

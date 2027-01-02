@@ -127,7 +127,7 @@
       "source": "guidance/modules/ui.md",
       "module": "ui",
       "path": ".agents/framework/modules/ui.md",
-      "sha256": "7C5B74CC12A0BF773D71DB9263705C1EB4063EB4C7CD1D95B986C52C6C6DF389"
+      "sha256": "7C8D0B66B12662C7F25635232B1593C9D16B6E8C0EB1B88C8163A743CDEDB01C"
     },
     {
       "source": "guidance/modules/wpf.md",
@@ -223,7 +223,7 @@
       "source": "skills/ui-review/SKILL.md",
       "module": "ui",
       "path": ".agents/skills/ui-review/SKILL.md",
-      "sha256": "494A76DF0DA23FE4207B493A494F308810015B710B9E5298A8924C1416AB4561"
+      "sha256": "57020B047B695B02EDF2BCE7E8B4A8CD6D1EB50F53136A70C026FB235AFB4EC2"
     }
   ],
   "retired": []

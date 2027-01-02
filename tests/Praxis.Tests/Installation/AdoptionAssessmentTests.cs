@@ -55,15 +55,17 @@ public sealed partial class InstallerTests
         var prefix = "Keep Ledger project rules.\r\n";
         const string suffix = "## Verification\r\nKeep this requirement too.\r\n";
         var agents = Resolve(copy,"AGENTS.md");
-        var review = LegacySkills.WithRouting(Utf8.GetBytes(prefix),oldRouting).Concat(Utf8.GetBytes(suffix)).ToArray();
+        var review = LegacySkills.WithRouting(Utf8.GetBytes(prefix),standard.Kit.Data.SchemaVersion,oldRouting).Concat(Utf8.GetBytes(suffix)).ToArray();
         File.WriteAllBytes(agents,review);
         var baseline = Snapshot(copy);
         var row = ReviewItem.Prepare(manager,new ProjectRow(manager,copy),Operation.Update);
-        Assert.True(row.ReviewsProjectRouting,row.Detail);
+        Assert.True(row.CanCompareGuidance,row.Detail);
         Assert.True(row.Ready);
         var plan = row.Preview!;
-        Assert.Equal(oldRouting == CodingTools.Codex,plan.ProjectRouting!.Before == plan.ProjectRouting.After);
-        Assert.Equal(oldRouting == CodingTools.ClaudeCode,plan.Changes.Any(change => change.Path == "AGENTS.md"));
+        Assert.Contains(".agents/framework/start.md",plan.ProjectRouting!.Before);
+        Assert.Contains(Repository.Shared + "/start.md",plan.ProjectRouting.After);
+        Assert.Equal(oldRouting != CodingTools.Codex || Repository.GuideFolder == "guidance",
+            plan.Changes.Any(change => change.Path == "AGENTS.md"));
         Assert.Equal(baseline,Snapshot(copy));
         File.AppendAllText(agents,"\r\nAnother note.");
         Assert.Throws<InvalidDataException>(() => manager.Apply(plan,TestContext.Current.CancellationToken));
@@ -81,12 +83,12 @@ public sealed partial class InstallerTests
         manager.Apply(plan,TestContext.Current.CancellationToken);
         Assert.Equal(manager.Kit.Version,manager.Inspect(copy).Version);
         Assert.False(manager.Inspect(copy).HasOriginalInstallationHistory);
-        Assert.Equal(LegacySkills.WithRouting(Utf8.GetBytes(prefix),CodingTools.Codex).Concat(Utf8.GetBytes(suffix)).ToArray(),
+        Assert.Equal(LegacySkills.WithRouting(Utf8.GetBytes(prefix),Bundle.BuiltIn.Data.SchemaVersion,CodingTools.Codex).Concat(Utf8.GetBytes(suffix)).ToArray(),
             File.ReadAllBytes(agents));
         manager.Apply(manager.Undo(copy),TestContext.Current.CancellationToken);
         Assert.Equal(baseline,Snapshot(copy));
 
-        File.WriteAllBytes(agents,[..review,..LegacySkills.WithRouting(null,CodingTools.Codex)]);
+        File.WriteAllBytes(agents,[..review,..LegacySkills.WithRouting(null,Bundle.BuiltIn.Data.SchemaVersion,CodingTools.Codex)]);
         Assert.Throws<InvalidDataException>(() => manager.PlanSkills(copy,plan.TargetSkills,[CodingTools.Codex]));
         File.WriteAllText(agents,Utf8.GetString(review).Replace("This takes precedence","This does not take precedence",StringComparison.Ordinal));
         Assert.Throws<InvalidDataException>(() => manager.PlanSkills(copy,plan.TargetSkills,[CodingTools.Codex]));
@@ -210,7 +212,7 @@ public sealed partial class InstallerTests
         Write(path,notes,"Keep these assessment bytes.");
         var recover = manager.Undo(path,true);
         Assert.True(recover.CanApply,recover.Issue);
-        Assert.NotNull(AssessmentHold.RecoveryIssue(recover,".agents/framework",notes));
+        Assert.NotNull(AssessmentHold.RecoveryIssue(recover,Repository.Shared,notes));
         manager.Apply(recover,TestContext.Current.CancellationToken);
         Assert.NotNull(Read(path,notes));
         Assert.Contains("prepared framework assessment",Assert.Throws<InvalidDataException>(() =>

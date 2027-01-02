@@ -69,11 +69,11 @@ public sealed class Bundle
         return Normalize(output.ToArray());
     }
 
-    // The bundled release supplies the shared ownership and module contract.
+    // Old receipts have no inventory. Their ownership stays fixed across changes of bundle.
     private static readonly byte[] DefaultManifest = Resource("manifest.json");
-    internal static readonly Manifest Baseline = Decode<Manifest>(DefaultManifest);
-    private static readonly string DefaultVersion = Baseline.FrameworkVersion;
-    internal static readonly Dictionary<string,Entry> Owners = Baseline.Files
+    internal static readonly Manifest Legacy = Decode<Manifest>(Resource("legacy-layout.json"));
+    private static readonly string DefaultVersion = Decode<Manifest>(DefaultManifest).FrameworkVersion;
+    internal static readonly Dictionary<string,Entry> Owners = Legacy.Files
         .Where(e => e.Path != null).ToDictionary(e => e.Path!, StringComparer.Ordinal);
 
     // Only the version range is checked here. Loading must still establish compatibility and integrity.
@@ -104,12 +104,17 @@ public sealed class Bundle
         ManifestBytes = load("manifest.json");
         Data = DecodeReleaseDocument<Manifest>(ManifestBytes,"manifest.json");
         ValidateManifest(Data);
-        if (Data.SchemaVersion == KitInventory.Version)
+        if (KitInventory.HasInventory(Data.SchemaVersion))
             Require(ManifestBytes.AsSpan().SequenceEqual(KitInventory.EncodeDocument(Data)),"Expected a canonical framework manifest.");
-        if (source != null && (installed || Data.SchemaVersion == KitInventory.Version))
+        if (source != null && (installed || KitInventory.HasInventory(Data.SchemaVersion)))
             Require(FrameworkInventory.FilesAt(Path.GetDirectoryName(source)!).ToHashSet(StringComparer.Ordinal)
                 .SetEquals(Data.Files.Select(file => file.Source).Append("manifest.json")),"Unexpected or missing framework files.");
         foreach (var entry in Data.Files) LoadEntry(entry,load(entry.Source),verifyDigests);
+        if (Data.SchemaVersion == KitInventory.Topics)
+        {
+            TopicIndex.Validate(Files);
+            MarkdownAnchors.CheckTargets(Files);
+        }
         if (installed)
         {
             Require(Version == DefaultVersion,$"The installed folder must contain framework {DefaultVersion}.");
@@ -159,9 +164,9 @@ public sealed class Bundle
             manifest.Modules.Values.All(module => module != null &&
                 module.Requires.All(name => name != null) && module.Skills.All(name => name != null)),
             "The framework manifest contains an empty entry.");
-        Require(manifest.SchemaVersion is 1 or KitInventory.Version && manifest.Contracts == Supported &&
-            SupportedVersion(manifest.FrameworkVersion),"Unsupported release or contract version.");
-        if (manifest.SchemaVersion == KitInventory.Version)
+        Require(KitInventory.Supports(manifest.SchemaVersion) && manifest.Contracts == Supported &&
+            SupportedVersion(manifest.FrameworkVersion),"Unsupported release or contract version. Update Manager or select a compatible framework.");
+        if (KitInventory.HasInventory(manifest.SchemaVersion))
         {
             KitInventory.Validate(manifest);
             return;
@@ -169,21 +174,21 @@ public sealed class Bundle
         Require(manifest.Retired.Distinct().Count() == manifest.Retired.Length &&
                 manifest.Retired.All(path => Owners.TryGetValue(path,out var item) && item.Module != "core"),
                 "Invalid retirement or attempted retirement of a core file.");
-        var expected = Baseline.Files.Where(entry => entry.Path == null || !manifest.Retired.Contains(entry.Path))
+        var expected = Legacy.Files.Where(entry => entry.Path == null || !manifest.Retired.Contains(entry.Path))
             .ToDictionary(entry => entry.Source,StringComparer.Ordinal);
         foreach (var entry in manifest.Files)
             Require(expected.Remove(entry.Source,out var spec) && entry.Path == spec.Path && entry.Module == spec.Module,
                 $"Unknown or duplicate ownership in {entry.Source}.");
         Require(expected.Count == 0,"Incomplete kit. A missing file needs an explicit retirement.");
-        foreach (var pair in Baseline.Modules)
+        foreach (var pair in Legacy.Modules)
         {
-            var owned = Baseline.Files.Where(e => e.Module == pair.Key).ToArray();
+            var owned = Legacy.Files.Where(e => e.Module == pair.Key).ToArray();
             var removed = owned.Count(e => manifest.Retired.Contains(e.Path!));
             Require(removed == owned.Length ? !manifest.Modules.ContainsKey(pair.Key) :
                 removed == 0 && manifest.Modules.TryGetValue(pair.Key,out var def) && MatchesLegacyModule(def,pair.Value),
                 $"Incomplete or incompatible module {pair.Key}.");
         }
-        Require(manifest.Modules.Keys.All(Baseline.Modules.ContainsKey),"Unknown technology module.");
+        Require(manifest.Modules.Keys.All(Legacy.Modules.ContainsKey),"Unknown technology module.");
         ResolveModules(manifest.Modules,manifest.Modules.Keys);
     }
 
@@ -217,10 +222,10 @@ public sealed class Bundle
         }
     }
 
-    private static void ValidateManagedContent(string source,string path,byte[] content,string text)
+    private void ValidateManagedContent(string source,string path,byte[] content,string text)
     {
         if (path.EndsWith("/SKILL.md",StringComparison.Ordinal))
-            KitInventory.ValidateSkill(path,text);
+            KitInventory.ValidateSkill(Data.SchemaVersion,path,text);
         if (path.EndsWith(".schema.json",StringComparison.Ordinal))
             KitInventory.ValidateSchema(path,content,Resource(source));
     }

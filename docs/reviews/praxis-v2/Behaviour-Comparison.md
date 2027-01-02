@@ -97,16 +97,16 @@ Both files retain their original wording. These checks cover how the documents r
 
 **Three points to reconcile before the next draft**
 
-- **Permission for one stage.** The independent author had no access to the plan. [Stage S04](../../../.agents/implementation-plans/active/010-praxis-v2.md#s04--start-continue-and-correct-work-through-one-entry-point) already limits agreement to the scope the user named. Reflect that proposed rule in [D005] by recording which part of the design the user accepts as well as which work may begin. A user who approves the whole design and authorises only stage one has made a different decision from someone who accepts only stage one.
+- **Permission for one stage.** The independent author had no access to the plan. [Stage S04](../../plans/active/010-praxis-v2.md#s04--start-continue-and-correct-work-through-one-entry-point) already limits agreement to the scope the user named. Reflect that proposed rule in [D005] by recording which part of the design the user accepts as well as which work may begin. A user who approves the whole design and authorises only stage one has made a different decision from someone who accepts only stage one.
 
 - **Open choices and disagreement.** [DEC-02] keeps unanswered proposals open. [HIST-02] explicitly keeps contradictory suggestions disputed. [I009] needs to say whether the seven-day and ten-day suggestions are incompatible claims about the existing rule or options for a future decision. In either case the user has yet to confirm an answer.
-- **Unavailable test author.** [ADV-05] requires Praxis to show the gap and affected work. [I034] goes further by holding the change. [Plan 010, decision D13](../../../.agents/implementation-plans/active/010-praxis-v2.md#decisions-before-dependent-work) proposes that default. Keep it visible for a decision before treating it as agreed policy.
+- **Unavailable test author.** [ADV-05] requires Praxis to show the gap and affected work. [I034] goes further by holding the change. [Plan 010, decision D13](../../plans/active/010-praxis-v2.md#decisions-before-dependent-work) proposes that default. Keep it visible for a decision before treating it as agreed policy.
 
 ## Requirement index
 
 This index was added by the coordinator after the independent comparison. The first column links to the relevant section of the [requirements](draft-2/Praxis-v2-Requirements.md). The questions are prompts for the reader. Compare the expected effects in each example to see whether it answers the question.
 
-Draft 2 references retain the assignments from the then-current [Plan 010](../../../.agents/implementation-plans/active/010-praxis-v2.md#index-of-behaviour-examples). The linked plan now covers the reconciled design. Independent references come from the author’s labels under each example. Both sources reference every requirement. A reference can cover only part of a rule, and a useful example may appear under another rule. Use the links to inspect the examples before judging coverage.
+Draft 2 references retain the assignments from the then-current [Plan 010](../../plans/active/010-praxis-v2.md#index-of-behaviour-examples). The linked plan now covers the reconciled design. Independent references come from the author’s labels under each example. Both sources reference every requirement. A reference can cover only part of a rule, and a useful example may appear under another rule. Use the links to inspect the examples before judging coverage.
 
 [From idea to agreement](#from-idea-to-agreement) · [Design, proof and authorship](#design-proof-and-authorship) · [Engineering and design principles](#engineering-and-design-principles) · [Consequences, progress and Manager](#consequences-progress-and-manager) · [Discussion history and project safety](#discussion-history-and-project-safety)
 

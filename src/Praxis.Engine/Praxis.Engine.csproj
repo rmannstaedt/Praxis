@@ -2,6 +2,8 @@
   <ItemGroup>
     <EmbeddedResource Include="../../kits/$(FrameworkVersion)/**/*" WithCulture="false"
                       LogicalName="%(RecursiveDir)%(Filename)%(Extension)" />
+    <!-- The final schema 1 layout defines ownership when an old receipt omits its inventory. -->
+    <EmbeddedResource Include="../../kits/1.7.3/manifest.json" LogicalName="legacy-layout.json" />
     <InternalsVisibleTo Include="Praxis.Tests" />
     <InternalsVisibleTo Include="Praxis.Manager" />
     <InternalsVisibleTo Include="Praxis.LegacyPermissionRepair" />

@@ -54,7 +54,7 @@ internal sealed record Package(int SchemaVersion, string FrameworkVersion, strin
         return new(kit.Data.SchemaVersion,kit.Version,kit.Id,Bundle.Supported,requested,modules,files,
             [AdapterLayout.Describe("codex",files.Keys)])
         {
-            Inventory = kit.Data.SchemaVersion == KitInventory.Version || kit.IncludedBase != null ? kit.Data : null,
+            Inventory = KitInventory.HasInventory(kit.Data.SchemaVersion) || kit.IncludedBase != null ? kit.Data : null,
             SelectedSkills = skills,
             IncludedBase = kit.IncludedBase
         };
@@ -70,7 +70,7 @@ internal sealed record Package(int SchemaVersion, string FrameworkVersion, strin
             "Ambiguous managed paths.");
         foreach (var adapter in Integrations)
         {
-            Require(ids.Add(adapter.Id) && (SelectedSkills != null || SchemaVersion == KitInventory.Version || adapter.Entries.Length > 0) &&
+            Require(ids.Add(adapter.Id) && (SelectedSkills != null || KitInventory.HasInventory(SchemaVersion) || adapter.Entries.Length > 0) &&
                 adapter.Shared.Distinct(StringComparer.OrdinalIgnoreCase).Count() == adapter.Shared.Length,
                 "Ambiguous integration.");
             foreach (var path in adapter.Entries)
@@ -110,8 +110,8 @@ internal sealed record Package(int SchemaVersion, string FrameworkVersion, strin
 
     internal void ValidateActivation()
     {
-        var includesInventory = SchemaVersion == KitInventory.Version || IncludedBase != null;
-        Require((Inventory != null) == includesInventory && SchemaVersion is 1 or KitInventory.Version && Integrations.All(adapter => adapter != null) &&
+        var includesInventory = KitInventory.HasInventory(SchemaVersion) || IncludedBase != null;
+        Require((Inventory != null) == includesInventory && KitInventory.Supports(SchemaVersion) && Integrations.All(adapter => adapter != null) &&
             ToolIds().SequenceEqual(CodingTools.Normalize(ToolIds())),
             "Expected supported coding tool integrations in canonical order.");
         ValidateOwnership();
@@ -130,6 +130,7 @@ internal sealed record Pin(int SchemaVersion, Guid ProjectId, Guid AdoptionId, P
 {
     internal InstallationIdentity Identity => new(ProjectId,AdoptionId);
     internal string[] ToolIds => Package.ToolIds();
+    internal string StartPath => KitInventory.StartPath(Package.SchemaVersion);
     internal string FrameworkVersion => Package.FrameworkVersion;
     internal string ManifestId => Package.ManifestId;
     internal string[] Requested => Package.Requested;
@@ -137,7 +138,7 @@ internal sealed record Pin(int SchemaVersion, Guid ProjectId, Guid AdoptionId, P
     internal SortedDictionary<string,string> Files => Package.Files;
 
     internal string[] ResolveModules(IEnumerable<string> modules) =>
-        Bundle.ResolveModules(Package.Inventory?.Modules ?? Bundle.Baseline.Modules,modules);
+        Bundle.ResolveModules(Package.Inventory?.Modules ?? Bundle.Legacy.Modules,modules);
 
     internal static Pin Create(Package package, Pin? previous = null,InstallationIdentity? proposed = null) =>
         new(2,previous?.ProjectId ?? proposed?.ProjectId ?? Guid.NewGuid(),
@@ -157,7 +158,7 @@ internal sealed record Pin(int SchemaVersion, Guid ProjectId, Guid AdoptionId, P
         Require(!pin.Requested.Contains("core") && pin.Requested.SequenceEqual(pin.Requested.Distinct().Order(StringComparer.Ordinal)) &&
             pin.ResolveModules(pin.Requested).SequenceEqual(pin.Modules),"Invalid requested or resolved modules in the project lock.");
         var tools = pin.ToolIds;
-        var catalog = inventory ?? Bundle.Baseline;
+        var catalog = inventory ?? Bundle.Legacy;
         var skills = pin.Package.SelectedSkills;
         if (skills != null)
         {
@@ -172,7 +173,7 @@ internal sealed record Pin(int SchemaVersion, Guid ProjectId, Guid AdoptionId, P
         if (tools.Contains(CodingTools.ClaudeCode))
         {
             owners = owners.Append(AdapterLayout.Rule);
-            Require(pin.Files.GetValueOrDefault(AdapterLayout.Rule) == Hash(AdapterLayout.RuleBytes),"Unknown Claude guidance.");
+            Require(pin.Files.GetValueOrDefault(AdapterLayout.Rule) == Hash(AdapterLayout.RuleFor(pin.Package.SchemaVersion)),"Unknown Claude guidance.");
         }
         Require(pin.Files.Keys.ToHashSet(StringComparer.Ordinal).SetEquals(owners) && pin.Files.Values.All(IsHash),
             "The project lock has missing or unrecognised files.");

@@ -132,21 +132,24 @@ public sealed partial class InstallerTests
     }
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void FullLifecyclePreservesSeparateGuidanceEditsAndBlocksAmbiguousRouting(bool uninstall)
+    [InlineData(false,false)]
+    [InlineData(true,false)]
+    [InlineData(false,true)]
+    [InlineData(true,true)]
+    public void FullLifecyclePreservesEditedOrAmbiguousGuidanceOnRemoval(bool uninstall,bool ambiguous)
     {
         var path = MixedAdoption();
         manager.Apply(manager.Plan(path), TestContext.Current.CancellationToken);
         var installed = Utf8.GetString(Read(path,"AGENTS.md")!);
         Preview Remove() => uninstall ? manager.Uninstall(path) : manager.Undo(path);
-        Write(path,"AGENTS.md",installed + installed);
-        Assert.True(Remove().Blocked);
-        Write(path,"AGENTS.md",installed.Replace("Praxis engineering","Changed"));
-        Assert.True(Remove().Blocked);
-        Write(path,"AGENTS.md","New note.\r\n"+installed+"Keep this too.");
-        manager.Apply(Remove(), TestContext.Current.CancellationToken);
-        Assert.Equal("New note.\r\nKeep verification controls.\r\nKeep this too.",Utf8.GetString(Read(path,"AGENTS.md")!));
+        var active = ambiguous ? installed + installed : "New note.\r\n"+installed+"Keep this too.";
+        Write(path,"AGENTS.md",active);
+        var removal = Remove();
+        Assert.True(removal.CanApply,removal.Issue);
+        Assert.Equal(ambiguous,removal.PreservesGuidance);
+        manager.Apply(removal, TestContext.Current.CancellationToken);
+        var expected = ambiguous ? active : "New note.\r\nKeep verification controls.\r\nKeep this too.";
+        Assert.Equal(expected,Utf8.GetString(Read(path,"AGENTS.md")!));
         Assert.Null(manager.Inspect(path).Issue);
     }
 

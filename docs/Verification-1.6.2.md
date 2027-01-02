@@ -6,7 +6,7 @@ Open [Praxis.slnx](../Praxis.slnx) to develop the application. For installation,
 
 ## Scope and identity
 
-The requested reorganisation covers the existing Manager, retirement of the scripts, replacement of this checkout’s development skills and verification in isolation. The new Manager and framework use 1.6.2 to distinguish them from the archived script-based 1.6.1 release. The framework index contains one kit. The original [Plan 006](../.agents/implementation-plans/active/006-praxis-v1.6.0.md#execution-record-and-resume-point) also describes future work on reusable profiles, a framework library and project-owned providers.
+The requested reorganisation covers the existing Manager, retirement of the scripts, replacement of this checkout’s development skills and verification in isolation. The new Manager and framework use 1.6.2 to distinguish them from the archived script-based 1.6.1 release. The framework index contains one kit. The original [Plan 006](plans/active/006-praxis-v1.6.0.md#execution-record-and-resume-point) also describes future work on reusable profiles, a framework library and project-owned providers.
 
 | Item | SHA-256 |
 | --- | --- |

@@ -1,7 +1,7 @@
 #ifndef Payload
   #error Use the PackageManager MSBuild target
 #endif
-#if ManagerVersion == "1.9.10" || ManagerVersion == "1.9.11"
+#if ManagerVersion == "1.9.10" || ManagerVersion == "1.9.11" || ManagerVersion == "1.10.0"
   #ifndef LegacyRepair
     #error This Praxis upgrade requires the standalone legacy permission repair utility
   #endif
@@ -515,6 +515,66 @@ var
   RepairLegacyPermissions: Boolean;
   LegacyRepairStatus: String;
 
+#if FrameworkVersion == "1.8.0"
+var
+  EarlierFrameworkBackup: String;
+  FrameworkInstallCompleted: Boolean;
+
+{ The private 1.8.0 test used a different project layout under the same version.
+  Preserve the entire folder, including any edits, before Setup copies the new kit. }
+function PreserveEarlierFramework(Target: String): String;
+var
+  Root, Manifest, Backup: String;
+  Attempt: Integer;
+begin
+  Result := '';
+  Root := AddBackslash(Target) + 'frameworks\1.8.0';
+  Manifest := AddBackslash(Root) + 'manifest.json';
+  if not FileExists(Manifest) then Exit;
+  try
+    if CompareText(GetSHA256OfFile(Manifest),
+        'E92868F736302C0A05F98E551A5F30A90EB37621EE49B12A9B349B5058644267') <> 0 then Exit;
+  except
+    Result := 'Windows could not read the installed framework manifest at ' + Manifest + '. Close any open files and try again.';
+    Exit;
+  end;
+
+  Backup := Root + '.before-guidance-rename';
+  Attempt := 1;
+  while AttributesOf(Backup) <> $FFFFFFFF do begin
+    Attempt := Attempt + 1;
+    Backup := Root + '.before-guidance-rename-' + IntToStr(Attempt);
+  end;
+  if not RenameFile(Root, Backup) then begin
+    Result := 'Windows could not move the earlier framework folder at ' + Root + '. Close Manager and any open framework files, then try again.';
+    Exit;
+  end;
+  EarlierFrameworkBackup := Backup;
+  Log('Preserved the earlier private 1.8.0 bundle at ' + Backup);
+end;
+
+procedure DeinitializeSetup;
+var
+  Parent, Root: String;
+begin
+  if FrameworkInstallCompleted or (EarlierFrameworkBackup = '') then Exit;
+  Parent := ExtractFileDir(EarlierFrameworkBackup);
+  Root := AddBackslash(Parent) + '1.8.0';
+  if not IsLink(ExtractFileDir(Parent)) and not IsLink(Parent) and
+      not IsLink(Root) and not IsLink(EarlierFrameworkBackup) and DirExists(EarlierFrameworkBackup) then begin
+    { Inno has rolled back its own writes. Remove only an empty directory
+      left by that attempt and put the original folder back if possible. }
+    if DirExists(Root) then RemoveDir(Root);
+    if not DirExists(Root) and not FileExists(Root) then
+      if RenameFile(EarlierFrameworkBackup, Root) then begin
+        Log('Restored the original private 1.8.0 folder after Setup stopped.');
+        Exit;
+      end;
+  end;
+  Log('Setup stopped. The saved earlier framework remains at ' + EarlierFrameworkBackup);
+end;
+#endif
+
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 var
   Target, PreviousVersion: String;
@@ -547,6 +607,9 @@ begin
         RepairLegacyPermissions := (PreviousVersion = '1.9.9.0') or (PreviousVersion = '1.9.9');
     end;
 #endif
+#if FrameworkVersion == "1.8.0"
+    Result := PreserveEarlierFramework(Target);
+#endif
   end;
 end;
 
@@ -554,6 +617,11 @@ procedure CurPageChanged(Page: Integer);
 begin
   if (Page = wpFinished) and ReplacingInstallation then
     WizardForm.FinishedLabel.Caption := 'Setup replaced the existing installation of {#DisplayName}. You can open it from the Start menu.';
+#if FrameworkVersion == "1.8.0"
+  if (Page = wpFinished) and (EarlierFrameworkBackup <> '') then
+    WizardForm.FinishedLabel.Caption := WizardForm.FinishedLabel.Caption + #13#10 + #13#10 +
+      'Setup saved the earlier framework folder at ' + EarlierFrameworkBackup + '.';
+#endif
   if (Page = wpFinished) and (LegacyRepairStatus <> '') then
     WizardForm.FinishedLabel.Caption := WizardForm.FinishedLabel.Caption + #13#10 + #13#10 + LegacyRepairStatus;
 end;
@@ -566,7 +634,11 @@ var
 begin
   { Inherited permissions are restored only for the specific 1.9.9 installation.
     The repair is idempotent and can also recognise remnants of a previous installation. }
-  if (CurStep <> ssPostInstall) or not RepairLegacyPermissions then Exit;
+  if CurStep <> ssPostInstall then Exit;
+#if FrameworkVersion == "1.8.0"
+  FrameworkInstallCompleted := True;
+#endif
+  if not RepairLegacyPermissions then Exit;
   ReportPath := ExpandConstant('{tmp}\praxis-legacy-permissions.txt');
   Parameters := '--repair-legacy-permissions "' + ReportPath + '"';
 #ifdef IsolatedTrial

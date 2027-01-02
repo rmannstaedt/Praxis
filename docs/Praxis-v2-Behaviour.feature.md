@@ -2,7 +2,7 @@
 
 **Draft 4 · 31 December 2026 · Awaiting review**
 
-[Current behaviour](#current-behaviour) · [Proposed v2 behaviour](#proposed-v2-behaviour) · [Acceptance scenarios](#acceptance-scenarios) · [Requirements](Praxis-v2-Requirements.md) · [Implementation plan](../.agents/implementation-plans/active/010-praxis-v2.md)
+[Current behaviour](#current-behaviour) · [Proposed v2 behaviour](#proposed-v2-behaviour) · [Acceptance scenarios](#acceptance-scenarios) · [Requirements](Praxis-v2-Requirements.md) · [Implementation plan](plans/active/010-praxis-v2.md)
 
 Each entry describes an action and the result you can check on screen or in saved data. To verify an entry, start in the stated situation, perform the action and compare the result. A project that must stay unchanged can be checked against its earlier files.
 
@@ -94,7 +94,7 @@ Manager 1.9.9 and framework 1.7.6. These are the behaviours to preserve. The des
 - **Action:** Rescan a saved folder that still contains the removed project.
 - **Expected result:** The project reappears.
 
-[Verify B001–B016 in Plan 010](../.agents/implementation-plans/active/010-praxis-v2.md#m01--find-projects)
+[Verify B001–B016 in Plan 010](plans/active/010-praxis-v2.md#m01--find-projects)
 
 ### Select projects and choose an operation
 
@@ -168,7 +168,7 @@ Manager 1.9.9 and framework 1.7.6. These are the behaviours to preserve. The des
 - **Action:** Choose **Remove** with a row highlighted and no visible boxes checked.
 - **Expected result:** The confirmation names the highlighted project.
 
-[Verify B017–B030 in Plan 010](../.agents/implementation-plans/active/010-praxis-v2.md#m02--select-projects-and-choose-an-operation)
+[Verify B017–B030 in Plan 010](plans/active/010-praxis-v2.md#m02--select-projects-and-choose-an-operation)
 
 ### Choose coding tools and skills
 
@@ -247,7 +247,7 @@ Manager 1.9.9 and framework 1.7.6. These are the behaviours to preserve. The des
 - **Action:** Close Manager with unapplied choices.
 - **Expected result:** Manager warns about the outstanding changes.
 
-[Verify B031–B045 in Plan 010](../.agents/implementation-plans/active/010-praxis-v2.md#m03--choose-coding-tools-and-skills)
+[Verify B031–B045 in Plan 010](plans/active/010-praxis-v2.md#m03--choose-coding-tools-and-skills)
 
 ### Choose a framework release
 
@@ -316,7 +316,7 @@ Manager 1.9.9 and framework 1.7.6. These are the behaviours to preserve. The des
 - **Action:** Remove the current local release from the list.
 - **Expected result:** Manager switches to the included release.
 
-[Verify B046–B058 in Plan 010](../.agents/implementation-plans/active/010-praxis-v2.md#m04--choose-a-framework-release)
+[Verify B046–B058 in Plan 010](plans/active/010-praxis-v2.md#m04--choose-a-framework-release)
 
 ### Create and manage framework drafts
 
@@ -365,7 +365,7 @@ Manager 1.9.9 and framework 1.7.6. These are the behaviours to preserve. The des
 - **Action:** Try to delete a draft containing a link or an unexpected file.
 - **Expected result:** Manager refuses deletion and the folder remains.
 
-[Verify B059–B067 in Plan 010](../.agents/implementation-plans/active/010-praxis-v2.md#m05--create-and-manage-framework-drafts)
+[Verify B059–B067 in Plan 010](plans/active/010-praxis-v2.md#m05--create-and-manage-framework-drafts)
 
 ### Preview and apply a framework
 
@@ -444,7 +444,7 @@ Manager 1.9.9 and framework 1.7.6. These are the behaviours to preserve. The des
 - **Action:** Save the backup and confirm replacement of an eligible file.
 - **Expected result:** The managed file contains the replacement. The backup holds the earlier contents.
 
-[Verify B068–B082 in Plan 010](../.agents/implementation-plans/active/010-praxis-v2.md#m06--preview-and-apply-a-framework)
+[Verify B068–B082 in Plan 010](plans/active/010-praxis-v2.md#m06--preview-and-apply-a-framework)
 
 ### Adopt existing project guidance
 
@@ -518,7 +518,7 @@ Manager 1.9.9 and framework 1.7.6. These are the behaviours to preserve. The des
 - **Action:** Choose **View AGENTS.md** in the update preview.
 - **Expected result:** Manager shows the current file beside any proposed replacement.
 
-[Verify B083–B096 in Plan 010](../.agents/implementation-plans/active/010-praxis-v2.md#m07--adopt-existing-project-guidance)
+[Verify B083–B096 in Plan 010](plans/active/010-praxis-v2.md#m07--adopt-existing-project-guidance)
 
 ### Change or undo an installation
 
@@ -602,7 +602,7 @@ Manager 1.9.9 and framework 1.7.6. These are the behaviours to preserve. The des
 - **Action:** Attempt recovery with a missing required backup.
 - **Expected result:** Manager reports what prevents recovery. The project stays in need of attention.
 
-[Verify B097–B112 in Plan 010](../.agents/implementation-plans/active/010-praxis-v2.md#m08--change-or-undo-an-installation)
+[Verify B097–B112 in Plan 010](plans/active/010-praxis-v2.md#m08--change-or-undo-an-installation)
 
 ### Set up Manager and get help
 
@@ -656,7 +656,7 @@ Manager 1.9.9 and framework 1.7.6. These are the behaviours to preserve. The des
 - **Action:** Uninstall Manager from Windows.
 - **Expected result:** Project installations, workspace preferences and rollback history remain.
 
-[Verify B113–B122 in Plan 010](../.agents/implementation-plans/active/010-praxis-v2.md#m09--set-up-manager-and-get-help)
+[Verify B113–B122 in Plan 010](plans/active/010-praxis-v2.md#m09--set-up-manager-and-get-help)
 
 ### Use installed skills in a coding client
 
@@ -715,7 +715,7 @@ Manager 1.9.9 and framework 1.7.6. These are the behaviours to preserve. The des
 - **Action:** Request **Handoff Generation**.
 - **Expected result:** The next maintainer can read the decisions, outstanding work and where to resume.
 
-[Verify B123–B133 in Plan 010](../.agents/implementation-plans/active/010-praxis-v2.md#m10--use-installed-skills-in-a-coding-client)
+[Verify B123–B133 in Plan 010](plans/active/010-praxis-v2.md#m10--use-installed-skills-in-a-coding-client)
 
 ## Proposed v2 behaviour
 
@@ -741,7 +741,7 @@ These changes await approval and implementation. Manager is the desktop applicat
 
 - **Action:** Ask for a discussion only.
 - **Expected result:** The answer appears in the conversation. Project files stay unchanged.
-- **Check:** [Direct](../.agents/implementation-plans/active/010-praxis-v2.md#v01--start-or-continue-work-in-a-coding-client)
+- **Check:** [Direct](plans/active/010-praxis-v2.md#v01--start-or-continue-work-in-a-coding-client)
 
 **B137**
 
@@ -753,7 +753,7 @@ These changes await approval and implementation. Manager is the desktop applicat
 
 - **Action:** Ask for one installed specialist directly.
 - **Expected result:** The assistant returns that specialist’s result without requiring the full workflow.
-- **Check:** [Direct](../.agents/implementation-plans/active/010-praxis-v2.md#v01--start-or-continue-work-in-a-coding-client)
+- **Check:** [Direct](plans/active/010-praxis-v2.md#v01--start-or-continue-work-in-a-coding-client)
 
 **B139**
 
@@ -795,9 +795,9 @@ These changes await approval and implementation. Manager is the desktop applicat
 
 - **Action:** Ask to continue when two plans match.
 - **Expected result:** The assistant asks which plan to use. Neither plan advances.
-- **Check:** [Direct](../.agents/implementation-plans/active/010-praxis-v2.md#v01--start-or-continue-work-in-a-coding-client)
+- **Check:** [Direct](plans/active/010-praxis-v2.md#v01--start-or-continue-work-in-a-coding-client)
 
-[Verify B134–B145 in Plan 010](../.agents/implementation-plans/active/010-praxis-v2.md#v01--start-or-continue-work-in-a-coding-client)
+[Verify B134–B145 in Plan 010](plans/active/010-praxis-v2.md#v01--start-or-continue-work-in-a-coding-client)
 
 ### Capture and recover decisions
 
@@ -885,7 +885,7 @@ These changes await approval and implementation. Manager is the desktop applicat
 - **Expected result:** The project still contains a single copy of each accepted entry.
 - **Check:** [065](#example-065--accept-a-corrected-import-safely)
 
-[Verify B146–B159 in Plan 010](../.agents/implementation-plans/active/010-praxis-v2.md#v02--capture-and-recover-decisions)
+[Verify B146–B159 in Plan 010](plans/active/010-praxis-v2.md#v02--capture-and-recover-decisions)
 
 ### Describe a change and its consequences
 
@@ -893,7 +893,7 @@ These changes await approval and implementation. Manager is the desktop applicat
 
 - **Action:** Ask **Requirements** to describe a new or changed feature.
 - **Expected result:** The proposal identifies the user, intended result, limits, owner and requirement number.
-- **Check:** [Direct](../.agents/implementation-plans/active/010-praxis-v2.md#v03--describe-a-change-and-its-consequences)
+- **Check:** [Direct](plans/active/010-praxis-v2.md#v03--describe-a-change-and-its-consequences)
 
 **B161**
 
@@ -929,13 +929,13 @@ These changes await approval and implementation. Manager is the desktop applicat
 
 - **Action:** Rename a requirement.
 - **Expected result:** The name changes and the same requirement number still leads to its earlier decisions.
-- **Check:** [Direct](../.agents/implementation-plans/active/010-praxis-v2.md#v03--describe-a-change-and-its-consequences)
+- **Check:** [Direct](plans/active/010-praxis-v2.md#v03--describe-a-change-and-its-consequences)
 
 **B167**
 
 - **Action:** Retire a requirement.
 - **Expected result:** It leaves the current set but remains reachable from earlier plans.
-- **Check:** [Direct](../.agents/implementation-plans/active/010-praxis-v2.md#v03--describe-a-change-and-its-consequences)
+- **Check:** [Direct](plans/active/010-praxis-v2.md#v03--describe-a-change-and-its-consequences)
 
 **B168**
 
@@ -985,7 +985,7 @@ These changes await approval and implementation. Manager is the desktop applicat
 - **Expected result:** The answer identifies compatible clients, unchecked clients and separate release decisions.
 - **Check:** [031](#example-031--a-separate-client-team-keeps-its-release-authority)
 
-[Verify B160–B175 in Plan 010](../.agents/implementation-plans/active/010-praxis-v2.md#v03--describe-a-change-and-its-consequences)
+[Verify B160–B175 in Plan 010](plans/active/010-praxis-v2.md#v03--describe-a-change-and-its-consequences)
 
 ### Review one design before implementation
 
@@ -999,13 +999,13 @@ These changes await approval and implementation. Manager is the desktop applicat
 
 - **Action:** Open the behaviour specification.
 - **Expected result:** The first sections show actions and results by feature. Acceptance scenarios follow.
-- **Check:** [Direct](../.agents/implementation-plans/active/010-praxis-v2.md#v04--review-one-design-before-implementation)
+- **Check:** [Direct](plans/active/010-praxis-v2.md#v04--review-one-design-before-implementation)
 
 **B178**
 
 - **Action:** Look up a behaviour number in the design.
 - **Expected result:** The matching plan identifies the requirement, planned work and how to check the result.
-- **Check:** [Direct](../.agents/implementation-plans/active/010-praxis-v2.md#v04--review-one-design-before-implementation)
+- **Check:** [Direct](plans/active/010-praxis-v2.md#v04--review-one-design-before-implementation)
 
 **B179**
 
@@ -1017,7 +1017,7 @@ These changes await approval and implementation. Manager is the desktop applicat
 
 - **Action:** Inspect an independent account whose author helped write the affected code.
 - **Expected result:** The record shows the conflict. The design stays pending for an eligible author.
-- **Check:** [Direct](../.agents/implementation-plans/active/010-praxis-v2.md#v04--review-one-design-before-implementation)
+- **Check:** [Direct](plans/active/010-praxis-v2.md#v04--review-one-design-before-implementation)
 
 **B181**
 
@@ -1147,7 +1147,7 @@ These changes await approval and implementation. Manager is the desktop applicat
 - **Expected result:** The user sees what changed and the affected work waits for a new decision.
 - **Check:** [009](#example-009--a-change-to-the-delivery-method-can-also-require-a-new-decision)
 
-[Verify B176–B201 in Plan 010](../.agents/implementation-plans/active/010-praxis-v2.md#v04--review-one-design-before-implementation)
+[Verify B176–B201 in Plan 010](plans/active/010-praxis-v2.md#v04--review-one-design-before-implementation)
 
 ### Choose or compare design principles
 
@@ -1191,7 +1191,7 @@ These changes await approval and implementation. Manager is the desktop applicat
 
 - **Action:** Ask for a Simple Design assessment of duplicated work.
 - **Expected result:** The report identifies unnecessary complexity and the checks that must survive simplification.
-- **Check:** [Direct](../.agents/implementation-plans/active/010-praxis-v2.md#v05--choose-or-compare-design-principles)
+- **Check:** [Direct](plans/active/010-praxis-v2.md#v05--choose-or-compare-design-principles)
 
 **B209**
 
@@ -1267,7 +1267,7 @@ These changes await approval and implementation. Manager is the desktop applicat
 
 - **Action:** Confirm adoption for future work.
 - **Expected result:** Both clients show the new choice for this project. The source stays unchanged.
-- **Check:** [Direct](../.agents/implementation-plans/active/010-praxis-v2.md#v05--choose-or-compare-design-principles)
+- **Check:** [Direct](plans/active/010-praxis-v2.md#v05--choose-or-compare-design-principles)
 
 **B221**
 
@@ -1305,7 +1305,7 @@ These changes await approval and implementation. Manager is the desktop applicat
 - **Expected result:** The upgrade is on hold. The previous choice stays visible.
 - **Check:** [025](#example-025--each-project-retains-its-own-principles)
 
-[Verify B202–B226 in Plan 010](../.agents/implementation-plans/active/010-praxis-v2.md#v05--choose-or-compare-design-principles)
+[Verify B202–B226 in Plan 010](plans/active/010-praxis-v2.md#v05--choose-or-compare-design-principles)
 
 ### Plan the work and check the result
 
@@ -1483,7 +1483,7 @@ These changes await approval and implementation. Manager is the desktop applicat
 - **Expected result:** The earlier verdict remains in history. The current review stays outstanding.
 - **Check:** [036](#example-036--approval-applied-to-a-different-change)
 
-[Verify B227–B254 in Plan 010](../.agents/implementation-plans/active/010-praxis-v2.md#v06--plan-the-work-and-check-the-result)
+[Verify B227–B254 in Plan 010](plans/active/010-praxis-v2.md#v06--plan-the-work-and-check-the-result)
 
 ### Inspect progress and act on findings
 
@@ -1515,13 +1515,13 @@ These changes await approval and implementation. Manager is the desktop applicat
 
 - **Action:** Open a proposed change to a project record.
 - **Expected result:** Manager shows both versions, the reason and any outstanding questions.
-- **Check:** [Direct](../.agents/implementation-plans/active/010-praxis-v2.md#v07--inspect-progress-and-act-on-findings)
+- **Check:** [Direct](plans/active/010-praxis-v2.md#v07--inspect-progress-and-act-on-findings)
 
 **B260**
 
 - **Action:** Confirm a correction as the authorised owner.
 - **Expected result:** The revised wording becomes current and the previous wording remains in history.
-- **Check:** [Direct](../.agents/implementation-plans/active/010-praxis-v2.md#v07--inspect-progress-and-act-on-findings)
+- **Check:** [Direct](plans/active/010-praxis-v2.md#v07--inspect-progress-and-act-on-findings)
 
 **B261**
 
@@ -1613,7 +1613,7 @@ These changes await approval and implementation. Manager is the desktop applicat
 
 - **Action:** Inspect a total with missing inputs.
 - **Expected result:** The report marks the missing part as unknown.
-- **Check:** [Direct](../.agents/implementation-plans/active/010-praxis-v2.md#v07--inspect-progress-and-act-on-findings)
+- **Check:** [Direct](plans/active/010-praxis-v2.md#v07--inspect-progress-and-act-on-findings)
 
 **B276**
 
@@ -1627,7 +1627,7 @@ These changes await approval and implementation. Manager is the desktop applicat
 - **Expected result:** The report shows the completed tasks and identifies who can resolve the release hold.
 - **Check:** [081](#example-081--every-task-is-ticked-and-the-release-still-has-to-wait)
 
-[Verify B255–B277 in Plan 010](../.agents/implementation-plans/active/010-praxis-v2.md#v07--inspect-progress-and-act-on-findings)
+[Verify B255–B277 in Plan 010](plans/active/010-praxis-v2.md#v07--inspect-progress-and-act-on-findings)
 
 ### Accept and deliver a change
 
@@ -1665,7 +1665,7 @@ These changes await approval and implementation. Manager is the desktop applicat
 
 - **Action:** Record a lesson from a deployment.
 - **Expected result:** It appears as a proposal. The existing project agreement stays unchanged.
-- **Check:** [Direct](../.agents/implementation-plans/active/010-praxis-v2.md#v08--accept-and-deliver-a-change)
+- **Check:** [Direct](plans/active/010-praxis-v2.md#v08--accept-and-deliver-a-change)
 
 **B284**
 
@@ -1673,11 +1673,11 @@ These changes await approval and implementation. Manager is the desktop applicat
 - **Expected result:** The user can follow the original requirement to the approved behaviour, work performed and observed result.
 - **Check:** [087](#example-087--follow-one-idea-all-the-way-through)
 
-[Verify B278–B284 in Plan 010](../.agents/implementation-plans/active/010-praxis-v2.md#v08--accept-and-deliver-a-change)
+[Verify B278–B284 in Plan 010](plans/active/010-praxis-v2.md#v08--accept-and-deliver-a-change)
 
 ## Acceptance scenarios
 
-These 87 scenarios illustrate what to test. The customer rules belong to the sample projects. The [scenario index](../.agents/implementation-plans/active/010-praxis-v2.md#index-of-behaviour-examples) identifies the related behaviours and planned work. No v2 scenario has been run against the product.
+These 87 scenarios illustrate what to test. The customer rules belong to the sample projects. The [scenario index](plans/active/010-praxis-v2.md#index-of-behaviour-examples) identifies the related behaviours and planned work. No v2 scenario has been run against the product.
 
 **Start with the bookstore.** Imagine asking Praxis to help you introduce a discount. You know the shop’s rules. Can you tell from the design what your customers will pay, which purchases qualify and what still needs deciding? Examples 001–014 follow that idea from the first discussion to checking an actual purchase.
 

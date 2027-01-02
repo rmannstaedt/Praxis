@@ -29,28 +29,21 @@ Use normal verification or `code-review` for small local edits, bugs, implementa
 
 ## Establish the review boundary
 
-Remain read-only. Start with the [shared guidance](../../framework/start.md), any applicable local instructions in `references/project-guidance.md`, the [engineering standards](../../framework/standards.md) and applicable technology guidance. Apply the [review policy](../../framework/policy.md) for scope, verification, independent review and corrections.
+Remain read-only. Start with the [shared guidance](../../guidance/start.md), any applicable local instructions in `references/project-guidance.md`, the [engineering standards](../../guidance/standards.md) and applicable technology guidance. Apply the [review policy](../../guidance/policy.md) for scope, verification, independent review and corrections.
 
-Use the [My Thoughts progress log](../../framework/start.md#my-thoughts-progress-log) for longer architecture reviews.
+Use the [My Thoughts progress log](../../guidance/start.md#my-thoughts-progress-log) for longer architecture reviews.
 
 ## Required standards
 
-Use the [standards index](../../framework/standards.md) and [review policy](../../framework/policy.md) with the matching modules below. Apply Architecture Principles and Layer contracts. Name the five SOLID checks, test actual dependencies and trace domain identity, projections, state and recovery to the next reader. Compare responsibility headers and XML guarantees with actual ownership. Report missing mandatory explanations in scope.
+Follow the [standards index](../../guidance/index.md), matching prerequisites and [review policy](../../guidance/policy.md) for this assignment. Apply the architecture and relevant layer contracts. Name the five SOLID checks, test actual dependencies and trace domain identity, projections, state and recovery to the next reader. Compare responsibility headers and XML guarantees with actual ownership. Report missing mandatory explanations in scope.
 
-## Supporting modules
+## User choice
 
-Check boundaries against actual and intended deployments. Resolve the guides in the `modules/` directory beside the shared `start.md`. Apply every matching rule, including dependencies.
-
-- Read `ui.md` for presentation ownership, shared controls and state. For Windows Presentation Foundation, also read `wpf.md` and `dotnet.md`.
-- Read `dotnet.md` for assembly dependencies, composition, lifetimes and runtime contracts in managed projects.
-- Read `services.md` for hosts, queues, workers, IPC or remote trust boundaries. Use `durable-files.md` for publication, recovery and file ownership.
-- Read `database.md` for authoritative records, transaction ownership and migrations. Add `sqlite.md` for SQLite and `sqlserver.md` for SQL Server wherever each is used.
-
-If a matching guide is absent, name the gap and the evidence still needed. Use available project guidance and keep unresolved obligations open.
+For each proposed restriction trace the unmet requirement, existing platform behaviour and concrete failure across every adapter. Apply the five questions. Challenge unnecessary controls as well as missing guarantees. Prove a legitimate success and a justified failure. Recheck scope when new effects appear, after a retry and on resumption. Read added topics before acting. Apply the common rules even when this is the only skill installed.
 
 ## Inputs and scope
 
-Before endorsing a design, run `domain-analysis` for the business decisions it affects. Cite confirmed rules and contrasting cases. In a domain-aware project verify the ubiquitous language, bounded contexts, ownership and translations, including callers that may erase a distinction. Challenge tactical patterns against a simpler option. Separate a conflict with confirmed intent from an unanswered policy question. Report the consequences and hold only conclusions that depend on the missing answer. Keep the review read-only.
+Before endorsing a design, check affected business decisions with `domain-analysis` when available. Otherwise apply the domain questions in the shared project guide. Cite confirmed rules and contrasting cases. In a domain-aware project verify the ubiquitous language, bounded contexts, ownership and translations, including callers that may erase a distinction. Challenge tactical patterns against a simpler option. Separate a conflict with confirmed intent from an unanswered policy question. Report the consequences and hold only conclusions that depend on the missing answer. Keep the review read-only.
 
 Inspect solution and project definitions, source, composition roots, runtime wiring, deployments and tests. Compare Git history with authoritative documentation, decisions and standards to separate intended design, earlier verified behaviour and current implementation.
 
@@ -258,7 +251,7 @@ Check the promised consistency model. A delayed projection can be acceptable for
 
 ## Runtime topology and trust
 
-For a [cryptographic design](../../framework/standards.md#before-introducing-cryptography), trace the required guarantee from the source of trust to the decision that relies on it. Identify any added protection beyond what the platform already provides. Check which consumers, stored formats and recovery paths would have to change together. Flag a speculative dependency before it becomes a public contract.
+For a [cryptographic design](../../guidance/security/cryptography.md), trace the required guarantee from the source of trust to the decision that relies on it. Identify any added protection beyond what the platform already provides. Check which consumers, stored formats and recovery paths would have to change together. Flag a speculative dependency before it becomes a public contract.
 
 For multiple processes, workers, machines, endpoints, queues, plugins or other runtime roles, test these boundaries.
 
@@ -372,7 +365,7 @@ Apply the project’s binding scale when defined. Otherwise use these discipline
 - **Medium.** Maintainability concern, unclear ownership, responsibility accumulation, weak abstraction, testability problem, or drift that should be planned before it becomes costly.
 - **Low.** Minor naming, organization, documentation, or clarity issue that does not currently threaten correctness or change safety.
 
-Weak identity in financial, tax, invoice, payment, receipt, credit, audit or finalisation paths is normally Critical. Keep stable source identities alongside historical snapshots. Apply state through the correct reference even when descriptive values collide. Stale state used for financial, audit, access, destructive or external decisions normally warrants Critical or High. Identify the authoritative writer, require the promised state before success and exercise an immediate downstream read. A later cleanup cannot replace a required write.
+Weak identity in financial, tax, invoice, payment, receipt, credit, audit or finalisation paths is normally Critical. Keep stable source identities alongside historical snapshots when both exact lineage and historical accuracy are required. Apply state through the correct reference even when descriptive values collide. Stale state used for financial, audit, access, destructive or external decisions normally warrants Critical or High. Identify the authoritative writer, require the promised state before success and exercise an immediate downstream read. A later cleanup cannot replace a required write.
 
 ## Verification
 

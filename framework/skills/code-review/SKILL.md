@@ -5,9 +5,9 @@ description: Review code for defects, regression risk, safety, contracts, SOLID,
 
 # Review code and consequences
 
-Start with the [shared guidance](../../framework/start.md). If `references/project-guidance.md` exists, check its applicability and use the matching local instructions. Apply the [review policy](../../framework/policy.md) for scope, evidence, independence and corrections.
+Start with the [shared guidance](../../guidance/start.md). If `references/project-guidance.md` exists, check its applicability and use the matching local instructions. Apply the [review policy](../../guidance/policy.md) for scope, evidence, independence and corrections.
 
-Use the [My Thoughts progress log](../../framework/start.md#my-thoughts-progress-log) for longer code reviews.
+Use the [My Thoughts progress log](../../guidance/start.md#my-thoughts-progress-log) for longer code reviews.
 
 ## Purpose and triggers
 
@@ -17,18 +17,11 @@ Skip trivial documentation edits, harmless renames and pure formatting unless as
 
 ## Required standards
 
-Use the [standards index](../../framework/standards.md) and [review policy](../../framework/policy.md) with the matching modules below. Inventory all authored C# classes, interfaces, enums and records in scope, including each partial declaration, nested types, authored migrations and test helpers. Verify a meaningful `//` responsibility and purpose header for each. Report missing or stale comments as violations. Include coverage counts, exclusions, file, line, symbol and repair. Check non-trivial public methods, inline reasoning, XML contracts and changed data flow. Do this even if the project profile says nothing about comments.
+Follow the [standards index](../../guidance/index.md), matching prerequisites and [review policy](../../guidance/policy.md) for this assignment. Inventory all authored C# classes, interfaces, enums and records in scope, including each partial declaration, nested types, authored migrations and test helpers. Verify a meaningful `//` responsibility and purpose header for each. Report missing or stale comments as violations. Include coverage counts, exclusions, file, line, symbol and repair. Check non-trivial public methods, inline reasoning, XML contracts and changed data flow. Apply this requirement even when the project’s instructions are silent on comments.
 
-## Supporting modules
+## User choice
 
-Inspect the actual implementation and unchanged consumers. Resolve the guides in the `modules/` directory beside the shared `start.md`. Apply every matching rule, including dependencies.
-
-- Read `ui.md` for commands, state aggregation, editing or rendering. For Windows Presentation Foundation, also read `wpf.md` and `dotnet.md`.
-- Read `dotnet.md` for language, build, async, API comments, packages and data access in managed projects.
-- Read `services.md` for service boundaries, deadlines, cancellation, retry and job ownership. Use `durable-files.md` for file identity, publication, restore and interrupted writes.
-- Read `database.md` for queries, mapping, identity, transaction and migration behaviour. Add `sqlite.md` for SQLite and `sqlserver.md` for SQL Server wherever each is used.
-
-If a matching guide is absent, name the gap and the evidence still needed. Use available project guidance and keep unresolved obligations open.
+Apply the five questions to new and retained restrictions. Trace platform behaviour to an actual unmet requirement. Test a legitimate success and a justified failure. An expectation encoded in a test supplies evidence of behaviour only. Recheck scope when new effects appear, after a retry and on resumption. Read added topics before acting. Apply the common rules even when this is the only skill installed.
 
 ## Establish the assignment
 
@@ -74,7 +67,7 @@ For generated code check the generating input, regeneration path and resulting b
 
 ## Review connected paths
 
-For a new cryptographic dependency, check the [approved purpose and scope](../../framework/standards.md#before-introducing-cryptography) against the actual caller. Look for an existing check reused to make a new decision. Challenge unnecessary additions and test that each required protection still holds. Ground a proposed control in a concrete failure and its consequence.
+For a new cryptographic dependency, check the [approved purpose and scope](../../guidance/security/cryptography.md) against the actual caller. Look for an existing check reused to make a new decision. Challenge unnecessary additions and test that each required protection still holds. Ground a proposed control in a concrete failure and its consequence.
 
 Follow consequences through callers, implementations, tests, contracts, DTOs, persistence and artifact paths,
 DI registrations, UI and CLI entry points, database queries and migrations, service and job paths, verification

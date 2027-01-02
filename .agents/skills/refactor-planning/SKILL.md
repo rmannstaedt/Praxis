@@ -5,9 +5,9 @@ description: Evaluate behaviour-preserving changes to ownership, dependencies, a
 
 # Plan a refactor
 
-Start with the [shared guidance](../../framework/start.md). If `references/project-guidance.md` exists, check its applicability and use the matching local instructions. Apply the [review policy](../../framework/policy.md) for scope, evidence, independence and corrections.
+Start with the [shared guidance](../../guidance/start.md). If `references/project-guidance.md` exists, check its applicability and use the matching local instructions. Apply the [review policy](../../guidance/policy.md) for scope, evidence, independence and corrections.
 
-Use the [My Thoughts progress log](../../framework/start.md#my-thoughts-progress-log) for longer refactor planning tasks.
+Use the [My Thoughts progress log](../../guidance/start.md#my-thoughts-progress-log) for longer refactor planning tasks.
 
 ## When to investigate structure
 
@@ -30,18 +30,11 @@ Do not refactor merely because code is imperfect, long, unfamiliar, inelegant, o
 
 ## Required standards
 
-Use the [standards index](../../framework/standards.md) and [review policy](../../framework/policy.md) with the matching modules below. Apply layer, SOLID and integrity checks before proposing a split. Compare complexity before and after, identify duplicated knowledge and preserve intentional validation at distinct boundaries. Plan to correct headers, comments and data-flow descriptions wherever responsibilities move.
+Follow the [standards index](../../guidance/index.md), matching prerequisites and [review policy](../../guidance/policy.md) for this assignment. Apply layer, SOLID and integrity checks before proposing a split. Compare complexity before and after, identify duplicated knowledge and preserve intentional validation at distinct boundaries. Plan to correct headers, comments and data-flow descriptions wherever responsibilities move.
 
-## Supporting modules
+## User choice
 
-Apply these guides to both sides of the proposed move and any intermediate state. Resolve the guides in the `modules/` directory beside the shared `start.md`. Apply every matching rule, including dependencies.
-
-- Read `ui.md` for state, presentation ownership or user-visible behaviour. For Windows Presentation Foundation, also read `wpf.md` and `dotnet.md`.
-- Read `dotnet.md` for assembly direction, registrations, lifetime and build impact in managed projects.
-- Read `services.md` for service boundaries, job lifetimes or timing changes. Use `durable-files.md` for compatibility of files, publication order and recovery.
-- Read `database.md` for record identity, schema, query and transaction boundaries. Add `sqlite.md` for SQLite and `sqlserver.md` for SQL Server wherever each is used.
-
-If a matching guide is absent, name the gap and the evidence still needed. Use available project guidance and keep unresolved obligations open.
+Preserve agreed guarantees and test a legitimate success alongside a justified failure. Record disputed restrictions separately. Obtain authority for any behaviour change before including it in a refactor. Recheck scope when new effects appear, after a retry and on resumption. Read added topics before acting. Apply the common rules even when this is the only skill installed.
 
 ## Decide before designing
 
@@ -120,13 +113,13 @@ Write a comparison of the baseline and proposed results before planning the move
 - Tests or scenarios that should pass before and after.
 - Behavior intentionally allowed to change.
 
-For cryptographic checks compare the evidence, its source, when it is checked and what it permits before and after the move. Turning a diagnostic checksum into a reason to reject a file changes behaviour. Record that as a separate [design decision](../../framework/standards.md#before-introducing-cryptography) and preserve the existing guarantees during the refactor.
+For cryptographic checks compare the evidence, its source, when it is checked and what it permits before and after the move. Turning a diagnostic checksum into a reason to reject a file changes behaviour. Record that as a separate [design decision](../../guidance/security/cryptography.md) and preserve the existing guarantees during the refactor.
 
 Include identity and history, null and default values, ordering, timing, cancellation, retry precedence, partial effects, access checks, resource ownership, progress and observability. Separate intentional behaviour changes from the structural move. If current behaviour contradicts a binding requirement, document the defect and its own expected correction. Avoid enshrining the defect as a guarantee.
 
 ## Sequence the change
 
-Use [implementation planning](../implementation-plan/SKILL.md) for a substantial, risky, cross-layer or cross-session refactor. Update an overlapping plan. For a small local change give the same reasoning concisely. Follow the local template, path, status, numbering and indexing rules.
+Use the implementation planning workflow when available for a substantial, risky, cross-layer or cross-session refactor. Update an overlapping plan. For a small local change give the same reasoning concisely. Follow the local template, path, status, numbering and indexing rules.
 
 1. Establish characterisation tests at the public boundary before moving logic. Capture representative inputs, observed outputs, ordering, durable state and known exceptions. Record the clean baseline and any pre-existing failures.
 2. Define the smallest coherent ownership change. Identify concrete files, types, commands, registrations, schemas and callers. Give the first step, compatibility period if needed, switch point and rollback trigger.

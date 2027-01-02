@@ -32,7 +32,7 @@ The most consequential issues in the code are the two history failures recorded 
 
 ## Scope and evidence
 
-Run `004-0-code-1` used the [Stage 0 export and verification record](../../.agents/implementation-plans/active/004-praxis-manager.md#stage-0-execution-record). Review followed the [installed code review checks](../../.agents/skills/code-review/references/code-review-checks.md). The implementing assistant conducted this diagnostic audit. The independent implementation review covered the self-adoption change.
+Run `004-0-code-1` used the [Stage 0 export and verification record](../../plans/active/004-praxis-manager.md#stage-0-execution-record). Review followed the [installed code review checks](../../.agents/skills/code-review/references/code-review-checks.md). The implementing assistant conducted this diagnostic audit. The independent implementation review covered the self-adoption change.
 
 - Traced discovery and explicit folder selection, WPF bindings, module changes, confirmation, cancellation, batch outcomes, rescan, failure, interrupted publication, rollback and recovery. Checked the compiled presenter directly in C2. The desktop suite renders offscreen.
 - Compared kit generation and consumption, legacy skill ownership, link and repository boundaries, project declaration validation, archive eligibility, pin verification, history and the first reader of each affected result. Existing tests cover deleted locks, edits after preview and nested repositories below the chosen root. The counterexamples change the checkout, containment or timing of those decisions.

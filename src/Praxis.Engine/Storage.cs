@@ -44,15 +44,18 @@ internal static class Storage
         return full;
     }
 
+    // Most ancestors of a nested topic have no installation markers. Read attributes once
+    // without throwing for every absent component. Access errors still reach the caller.
+    internal static FileAttributes? AttributesAt(string path)
+    {
+        var attributes = new FileInfo(path).Attributes;
+        return attributes == (FileAttributes)(-1) ? null : attributes;
+    }
+
     static void CheckLink(string path)
     {
-        try
-        {
-            if (File.GetAttributes(path).HasFlag(FileAttributes.ReparsePoint))
-                throw new IOException($"Links and junctions are excluded. {path}");
-        }
-        catch (FileNotFoundException) { }
-        catch (DirectoryNotFoundException) { }
+        if (AttributesAt(path)?.HasFlag(FileAttributes.ReparsePoint) == true)
+            throw new IOException($"Links and junctions are excluded. {path}");
     }
 
     // Validate each slash-separated component and reject existing links, even when the leaf is still missing.

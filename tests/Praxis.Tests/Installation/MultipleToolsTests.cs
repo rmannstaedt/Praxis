@@ -18,7 +18,7 @@ public sealed partial class InstallerTests
         var source = Project();
         var installed = new Manager(Bundle.Open(Path.Combine(Repository.Root,"kits",installedVersion,"manifest.json")));
         installed.Apply(installed.PlanSkills(source,["plan-runner"],[CodingTools.Codex]),cancellation);
-        byte[] guidance = [..LegacySkills.WithRouting("# Project instructions\r\n"u8.ToArray(),CodingTools.Codex),.."\r\nBuild before release.\r\n"u8];
+        byte[] guidance = [..LegacySkills.WithRouting("# Project instructions\r\n"u8.ToArray(),installed.Kit.Data.SchemaVersion,CodingTools.Codex),.."\r\nBuild before release.\r\n"u8];
         File.WriteAllBytes(Path.Combine(source,"AGENTS.md"),guidance);
         var project = Project("Project without history");
         foreach (var file in Directory.EnumerateFiles(source,"*",SearchOption.AllDirectories))
@@ -54,7 +54,7 @@ public sealed partial class InstallerTests
         Assert.False(info.HasOriginalInstallationHistory);
         Assert.Null(info.Issue);
         Assert.Null(info.Conflict);
-        Assert.Equal([..LegacySkills.WithRouting("# Project instructions\r\n"u8.ToArray(),[..CodingTools.Supported]),
+        Assert.Equal([..LegacySkills.WithRouting("# Project instructions\r\n"u8.ToArray(),Bundle.BuiltIn.Data.SchemaVersion,[..CodingTools.Supported]),
             .."\r\nBuild before release.\r\n"u8],File.ReadAllBytes(Path.Combine(project,"AGENTS.md")));
         fresh.Apply(fresh.Undo(project),cancellation);
         Assert.Equal(initial,Snapshot(project));
@@ -84,7 +84,7 @@ public sealed partial class InstallerTests
         Assert.NotNull(Read(path,ClaudeRule));
         Assert.Equal(pin.Package.Integrations[0].Shared,pin.Package.Integrations[1].Shared);
         Assert.DoesNotContain(ClaudeRunner,pin.Package.Integrations[0].Shared);
-        Assert.Contains(".agents/framework/start.md",pin.Package.Integrations[0].Shared);
+        Assert.Contains(Repository.Shared + "/start.md",pin.Package.Integrations[0].Shared);
         Assert.Contains("Claude Code uses `.claude/skills/`",Utf8.GetString(Read(path,"AGENTS.md")!));
 
         var preview = manager.ChangeTools(path,[CodingTools.ClaudeCode]);

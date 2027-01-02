@@ -44,25 +44,25 @@ internal static class GuidanceBackup
     }
 
     // On removal, save any merged document before bringing back the archived original.
-    internal static bool Restore(string root,Image guidance,byte[]? active,string[] tools,List<Image> images)
+    internal static bool Restore(string root,Image guidance,byte[]? active,Pin pin,List<Image> images)
     {
-        if (active == null || !LegacySkills.HasExactRouting(active,tools)) return false;
-        if (!active.AsSpan().SequenceEqual(LegacySkills.WithRouting(null,tools)))
+        if (active == null || !LegacySkills.HasExactRouting(active,pin)) return false;
+        if (!active.AsSpan().SequenceEqual(LegacySkills.WithRouting(null,pin)))
             images.Add(Copy(root,active));
         images.Add(new(LegacySkills.GuidancePath,active,guidance.Before));
         return true;
     }
 
-    internal static void Validate(Journal journal,bool installing,Image guidance,string[] tools)
+    internal static void Validate(Journal journal,bool installing,Image guidance,Pin pin)
     {
         var original = installing ? guidance.Before : guidance.After;
         var active = installing ? guidance.After : guidance.Before;
         var backups = journal.Images.Where(i => IsBackup(i.Path)).ToArray();
         Require(original != null && active != null && guidance.PinnedBefore == null &&
             backups.All(i => i.PinnedBefore == null),"Incomplete AGENTS.md history.");
-        var fresh = Digest(active) == Digest(LegacySkills.WithRouting(null,tools));
+        var fresh = Digest(active) == Digest(LegacySkills.WithRouting(null,pin));
         var expected = installing || fresh ? 1 : 2;
-        Require(backups.Length == expected && (fresh || !installing && LegacySkills.HasExactRouting(active,tools)),
+        Require(backups.Length == expected && (fresh || !installing && LegacySkills.HasExactRouting(active,pin)),
             "Invalid replacement guidance in project history.");
         var saved = backups[0];
         Require(installing ? saved.Before == null && Digest(saved.After) == Digest(original)

@@ -1,4 +1,5 @@
 using System.IO;
+using Praxis.Engine;
 using Xunit;
 
 namespace Praxis.Tests;
@@ -21,6 +22,20 @@ public sealed class InstalledIntegrationTests
 
     [Fact(Skip = "Set PRAXIS_VERIFY_SETUP=1 with the 1.9.10 and current isolated installers.",SkipUnless = nameof(SetupEnabled))]
     public void IsolatedSetupUpgradesFrom1910WithoutRepeatingRepair() => SetupVerification.RunOwnerUpgrade(Repository.Root);
+
+    [Fact(Skip = "Requires 1.9.11 and topic trial installers.",SkipUnless = nameof(TopicSetupEnabled))]
+    public void IsolatedSetupUpgradesFrom1911ToTopics() => SetupVerification.RunTopicUpgrade(Repository.Root);
+
+    [Fact(Skip = "Requires the retained private 1.8.0 trial and a build bundling 1.8.0.",SkipUnless = nameof(PrivateBundleSetupEnabled))]
+    public void IsolatedSetupReplacesEarlierPrivateBundle() => SetupVerification.RunPrivateBundleReplacement(Repository.Root);
+
+    [Fact(Skip = "Requires the earlier 1.10.0 trial and the current trial bundling 1.8.1.",SkipUnless = nameof(SameVersionSetupEnabled))]
+    public void IsolatedSetupReplacesManagerWithNewerBundledKit() => SetupVerification.RunBundledKitUpgrade(Repository.Root);
+
+    public static bool PrivateBundleSetupEnabled => SetupEnabled && Bundle.BuiltIn.Version == "1.8.0";
+    public static bool SameVersionSetupEnabled => SetupEnabled && Bundle.BuiltIn.Version == "1.8.1";
+
+    public static bool TopicSetupEnabled => SetupEnabled && Bundle.BuiltIn.Data.SchemaVersion == 3;
 
     [Fact(Skip = "Set PRAXIS_VERIFY_CODING_TOOLS=1 and provide the two client executables.",SkipUnless = nameof(ClientsEnabled))]
     public void NativeClientsDiscoverInstalledSkillsAcrossChanges() =>

@@ -19,9 +19,9 @@ public sealed partial class InstallerTests : IDisposable
     internal const string NextRelease = "1.200.0";
     internal const string LaterRelease = "1.200.1";
     const string Companion = ".agents/skills/code-review/references/project-guidance.md";
-    const string Policy = ".agents/framework/policy.md";
+    static string Policy => Repository.Shared + "/policy.md";
     const string Runner = ".agents/skills/plan-runner/SKILL.md";
-    const string License = ".agents/framework/LICENSE";
+    static string License => Repository.Shared + "/LICENSE";
 
     const string ProfileText = """
         {"schemaVersion":1,"modules":["wpf","sqlite"],"verificationGuide":"docs/Verify.md",
@@ -80,17 +80,19 @@ public sealed partial class InstallerTests : IDisposable
     internal string NextKit(bool retire = false, string version = NextRelease, bool architectureOnly = false)
     {
         var folder = Directory.CreateDirectory(Path.Combine(lab,"New Kit")).FullName;
-        var data = Decode<Manifest>(Bundle.Resource("manifest.json"));
+        // This fixture deliberately reconstructs a schema 1 layout. Never give it new topic paths.
+        var fixture = Bundle.Open(Path.Combine(Repository.Root,"kits","1.7.9","manifest.json"));
+        var data = fixture.Data;
         // Keep the legacy manifest contract even when the current release orders its skills differently.
         var modules = Bundle.Open(Path.Combine(Repository.Root,"kits","1.7.2","manifest.json")).Data.Modules;
         if (retire) modules.Remove("services");
         var files = new List<Entry>();
         foreach (var item in data.Files.Where(f => !retire || f.Module != "services"))
         {
-            var bytes = Bundle.Resource(item.Source);
+            var bytes = fixture.Sources[item.Source];
             if (architectureOnly && item.Path == ".agents/skills/architecture-review/SKILL.md")
                 bytes = [..bytes,..Utf8.GetBytes("\nTrace one shared decision.\n")];
-            if (!architectureOnly && item.Path == Policy) bytes = [..bytes,..Utf8.GetBytes("\nUpdated policy\n")];
+            if (!architectureOnly && item.Path == ".agents/framework/policy.md") bytes = [..bytes,..Utf8.GetBytes("\nUpdated policy\n")];
             if (!architectureOnly && item.Path == Runner) bytes = [..bytes,..Utf8.GetBytes("\nUpdated plan-runner workflow for this test.\n")];
             if (item.Source == "catalog.json")
                 bytes = Encode(new Catalog(version,1,Bundle.Supported,modules));
@@ -353,7 +355,8 @@ public sealed partial class InstallerTests : IDisposable
         var edited = Snapshot(folder);
         var blocked = manager.Undo(folder);
         Assert.Contains(blocked.Changes,c => c.Path == retired && c.Kind == Change.Conflict);
-        Assert.Contains(blocked.Changes,c => c.Path == "AGENTS.md" && c.Kind == Change.Conflict);
+        Assert.True(blocked.PreservesGuidance);
+        Assert.DoesNotContain(blocked.Changes,c => c.Path == "AGENTS.md");
         Assert.Throws<InvalidDataException>(() => manager.Apply(undo, TestContext.Current.CancellationToken));
         Assert.Equal(edited,Snapshot(folder));
     }
@@ -442,11 +445,11 @@ public sealed partial class InstallerTests : IDisposable
     [Fact]
     public void IncludedReleaseMatchesVerifiedKitAndPilotRules()
     {
-        Assert.Equal("1.7.9",manager.Kit.Version);
+        Assert.Equal(Repository.BundleVersion,manager.Kit.Version);
         Assert.Equal(Repository.ManagerVersion,typeof(Bundle).Assembly.GetName().Version);
         Assert.Equal(Repository.ManagerVersion,typeof(MainWindow).Assembly.GetName().Version);
-        Assert.Equal("960E7705A64510198B53B18A9C66A8E08AD66D2EC4E893F76507A6D9A5431AFF",manager.Kit.Id);
-        Assert.Equal(24,manager.Kit.Files.Count);
+        Assert.Equal(Repository.BundleId,manager.Kit.Id);
+        Assert.Equal(Repository.BundleVersion == "1.7.9" ? 24 : 81,manager.Kit.Files.Count);
         using var json = JsonDocument.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory,"Cases.json")));
         var cases = json.RootElement.GetProperty("fileCases");
         Assert.Equal(14,cases.GetArrayLength());
@@ -509,17 +512,17 @@ public sealed partial class InstallerTests : IDisposable
         manager.Apply(manager.Plan(folder), TestContext.Current.CancellationToken);
         var next = new Manager(Bundle.Open(NextKit()));
         var update = next.Plan(folder);
-        var entry = Array.FindIndex(update.Changes.ToArray(),change => change.Path == Policy);
+        var entry = Array.FindIndex(update.Changes.ToArray(),change => change.Path == Runner);
         Assert.True(entry > 0);
         Assert.Throws<InterruptedWrite>(() => next.Execute(update, (phase,i) =>
         {
             if (i == entry && phase == "published") throw new InterruptedWrite();
         }, TestContext.Current.CancellationToken));
-        File.Delete(Path.Combine(folder,Policy));
+        File.Delete(Path.Combine(folder,Runner));
         var before = Snapshot(folder);
         var restarted = new Manager(Bundle.BuiltIn);
         var recovery = restarted.Undo(folder,true);
-        Assert.Contains(recovery.Changes,change => change.Path == Policy && change.Kind == Change.Conflict);
+        Assert.Contains(recovery.Changes,change => change.Path == Runner && change.Kind == Change.Conflict);
         Assert.Throws<InvalidDataException>(() => restarted.Apply(recovery, TestContext.Current.CancellationToken));
         Assert.Equal(before,Snapshot(folder));
         Assert.True(restarted.Inspect(folder).Recovery);
@@ -555,15 +558,15 @@ public sealed partial class InstallerTests : IDisposable
     {
         var folder = Project();
         manager.Apply(manager.Plan(folder,["wpf","services"]), TestContext.Current.CancellationToken);
-        var old = File.ReadAllText(Path.Combine(folder,Policy)).Replace("\n","\r\n");
-        Write(folder,Policy,old);
+        var old = File.ReadAllText(Path.Combine(folder,Runner)).Replace("\n","\r\n");
+        Write(folder,Runner,old);
         Assert.False(manager.Plan(folder).CanApply);
         var original = Snapshot(folder);
         var next = new Manager(Bundle.Open(NextKit(true)));
         var update = next.Plan(folder,["sqlite"]).ReviewLocalEdits();
-        Assert.Contains(update.LocalEdits,c => c.Path == Policy);
+        Assert.Contains(update.LocalEdits,c => c.Path == Runner);
         Assert.Contains(update.Changes,c => c.Path.EndsWith("services.md") && c.Kind == Change.Retire);
-        Assert.Contains(update.Changes,c => c.Path == Policy && c.Kind == Change.Update);
+        Assert.Contains(update.Changes,c => c.Path == Runner && c.Kind == Change.Update);
         next.Apply(update, TestContext.Current.CancellationToken);
         Assert.Equal(NextRelease, manager.Inspect(folder).Version);
         Assert.Throws<InvalidDataException>(() => manager.Plan(folder));
@@ -666,9 +669,9 @@ public sealed partial class InstallerTests : IDisposable
     }
 
     [Theory]
-    [InlineData("before",Policy)]
-    [InlineData("parked",Policy)]
-    [InlineData("published",Policy)]
+    [InlineData("before",Runner)]
+    [InlineData("parked",Runner)]
+    [InlineData("published",Runner)]
     [InlineData("published",LockPath)]
     public void RecoverInterruptedUpdateAfterRestart(string when,string path)
     {
@@ -739,8 +742,10 @@ public sealed partial class InstallerTests : IDisposable
         Assert.True(preview.Blocked);
         Assert.True(preview.InspectConflict(Runner).CanReplace);
 
-        var backup = Path.Combine(lab,"skill.local.md");
+        var backup = interrupt ? Path.Combine(lab,"skill.local.md") : Resolve(folder,Runner + ".local");
+        Assert.Throws<InvalidDataException>(() => preview.WithConflictBackup(Runner,Resolve(folder,Runner)));
         preview.SaveConflictCopy(Runner,backup);
+        Assert.Equal(edited,File.ReadAllText(backup));
         Assert.Throws<IOException>(() => preview.SaveConflictCopy(Runner,backup));
         var resolution = preview.WithConflictBackup(Runner,backup);
         Assert.True(resolution.CanApply);
@@ -767,7 +772,7 @@ public sealed partial class InstallerTests : IDisposable
             next.Apply(resolution,TestContext.Current.CancellationToken);
             var restarted = new Manager(Bundle.BuiltIn);
             restarted.Apply(restarted.Undo(folder),TestContext.Current.CancellationToken);
-            Assert.Equal(original,Read(folder,Runner));
+            Assert.Equal(edited,File.ReadAllText(Path.Combine(folder,Runner)));
         }
         Assert.Equal(edited,File.ReadAllText(backup));
     }
@@ -785,7 +790,7 @@ public sealed partial class InstallerTests : IDisposable
         Assert.Contains(update.Changes,c => c.Path.EndsWith("services.md") && c.Kind == Change.Retire);
         next.Apply(update, TestContext.Current.CancellationToken);
         next.Apply(next.Undo(folder), TestContext.Current.CancellationToken);
-        Assert.True(File.Exists(Path.Combine(folder,".agents/framework/modules/services.md")));
+        Assert.True(File.Exists(Path.Combine(folder,Repository.Shared + "/modules/services.md")));
     }
 
     [Fact]
@@ -820,7 +825,7 @@ public sealed partial class InstallerTests : IDisposable
     {
         var path = NextKit();
         var manifest = Decode<Manifest>(File.ReadAllBytes(path));
-        int index = Array.FindIndex(manifest.Files,f => f.Path == Policy);
+        int index = Array.FindIndex(manifest.Files,f => f.Path == ".agents/framework/policy.md");
         var entry = manifest.Files[index];
         var bytes = Utf8.GetBytes("Windows\r\n");
         File.WriteAllBytes(Path.Combine(Path.GetDirectoryName(path)!,entry.Source),bytes);
@@ -838,9 +843,12 @@ public sealed partial class InstallerTests : IDisposable
         var update = next.Plan(folder);
         Assert.Throws<InterruptedWrite>(() => next.Execute(update, (phase,i) =>
         {
-            if (update.Changes[i].Path == Policy && phase == "published") throw new InterruptedWrite();
+            if (update.Changes[i].Path == Runner && phase == "published") throw new InterruptedWrite();
         }, TestContext.Current.CancellationToken));
-        File.Delete(Directory.GetFiles(Manager.History(folder),"*.old").Single());
+        // Earlier topics can also have been replaced before the skill checkpoint.
+        var backup = Directory.GetFiles(Manager.History(folder),"*-" + Hash(Utf8.GetBytes(Runner)) + ".old").Single();
+        Assert.Equal(update.Images.Single(image => image.Path == Runner).Before,File.ReadAllBytes(backup));
+        File.Delete(backup);
         var recovery = next.Undo(folder,true);
         Assert.True(recovery.Blocked);
         Assert.Throws<InvalidDataException>(() => next.Apply(recovery, TestContext.Current.CancellationToken));
@@ -858,7 +866,7 @@ public sealed partial class InstallerTests : IDisposable
         var rollback = next.Undo(folder);
         Assert.Throws<InterruptedWrite>(() => next.Execute(rollback, (phase,i) =>
         {
-            if (rollback.Changes[i].Path == Policy && phase == "parked") throw new InterruptedWrite();
+            if (rollback.Changes[i].Path == Runner && phase == "parked") throw new InterruptedWrite();
         }, TestContext.Current.CancellationToken));
         manager.Apply(manager.Undo(folder,true), TestContext.Current.CancellationToken);
         Assert.Equal(original,Snapshot(folder));

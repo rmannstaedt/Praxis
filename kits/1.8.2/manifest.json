@@ -1,0 +1,572 @@
+{
+  "schemaVersion": 3,
+  "frameworkVersion": "1.8.2",
+  "contracts": {
+    "manifest": 1,
+    "project": 2,
+    "policy": 1,
+    "review": 2,
+    "installer": 1
+  },
+  "modules": {
+    "core": {
+      "requires": [],
+      "skills": [
+        "architecture-review",
+        "code-review",
+        "documentation-refresh",
+        "domain-analysis",
+        "handoff-generation",
+        "implementation-plan",
+        "plan-runner",
+        "refactor-planning"
+      ]
+    },
+    "database": {
+      "requires": [
+        "core"
+      ],
+      "skills": []
+    },
+    "dotnet": {
+      "requires": [
+        "core"
+      ],
+      "skills": []
+    },
+    "durable-files": {
+      "requires": [
+        "core"
+      ],
+      "skills": []
+    },
+    "services": {
+      "requires": [
+        "core"
+      ],
+      "skills": []
+    },
+    "sqlite": {
+      "requires": [
+        "database"
+      ],
+      "skills": []
+    },
+    "sqlserver": {
+      "requires": [
+        "database"
+      ],
+      "skills": []
+    },
+    "ui": {
+      "requires": [
+        "core"
+      ],
+      "skills": [
+        "ui-review"
+      ]
+    },
+    "wpf": {
+      "requires": [
+        "dotnet",
+        "ui"
+      ],
+      "skills": []
+    }
+  },
+  "files": [
+    {
+      "source": "LICENSE",
+      "module": "core",
+      "path": ".agents/guidance/LICENSE",
+      "sha256": "168865D6645E09846497AB9DDEAC427D0E42638976CFC75AAAC47B627770E7C9"
+    },
+    {
+      "source": "catalog.json",
+      "module": null,
+      "path": null,
+      "sha256": "386425A4F9B8B925B2805933C0AE83C98A8F630A3001F64DF92D985F89C329E1"
+    },
+    {
+      "source": "guidance/choice.md",
+      "module": "core",
+      "path": ".agents/guidance/choice.md",
+      "sha256": "4C6DDA4CB350E6606ECB44DDAC06E269024C8B4116905A3ED20AC9DE109D3CF5"
+    },
+    {
+      "source": "guidance/data/history.md",
+      "module": "core",
+      "path": ".agents/guidance/data/history.md",
+      "sha256": "E275227BE4B29419E14A71189A5B5A5BBEBC837DC5EBF2D88966EE7D4A562784"
+    },
+    {
+      "source": "guidance/data/identity.md",
+      "module": "core",
+      "path": ".agents/guidance/data/identity.md",
+      "sha256": "42BAC2340A43E352F132CE21D493015940083AEA3E8BF84360F8BB79954DB76F"
+    },
+    {
+      "source": "guidance/data/lineage.md",
+      "module": "core",
+      "path": ".agents/guidance/data/lineage.md",
+      "sha256": "8CC0EA6E40587B31AAE0055FB1230EFD91FA7DF76369AA2714893D58B339244D"
+    },
+    {
+      "source": "guidance/data/queries.md",
+      "module": "core",
+      "path": ".agents/guidance/data/queries.md",
+      "sha256": "ED8990DE42769B4ABABD42495EF4B82250607930BF80A3B3F04B75C811DE25A2"
+    },
+    {
+      "source": "guidance/data/transactions.md",
+      "module": "core",
+      "path": ".agents/guidance/data/transactions.md",
+      "sha256": "76F0FFEAC8385ACB16752EFE3BCE366474DAAB0E6440E93459B3E28B66CFF727"
+    },
+    {
+      "source": "guidance/data/verify.md",
+      "module": "core",
+      "path": ".agents/guidance/data/verify.md",
+      "sha256": "BE735E351117D8D7F36463AB458054BFDE93E04A5DD6ED000DF7952CD9430CA7"
+    },
+    {
+      "source": "guidance/design/components.md",
+      "module": "core",
+      "path": ".agents/guidance/design/components.md",
+      "sha256": "3B3E744EF7F72E88D37F9A2D8694F8819A28AE45B927BCB9A03D6EBD68627CE1"
+    },
+    {
+      "source": "guidance/design/evidence.md",
+      "module": "core",
+      "path": ".agents/guidance/design/evidence.md",
+      "sha256": "D154536257C3946BA3E2341825BA33C4B28C971D142C53858D9F75F70903BBE5"
+    },
+    {
+      "source": "guidance/design/layers.md",
+      "module": "core",
+      "path": ".agents/guidance/design/layers.md",
+      "sha256": "3F6DB3838BBA361BCAE25C81CF66C55863BF1718091E9AFE75FC25443A8E9A92"
+    },
+    {
+      "source": "guidance/design/ownership.md",
+      "module": "core",
+      "path": ".agents/guidance/design/ownership.md",
+      "sha256": "7201AC3E27D4069F3ADA3C1C516DD2AF5735D64BC940570052EB951FEFE6F27C"
+    },
+    {
+      "source": "guidance/design/structure.md",
+      "module": "core",
+      "path": ".agents/guidance/design/structure.md",
+      "sha256": "F98F4EF8788BD94B051A294D06CED042108E6DAC9F1AEDC19825011B00E1947D"
+    },
+    {
+      "source": "guidance/engineering/contracts.md",
+      "module": "core",
+      "path": ".agents/guidance/engineering/contracts.md",
+      "sha256": "BE3D9B9613BC4AB67304FC302E48E32AEE6B52E2D947081191F5C2909F6CF1FF"
+    },
+    {
+      "source": "guidance/files/formats.md",
+      "module": "core",
+      "path": ".agents/guidance/files/formats.md",
+      "sha256": "6728418A110FB17BEFC5CB43790F71F8A9D59B8A645C21908F85D712BCB7345F"
+    },
+    {
+      "source": "guidance/files/recovery.md",
+      "module": "core",
+      "path": ".agents/guidance/files/recovery.md",
+      "sha256": "ED637F3315F57FD1B6D151A9EE5106AB22A9125C9D793FBECB86AC19B65438DC"
+    },
+    {
+      "source": "guidance/index.md",
+      "module": "core",
+      "path": ".agents/guidance/index.md",
+      "sha256": "28D864D4A979EE7D2DCBC41479DB3837D9B634689EA1C537E0991FF9F5F2ADD4"
+    },
+    {
+      "source": "guidance/jobs/claims.md",
+      "module": "core",
+      "path": ".agents/guidance/jobs/claims.md",
+      "sha256": "5904F11CA601CA4A1EAE405657707FDA4C23CFB89CAF89B5E43AEB8B2EFC13B1"
+    },
+    {
+      "source": "guidance/jobs/verify.md",
+      "module": "core",
+      "path": ".agents/guidance/jobs/verify.md",
+      "sha256": "43E510F6D9FD290045CB54DFB65A35BF3CBD7B24A1FCDFA3850BCAF5F839D732"
+    },
+    {
+      "source": "guidance/jobs/work.md",
+      "module": "core",
+      "path": ".agents/guidance/jobs/work.md",
+      "sha256": "3486CB0352A0F92DED1E2F7D1D4AA832EAF6950D3252A24DD51344A4A994DB5D"
+    },
+    {
+      "source": "guidance/managed/boundaries.md",
+      "module": "core",
+      "path": ".agents/guidance/managed/boundaries.md",
+      "sha256": "FFBB12F0653C004A926262477607DA911D957634F30B2DF92137FF581FE3351A"
+    },
+    {
+      "source": "guidance/managed/csharp.md",
+      "module": "core",
+      "path": ".agents/guidance/managed/csharp.md",
+      "sha256": "B877BBA72AF4192EBA378AEE65A3D5FE36FC9B861B54EA26ED41C0892521B284"
+    },
+    {
+      "source": "guidance/managed/design.md",
+      "module": "core",
+      "path": ".agents/guidance/managed/design.md",
+      "sha256": "F11F0B27C048ADB47AF1F4D1452736B20C40D86EA209A21845F9938ECF74054F"
+    },
+    {
+      "source": "guidance/managed/execution.md",
+      "module": "core",
+      "path": ".agents/guidance/managed/execution.md",
+      "sha256": "C8A41D7E91CB10FC708AC88049D9B8C152E329C7280354E8828D5A98CEF5F727"
+    },
+    {
+      "source": "guidance/managed/outcomes.md",
+      "module": "core",
+      "path": ".agents/guidance/managed/outcomes.md",
+      "sha256": "0CBBDF6D2A7E41F0203D97ACCFB9417EC96D0967F1C91C1C4B1D2A823A7BCD17"
+    },
+    {
+      "source": "guidance/managed/tests.md",
+      "module": "core",
+      "path": ".agents/guidance/managed/tests.md",
+      "sha256": "F305D44B9AA88CE41ED7F91ADEEF4818C57F0D65DA6615E4153ACB097632E302"
+    },
+    {
+      "source": "guidance/managed/tooling.md",
+      "module": "core",
+      "path": ".agents/guidance/managed/tooling.md",
+      "sha256": "F2D2EFF0C7D4BCD7FBB418FD1806276ACE494147EA7710375A4765492F022E78"
+    },
+    {
+      "source": "guidance/managed/values.md",
+      "module": "core",
+      "path": ".agents/guidance/managed/values.md",
+      "sha256": "B42F3311419E9B8362DA248E76C05B263F24BCCE7E74A389804334270628F012"
+    },
+    {
+      "source": "guidance/managed/verification.md",
+      "module": "core",
+      "path": ".agents/guidance/managed/verification.md",
+      "sha256": "753038A24046A1C867789C7AF8DFFE30C11B78AA5FA8DBF15DF707F424B33F1D"
+    },
+    {
+      "source": "guidance/managed/views.md",
+      "module": "core",
+      "path": ".agents/guidance/managed/views.md",
+      "sha256": "C3B390F81EABD23DCA3E7D80629E59298899FD415E05A6CD3BBBD98DCB8DE9B8"
+    },
+    {
+      "source": "guidance/modules/database.md",
+      "module": "core",
+      "path": ".agents/guidance/modules/database.md",
+      "sha256": "F9586DBECB0D6CC037EBB4F751CFE0FA704910DEE4739FA0F75D1BBF546EB960"
+    },
+    {
+      "source": "guidance/modules/dotnet.md",
+      "module": "core",
+      "path": ".agents/guidance/modules/dotnet.md",
+      "sha256": "DDD60D7069489B33C38FDF74692DF6128BF5E2C317AD5AF0A0E287BF0B293E11"
+    },
+    {
+      "source": "guidance/modules/durable-files.md",
+      "module": "core",
+      "path": ".agents/guidance/modules/durable-files.md",
+      "sha256": "88D5EC5B0AC5B8BD67B53682EC9F4DD421573F374FBAD31075DC6C3CC46DD284"
+    },
+    {
+      "source": "guidance/modules/services.md",
+      "module": "core",
+      "path": ".agents/guidance/modules/services.md",
+      "sha256": "FBC3A758C199B1231B31551DED7EE6229E98FFC6CE71B01EB1E12876B1481991"
+    },
+    {
+      "source": "guidance/modules/sqlite.md",
+      "module": "core",
+      "path": ".agents/guidance/modules/sqlite.md",
+      "sha256": "A1F8B67B359EFB3711DD70460E01455CA8BB7CC04689C7F3D45EEA97F8EE3B95"
+    },
+    {
+      "source": "guidance/modules/sqlserver.md",
+      "module": "core",
+      "path": ".agents/guidance/modules/sqlserver.md",
+      "sha256": "ACCA6C3DC7E77F3A94C35A80C8A7E0F539D5DB772B0663868CC06BFD95D7D6B5"
+    },
+    {
+      "source": "guidance/modules/ui.md",
+      "module": "core",
+      "path": ".agents/guidance/modules/ui.md",
+      "sha256": "375710DA54B39009D0A6FADEAA01E48B0B7854796F7D795EB2F8BBDAE039ACD5"
+    },
+    {
+      "source": "guidance/modules/wpf.md",
+      "module": "core",
+      "path": ".agents/guidance/modules/wpf.md",
+      "sha256": "36876198EA8C5A53CAE8F0391AE92ED74F798CAC8C06C3F515AAEA4EBACFB94B"
+    },
+    {
+      "source": "guidance/policy.md",
+      "module": "core",
+      "path": ".agents/guidance/policy.md",
+      "sha256": "BC7DB8EC25EBCD92DBB2EC9E8D81DB74FC444F0646D72515F3FD338534B45748"
+    },
+    {
+      "source": "guidance/project.md",
+      "module": "core",
+      "path": ".agents/guidance/project.md",
+      "sha256": "3A54BC355B8FAD90C76FEAC58397EFA155632141A8F5E356921B8CBA536768A4"
+    },
+    {
+      "source": "guidance/project.schema.json",
+      "module": "core",
+      "path": ".agents/guidance/project.schema.json",
+      "sha256": "1E75672A4A3EAF8A14604C843489867B2B2ACC727FF7AA2AD8D97BE259F5901A"
+    },
+    {
+      "source": "guidance/review.schema.json",
+      "module": "core",
+      "path": ".agents/guidance/review.schema.json",
+      "sha256": "9A543DBF525B78F3DB0D93315F7EC6572208718AEDDCDC871BECDF8EF180898F"
+    },
+    {
+      "source": "guidance/review/coverage.md",
+      "module": "core",
+      "path": ".agents/guidance/review/coverage.md",
+      "sha256": "7B18781C70797D2BB7D97F333616AEE75FE879DF24CBDD9BFCF7870B5243898E"
+    },
+    {
+      "source": "guidance/review/findings.md",
+      "module": "core",
+      "path": ".agents/guidance/review/findings.md",
+      "sha256": "09A75C5BE49D0D35ED2A78A163324AA7400D420AF8CAF6E66B2EB400E9BDA426"
+    },
+    {
+      "source": "guidance/review/independence.md",
+      "module": "core",
+      "path": ".agents/guidance/review/independence.md",
+      "sha256": "4AF992821B04C4643A9680071DA1617C452D51D2D82E433D755D9C425D2DED89"
+    },
+    {
+      "source": "guidance/review/preflight.md",
+      "module": "core",
+      "path": ".agents/guidance/review/preflight.md",
+      "sha256": "3F19709692C7D928EAC11796E321067CF41F90041C5B22C2E1CDF89CF0951437"
+    },
+    {
+      "source": "guidance/review/proposal.md",
+      "module": "core",
+      "path": ".agents/guidance/review/proposal.md",
+      "sha256": "248007285BECDE352B83F26E4833223FA040F9265C5D09B8CEEF114A6633926A"
+    },
+    {
+      "source": "guidance/security/access.md",
+      "module": "core",
+      "path": ".agents/guidance/security/access.md",
+      "sha256": "8B0B8245AD6A6BFDE2C100A3EA1CB2756C7415DC7AE7793B31005A27095B271B"
+    },
+    {
+      "source": "guidance/security/boundaries.md",
+      "module": "core",
+      "path": ".agents/guidance/security/boundaries.md",
+      "sha256": "1F3C5B656650A10075DA499C721349BE0680ED96516F3D51C5A31DF3A0B53577"
+    },
+    {
+      "source": "guidance/security/cryptography.md",
+      "module": "core",
+      "path": ".agents/guidance/security/cryptography.md",
+      "sha256": "BBDFF8807BC429C5CC0F02FF681D795660EF1A4B532BE9C341809ADE4EF6D5E6"
+    },
+    {
+      "source": "guidance/security/delivery.md",
+      "module": "core",
+      "path": ".agents/guidance/security/delivery.md",
+      "sha256": "11C03576E12ACC979401FA82A1011077BC828AC3455C697195EBC65A1EB0AD17"
+    },
+    {
+      "source": "guidance/security/processes.md",
+      "module": "core",
+      "path": ".agents/guidance/security/processes.md",
+      "sha256": "CC482ECEEC0055C9452769AD60FF0F1FE597BB1E7C6019F9AC846DBABCFB55AE"
+    },
+    {
+      "source": "guidance/security/review.md",
+      "module": "core",
+      "path": ".agents/guidance/security/review.md",
+      "sha256": "C2FF69E9A67363B293D2B50C709ED5D0C5607CD9E1F12E0AAC28F70E0AE688FD"
+    },
+    {
+      "source": "guidance/standards.md",
+      "module": "core",
+      "path": ".agents/guidance/standards.md",
+      "sha256": "5C30AB51EC940BC954F8161C7D05D45CA24006283693233973AD857D5D61DC39"
+    },
+    {
+      "source": "guidance/start.md",
+      "module": "core",
+      "path": ".agents/guidance/start.md",
+      "sha256": "E3E8C6685A2EF00A6D8D47F9A39A0885A0FEEE5AD03E9311C5D0E11A2D4B5511"
+    },
+    {
+      "source": "guidance/ui/access.md",
+      "module": "core",
+      "path": ".agents/guidance/ui/access.md",
+      "sha256": "20F09463B75C8142FC65A3859E5CD1EFD8B9A554236219B4362FFEDC3F270913"
+    },
+    {
+      "source": "guidance/ui/decisions.md",
+      "module": "core",
+      "path": ".agents/guidance/ui/decisions.md",
+      "sha256": "587CF57651256B0D7A846AE8FDB95817AB3F5FC15C480D973E5AFFA822416657"
+    },
+    {
+      "source": "guidance/ui/experience.md",
+      "module": "core",
+      "path": ".agents/guidance/ui/experience.md",
+      "sha256": "2705AF781102ED8CCC4C482530057BB1BEDF6EFB24543ABD4419924D4142877C"
+    },
+    {
+      "source": "guidance/ui/forms.md",
+      "module": "core",
+      "path": ".agents/guidance/ui/forms.md",
+      "sha256": "B015F8DCD0871B7FA4E6ECEC09258213260826516407AA689F1800776C873B3A"
+    },
+    {
+      "source": "guidance/ui/interaction.md",
+      "module": "core",
+      "path": ".agents/guidance/ui/interaction.md",
+      "sha256": "2F5366DDCB253B6D9D47246DDD88CB2440579A8451B1712FD356976C40E7F895"
+    },
+    {
+      "source": "guidance/ui/lists.md",
+      "module": "core",
+      "path": ".agents/guidance/ui/lists.md",
+      "sha256": "C389EFA74BD8BFBFF3F7AECC0693CBCAFB3A70BF30B01614AF2CCF3A001DC6C6"
+    },
+    {
+      "source": "guidance/ui/presentation.md",
+      "module": "core",
+      "path": ".agents/guidance/ui/presentation.md",
+      "sha256": "667D8D64F4F22C12BEDC38EC76F5EACB90A32D98155617485C22C50F65A49257"
+    },
+    {
+      "source": "guidance/ui/progress.md",
+      "module": "core",
+      "path": ".agents/guidance/ui/progress.md",
+      "sha256": "68DEF4DA6AAD893C994131FCED5CEE67097539CF1A9DDA4F897C82EC47441591"
+    },
+    {
+      "source": "guidance/ui/structure.md",
+      "module": "core",
+      "path": ".agents/guidance/ui/structure.md",
+      "sha256": "AFCBA1E93C9097289AF8566BEAC5D98274617DF6F908808FEB928C56A1319A20"
+    },
+    {
+      "source": "guidance/ui/verify.md",
+      "module": "core",
+      "path": ".agents/guidance/ui/verify.md",
+      "sha256": "8EDAF2819B3224457ACB1C0E5AC8875E58D072FED1042C03AF9D5E8864B5A4F8"
+    },
+    {
+      "source": "guidance/verification/evidence.md",
+      "module": "core",
+      "path": ".agents/guidance/verification/evidence.md",
+      "sha256": "DAFEA80ECF4677DEEE24F0DE0ECCBCF77576B49E09AE9E8C31CD1A35FDCB9ED4"
+    },
+    {
+      "source": "guidance/verification/tests.md",
+      "module": "core",
+      "path": ".agents/guidance/verification/tests.md",
+      "sha256": "C3C2D630C22C7CD2B3321A4F8EFC60EF8B3CA67395204F6BE4209B896FF49D20"
+    },
+    {
+      "source": "guidance/wpf/commands.md",
+      "module": "core",
+      "path": ".agents/guidance/wpf/commands.md",
+      "sha256": "841A5C089A6436F9783E84CB098BFD69A9BE097DE1C902AE78138F91EDAC1D33"
+    },
+    {
+      "source": "guidance/wpf/refresh.md",
+      "module": "core",
+      "path": ".agents/guidance/wpf/refresh.md",
+      "sha256": "0A39910ADAF84DA287D7A04EFB46889E50F8E2830100A970D5E1298C65B16314"
+    },
+    {
+      "source": "guidance/wpf/state.md",
+      "module": "core",
+      "path": ".agents/guidance/wpf/state.md",
+      "sha256": "ECDB98AA52A00779F4E5758A8D65A1CDEC4AEC531302F49267A152C3F5D747EF"
+    },
+    {
+      "source": "guidance/wpf/surface.md",
+      "module": "core",
+      "path": ".agents/guidance/wpf/surface.md",
+      "sha256": "C5330BE1F6B453817303C6D9486095A4028509306987880C681A442215ACD77B"
+    },
+    {
+      "source": "skills/architecture-review/SKILL.md",
+      "module": "core",
+      "path": ".agents/skills/architecture-review/SKILL.md",
+      "sha256": "1E78FA8DB9CE88C014C4F40B1100D1E49F8199B230AA3496A7FE16EF55903EF8"
+    },
+    {
+      "source": "skills/code-review/SKILL.md",
+      "module": "core",
+      "path": ".agents/skills/code-review/SKILL.md",
+      "sha256": "431D1EABBE7DB91718FCB582E5613D20DF68CE686BA5F82B94F89CDFFAE153B6"
+    },
+    {
+      "source": "skills/code-review/references/code-review-checks.md",
+      "module": "core",
+      "path": ".agents/skills/code-review/references/code-review-checks.md",
+      "sha256": "9C3298ECADAB88A75DE07C9786CD2ECF437B252CAB67F7A805F3FB53BCF261CF"
+    },
+    {
+      "source": "skills/documentation-refresh/SKILL.md",
+      "module": "core",
+      "path": ".agents/skills/documentation-refresh/SKILL.md",
+      "sha256": "930C496572398A2B2F8B584D226D1929A0CD56D16B54F529E5611ECDBC593066"
+    },
+    {
+      "source": "skills/domain-analysis/SKILL.md",
+      "module": "core",
+      "path": ".agents/skills/domain-analysis/SKILL.md",
+      "sha256": "32A9D07BCA50B5D0B2749DD93A4A119A3E690386D4D0DF1BB43728007F242BBE"
+    },
+    {
+      "source": "skills/handoff-generation/SKILL.md",
+      "module": "core",
+      "path": ".agents/skills/handoff-generation/SKILL.md",
+      "sha256": "7F63A65C011A6F7E6988E7BD0AF909742B7CB4A06B588AE81084C91AABCEE391"
+    },
+    {
+      "source": "skills/implementation-plan/SKILL.md",
+      "module": "core",
+      "path": ".agents/skills/implementation-plan/SKILL.md",
+      "sha256": "90FAFBDFF85D0058B2BA60300CE74B73C1AE3FC412DC1D6F2BD2E3014CD610C7"
+    },
+    {
+      "source": "skills/plan-runner/SKILL.md",
+      "module": "core",
+      "path": ".agents/skills/plan-runner/SKILL.md",
+      "sha256": "1327EE711826A39639C8EA8B83B0EA2EC65141062DDD2E9C2F889C9439C54C20"
+    },
+    {
+      "source": "skills/refactor-planning/SKILL.md",
+      "module": "core",
+      "path": ".agents/skills/refactor-planning/SKILL.md",
+      "sha256": "E26940FC779571DB5AC5293B6757EDE850D9415B31D94E0F9B2BFC2E91C23224"
+    },
+    {
+      "source": "skills/ui-review/SKILL.md",
+      "module": "ui",
+      "path": ".agents/skills/ui-review/SKILL.md",
+      "sha256": "094E877884515C5380BFD0F383A8C48C74511EB59078EED8D74445A8FE740B29"
+    }
+  ],
+  "retired": []
+}

@@ -222,7 +222,7 @@ public sealed partial class InstallerTests
     }
 
     [Theory]
-    [InlineData("[guide]: ../../../framework/start.md")]
+    [InlineData("[guide]: ../../../guidance/start.md")]
     [InlineData("[Another skill's notes](../../code-review/references/code-review-checks.md)")]
     public void KitAuthoringRefusesLinksThatFailAnIndividualClientLayout(string text)
     {
@@ -281,7 +281,7 @@ public sealed partial class InstallerTests
             + "Use \u0060[Text](references/inline.md)\u0060 as an inline example.\n\n"
             + "    [Indented](references/indented.md)\n\n<!--\n~~~\n[Comment](references/comment.md)\n-->\n\n"
             + "> ~~~markdown\n> [Quoted](references/quoted.md)\n> ~~~\n\n";
-        const string realLink = "1. A list item\n\n    [Real guide](../../framework/start.md)\n";
+        var realLink = $"1. A list item\n\n    [Real guide](../../{Repository.GuideFolder}/start.md)\n";
         var draft = FrameworkDraft.Create(Bundle.BuiltIn,lab);
         File.AppendAllText(Path.Combine(draft.Folder,source),examples + realLink);
         var builder = PrepareBuilderInput(draft);
@@ -293,7 +293,7 @@ public sealed partial class InstallerTests
         var codex = Utf8.GetString(layout.Contents[".agents/" + source]);
         var claude = Utf8.GetString(layout.Contents[".claude/" + source]);
         Assert.Contains(examples + realLink,codex);
-        Assert.Contains(examples + "1. A list item\n\n    [Real guide](../../../.agents/framework/start.md)\n",claude);
+        Assert.Contains(examples + $"1. A list item\n\n    [Real guide](../../../.agents/{Repository.GuideFolder}/start.md)\n",claude);
 
         const string broken = "[Missing live document](references/live-missing.md)\n";
         File.AppendAllText(Path.Combine(draft.Folder,source),broken);
@@ -530,7 +530,7 @@ public sealed partial class InstallerTests
             description: Verify the release checklist.
             ---
 
-            Follow the [shared guidance](../../framework/start.md).
+            Follow the [shared guidance](../../{Repository.GuideFolder}/start.md).
             Consult `references/project-guidance.md` if present.
             Review the [checklist](references/checklist.md).
             """);

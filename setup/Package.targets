@@ -18,7 +18,7 @@
       <PackageStage>$(PackageWork)\distribution</PackageStage>
       <PayloadFolder>$(PackageWork)\app</PayloadFolder>
       <LegacyRepairFolder>$(PackageWork)\legacy-repair</LegacyRepairFolder>
-      <LegacyRepairFlag Condition="'$(Version)' == '1.9.10' Or '$(Version)' == '1.9.11'">/DLegacyRepair=&quot;$(LegacyRepairFolder)&quot;</LegacyRepairFlag>
+      <LegacyRepairFlag Condition="'$(Version)' == '1.9.10' Or '$(Version)' == '1.9.11' Or '$(Version)' == '1.10.0'">/DLegacyRepair=&quot;$(LegacyRepairFolder)&quot;</LegacyRepairFlag>
       <FrameworkChecks>$(PackageWork)\framework-checks.issinc</FrameworkChecks>
     </PropertyGroup>
   </Target>

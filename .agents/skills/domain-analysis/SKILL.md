@@ -5,7 +5,7 @@ description: Establish the business rules needed for systems design, architectur
 
 # Domain Analysis
 
-Start with the [shared guidance](../../framework/start.md). If `references/project-guidance.md` exists, check its applicability and follow the relevant local instructions. One agent can perform this workflow. Return the result to the original task without starting a second plan or review.
+Start with the [shared guidance](../../guidance/start.md). If `references/project-guidance.md` exists, check its applicability and follow the relevant local instructions. One agent can perform this workflow. Return the result to the original task without starting a second plan or review.
 
 ## Identify the decision
 
@@ -17,22 +17,18 @@ Before substantial systems design, architecture decisions or refactoring, ask wh
 
 ## Required standards
 
-Use the [standards index](../../framework/standards.md) and [review policy](../../framework/policy.md) with the matching modules below. Apply Domain Data Integrity Standards. Capture authoritative identities, historical snapshots, aggregate ownership, units, lifecycle and import assumptions before design. Trace ambiguous relationships to examples and failing boundary cases.
+Follow the [standards index](../../guidance/index.md), matching prerequisites and [review policy](../../guidance/policy.md) for this assignment. Apply the identity and history guidance when durable records are involved. Capture authoritative identities, historical snapshots, aggregate ownership, units, lifecycle and import assumptions before design. Trace ambiguous relationships to examples and failing boundary cases.
 
-## Supporting modules
+## User choice
 
-Follow the selection and missing-guide instructions in the shared guidance. Use technical evidence to locate where a rule is enforced or lost.
-
-- Consult `ui.md` for user choices, permissions and terminology. For Windows Presentation Foundation also use `wpf.md` and `dotnet.md` to follow edits, selection and commit timing. Use `dotnet.md` for managed contracts, types, comparisons and conversions.
-- Consult `services.md` for commands, events, retries and external authorities. Use `durable-files.md` for file identity, incomplete reads, publication and recovery.
-- Consult `database.md` for persistent identity, invariants, transactions and migrations. Include `sqlite.md` or `sqlserver.md` for each applicable provider.
+Name the decision owner. Contrast observed behaviour with current intent and include an authorised counterexample to any proposed restriction. Follow the five questions before treating it as a requirement. Recheck scope when new effects appear, after a retry and on resumption. Read added topics before acting. Apply the common rules even when this is the only skill installed.
 
 ## Interview only where an answer matters
 
 Ask the user or identified decision owner in small batches. Lead with the unresolved case that would most change the outcome. Use their words. Explain briefly why the answer matters. Follow the answer before choosing the next question. Avoid a fixed questionnaire or asking the user to select an implementation pattern.
 
 - Start with a concrete event and the expected outcome. Vary one condition at a time. For instance, “What should happen when a single file disappears?” Then, “What if the entire folder is unreachable?”
-- If someone asks for a “verified” import, ask what the user needs to know before viewing, accepting or using it. Contrast a damaged file with an intact file from an unknown publisher. Carry the agreed outcomes into the [cryptography decision](../../framework/standards.md#before-introducing-cryptography).
+- If someone asks for a “verified” import, ask what the user needs to know before viewing, accepting or using it. Contrast a damaged file with an intact file from an unknown publisher. Carry the agreed outcomes into the [cryptography decision](../../guidance/security/cryptography.md).
 - Where relevant, ask who may act, what identifies the same thing over time, which transition is allowed, what must always remain true and which exceptions take precedence. Check partial results, concurrent actions, time boundaries, reversibility and what the user must be able to recover.
 - Restate the rule in the owner's language. Give an example and a counterexample with observable outcomes. Invite correction. Attribute confirmation only to the person or authoritative decision that supplied it. If the user lacks authority, record the proposed interpretation and the owner needed.
 - Stop as soon as the decision is supported, the user has no more information or they end the interview. Silence leaves the question open. In a read-only review or unattended run, report missing decisions within the assignment's communication limits. Do not repeatedly prompt or expand a review into a discovery project.
@@ -89,8 +85,4 @@ In an assigned independent review, report an unresolved rule to the implementer 
 
 For each affected decision return the assessment, rule IDs and sources, examples, open questions, work that can proceed and precise conditions for resuming deferred work. Pass these to the requesting workflow. Reopen only affected rules when the scope, an exception, a contradiction or a new decision invalidates an earlier answer.
 
-For example, suppose an owner confirms `DOM-SYNC-014`. An unavailable root preserves the configured folder pair and cannot establish individual deletions. A missing file under a reachable root can be offered for review.
-
-- Architecture Review locates the component distinguishing unavailable from absent and checks every caller that interprets the result. Refactor Planning preserves the identity and the distinction when moving that decision.
-- Implementation Planning specifies observable acceptance cases. Derive tests from the rule independently of the proposed algorithm. Simulate an outage, scan, reconnect and verify the same pair survives with no deletion inferred from the outage. Repeat with a genuinely missing file under a reachable root and verify it is available for review.
-- Code Review follows both cases through every writer and reader, including recovery. UI Review checks that the user sees the distinction. Carry the rule ID and evidence into documentation and any handoff. This example supplies no policy for another project.
+For example, an owner may distinguish “unavailable” from “absent”. Record what can still be done in each case and what observation justifies that distinction. Trace it through the decision owner, every writer and reader, recovery, visible choices and tests. Preserve the rule ID through design, review, documentation and handoff. The project owns the decision.

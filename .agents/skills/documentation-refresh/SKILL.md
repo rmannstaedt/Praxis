@@ -5,9 +5,9 @@ description: Refresh or audit documentation and agent context after changes to c
 
 # Reconcile documentation
 
-Start with the [shared guidance](../../framework/start.md). If `references/project-guidance.md` exists, check its applicability and use the matching local instructions.
+Start with the [shared guidance](../../guidance/start.md). If `references/project-guidance.md` exists, check its applicability and use the matching local instructions.
 
-Use the [My Thoughts progress log](../../framework/start.md#my-thoughts-progress-log) for longer documentation updates and audits.
+Use the [My Thoughts progress log](../../guidance/start.md#my-thoughts-progress-log) for longer documentation updates and audits.
 
 ## When to refresh
 
@@ -23,18 +23,11 @@ For tiny local edits a short progress or handoff note may suffice.
 
 ## Required standards
 
-Use the [standards index](../../framework/standards.md) and [review policy](../../framework/policy.md) with the matching modules below. Check the mandatory C# headers, public-method explanations, XML promises and data-flow descriptions against ownership and behaviour. Report gaps outside editing authority. For prose changes inspect inbound links and packaged guides. Treat changes to standards and skills as verification-affecting.
+Follow the [standards index](../../guidance/index.md), matching prerequisites and [review policy](../../guidance/policy.md) for this assignment. Check the mandatory C# headers, public-method explanations, XML promises and data-flow descriptions against ownership and behaviour. Report gaps outside editing authority. For prose changes inspect inbound links and packaged guides. Treat changes to standards and skills as verification-affecting.
 
-## Supporting modules
+## User choice
 
-Trace each claim to the relevant implementation and test. Resolve the guides in the `modules/` directory beside the shared `start.md`. Apply every matching rule, including dependencies.
-
-- Read `ui.md` for screens, navigation, interaction and accessibility instructions. For Windows Presentation Foundation, also read `wpf.md` and `dotnet.md`.
-- Read `dotnet.md` for SDK, build, package, public API and XML documentation claims in managed projects.
-- Read `services.md` for host setup, scheduling, worker outcomes or retry instructions. Use `durable-files.md` for schemas for files, report paths, retention and restore instructions.
-- Read `database.md` for record semantics, schema, query and upgrade claims. Add `sqlite.md` for SQLite and `sqlserver.md` for SQL Server wherever each is used.
-
-If a matching guide is absent, name the gap and the evidence still needed. Use available project guidance and keep unresolved obligations open.
+Separate active decisions, proposals and superseded rules. Explain the user’s remaining choices and genuine limits. An old refusal in a test or manual cannot authorise a current restriction. Recheck scope when new effects appear, after a retry and on resumption. Read added topics before acting. Apply the common rules even when this is the only skill installed.
 
 ## Establish the assignment
 
@@ -44,7 +37,7 @@ Read the relevant onboarding, setup, architecture, requirements, decision and ru
 
 - Safety, security, authorization, trust, or privacy guarantees.
 - Verification or finalization guarantees.
-- [Cryptography and checksum decisions](../../framework/standards.md#before-introducing-cryptography). Check the stated purpose, evidence source and failure behaviour against the actual reader. Keep experimental checks distinct from supported file format requirements. Explain what a successful check establishes and what remains unknown.
+- [Cryptography and checksum decisions](../../guidance/security/cryptography.md). Check the stated purpose, evidence source and failure behaviour against the actual reader. Keep experimental checks distinct from supported file format requirements. Explain what a successful check establishes and what remains unknown.
 - Staging markers, proof artifacts, failed payloads, or equivalent artifact-proof behavior where relevant.
 - Project-specific authorization, restricted-scope, trust, signing, or endpoint/service-boundary behavior.
 - Retry, resume, cancellation, shutdown, timeout, and partial-failure behavior.

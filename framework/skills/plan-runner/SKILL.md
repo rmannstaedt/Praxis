@@ -5,26 +5,15 @@ description: Execute or resume authorised stages of an existing plan. Gather kno
 
 # Execute an agreed plan
 
-Start with the [shared guidance](../../framework/start.md). If `references/project-guidance.md` exists, check its applicability and use the matching local instructions. Apply the [review policy](../../framework/policy.md) for scope, evidence, independence and corrections.
+Start with the [shared guidance](../../guidance/start.md). If `references/project-guidance.md` exists, check its applicability and use the matching local instructions. Apply the [review policy](../../guidance/policy.md) for scope, evidence, independence and corrections.
 
 ## Keep a running progress log
 
-Once the implementation plan is identified, use the thread's [My Thoughts progress log](../../framework/start.md#my-thoughts-progress-log) on every run, including when resuming a plan, regardless of expected duration. Use the implementation plan's title in the action heading. Include the stage or action when it helps distinguish sections for the same plan. Post the first update before carrying out plan work and keep the plan's execution record current throughout.
+Once the implementation plan is identified, use the thread's [My Thoughts progress log](../../guidance/start.md#my-thoughts-progress-log) on every run, including when resuming a plan, regardless of expected duration. Use the implementation plan's title in the action heading. Include the stage or action when it helps distinguish sections for the same plan. Post the first update before carrying out plan work and keep the plan's execution record current throughout.
 
-## Required standards
+## Select the rules for this stage
 
-Use the [standards index](../../framework/standards.md) and [review policy](../../framework/policy.md) with the matching modules below. Before editing, perform author preflight and identify the applicable standards for the stage. Give every authored C# class, interface, enum and record a short `//` responsibility and purpose header, including partial declarations, nested types, migrations and test helpers. Check public-method guarantees, XML contracts and inline rationale as you work. Update stale explanations with the change. Verify the declaration inventory and resolve violations before claiming completion.
-
-## Supporting modules
-
-Recheck the applicable guides on resume and before each affected stage. Resolve the guides in the `modules/` directory beside the shared `start.md`. Apply every matching rule, including dependencies.
-
-- Read `ui.md` for user journeys, editing, visible outcomes or accessibility evidence. For Windows Presentation Foundation, also read `wpf.md` and `dotnet.md`.
-- Read `dotnet.md` for project builds, runtime contracts and test execution in managed projects.
-- Read `services.md` for process, job, service and retry verification. Use `durable-files.md` for staging, publishing, recovery and cleanup.
-- Read `database.md` for store access, migration rehearsal or transaction evidence. Add `sqlite.md` for SQLite and `sqlserver.md` for SQL Server wherever each is used.
-
-If a matching guide is absent, name the gap and the evidence still needed. Use available project guidance and keep unresolved obligations open.
+Follow the [standards index](../../guidance/index.md) and its prerequisites. Before editing perform author preflight. Apply the five questions to proposed restrictions, including reviewer requests. Verify the declaration inventory and comments for affected C# code. Carry applicable local rules, exceptions and evidence through approval. Reassess coverage as the stage changes.
 
 ## Authority and continuation
 
@@ -51,11 +40,11 @@ Before execution, establish an unambiguous next unfinished stage and confirm the
 
 ## Resolve known decisions before implementation
 
-Use `domain-analysis` for affected business decisions during preflight. Reuse confirmed answers, carry rule IDs and contrasting acceptance cases into stage verification, and include outstanding material choices in the single Decision Points request below. Respect an ended interview. Keep dependent work on hold and continue independent authorised work. Reopen only affected decisions when new evidence warrants it.
+Use `domain-analysis` for affected business decisions during preflight when available. Otherwise follow the shared project guide’s domain questions. Reuse confirmed answers, carry rule IDs and contrasting acceptance cases into stage verification, and include outstanding material choices in the single Decision Points request below. Respect an ended interview. Keep dependent work on hold and continue independent authorised work. Reopen only affected decisions when new evidence warrants it.
 
 At the start of each run, review every remaining stage in the requested scope, including its reviews and verification. Look through open questions, stated input requirements, assumptions, and conditional branches for choices the user needs to make. Include choices that affect only a later stage.
 
-Check the [cryptography decision](../../framework/standards.md#before-introducing-cryptography) before introducing a mechanism or extending its role. Include unresolved uses in Decision Points. If a new use first arises during implementation, pause only that work and follow the unexpected decision procedure. Keep an experiment within its approved limits.
+Check the [cryptography decision](../../guidance/security/cryptography.md) before introducing a mechanism or extending its role. Include unresolved uses in Decision Points. If a new use first arises during implementation, pause only that work and follow the unexpected decision procedure. Keep an experiment within its approved limits.
 
 Ask for a decision only when all three conditions hold.
 

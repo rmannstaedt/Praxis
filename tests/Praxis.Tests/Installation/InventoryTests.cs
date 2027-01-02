@@ -365,8 +365,8 @@ public sealed partial class InstallerTests
         var review = ReviewItem.Prepare(next,rows[0],Operation.Update);
         Assert.True(review.Ready,review.Detail);
         Assert.Equal(rows[0].Info.InstalledSkills,review.Preview!.TargetSkills);
-        Assert.Contains(review.Preview.Changes,change => change is
-            { Path: ".agents/framework/modules/services.md", Kind: Change.Retire });
+        Assert.Contains(review.Preview.Changes,change =>
+            change.Path == Repository.Shared + "/modules/services.md" && change.Kind == Change.Retire);
         Assert.Equal(before,Snapshot(path));
         next.Apply(review.Preview,TestContext.Current.CancellationToken);
         Assert.Null(Read(path,".agents/framework/modules/services.md"));

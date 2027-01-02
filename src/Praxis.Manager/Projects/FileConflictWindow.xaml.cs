@@ -31,8 +31,8 @@ public partial class FileConflictWindow : Window
         Draft.Visibility = bundle != null && rememberDraft != null && FrameworkDraft.CanDraftConflict(bundle,preview,path)
             ? Visibility.Visible : Visibility.Collapsed;
         Replace.Visibility = conflict.CanReplace ? Visibility.Visible : Visibility.Collapsed;
-        Status.Text = conflict.CanReplace ? "Save a separate copy before approving replacement. Keeping this file skips the project." :
-            "Keep this file while you reconcile the conflict. You can save a local copy for comparison.";
+        Status.Text = conflict.CanReplace ? "Save a separate copy before approving replacement. Closing this comparison leaves the conflict open." :
+            "If reconciliation is needed, edit the current file and reopen the project preview. You can save a copy here for reference.";
         if (preview.LocalEdits.Any(edit => edit.Path == path))
         {
             CloseComparison.Content = "_Back to preview";
@@ -50,10 +50,18 @@ public partial class FileConflictWindow : Window
     private void CopyClick(object sender,RoutedEventArgs e) => SaveCopy(false);
     private void ReplaceClick(object sender,RoutedEventArgs e) => SaveCopy(true);
 
+    internal SaveFileDialog CreateCopyDialog() => new()
+    {
+        Title = "Save a copy of the current file",
+        InitialDirectory = Path.GetDirectoryName(Path.GetFullPath(path,preview.Project))!,
+        FileName = Path.GetFileName(path) + ".local",
+        OverwritePrompt = false,
+        RestoreDirectory = true
+    };
+
     private void SaveCopy(bool replace)
     {
-        var dialog = new SaveFileDialog { Title = "Save a copy outside the project",
-            FileName = Path.GetFileName(path) + ".local", OverwritePrompt = false };
+        var dialog = CreateCopyDialog();
         if (dialog.ShowDialog(this) != true) return;
         try
         {

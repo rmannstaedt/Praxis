@@ -155,7 +155,7 @@ internal static partial class IntegrationRoutes
         {
             if (ReadRelated(path) is not { } bytes) continue;
             bool visible = ClaudeGuidance.Contains(path) ? claude && scope.Targets(CodingTools.ClaudeCode) : codex && scope.Targets(CodingTools.Codex);
-            bool known = path == LegacySkills.GuidancePath && pin != null && LegacySkills.HasExactRouting(bytes,pin.ToolIds);
+            bool known = path == LegacySkills.GuidancePath && pin != null && LegacySkills.HasExactRouting(bytes,pin);
             if (visible)
             {
                 string text = Utf8.GetString(bytes);

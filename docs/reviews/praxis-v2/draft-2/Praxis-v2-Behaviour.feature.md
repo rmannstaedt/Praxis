@@ -6,7 +6,7 @@
 
 Use these examples to judge whether Praxis v2 would do what you expect. They describe proposed behaviour and have yet to run against the application.
 
-Read this alongside [the system requirements](Praxis-v2-Requirements.md). The [implementation plan](../../../../.agents/implementation-plans/active/010-praxis-v2.md) describes how to deliver the features. Its [index of examples](../../../../.agents/implementation-plans/active/010-praxis-v2.md#index-of-behaviour-examples) connects each example to the requirements and the work involved. The user reviews and signs off on the specification and plan together.
+Read this alongside [the system requirements](Praxis-v2-Requirements.md). The [implementation plan](../../../plans/active/010-praxis-v2.md) describes how to deliver the features. Its [index of examples](../../../plans/active/010-praxis-v2.md#index-of-behaviour-examples) connects each example to the requirements and the work involved. The user reviews and signs off on the specification and plan together.
 
 **What would change for you?**
 

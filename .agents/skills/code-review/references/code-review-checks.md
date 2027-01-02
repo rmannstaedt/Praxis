@@ -1,6 +1,6 @@
 # Checks by consequence
 
-Use the [standards](../../../framework/standards.md) and selected module guidance. Choose checks by affected behaviour. Record which guarantee each test demonstrates.
+Follow [startup](../../../guidance/start.md), the [standards index](../../../guidance/index.md) and matching prerequisites. Check the five questions for any proposed restriction. Identify the unmet requirement and the existing platform behaviour. Show an authorised success alongside the justified failure. An advisory mismatch or missing history alone limits a claim. It cannot justify a blanket refusal. Choose checks by affected behaviour. Record which guarantee each test demonstrates.
 
 | Area | Ask | Useful counterexample |
 | --- | --- | --- |
@@ -62,13 +62,13 @@ Look for these failure modes.
 
 ## Platform checks
 
-Use the module directory identified by [shared guidance](../../../framework/start.md). For managed code apply `dotnet.md`, including the language checklist, data access, HTTP client lifetime and XML documentation. For a Windows Presentation Foundation UI also apply `wpf.md` and `ui.md`, including notification threads and editable selectors. Check the actual operating system version when platform behaviour matters. If an applicable module is missing, record the gap and outstanding checks.
+Follow the applicable routes from the [topic index](../../../guidance/index.md). Check the actual platform and consumers. Keep missing obligations visible when a guide is unavailable.
 
 ## Comments and XML Documentation
 
 **Hard requirement.** Inventory all authored C# classes, interfaces, enums and records in scope, including each partial declaration, nested types, authored migrations and test helpers. Verify a meaningful `//` responsibility and purpose header for each. Report missing or stale comments as violations. Include coverage counts, exclusions, file, line, symbol and repair. Check non-trivial public methods, inline reasoning, XML contracts and changed data flow. Do this even if the project profile says nothing about comments.
 
-Apply the [shared standards](../../../framework/standards.md) even when the .NET module is absent. Compare every authored declaration in the solution for Full review, or each changed and affected declaration for Focused review. A generated designer file may be excluded. Include its authored counterpart. Verify intent manually even after a syntax check. A name repeated in prose, a region label and XML documentation alone all fail the header check.
+Apply the [shared standards](../../../guidance/standards.md) even when the .NET module is absent. Compare every authored declaration in the solution for Full review, or each changed and affected declaration for Focused review. A generated designer file may be excluded. Include its authored counterpart. Verify intent manually even after a syntax check. A name repeated in prose, a region label and XML documentation alone all fail the header check.
 
 - Check comments on public methods where a caller needs to understand purpose, preconditions, meaningful side
   effects, or guarantees. A trivial method with a clear name and body can stand on its own.
@@ -276,8 +276,8 @@ Prefer findings that affect correctness, testability, maintainability, change sa
 
 Test each point against the actual behaviour and its contract.
 
-- Checksum/hash/signature proof is weakened.
-- A new checksum or signature requirement changes which inputs are accepted. Check its [authority](../../../framework/standards.md#before-introducing-cryptography) and the impact on supported older inputs.
+- Required proof is weakened or an advisory check becomes a refusal without approval.
+- A new checksum or signature requirement changes which inputs are accepted. Check its [authority](../../../guidance/security/cryptography.md) and the impact on supported older inputs.
 - Trace who supplied the expected value. Check the outcome for a match, mismatch, missing evidence and a change between verification and use.
 - Algorithm choice is explicit and appropriate for the threat model.
 - Hash/checksum contracts state what was proven and what was not.

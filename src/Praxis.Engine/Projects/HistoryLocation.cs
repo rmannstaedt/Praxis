@@ -24,12 +24,7 @@ internal static class ManagerProfile
         if (IsLink(Path.Combine(profile,"Praxis")) || IsLink(Directory(profile,legacy:true))) return null;
         return Resolve(profile,LegacyRelative + "/" + relative);
 
-        static bool IsLink(string path)
-        {
-            try { return File.GetAttributes(path).HasFlag(FileAttributes.ReparsePoint); }
-            catch (FileNotFoundException) { return false; }
-            catch (DirectoryNotFoundException) { return false; }
-        }
+        static bool IsLink(string path) => AttributesAt(path)?.HasFlag(FileAttributes.ReparsePoint) == true;
     }
 }
 

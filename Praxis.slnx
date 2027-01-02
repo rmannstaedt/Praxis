@@ -21,11 +21,53 @@
     <File Path="kits/index.json" />
   </Folder>
   <Folder Name="/framework/guidance/">
+    <File Path="framework/guidance/choice.md" />
+    <File Path="framework/guidance/index.md" />
+    <File Path="framework/guidance/policy.md" />
+    <File Path="framework/guidance/project.md" />
     <File Path="framework/guidance/project.schema.json" />
     <File Path="framework/guidance/review.schema.json" />
-    <File Path="framework/guidance/start.md" />
-    <File Path="framework/guidance/policy.md" />
     <File Path="framework/guidance/standards.md" />
+    <File Path="framework/guidance/start.md" />
+  </Folder>
+  <Folder Name="/framework/guidance/data/">
+    <File Path="framework/guidance/data/history.md" />
+    <File Path="framework/guidance/data/identity.md" />
+    <File Path="framework/guidance/data/lineage.md" />
+    <File Path="framework/guidance/data/queries.md" />
+    <File Path="framework/guidance/data/transactions.md" />
+    <File Path="framework/guidance/data/verify.md" />
+  </Folder>
+  <Folder Name="/framework/guidance/design/">
+    <File Path="framework/guidance/design/components.md" />
+    <File Path="framework/guidance/design/evidence.md" />
+    <File Path="framework/guidance/design/layers.md" />
+    <File Path="framework/guidance/design/ownership.md" />
+    <File Path="framework/guidance/design/structure.md" />
+  </Folder>
+  <Folder Name="/framework/guidance/engineering/">
+    <File Path="framework/guidance/engineering/contracts.md" />
+  </Folder>
+  <Folder Name="/framework/guidance/files/">
+    <File Path="framework/guidance/files/formats.md" />
+    <File Path="framework/guidance/files/recovery.md" />
+  </Folder>
+  <Folder Name="/framework/guidance/jobs/">
+    <File Path="framework/guidance/jobs/claims.md" />
+    <File Path="framework/guidance/jobs/verify.md" />
+    <File Path="framework/guidance/jobs/work.md" />
+  </Folder>
+  <Folder Name="/framework/guidance/managed/">
+    <File Path="framework/guidance/managed/boundaries.md" />
+    <File Path="framework/guidance/managed/csharp.md" />
+    <File Path="framework/guidance/managed/design.md" />
+    <File Path="framework/guidance/managed/execution.md" />
+    <File Path="framework/guidance/managed/outcomes.md" />
+    <File Path="framework/guidance/managed/tests.md" />
+    <File Path="framework/guidance/managed/tooling.md" />
+    <File Path="framework/guidance/managed/values.md" />
+    <File Path="framework/guidance/managed/verification.md" />
+    <File Path="framework/guidance/managed/views.md" />
   </Folder>
   <Folder Name="/framework/guidance/modules/">
     <File Path="framework/guidance/modules/database.md" />
@@ -36,6 +78,43 @@
     <File Path="framework/guidance/modules/sqlserver.md" />
     <File Path="framework/guidance/modules/ui.md" />
     <File Path="framework/guidance/modules/wpf.md" />
+  </Folder>
+  <Folder Name="/framework/guidance/review/">
+    <File Path="framework/guidance/review/coverage.md" />
+    <File Path="framework/guidance/review/findings.md" />
+    <File Path="framework/guidance/review/independence.md" />
+    <File Path="framework/guidance/review/preflight.md" />
+    <File Path="framework/guidance/review/proposal.md" />
+  </Folder>
+  <Folder Name="/framework/guidance/security/">
+    <File Path="framework/guidance/security/access.md" />
+    <File Path="framework/guidance/security/boundaries.md" />
+    <File Path="framework/guidance/security/cryptography.md" />
+    <File Path="framework/guidance/security/delivery.md" />
+    <File Path="framework/guidance/security/processes.md" />
+    <File Path="framework/guidance/security/review.md" />
+  </Folder>
+  <Folder Name="/framework/guidance/ui/">
+    <File Path="framework/guidance/ui/access.md" />
+    <File Path="framework/guidance/ui/decisions.md" />
+    <File Path="framework/guidance/ui/experience.md" />
+    <File Path="framework/guidance/ui/forms.md" />
+    <File Path="framework/guidance/ui/interaction.md" />
+    <File Path="framework/guidance/ui/lists.md" />
+    <File Path="framework/guidance/ui/presentation.md" />
+    <File Path="framework/guidance/ui/progress.md" />
+    <File Path="framework/guidance/ui/structure.md" />
+    <File Path="framework/guidance/ui/verify.md" />
+  </Folder>
+  <Folder Name="/framework/guidance/verification/">
+    <File Path="framework/guidance/verification/evidence.md" />
+    <File Path="framework/guidance/verification/tests.md" />
+  </Folder>
+  <Folder Name="/framework/guidance/wpf/">
+    <File Path="framework/guidance/wpf/commands.md" />
+    <File Path="framework/guidance/wpf/refresh.md" />
+    <File Path="framework/guidance/wpf/state.md" />
+    <File Path="framework/guidance/wpf/surface.md" />
   </Folder>
   <Folder Name="/framework/skills/" />
   <Folder Name="/framework/skills/architecture-review/">
@@ -78,16 +157,25 @@
     <File Path="docs/Praxis-v2-Requirements.md" />
     <File Path="docs/Praxis-v2-Behaviour.feature.md" />
     <File Path="Praxis-Handover.md" />
-    <File Path=".agents/project-profile.md" />
-    <File Path=".agents/implementation-plans/active/006-praxis-v1.6.0.md" />
-    <File Path=".agents/implementation-plans/active/007-framework-adoption.md" />
-    <File Path=".agents/implementation-plans/active/010-praxis-v2.md" />
-    <File Path="docs/plans/011-praxis-1.9.10.md" />
-    <File Path="docs/plans/013-praxis-1.9.11.md" />
     <File Path="docs/reviews/praxis-1.9.10/Skill-Discovery.md" />
   </Folder>
-  <Folder Name="/docs/completed-plans/">
-    <File Path=".agents/implementation-plans/completed/008-praxis-architecture-follow-up.md" />
-    <File Path=".agents/implementation-plans/completed/009-code-review-corrections.md" />
+  <Folder Name="/docs/plans/">
+    <File Path="docs/plans/011-praxis-1.9.10.md" />
+    <File Path="docs/plans/012-selective-framework-guidance.md" />
+    <File Path="docs/plans/013-praxis-1.9.11.md" />
+  </Folder>
+  <Folder Name="/docs/plans/active/">
+    <File Path="docs/plans/active/001-praxis-pilot.md" />
+    <File Path="docs/plans/active/002-historical-review.md" />
+    <File Path="docs/plans/active/003-praxis-shared-framework.md" />
+    <File Path="docs/plans/active/004-praxis-manager.md" />
+    <File Path="docs/plans/active/005-praxis-code-quality.md" />
+    <File Path="docs/plans/active/006-praxis-v1.6.0.md" />
+    <File Path="docs/plans/active/007-framework-adoption.md" />
+    <File Path="docs/plans/active/010-praxis-v2.md" />
+  </Folder>
+  <Folder Name="/docs/plans/completed/">
+    <File Path="docs/plans/completed/008-praxis-architecture-follow-up.md" />
+    <File Path="docs/plans/completed/009-code-review-corrections.md" />
   </Folder>
 </Solution>

@@ -1,6 +1,6 @@
 # Praxis Manager installation contract · Stage 1
 
-**Scope.** This is the Windows engine contract under development in [Plan 004](../../.agents/implementation-plans/active/004-praxis-manager.md). The [example lock](example-lock.json) contains the deterministic package selection and Codex adapter descriptor. Its two fixed GUIDs are test data. Never copy those IDs into a new adoption.
+**Scope.** This is the Windows engine contract under development in [Plan 004](../../plans/active/004-praxis-manager.md). The [example lock](example-lock.json) contains the deterministic package selection and Codex adapter descriptor. Its two fixed GUIDs are test data. Never copy those IDs into a new adoption.
 
 ## What stays and what changes
 

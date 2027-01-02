@@ -44,7 +44,7 @@ public sealed partial class InstallerTests
         Run(root.FullName,"dotnet",builder,"verify-indexed",manager.Kit.Version);
         var bundledArchive = Bundle.Open(Path.Combine(root.FullName,"kits",manager.Kit.Version,"manifest.json"));
         Assert.Equal(bundledArchive.Id,manager.Kit.Id);
-        Assert.Equal("1.7.9",manager.Kit.Version);
+        Assert.Equal(Repository.BundleVersion,manager.Kit.Version);
         var future = NextKit();
         var registration = KitRegistration.Verify(Bundle.Open(future),Hash(File.ReadAllBytes(future)));
         var next = new Manager(registration.Open());
@@ -225,11 +225,13 @@ public sealed partial class InstallerTests
     {
         var path = Project();
         manager.Apply(manager.Plan(path,[],[client]), TestContext.Current.CancellationToken);
-        var standards = Utf8.GetString(Read(path,".agents/framework/standards.md")!);
+        var standards = Utf8.GetString(Read(path,Repository.Shared + "/standards.md")!);
         Assert.Contains("Give each authored C# class, interface, enum, and record a short `//` header",standards);
         Assert.Contains("nested types, authored migrations, and test helpers",standards);
         Assert.Contains("Update or remove stale explanations in the same change",standards);
-        Assert.Null(Read(path,".agents/framework/modules/dotnet.md"));
+        if (manager.Kit.Data.SchemaVersion == 3)
+            Assert.NotNull(Read(path,Repository.Shared + "/modules/dotnet.md"));
+        else Assert.Null(Read(path,Repository.Shared + "/modules/dotnet.md"));
         string Guide(string name) => Utf8.GetString(Read(path,AdapterLayout.Destination(".agents/skills/"+name,client))!);
         Assert.Contains("missing or stale comments as violations",Guide("code-review/SKILL.md"));
         Assert.Contains("every authored declaration",Guide("code-review/references/code-review-checks.md"));
@@ -238,13 +240,22 @@ public sealed partial class InstallerTests
         Assert.Contains("Post-completion user test: mandatory.",runner);
         Assert.Contains("No blocking user action",runner);
         Assert.Contains("Post-completion user test: mandatory.",Guide("implementation-plan/SKILL.md"));
-        Assert.Contains("outgoing skill",Utf8.GetString(Read(path,".agents/framework/start.md")!));
+        Assert.Contains("outgoing skill",Utf8.GetString(Read(path,Repository.Shared + "/start.md")!));
         manager.Apply(manager.Plan(path,manager.Kit.Options,[client]), TestContext.Current.CancellationToken);
         var skills = InstalledPin(path).Files.Keys.Where(file => file.EndsWith("/SKILL.md")).ToArray();
         Assert.Equal(9,skills.Length);
         Assert.All(skills,file => Assert.Contains("standards index",Utf8.GetString(Read(path,file)!)));
-        string ModuleText(string module) => Utf8.GetString(Read(path,".agents/framework/modules/"+module+".md")!);
+        string ModuleText(string module) => Utf8.GetString(Read(path,Repository.Shared + "/modules/"+module+".md")!);
         Assert.Contains("Comments and XML Documentation",ModuleText("dotnet"));
+        if (manager.Kit.Data.SchemaVersion == 3)
+        {
+            string Topic(string name) => Utf8.GetString(Read(path,Repository.Shared + "/"+name+".md")!);
+            Assert.Contains("must not consume the user's first intentional click",Topic("ui/interaction"));
+            Assert.Contains("platform and project timing",Topic("wpf/refresh"));
+            Assert.Contains("no lasting effects",Topic("jobs/work"));
+            Assert.Contains("Artifact traceability",Topic("files/recovery"));
+            return;
+        }
         Assert.Contains("must not consume the user's first intentional click",ModuleText("ui"));
         Assert.Contains("max(500ms, Windows keyboard repeat delay)",ModuleText("wpf"));
         Assert.Contains("three total attempts",ModuleText("services"));
@@ -257,7 +268,7 @@ public sealed partial class InstallerTests
         var kit = Bundle.BuiltIn;
         var selected = Environment.GetEnvironmentVariable("PRAXIS_PACKAGED_FRAMEWORK");
         if (selected == null)
-            Assert.Equal("960E7705A64510198B53B18A9C66A8E08AD66D2EC4E893F76507A6D9A5431AFF",kit.Id);
+            Assert.Equal(Repository.BundleId,kit.Id);
         var version = selected ?? kit.Version;
         var archive = Bundle.Open(Path.Combine(Repository.Root,"kits",version,"manifest.json"));
         Assert.Equal(version,kit.Version);
@@ -265,6 +276,7 @@ public sealed partial class InstallerTests
         var assembly = typeof(Bundle).Assembly;
         var expected = archive.Data.Files.ToDictionary(entry => entry.Source,entry => entry.Sha256);
         expected.Add("manifest.json",archive.Id);
+        expected.Add("legacy-layout.json",Hash(File.ReadAllBytes(Path.Combine(Repository.Root,"kits","1.7.3","manifest.json"))));
         foreach (var name in assembly.GetManifestResourceNames())
         {
             using var stream = assembly.GetManifestResourceStream(name)!;

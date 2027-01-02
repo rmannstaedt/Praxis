@@ -202,7 +202,8 @@ public sealed class FrameworkDraft
         finally { File.Delete(temporary); }
     }
 
-    // Bind approval to the directory and marker that were inspected before confirmation.
+    /// <summary>Captures this draft's directory, marker and current files for the deletion confirmation.</summary>
+    /// <exception cref="InvalidDataException">The folder or added files cannot be identified as draft content.</exception>
     public Deletion PrepareDeletion() => new(this);
 
     // Restricts the operation to one local draft and checks that its identity survives staging.
@@ -211,6 +212,7 @@ public sealed class FrameworkDraft
         private readonly string folder;
         private readonly string identity;
         private readonly string marker;
+        private readonly Dictionary<string,string> approved = new(StringComparer.Ordinal);
 
         internal Deletion(FrameworkDraft draft)
         {
@@ -218,8 +220,40 @@ public sealed class FrameworkDraft
             _ = CheckLocation(folder);
             identity = Checkout.DirectoryKey(folder);
             marker = Marker(folder);
-            _ = draft.Reload();
+            var original = draft.Reload().origin;
+            var sources = original.Files.Select(entry => entry.Source).ToHashSet(StringComparer.Ordinal);
+            var paths = FrameworkInventory.FilesAt(folder).ToArray();
+            foreach (var file in paths) approved.Add(file,Hash(FileBytes(file)));
+            var added = paths.Where(path => path != FrameworkInventory.DraftMarker && !sources.Contains(path)).ToArray();
+            if (original.SchemaVersion == KitInventory.Topics && added.Any(KitInventory.IsTopic))
+                ValidateRoutes(paths);
+            foreach (var file in added)
+            {
+                if (original.SchemaVersion == KitInventory.Topics && KitInventory.IsTopic(file)) continue;
+                ValidateSkillFile(file,original.SchemaVersion);
+            }
             Check(folder);
+        }
+
+        private byte[] FileBytes(string file) =>
+            Read(folder,file) ?? throw new IOException($"The draft file disappeared: {file}.");
+
+        // A Markdown suffix alone cannot establish that new notes belong to the draft.
+        private void ValidateRoutes(string[] paths)
+        {
+            var files = paths.Where(KitInventory.IsTopic).ToDictionary(
+                topic => ".agents/" + topic,
+                topic => NormalizeDraftFile(FileBytes(topic),topic),StringComparer.Ordinal);
+            TopicIndex.Validate(files);
+        }
+
+        private void ValidateSkillFile(string file,int schema)
+        {
+            var skill = KitInventory.SkillOwner(file);
+            Require(KitInventory.IsSkillName(skill),$"Invalid skill folder name at {file}.");
+            var entry = $"skills/{skill}/SKILL.md";
+            var bytes = Read(folder,entry) ?? throw new InvalidDataException($"No skill entry owns {file}.");
+            KitInventory.ValidateSkill(schema,".agents/" + entry,Utf8.GetString(NormalizeDraftFile(bytes,entry)));
         }
 
         private static string Marker(string path) => Digest(Read(path,FrameworkInventory.DraftMarker))
@@ -238,20 +272,14 @@ public sealed class FrameworkDraft
             Require(Checkout.DirectoryKey(path) == identity && Marker(path) == marker,
                 "The draft changed. Reopen the list before deleting it.");
             Require(!Projects.HasGitMarker(path),"This folder is also a Git checkout. Check it in File Explorer.");
-            var supported = KitInventory.Guidance(Bundle.Baseline.Modules);
-            foreach (var file in FrameworkInventory.FilesAt(path))
-            {
-                if (file == FrameworkInventory.DraftMarker || supported.ContainsKey(file)) continue;
-                var parts = file.Split('/');
-                Require(parts.Length >= 3 && parts[0] == "skills" &&
-                    parts.All(part => IsFileComponent(part) && !part.StartsWith('.')) &&
-                    file.EndsWith(".md",StringComparison.OrdinalIgnoreCase),
-                    $"The folder contains a file outside the draft layout: {file}. Check the folder in File Explorer.");
-            }
+            var paths = FrameworkInventory.FilesAt(path).ToHashSet(StringComparer.Ordinal);
+            Require(paths.SetEquals(approved.Keys) && approved.All(file => Digest(Read(path,file.Key)) == file.Value),
+                "The draft files changed. Review them again before deleting the draft.");
         }
 
-        // Move only the verified draft to a private name before removing its contents.
-        // A new folder created at the original path is outside the operation.
+        /// <summary>Revalidates the confirmed draft before and after staging, then permanently removes it.</summary>
+        /// <exception cref="InvalidDataException">The draft changed. Reopen it and review the current files.</exception>
+        /// <exception cref="IOException">Deletion failed. Inspect any staged folder named in the error before retrying.</exception>
         public void Delete() => WithWriter(folder,() =>
         {
             var parent = CheckLocation(folder);
@@ -318,7 +346,7 @@ public sealed class FrameworkDraft
         var modules = origin.Modules.OrderBy(pair => pair.Key,StringComparer.Ordinal).ToDictionary(pair => pair.Key,
             pair => new Module(pair.Value.Requires,skills.Where(skill => skill.Module == pair.Key).Select(skill => skill.Name).ToArray()),
             StringComparer.Ordinal);
-        var catalogue = new Catalog(version,KitInventory.Version,Bundle.Supported,modules);
+        var catalogue = new Catalog(version,Math.Max(2,origin.SchemaVersion),Bundle.Supported,modules);
         var payload = new Dictionary<string,byte[]>(StringComparer.Ordinal)
         {
             ["catalog.json"] = KitInventory.EncodeDocument(catalogue)

@@ -4,9 +4,9 @@ Preview a framework change, fit it to your project, and recover when plans chang
 
 ## Install and find your bearings
 
-Praxis by Mannstaedt installs engineering skills and guidance for Codex and Claude Code. This manual covers the Windows application **1.9.11** and the included framework **1.7.9**.
+Praxis by Mannstaedt installs engineering skills and guidance for Codex and Claude Code. This manual covers the Windows application **1.10.0** and the included framework **1.8.1**.
 
-1. On Windows x64, install the x64 .NET 10 Desktop Runtime if it is missing. Run **PraxisManager-1.9.11-x64.exe** and review the license terms.
+1. On Windows x64, install the x64 .NET 10 Desktop Runtime if it is missing. Run **PraxisManager-1.10.0-x64.exe** and review the license terms.
 2. Setup adds a per-user **Praxis Manager** shortcut to Start. Select **Create a desktop shortcut** if you also want one on the desktop.
 3. On the last page, choose **Launch Praxis by Mannstaedt**, **Open the user manual (PDF)**, or both. Select **Finish**.
 
@@ -18,13 +18,13 @@ Praxis by Mannstaedt installs engineering skills and guidance for Codex and Clau
 | **Framework release** at the top right | The release selected for new previews. |
 | **Settings** | Coding tools, both offline guides, and **About → View license**. |
 
-## Upgrading from 1.9.9 (1.9.11)
+## Upgrading from 1.9.9 (1.10.0)
 
-During installation of Manager 1.9.11, setup uses a temporary standalone repair executable for a one-time compatibility repair for Windows permissions imposed by Praxis 1.9.9. It restores ordinary parent-folder inheritance on the files and folders it can establish were protected by Praxis itself. It does not change ownership, elevate privileges, reset unrelated folders, or override customised permissions. If setup cannot verify a repair, it reports the location and continues installing Manager. The repair does not update or reinstall any project framework. Normal operation and later startup never perform permission repair.
+During installation of Manager 1.10.0, setup uses a temporary standalone repair executable for a one-time compatibility repair for Windows permissions imposed by Praxis 1.9.9. It restores ordinary parent-folder inheritance on the files and folders it can establish were protected by Praxis itself. It does not change ownership, elevate privileges, reset unrelated folders, or override customised permissions. If setup cannot verify a repair, it reports the location and continues installing Manager. The repair does not update or reinstall any project framework. Normal operation and later startup never perform permission repair.
 
-Framework rollback restores the previous project framework, not the Manager application. If you choose to reinstall Manager 1.9.9 yourself, it may refuse to use repaired history or history written by a later Manager. Praxis 1.9.11 never restores the old protective permissions to enable that older version. Use the current Manager to roll back a project framework.
+Framework rollback restores the previous project framework, not the Manager application. If you choose to reinstall Manager 1.9.9 yourself, it may refuse to use repaired history or history written by a later Manager. Praxis 1.10.0 never restores the old protective permissions to enable that older version. Use the current Manager to roll back a project framework.
 
-## Check for Manager updates (1.9.11)
+## Check for Manager updates (1.10.0)
 
 Choose **Settings → Check for updates** to check whether a newer stable Praxis Manager installer is available in the published GitHub releases. If one is available, Manager offers the release page, where you may choose to download the installer yourself.
 
@@ -74,9 +74,27 @@ If a backup fails, choose whether to continue without it. If you decline, that p
 
 ### What happens when you roll back
 
-Changing just the selection leaves unrelated edits alone. Reapplying the same framework can restore the supplied files. **Roll back** skips repairs that leave the same framework and choices in place. It still reverses real changes to skills and coding tools.
+**Roll back** restores the edited files recorded before an upgrade, even without a separate backup. It skips repairs that leave the framework and choices in place. It reverses real changes to skills and coding tools while keeping unrelated edits.
 
 > Praxis does not merge edits into an incoming skill. Use the saved copy to bring your changes forward. If earlier history is incomplete, check which files the preview can restore before you continue.
+
+## How your assistant chooses guidance
+
+Framework **1.8.0** installs the shared guides once in `.agents/guidance`. Codex and Claude Code can use them offline with Manager closed. You can install standards alone or choose the skills you use. You never need to choose individual topics.
+
+### Start with your task
+
+An assistant changing a checkbox caption checks wording, keyboard access, layout and the result on screen. If you also ask it to remember a new default, it needs to check where the setting is saved, how it loads after restart and what happens to other preferences. Expect an update when the work expands.
+
+Praxis skills share one **My Thoughts** log per conversation. Plan Runner starts a section for the plan. Other skills use the same log for longer tasks. If a separate page is unavailable, look for a linked file or progress in chat.
+
+### Keep your own decisions
+
+Your current project instructions and local verification rules still apply. An example in another product does not set your policy. The assistant should explain missing evidence and the choices you still have. If a guide is missing, it should name the gap and continue independent work.
+
+### Change versions in order
+
+Upgrade Manager to **1.10.0** before using framework **1.8.1**. Preview the changes, including any local edits, before accepting. Restart your coding client afterwards. To go back, use the newer Manager to roll back the project framework first. Manager **1.9.11** can use framework **1.7.9** but cannot read the new layout. Rolling back a project leaves the application version unchanged.
 
 ## Review existing workflows
 
@@ -98,15 +116,15 @@ You decide | Review the evidence and choose which changes to apply.
 
 ## Keep or replace AGENTS.md
 
-Select **View AGENTS.md** when the preview offers it. For a proposed change, it shows the full file before and after. Use **Go to Praxis section** or **Open project folder** to inspect the relevant instructions.
+Before applying, choose **Compare AGENTS.md before and after**. The first pane shows your existing file and the second shows the exact proposed file when it changes. Check that the proposed file still contains the instructions you need.
 
 ![Replacement is a per-project choice. The preview names the backup before you confirm.](images/guidance.png)
 
 1. On first installation, **Replace AGENTS.md and back up the original as AGENTS.bak** starts checked when the file exists. Clear it to keep the project’s instructions active.
 2. If you choose replacement, check the backup name before applying. Manager uses `AGENTS.bak` or a free numbered name such as `AGENTS.bak.1`. Rules found only in that backup are inactive until you merge them into the new file.
-3. After applying, open **Review and merge AGENTS.md** for a project marked **Pending guidance review**. Merge the instructions yourself or ask your coding assistant for a proposal with **Copy merge prompt**. Keep the Praxis section intact. Choose **Refresh files**, then **Mark reviewed** when satisfied.
+3. You can review or merge the files in your editor. **Review saved instructions** is optional and shows the inactive backup alongside the active file. Use **Copy merge prompt** if you want help from your coding assistant. **Mark reviewed** clears the reminder when you are satisfied.
 
-> Keep the original backup intact for rollback. To postpone the merge, use **Remove temporary skill** before resuming other Praxis operations.
+> If the Praxis section or saved original cannot be verified, Manager shows a warning. Confirm the preview to continue and keep the active instructions and any saved copies.
 
 ## Work with framework releases
 

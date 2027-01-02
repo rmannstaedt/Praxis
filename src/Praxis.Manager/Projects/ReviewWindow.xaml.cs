@@ -20,6 +20,12 @@ internal record FileRow(FileChange Change)
 // Shows the held and current selections next to each other in the project review.
 internal sealed record PendingProjectChoices(string Saved,string Current);
 
+// Connects a conflict picker entry to the exact project preview and file it will open.
+internal sealed record ConflictReview(ReviewItem Item,FileRow File)
+{
+    public string Label => $"{Item.Name} · {File.Name}";
+}
+
 // Keeps a project preview or refusal with its explanation for batch review.
 internal record ReviewItem(string Name, string Folder, Preview? Preview, string Detail)
 {
@@ -41,10 +47,10 @@ internal record ReviewItem(string Name, string Folder, Preview? Preview, string 
     internal AssessmentSession? PreparedAssessment { get; init; }
     public bool HasPreparedAssessment => PreparedAssessment != null;
     internal bool AssessmentAllowsRecovery { get; init; }
-    public bool HasWorkflowActions => OffersAssessment || HasPreparedAssessment || ReviewsProjectRouting || CanChooseGuidance;
+    public bool HasWorkflowActions => OffersAssessment || HasPreparedAssessment || CanCompareGuidance || CanChooseGuidance;
     public bool AffectsLocalWorkflows => Preview is { ReplacesLocalWorkflows: true };
-    public bool ReviewsProjectRouting => Preview?.ProjectRouting != null;
-    public bool CanDeferWorkflowChange => AffectsLocalWorkflows || ReviewsProjectRouting || CanChooseGuidance;
+    public bool CanCompareGuidance => Preview is { GuidanceImage: not null } or { ProjectRouting: not null };
+    public bool CanDeferWorkflowChange => AffectsLocalWorkflows || Preview?.ProjectRouting != null || CanChooseGuidance;
     public bool Ready => Preview?.CanApply == true && (!HasPreparedAssessment || AssessmentAllowsRecovery);
     public string State => Ready ? Preview!.Operation.ToString() : HasPreparedAssessment ? "Assessment prepared" :
         NeedsChoice ? "On hold" : "Skipped";
@@ -168,7 +174,7 @@ internal record ReviewItem(string Name, string Folder, Preview? Preview, string 
             }
             if (session?.Merge != null)
                 return item with { PreparedAssessment = session,
-                    Detail = "A temporary merge skill is active. Review and merge AGENTS.md in Project details, or cancel the temporary skill here." };
+                    Detail = "A temporary merge skill is active. Review saved instructions in Project details, or cancel the temporary skill here." };
             return item with { PreparedAssessment = session, AssessmentAllowsRecovery = false };
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidDataException or System.Text.Json.JsonException)
@@ -230,7 +236,7 @@ internal record ReviewItem(string Name, string Folder, Preview? Preview, string 
         var restored = plan.Images.Where(image => image.LocalAfter &&
             plan.Changes.Any(change => change.Path == image.Path && change.Before != change.After))
             .Select(image => image.Path).ToArray();
-        return restored.Length == 0 ? "" : "\nEarlier supplied files are unavailable. Rollback restores the recorded local state for\n" +
+        return restored.Length == 0 ? "" : "\nRollback restores the recorded local state for\n" +
             string.Join("\n",restored);
     }
 
@@ -241,9 +247,12 @@ internal record ReviewItem(string Name, string Folder, Preview? Preview, string 
             detail += operation == Operation.Update
                 ? $"\nArchive {plan.LegacyFileCount} legacy engineering {(plan.LegacyFileCount == 1 ? "file" : "files")}" +
                     (plan.ReplacesGuidance ? "." : " and add Praxis routing to AGENTS.md.")
-                : $"\nRestore {plan.LegacyFileCount} legacy engineering files and the original project routing.";
+                : $"\nRestore {plan.LegacyFileCount} legacy engineering files" +
+                    (plan.PreservesGuidance ? "." : " and the original project routing.");
         if (plan.ReplacesGuidance)
             detail += $"\nSave the original as {plan.BackupPath} in this project. Only Praxis instructions will be active in AGENTS.md until you merge the project rules. Review them later in Project details.";
+        else if (plan.PreservesGuidance)
+            detail += "\nThe active instructions or saved copy differ from the installation record. Praxis will keep your current AGENTS.md and any saved copies. Check its Praxis links after applying.";
         else if (plan.CanApply && operation is (Operation.Rollback or Operation.Uninstall) && plan.Images.Any(i => GuidanceBackup.IsBackup(i.Path)))
             detail += (plan.BackupPath == null ? "" : $"\nSave the edited AGENTS.md as {plan.BackupPath}.") +
                 "\nRestore the original AGENTS.md and remove the unchanged installation backup.";
@@ -253,7 +262,7 @@ internal record ReviewItem(string Name, string Folder, Preview? Preview, string 
     private static string RecoveryDetail(Preview plan)
     {
         if (plan.Target != null)
-            return plan.LegacyFileCount > 0
+            return plan.LegacyFileCount > 0 && !plan.PreservesGuidance
                 ? $"Restore the installed Praxis {plan.Target} skills and their AGENTS.md routing from before the interruption."
                 : $"Restore Praxis {plan.Target} and its pinned files from before the interruption.";
         return plan.LegacyFileCount > 0
@@ -334,8 +343,11 @@ public partial class ReviewWindow : Window
             action == Operation.Uninstall ? "This ends the adoption for the project shown above. Manager and your other projects stay in place." :
             action == Operation.Downgrade ? "Only this project will change. Roll back to return to its current version." :
             "Only the ready projects will change. Each is checked and applied separately. Local rollback history stays outside the worktree.";
+        RefreshConflictActions(items,n != 0);
         if (items.Any(item => item.Ready && item.HasLocalEdits))
             Footer.Text += " Applying will change the listed local edits.";
+        if (items.Any(item => item.Ready && item.Preview?.PreservesGuidance == true))
+            Footer.Text += " Praxis will keep the current instructions for projects marked to keep AGENTS.md.";
         if (items.Any(item => item.Ready && item.Preview?.HistoryWarning != null))
             Footer.Text += " Continue with the verified changes shown?";
         Confirm.Content = action switch
@@ -354,7 +366,7 @@ public partial class ReviewWindow : Window
 
     private void ReviewProjectRoutingClick(object sender,RoutedEventArgs e)
     {
-        if (sender is not FrameworkElement { DataContext: ReviewItem { Preview: { ProjectRouting: not null } preview } item }) return;
+        if (sender is not FrameworkElement { DataContext: ReviewItem { Preview: { } preview, CanCompareGuidance: true } item }) return;
         new ProjectRoutingWindow(item.Name,preview,item.Ready) { Owner = this }.ShowDialog();
     }
 
@@ -393,7 +405,7 @@ public partial class ReviewWindow : Window
         var index = EntryIndex(item);
         if (index < 0) return;
         choosing = true;
-        Items.IsEnabled = Dismiss.IsEnabled = Confirm.IsEnabled = false;
+        ConflictPanel.IsEnabled = Items.IsEnabled = Dismiss.IsEnabled = Confirm.IsEnabled = false;
         try
         {
             var row = item.InstallSource.CopyForReview();
@@ -405,7 +417,7 @@ public partial class ReviewWindow : Window
         finally
         {
             choosing = false;
-            Items.IsEnabled = Dismiss.IsEnabled = true;
+            ConflictPanel.IsEnabled = Items.IsEnabled = Dismiss.IsEnabled = true;
             RefreshReview();
         }
     }
@@ -416,7 +428,7 @@ public partial class ReviewWindow : Window
         var index = entries.FindIndex(review => review.Folder.Equals(item.Folder,StringComparison.OrdinalIgnoreCase));
         if (index < 0) return;
         choosing = true;
-        Items.IsEnabled = Dismiss.IsEnabled = Confirm.IsEnabled = false;
+        ConflictPanel.IsEnabled = Items.IsEnabled = Dismiss.IsEnabled = Confirm.IsEnabled = false;
         try
         {
             var decision = await choosePending(item,restore);
@@ -430,15 +442,37 @@ public partial class ReviewWindow : Window
         finally
         {
             choosing = false;
-            Items.IsEnabled = Dismiss.IsEnabled = true;
+            ConflictPanel.IsEnabled = Items.IsEnabled = Dismiss.IsEnabled = true;
             RefreshReview();
         }
     }
 
+    private void RefreshConflictActions(ReviewItem[] items,bool anyReady)
+    {
+        var conflicts = items.SelectMany(item => item.Files.Where(file => file.IsConflict)
+            .Select(file => new ConflictReview(item,file))).ToArray();
+        ConflictPanel.Visibility = conflicts.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+        ConflictFiles.ItemsSource = conflicts;
+        ConflictFiles.SelectedIndex = conflicts.Length == 0 ? -1 : 0;
+        if (conflicts.Length != 0 && !anyReady)
+            Footer.Text = "Review the file conflict above to see what’s needed before continuing.";
+    }
+
+    private void ResolveRequiredConflictClick(object sender,RoutedEventArgs e)
+    {
+        if (ConflictFiles.SelectedItem is ConflictReview conflict)
+            OpenFileComparison(conflict.Item,conflict.File);
+    }
+
     private void ResolveConflictClick(object sender,RoutedEventArgs e)
     {
-        if (sender is not FrameworkElement { Tag: ReviewItem item, DataContext: FileRow file } ||
-            item.Preview is not { } preview) return;
+        if (sender is FrameworkElement { Tag: ReviewItem item, DataContext: FileRow file })
+            OpenFileComparison(item,file);
+    }
+
+    private void OpenFileComparison(ReviewItem item,FileRow file)
+    {
+        if (choosing || item.Preview is not { } preview || EntryIndex(item) < 0) return;
         var dialog = new FileConflictWindow(preview,file.Name,bundle,rememberDraft) { Owner = this };
         if (dialog.ShowDialog() != true || dialog.Resolved is not { } resolved) return;
         var (versions,detail) = ReviewItem.DescribeOperation(resolved,operation);
@@ -457,7 +491,7 @@ public partial class ReviewWindow : Window
         var index = EntryIndex(item);
         if (index < 0) return;
         choosing = true;
-        Items.IsEnabled = Dismiss.IsEnabled = Confirm.IsEnabled = false;
+        ConflictPanel.IsEnabled = Items.IsEnabled = Dismiss.IsEnabled = Confirm.IsEnabled = false;
         try
         {
             var (session,evidence,problem) = await AssessmentPreparation.RunAsync(() => assessments == null
@@ -485,7 +519,7 @@ public partial class ReviewWindow : Window
         finally
         {
             choosing = false;
-            Items.IsEnabled = Dismiss.IsEnabled = true;
+            ConflictPanel.IsEnabled = Items.IsEnabled = Dismiss.IsEnabled = true;
             RefreshReview();
         }
     }
@@ -500,7 +534,7 @@ public partial class ReviewWindow : Window
         var index = EntryIndex(item);
         if (index < 0) return;
         choosing = true;
-        Items.IsEnabled = Dismiss.IsEnabled = Confirm.IsEnabled = false;
+        ConflictPanel.IsEnabled = Items.IsEnabled = Dismiss.IsEnabled = Confirm.IsEnabled = false;
         try
         {
             var cleanup = await Task.Run(() => assessments.Cancel(active));
@@ -511,7 +545,7 @@ public partial class ReviewWindow : Window
         finally
         {
             choosing = false;
-            Items.IsEnabled = Dismiss.IsEnabled = true;
+            ConflictPanel.IsEnabled = Items.IsEnabled = Dismiss.IsEnabled = true;
             RefreshReview();
         }
     }

@@ -41,6 +41,6 @@ A further design consideration concerns responsiveness. A module click calls `Se
 
 ## Decision and limits
 
-Keep A1 and A2 open for Stage 1. Do not rely on the current installer for a replacement checkout or an explicitly nested target. The development pin has its own [source-control rollback procedure](../../.agents/project-profile.md#update-and-rollback). No application migration, team execution or release acceptance follows from this report.
+Keep A1 and A2 open for Stage 1. Do not rely on the current installer for a replacement checkout or an explicitly nested target. The development pin has its own [source-control rollback procedure](../../Verification.md#development-framework-pin). No application migration, team execution or release acceptance follows from this report.
 
-Run `004-0-architecture-1` used the [Stage 0 baseline and test record](../../.agents/implementation-plans/active/004-praxis-manager.md#stage-0-execution-record). The implementing assistant conducted the diagnostic audit. The independent reviewer assessed self-adoption separately. The audit covered the component graph, runtime entry points, verification tooling and representative failure paths. There was no interactive desktop run or external experiment replay.
+Run `004-0-architecture-1` used the [Stage 0 baseline and test record](../../plans/active/004-praxis-manager.md#stage-0-execution-record). The implementing assistant conducted the diagnostic audit. The independent reviewer assessed self-adoption separately. The audit covered the component graph, runtime entry points, verification tooling and representative failure paths. There was no interactive desktop run or external experiment replay.

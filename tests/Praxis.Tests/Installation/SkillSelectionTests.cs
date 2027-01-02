@@ -32,7 +32,8 @@ public sealed partial class InstallerTests
         Assert.Equal(["code-review"],fresh.Inspect(path).InstalledSkills);
         var installed = InstalledPin(path);
         var standards = Bundle.BuiltIn.Data.Files.Where(entry =>
-            entry.Path?.StartsWith(".agents/framework/",StringComparison.Ordinal) == true);
+            entry.Path?.StartsWith(Repository.Shared + "/",StringComparison.Ordinal) == true);
+        Assert.NotEmpty(standards);
         Assert.All(standards,entry => Assert.Equal(entry.Sha256,TextHash(Read(path,entry.Path!))));
         Assert.All(tools,tool => Assert.NotNull(Read(path,AdapterLayout.Destination(
             ".agents/skills/code-review/references/code-review-checks.md",tool))));
@@ -65,7 +66,7 @@ public sealed partial class InstallerTests
         manager.Apply(preview,TestContext.Current.CancellationToken);
         Assert.Equal(ProfileText,Utf8.GetString(Read(path,ProfilePath)!));
         Assert.Equal(["code-review"],manager.Inspect(path).InstalledSkills);
-        Assert.NotNull(Read(path,".agents/framework/modules/sqlserver.md"));
+        Assert.NotNull(Read(path,Repository.Shared + "/modules/sqlserver.md"));
         manager.Apply(manager.Undo(path),TestContext.Current.CancellationToken);
         Assert.Equal(old,Snapshot(path));
     }

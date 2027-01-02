@@ -9,7 +9,7 @@ internal sealed class LegacySkills
 {
     internal const string GuidancePath = "AGENTS.md";
     private static readonly string[] Roots = [".agents/skills", ".ai/skills", ".codex/skills", ".github/skills", "skills"];
-    private static readonly HashSet<string> Engineering = Bundle.Baseline.Modules.Values.SelectMany(m => m.Skills)
+    private static readonly HashSet<string> Engineering = Bundle.Legacy.Modules.Values.SelectMany(m => m.Skills)
         .ToHashSet(StringComparer.Ordinal);
 
     internal static IEnumerable<string> Locations => Roots;
@@ -131,13 +131,17 @@ internal sealed class LegacySkills
     // this file at every depth, including legacy aliases and nested workflows.
     internal static bool IsProjectCompanion(string path) => KitInventory.IsProjectCompanion(path);
 
-    internal static byte[] WithRouting(byte[]? original,params string[] tools)
+    internal static byte[] WithRouting(byte[]? original,Pin pin) =>
+        WithRouting(original,pin.Package.SchemaVersion,pin.ToolIds);
+
+    internal static byte[] WithRouting(byte[]? original,int schema,params string[] tools)
     {
-        const string section = """
+        var start = KitInventory.StartPath(schema);
+        var section = $"""
 
             ## Praxis engineering workflows
 
-            For engineering workflows supplied by Praxis, use the installed entry points under `.agents/skills/`. This takes precedence over older routes to the archived copies of those workflows. Start with [.agents/framework/start.md](.agents/framework/start.md). Continue to apply this project's standards, project-specific companion guidance and verification controls.
+            For engineering workflows supplied by Praxis, use the installed entry points under `.agents/skills/`. This takes precedence over older routes to the archived copies of those workflows. Start with [{start}]({start}). Continue to apply this project's standards, project-specific companion guidance and verification controls.
 
             """;
         var route = tools.Length > 1
@@ -153,75 +157,101 @@ internal sealed class LegacySkills
         return [.. original ?? [], .. Utf8.GetBytes(("\n" + route + "\n").ReplaceLineEndings(newline))];
     }
 
-    // Switch only the unique, exact section. The bytes surrounding it, including
-    // additions since the last move, belong to the project in either direction.
-    internal static bool TrySwitch(byte[]? active,string[] from,string[] to,out byte[]? result)
+    internal static bool RoutingChanged(Pin from,Pin to) =>
+        from.StartPath != to.StartPath || !from.ToolIds.SequenceEqual(to.ToolIds);
+
+    // Switch only the unique generated text and preserve the section's current
+    // ending and surrounding project instructions.
+    internal static bool TrySwitch(byte[]? active,Pin from,Pin to,out byte[]? result)
     {
         result = active;
-        if (active == null || from.SequenceEqual(to) || LocateRouting(active,from) is not { } route) return false;
-        var replacement = WithRouting(route.Prefix,to).AsSpan(route.Prefix.Length);
+        if (active == null || !RoutingChanged(from,to) ||
+            LocateRouting(active,from.Package.SchemaVersion,from.ToolIds) is not { } route) return false;
+        var replacement = WithRouting(route.Prefix,to).AsSpan(route.Prefix.Length)[..^route.OmittedEnding];
         result = [..active.AsSpan(0,route.Start), ..replacement, ..active.AsSpan(route.Start+route.Length)];
         return true;
     }
 
-    internal static bool HasExactRouting(byte[]? active,string[] tools) =>
-        active != null && LocateRouting(active,tools) != null;
+    internal static bool HasExactRouting(byte[]? active,Pin pin) =>
+        active != null && LocateRouting(active,pin.Package.SchemaVersion,pin.ToolIds) != null;
 
     // The receipt does not identify any other part of the project's instructions.
-    internal static bool TryRemoveRouting(byte[]? active,string[] tools,out byte[]? result)
+    internal static bool TryRemoveRouting(byte[]? active,Pin pin,out byte[]? result)
     {
         result = active;
-        if (active == null || LocateRouting(active,tools) is not { } route) return false;
+        if (active == null || LocateRouting(active,pin.Package.SchemaVersion,pin.ToolIds) is not { } route) return false;
         result = route.Length == active.Length ? null : WithoutRouting(active,route.Start,route.Length);
         return true;
     }
 
     // Delimit one complete generated paragraph and leave the project's other bytes intact.
-    internal static ProjectRoutingChange? PlanProjectRouting(byte[]? active,string[] expected)
+    internal static ProjectRoutingChange? PlanProjectRouting(byte[]? active,Pin expected)
     {
-        if (active == null) return null;
+        if (active == null || LocateGeneratedSection(active) is not { } route) return null;
+        var before = active.AsSpan(route.Start,route.Length);
+        var after = WithRouting(route.Prefix,expected).AsSpan(route.Prefix.Length)[..^route.OmittedEnding];
+        return new(Utf8.GetString(before).Trim(),Utf8.GetString(after).Trim(),
+            [..active.AsSpan(0,route.Start), ..after, ..active.AsSpan(route.Start+route.Length)]);
+    }
+
+    internal static (int Start,int Length,byte[] Prefix,int OmittedEnding)? LocateGeneratedSection(byte[] active)
+    {
+        foreach (var schema in new[] { 2, KitInventory.Topics })
         foreach (var binding in new string[][] { [CodingTools.Codex], [CodingTools.ClaudeCode], [..CodingTools.Supported] })
+            if (LocateRouting(active,schema,binding) is { } route) return route;
+        return null;
+    }
+
+    private static (int Start,int Length,byte[] Prefix,int OmittedEnding)? LocateRouting(byte[] active,int schema,string[] tools)
+    {
+        if (!CanIdentifySection(active)) return null;
+        foreach (var prefix in new[] { "", "\r\n" })
         {
-            if (LocateRouting(active,binding) is not { } route) continue;
-            var before = active.AsSpan(route.Start,route.Length);
-            var after = WithRouting(route.Prefix,expected).AsSpan(route.Prefix.Length);
-            return new(Utf8.GetString(before).Trim(),Utf8.GetString(after).Trim(),
-                [..active.AsSpan(0,route.Start), ..after, ..active.AsSpan(route.Start+route.Length)]);
+            var bytes = Utf8.GetBytes(prefix);
+            var section = WithRouting(bytes,schema,tools).AsSpan(bytes.Length);
+            if (FindRoutingSection(active,section) is { } location)
+                return (location.Start,location.Length,bytes,section.Length-location.Length);
         }
         return null;
     }
 
-    private static (int Start,int Length,byte[] Prefix)? LocateRouting(byte[] active,string[] tools)
+    // The full generated text must match. Allow only missing final line breaks,
+    // and only if the generated section reaches the end of the document.
+    private static (int Start,int Length)? FindRoutingSection(ReadOnlySpan<byte> document,ReadOnlySpan<byte> section)
     {
-        const string heading = "## Praxis engineering workflows";
-        var text = Utf8.GetString(active);
-        if (text.IndexOf(heading,StringComparison.Ordinal) != text.LastIndexOf(heading,StringComparison.Ordinal)) return null;
-        foreach (var prefix in new[] { "", "\r\n" })
-        {
-            var bytes = Utf8.GetBytes(prefix);
-            var section = WithRouting(bytes,tools).AsSpan(bytes.Length);
-            int start = active.AsSpan().IndexOf(section);
-            if (start >= 0) return (start,section.Length,bytes);
-        }
+        if (section.IsEmpty) return null;
+        int exact = document.IndexOf(section);
+        if (exact >= 0) return (exact,section.Length);
+        int body = RoutingBody(section).Length;
+        for (int length = section.Length-1; length >= body && body > 0; length--)
+            if (document.EndsWith(section[..length])) return (document.Length-length,length);
         return null;
+    }
+
+    private static ReadOnlySpan<byte> RoutingBody(ReadOnlySpan<byte> section)
+    {
+        int length = section.Length;
+        while (length > 0 && section[length-1] is 10 or 13) length--;
+        return section[..length];
     }
 
     internal static bool ReverseGuidance(Image step,byte[]? active,Pin? from,Pin? to,out byte[]? restored)
     {
-        if (from != null && to != null)
-        {
-            restored = active;
-            if (active == null || step.After == null) return false;
-            foreach (var prefix in new[] { "", "\r\n" })
-            {
-                var bytes = Utf8.GetBytes(prefix);
-                var owned = WithRouting(bytes,from.ToolIds).AsSpan(bytes.Length);
-                if (step.After.AsSpan().IndexOf(owned) >= 0 && active.AsSpan().IndexOf(owned) >= 0)
-                    return TrySwitch(active,from.ToolIds,to.ToolIds,out restored);
-            }
-            return false;
-        }
-        return TryRestoreGuidance(step,active,out restored);
+        if (from == null || to == null) return TryRestoreGuidance(step,active,out restored);
+        // A copied project may have used a different client in its original section.
+        // Restore that paragraph and retain the current line breaks around it.
+        restored = active;
+        if (active == null || step.Before == null || step.After == null ||
+            LocateGeneratedSection(step.Before) is not { } previous ||
+            LocateRouting(active,from.Package.SchemaVersion,from.ToolIds) is not { } current ||
+            LocateRouting(step.After,from.Package.SchemaVersion,from.ToolIds) is not { } recorded) return false;
+        var section = active.AsSpan(current.Start,current.Length);
+        var body = RoutingBody(section);
+        if (!body.SequenceEqual(RoutingBody(step.After.AsSpan(recorded.Start,recorded.Length)))) return false;
+        var returning = RoutingBody(step.Before.AsSpan(previous.Start,previous.Length));
+        restored = [..active.AsSpan(0,current.Start),..returning,..section[body.Length..],
+            ..active.AsSpan(current.Start+current.Length)];
+        return true;
     }
 
     // Only remove the exact, unique routing section installed by adoption.
@@ -231,14 +261,23 @@ internal sealed class LegacySkills
         restored = adoption.Before;
         if (Digest(active) == Digest(adoption.After)) return true;
         if (active == null || adoption.After == null) return false;
-        const string heading = "## Praxis engineering workflows";
-        var text = Utf8.GetString(active);
-        if (text.IndexOf(heading,StringComparison.Ordinal) != text.LastIndexOf(heading,StringComparison.Ordinal)) return false;
+        if (!CanIdentifySection(active)) return false;
         var section = adoption.After.AsSpan(adoption.Before?.Length ?? 0);
-        int start = active.AsSpan().IndexOf(section);
-        if (start < 0 || start != active.AsSpan().LastIndexOf(section)) return false;
-        restored = WithoutRouting(active,start,section.Length);
+        if (FindRoutingSection(active,section) is not { } location) return false;
+        restored = WithoutRouting(active,location.Start,location.Length);
         return true;
+    }
+
+    private static bool CanIdentifySection(byte[] active)
+    {
+        const string heading = "## Praxis engineering workflows";
+        try
+        {
+            var text = Utf8.GetString(active);
+            int first = text.IndexOf(heading,StringComparison.Ordinal);
+            return first >= 0 && first == text.LastIndexOf(heading,StringComparison.Ordinal);
+        }
+        catch (DecoderFallbackException) { return false; }
     }
 
     private static byte[] WithoutRouting(byte[] active,int start,int length)
@@ -251,14 +290,14 @@ internal sealed class LegacySkills
         return [..prefix,..separator,..suffix];
     }
 
-    private static bool ValidRestoration(byte[]? active,byte[]? original,string[] tools)
+    private static bool ValidRestoration(byte[]? active,byte[]? original,Pin pin)
     {
         if (active == null) return false;
-        if (Digest(active) == Digest(WithRouting(original,tools))) return true;
+        if (Digest(active) == Digest(WithRouting(original,pin))) return true;
         foreach (var prefix in new[] { "", "\r\n" })
         {
             var bytes = Utf8.GetBytes(prefix);
-            if (TryRestoreGuidance(new(GuidancePath,bytes,WithRouting(bytes,tools)),active,out var result) &&
+            if (TryRestoreGuidance(new(GuidancePath,bytes,WithRouting(bytes,pin)),active,out var result) &&
                 Digest(result) == Digest(original)) return true;
         }
         return false;
@@ -273,7 +312,8 @@ internal sealed class LegacySkills
             Require(journal.Backup == null,"Unexpected guidance backup.");
             return new(StringComparer.Ordinal);
         }
-        Require(priorIsOriginal != nextIsOriginal && (journal.LegacyPaths.Length > 0 || journal.Backup != null) &&
+        Require(priorIsOriginal != nextIsOriginal &&
+            (journal.LegacyPaths.Length > 0 || journal.Backup != null || journal.PreservesGuidance) &&
             journal.LegacyPaths.All(path => path != null) &&
             journal.LegacyPaths.Distinct(StringComparer.OrdinalIgnoreCase).Count() == journal.LegacyPaths.Length,
             "Invalid adoption history.");
@@ -300,13 +340,14 @@ internal sealed class LegacySkills
             Require(owners.Any(owner => path.StartsWith(owner,StringComparison.Ordinal)) ||
                 MatchesFlatEntry(path,LegacyName(Original(images[path])!)),
                 $"Archived file does not belong to an engineering skill. {path}");
+        if (journal.PreservesGuidance) return allowed;
         Require(images.ContainsKey(GuidancePath), "Missing adoption routing history.");
         var guidance = images[GuidancePath];
         var active = priorIsOriginal ? guidance.After : guidance.Before;
-        var tools = Pin.Read(priorIsOriginal ? journal.Images[^1].After : journal.Images[^1].Before)!.ToolIds;
-        if (journal.Backup != null) GuidanceBackup.Validate(journal,priorIsOriginal,guidance,tools);
-        else Require(priorIsOriginal ? Digest(active) == Digest(WithRouting(Original(guidance),tools)) :
-            ValidRestoration(active,Original(guidance),tools),"Adoption routing differs from the original guidance.");
+        var pin = Pin.Read(priorIsOriginal ? journal.Images[^1].After : journal.Images[^1].Before)!;
+        if (journal.Backup != null) GuidanceBackup.Validate(journal,priorIsOriginal,guidance,pin);
+        else Require(priorIsOriginal ? Digest(active) == Digest(WithRouting(Original(guidance),pin)) :
+            ValidRestoration(active,Original(guidance),pin),"Adoption routing differs from the original guidance.");
         return allowed;
     }
 }

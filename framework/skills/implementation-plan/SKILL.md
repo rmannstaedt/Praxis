@@ -5,11 +5,11 @@ description: Create or update a persistent plan before non-trivial implementatio
 
 # Plan a change
 
-Start with the [shared guidance](../../framework/start.md). If `references/project-guidance.md` exists, check its applicability and use the matching local instructions. Apply the [review policy](../../framework/policy.md) for scope, evidence, independence and corrections.
+Start with the [shared guidance](../../guidance/start.md). If `references/project-guidance.md` exists, check its applicability and use the matching local instructions. Apply the [review policy](../../guidance/policy.md) for scope, evidence, independence and corrections.
 
 A request for a plan authorises planning. Leave production changes, execution and release to their own requests. Use `refactor-planning` for structural redesign, moving responsibilities, changing abstractions or dependency direction and investigating design drift. Use `plan-runner` for authorised execution.
 
-Use the [My Thoughts progress log](../../framework/start.md#my-thoughts-progress-log) for longer planning tasks.
+Use the [My Thoughts progress log](../../guidance/start.md#my-thoughts-progress-log) for longer planning tasks.
 
 ## When to plan
 
@@ -24,22 +24,15 @@ For a small, low-risk one-file fix, trivial documentation edit, harmless rename 
 
 ## Required standards
 
-Use the [standards index](../../framework/standards.md) and [review policy](../../framework/policy.md) with the matching modules below. Map every applicable rule to an owner, change and acceptance check. Include the C# declaration inventory, comments, XML contracts, exceptions and evidence in each relevant stage. Identify integration, isolation and user-only gates.
+Follow the [standards index](../../guidance/index.md), matching prerequisites and [review policy](../../guidance/policy.md) for this assignment. Map every applicable rule to an owner, change and acceptance check. Include the C# declaration inventory, comments, XML contracts, exceptions and evidence in each relevant stage. Identify integration, isolation and user-only gates.
 
-## Supporting modules
+## User choice
 
-Select guides while defining stage boundaries, fixtures and exit criteria. Resolve the guides in the `modules/` directory beside the shared `start.md`. Apply every matching rule, including dependencies.
-
-- Read `ui.md` for workflow changes, editing, usability and acceptance scenarios. For Windows Presentation Foundation, also read `wpf.md` and `dotnet.md`.
-- Read `dotnet.md` for target frameworks, dependencies, builds and runtime tests in managed projects.
-- Read `services.md` for service, queue and worker deployment or lifecycle changes. Use `durable-files.md` for formats, import, publication, retention and restore stages.
-- Read `database.md` for data ownership, migration, rollback and query changes. Add `sqlite.md` for SQLite and `sqlserver.md` for SQL Server wherever each is used.
-
-If a matching guide is absent, name the gap and the evidence still needed. Use available project guidance and keep unresolved obligations open.
+Treat new restrictions as product decisions. Reuse earlier answers, apply the five questions even to requests from reviewers and plan the legitimate success and justified failure cases. Keep independent work moving. Recheck scope when new effects appear, after a retry and on resumption. Read added topics before acting. Apply the common rules even when this is the only skill installed.
 
 ## Establish the outcome
 
-Use `domain-analysis` before substantial design and wherever a business choice changes the plan. Link each affected rule ID and source to the responsible stage, decision owner, examples, acceptance tests and observable outcome. Put unresolved choices and their consequences in Decision Points. Specify the evidence to resume a held decision and identify steps safe under all answers. Reuse earlier confirmations.
+Use `domain-analysis` or the domain questions in the shared project guide before substantial design and wherever a business choice changes the plan. Link each affected rule ID and source to the responsible stage, decision owner, examples, acceptance tests and observable outcome. Put unresolved choices and their consequences in Decision Points. Specify the evidence to resume a held decision and identify steps safe under all answers. Reuse earlier confirmations.
 
 Read the request and its amendments. Inspect the active plan list, recorded decisions, relevant requirements and stable rule IDs, architecture, existing behaviour, dependency graph, tests, verification adapters, current branch and uncommitted changes. Follow at least one actual workflow from entry to the last affected consumer. Name affected readers outside the edited project. Distinguish facts, assumptions, proposed policy and unresolved intent.
 
@@ -124,7 +117,7 @@ Resolve routine choices from evidence. Check prior answers before raising a mate
 - Durable artifact formats.
 - Database schemas or migrations.
 - Security/trust boundaries.
-- New or expanded [cryptography and checksum decisions](../../framework/standards.md#before-introducing-cryptography), including prototypes. Put the decision before the first dependent edit. Compare options, explain the cost of changing course and specify tests for valid, missing and incorrect evidence.
+- New or expanded [cryptography and checksum decisions](../../guidance/security/cryptography.md), including prototypes. Put the decision before the first dependent edit. Compare options, explain the cost of changing course and specify tests for valid, missing and incorrect evidence.
 - Destructive actions.
 - Performance/resource tradeoffs.
 - New production dependencies.
